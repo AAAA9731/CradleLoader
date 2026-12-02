@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>CradleLoader.Res</AssemblyName>
+    <RootNamespace>CradleLoader.Res</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CradleLoader\CradleLoader.csproj" />
+    <PackageReference Include="NVorbis" Version="0.10.*" />
+  </ItemGroup>
+  <Import Project="build\CradleLoader.Runtime.props" />
+</Project>

@@ -1,0 +1,14 @@
+<Solution>
+  <Project Path="CradleLoader\CradleLoader.csproj" />
+  <Project Path="CradleLoader.UI\CradleLoader.UI.csproj" />
+  <Project Path="CradleLoader.Res\CradleLoader.Res.csproj" />
+  <Project Path="CradleLoader.Lang\CradleLoader.Lang.csproj" />
+  <Project Path="CradleLoader.Magic\CradleLoader.Magic.csproj" />
+  <Project Path="CradleLoader.Addons\CradleLoader.Addons.csproj" />
+  <Project Path="CradleLoader.Map\CradleLoader.Map.csproj" />
+  <Project Path="CradleLoader.Diagnostics\CradleLoader.Diagnostics.csproj" />
+  <Project Path="CradleLoader.Save\CradleLoader.Save.csproj" />
+  <Project Path="CradleLoader.Event\CradleLoader.Event.csproj" />
+  <Project Path="CradleLoader.Particles\CradleLoader.Particles.csproj" />
+  <Project Path="CradleLoader.AI\CradleLoader.AI.csproj" />
+</Solution>
