@@ -7,8 +7,8 @@ using XX;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 把已注册的设置项追加到原版设置界面（<c>nel.UiCFG</c>）主标签页尾部，并负责右侧说明框。
-    /// 挂接点是官方 <c>FnCfgTabCreateAfter</c> 委托，不改原版任何 IL。
+    /// 把已注册的设置项追加到原版设置界面（<c>nel.UiCFG</c>）并负责右侧说明框：0.29 全部追加在主设置页尾部，
+    /// 0.30 起按分区所属分类追加到对应分类页尾部。挂接点是官方 <c>FnCfgTabCreateAfter</c> 委托。
     /// </summary>
     internal static class CLSettingsScreen
     {
@@ -44,31 +44,37 @@ namespace CradleLoader.Settings
         /// <summary>当前这个 UiCFG 实例上都画了哪些设置项，供 <see cref="Sync"/> 回拨界面。</summary>
         static readonly List<SettingDefinition> rendered = [];
 
-        /// <summary>在主标签页尾部追加所有已注册的分区；由 <c>UiCFG.createBoxDesignerContentMain</c> 末尾的委托调用。</summary>
-        internal static void Append(UiCFG cfg)
+        /// <summary>新的设置界面开始构造：清空上一个界面的渲染记录与搜索登记表。由 <c>UiCFG</c> 构造函数的前置补丁调用。</summary>
+        internal static void BeginScreen()
         {
             rendered.Clear();
-            SettingsSearchFilter.Begin(cfg);
+            SettingsSearchFilter.Clear();
             CLAPI.Settings.ScreenBuilt = true;
+        }
 
-            IReadOnlyList<SettingGroup> groups = CLAPI.Settings.Groups;
-            if (groups.Count == 0)
-            {
-                return;
-            }
-
+        /// <summary>
+        /// 在当前正在建的页尾部追加 <paramref name="groups"/>；由 <c>UiCFG.createBoxDesignerContentMain</c> 末尾的委托调用，
+        /// 此时 <c>BxOut</c> 的当前挂载目标就是这一页。<paramref name="tabKey"/> 是该页的分类 key（0.29 为 null），供搜索按页登记。
+        /// </summary>
+        internal static void Append(UiCFG cfg, IEnumerable<SettingGroup> groups, string tabKey)
+        {
             UiBoxDesigner box = cfg.BxOut;
+            SettingsSearchFilter.TabRecorder tab = SettingsSearchFilter.OpenTab(box?.CurrentAttachTarget, tabKey);
+            int groupCount = 0;
+            int settingCount = 0;
 
             foreach (SettingGroup group in groups)
             {
                 try
                 {
-                    SettingsSearchFilter.GroupRecorder recorder = SettingsSearchFilter.OpenGroup(group);
+                    SettingsSearchFilter.GroupRecorder recorder = tab.OpenGroup(group);
+                    groupCount++;
                     GroupHeader(box, group, recorder);
                     foreach (SettingDefinition setting in group.Settings)
                     {
                         SettingsRowRenderer.Render(cfg, box, setting, recorder.OpenRow(setting));
                         rendered.Add(setting);
+                        settingCount++;
                     }
                 }
                 catch (Exception e)
@@ -79,7 +85,10 @@ namespace CradleLoader.Settings
                 }
             }
 
-            Plugin.Logger.LogInfo($"[CradleLoader.Settings] Appended {groups.Count} groups and {rendered.Count} settings to the settings screen.");
+            if (groupCount > 0)
+            {
+                Plugin.Logger.LogInfo($"[CradleLoader.Settings] Appended {groupCount} groups and {settingCount} settings to settings tab {tabKey ?? "main"}.");
+            }
         }
 
         /// <summary>
@@ -233,7 +242,7 @@ namespace CradleLoader.Settings
             block.size = size;
 
             // 缩小字号使高度单调下降，循环必收敛，最多四步。
-            while (size > DescMinTextSize && API.TextMetrics.TextHeightOf(block) > available)
+            while (size > DescMinTextSize && TextMetrics.TextHeightOf(block) > available)
             {
                 size = Math.Max(DescMinTextSize, size - DescSizeStep);
                 block.size = size;

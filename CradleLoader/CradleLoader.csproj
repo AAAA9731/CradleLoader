@@ -5,7 +5,7 @@
     <AssemblyName>CradleLoader</AssemblyName>
     <RootNamespace>CradleLoader</RootNamespace>
     <Product>CradleLoader</Product>
-    <Version>2.0.0</Version>
+    <Version>1.0.0</Version>
     <BepInExPluginGuid>CradleLoader</BepInExPluginGuid>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>

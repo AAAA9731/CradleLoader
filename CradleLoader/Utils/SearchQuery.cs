@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 
-namespace CradleLoader.Settings
+namespace CradleLoader.Utils
 {
     /// <summary>
-    /// 设置项搜索框的匹配规则，只做字符串判定。匹配对象一律是已按当前语言求值的显示串（非本地化键、非其它语言译文），确保玩家眼前看到的字才能搜到。
+    /// 搜索框（设置界面与模组管理页共用）的匹配规则，只做字符串判定。调用方须传入已按当前语言求值的显示串（非本地化键、非其它语言译文），确保玩家眼前看到的字才能搜到。
     /// </summary>
-    internal static class SettingsSearchQuery
+    internal static class SearchQuery
     {
         /// <summary>把查询串切成若干条件（空白分隔，AND 语义）；空数组表示无查询，即全部命中。</summary>
         internal static string[] Tokenize(string query)

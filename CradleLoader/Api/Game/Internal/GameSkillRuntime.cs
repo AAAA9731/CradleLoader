@@ -4,15 +4,16 @@ using nel;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 技能状态的观察与回调发布，结构与 <see cref="GameEnhancerRuntime"/> 对称：
-    /// API 自己写完立即 <see cref="PublishFor"/>（比较、发布、同步快照），原版菜单/事件命令
-    /// 直接改 <c>manip_bits</c> 时由 <see cref="Pump"/> 每帧差分补发，两条来源各自只发一次。
+    /// 技能状态的比对与回调发布，结构与 <see cref="GameEnhancerRuntime"/> 对称：
+    /// 原版获得/移除技能、技能菜单改启用与操作方式的方法退出时由 <see cref="SkillStateWatch"/> 比对，
+    /// API 自己写完也立即 <see cref="PublishFor"/>；比对后同步快照，同一次变化只发一次。
     /// </summary>
     internal static class GameSkillRuntime
     {
-        internal static void Pump() => GameSkill.EachLive(static skill => PublishFor(skill));
+        /// <summary>CradleLoader 自己改完状态后调用。</summary>
+        internal static void PublishFor(GameSkill skill) => Observe(skill, !GameStateWatch.Rebuilding);
 
-        internal static void PublishFor(GameSkill skill)
+        internal static void Observe(GameSkill skill, bool publish)
         {
             if (skill == null || !skill.IsValid)
             {
@@ -33,12 +34,6 @@ namespace CradleLoader.API
                 return;
             }
 
-            if (!skill.StateKnown)
-            {
-                skill.CaptureBaseline(obtained, enabled, manipBits);
-                return;
-            }
-
             bool previousObtained = skill.LastObtained;
             bool previousEnabled = skill.LastEnabled;
             byte previousManip = skill.LastManipBits;
@@ -49,6 +44,10 @@ namespace CradleLoader.API
             }
 
             skill.CaptureBaseline(obtained, enabled, manipBits);
+            if (!publish)
+            {
+                return;
+            }
 
             // 顺序固定：获得并启用＝先 Obtained 后 Enabled；
             // 启用中被移除＝先 Enabled 后 Obtained。
@@ -93,24 +92,15 @@ namespace CradleLoader.API
 
                 bool before = (previous & mask) != 0;
                 bool after = (current & mask) != 0;
-                GameCallbackHub.PublishInstance(
-                    GameInstanceCallbackKind.SkillManipulationChanged,
-                    skill,
-                    () => new SkillManipulationChangedCallbackData(skill, option, before, after));
+                skill.manipulationChangedChannel?.Publish(skill, () => new SkillManipulationChangedCallbackData(skill, option, before, after));
             }
         }
 
         static void PublishObtained(GameSkill skill, bool previous, bool current)
-            => GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.SkillObtainedChanged,
-                skill,
-                () => new SkillObtainedChangedCallbackData(skill, previous, current));
+            => skill.obtainedChangedChannel?.Publish(skill, () => new SkillObtainedChangedCallbackData(skill, previous, current));
 
         static void PublishEnabled(GameSkill skill, bool previous, bool current)
-            => GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.SkillEnabledChanged,
-                skill,
-                () => new SkillEnabledChangedCallbackData(skill, previous, current));
+            => skill.enabledChangedChannel?.Publish(skill, () => new SkillEnabledChangedCallbackData(skill, previous, current));
 
         /// <summary>技能连接重算。必须在回调入队之前跑完。</summary>
         internal static bool Recalculate()
@@ -139,7 +129,5 @@ namespace CradleLoader.API
                 return false;
             }
         }
-
-        internal static void Reset() => GameSkill.EachLive(static skill => skill.ClearBaseline());
     }
 }

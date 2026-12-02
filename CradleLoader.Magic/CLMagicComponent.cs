@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Reflection;
 using CradleLoader.Components;
 using CradleLoader.Magic.Game;
 using CradleLoader.Magic.Runtime;
@@ -26,8 +24,9 @@ namespace CradleLoader.Magic
 
         public override void Start()
         {
+            // 提供器可能住在插件程序集或组件程序集里，两边都扫（去重见 ModulesAPI.ModuleAssemblies）。
             CLAPI.Errors.Guard(
-                () => MagicRegistry.Discover(CLAPI.Paths.StateDir, CandidateAssemblies()),
+                () => MagicRegistry.Discover(CLAPI.Modules.ModuleAssemblies),
                 "discovering custom magic definitions");
 
             // MKind 表通常在这之前就加载过一次了；补丁的 Postfix 只在真正重新加载时才触发。
@@ -42,31 +41,6 @@ namespace CradleLoader.Magic
         public override void Shutdown()
         {
             MagicRuntimeHost.Shutdown();
-        }
-
-        /// <summary>
-        /// 提供器可能住在两种程序集里：把魔法做成 BepInEx 插件的模组（PluginAssemblies），
-        /// 或者做成 CradleLoader 组件 DLL 的模组（ComponentAssemblies）。两边都扫，去重靠字典。
-        /// </summary>
-        private static IEnumerable<Assembly> CandidateAssemblies()
-        {
-            var seen = new HashSet<Assembly>();
-
-            foreach (Assembly assembly in CLAPI.Modules.ComponentAssemblies)
-            {
-                if (seen.Add(assembly))
-                {
-                    yield return assembly;
-                }
-            }
-
-            foreach (Assembly assembly in CLAPI.Modules.PluginAssemblies)
-            {
-                if (seen.Add(assembly))
-                {
-                    yield return assembly;
-                }
-            }
         }
     }
 }

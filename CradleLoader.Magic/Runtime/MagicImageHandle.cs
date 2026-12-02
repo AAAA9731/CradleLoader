@@ -42,7 +42,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>一个纹理像素画成多少地图单位。</summary>
+        /// <summary>一个纹理像素画成多少像素；1 为原尺寸。</summary>
         public float PixelScale
         {
             get => pixelScale;
@@ -76,9 +76,10 @@ namespace CradleLoader.Magic.Runtime
             float width = image.PixelWidth * pixelScale;
             float height = image.PixelHeight * pixelScale;
 
+            // DrawRect 的 X/Y 是中心点，以对象原点为中心就是中心放在 (0, 0)。
             context.DrawImage(
                 image,
-                new DrawRect(-width * 0.5f, -height * 0.5f, width, height),
+                new DrawRect(0f, 0f, width, height),
                 new DrawImageStyle { TintArgb = tintArgb });
         }
 

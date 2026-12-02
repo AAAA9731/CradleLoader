@@ -54,7 +54,7 @@ namespace CradleLoader.UI
 
         /// <summary>
         /// 挂在占位控件 GameObject 上的纯同步组件：每帧把 Surface 的锚点对齐到占位控件的世界坐标
-        /// （这套 GUI 系统的 Screen 图层没有相机变换，世界坐标分量本身就是 GUI 像素），占位控件所在的
+        /// （Unity 单位，按原版 64 像素 = 1 单位换回 Drawing 用的像素），占位控件所在的
         /// GameObject 销毁时（关窗/Teardown）随之 OnDestroy，顺带释放 Surface——Lifetime.Manual 不会自动收。
         /// </summary>
         sealed class PuiCustomControlFollower : MonoBehaviour
@@ -73,7 +73,7 @@ namespace CradleLoader.UI
                 if (anchor != null)
                 {
                     Vector3 pos = anchor.position;
-                    surface.Position = new DrawPoint(pos.x, pos.y);
+                    surface.Position = new DrawPoint(pos.x * IN.ppu, pos.y * IN.ppu);
                 }
             }
 

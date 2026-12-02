@@ -6,7 +6,7 @@ namespace CradleLoader.API
 {
     /// <summary>
     /// 一次音效播放（而非一个音效名，因为同一音效可能同时响多次）。取得实例的入口是
-    /// <c>CLAPI.Game.Audio.Play</c> 与 <see cref="GameStaticCallbackKind.SoundPlayed"/> 回调；
+    /// <c>CLAPI.Game.Audio.Play</c> 与 <see cref="CLAPI.Game.Callbacks.SoundPlayed"/> 事件；
     /// 播放结束后失效，对失效实例调 <see cref="Stop"/> 不抛异常。
     /// </summary>
     public sealed class GameAudioPlayback : GameInstance

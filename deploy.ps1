@@ -43,6 +43,11 @@ if (-not $AicPath) {
 
 $AicPath = (Resolve-Path -LiteralPath $AicPath -ErrorAction Stop).Path
 $ManagedDir = Join-Path $AicPath 'AliceInCradle_Data\Managed'
+$GameManagersFile = Join-Path $AicPath 'AliceInCradle_Data\globalgamemanagers'
+$GameVersion = if (Test-Path -LiteralPath $GameManagersFile) { [regex]::Match([IO.File]::ReadAllText($GameManagersFile), '0\.\d{2}[a-z]?\d*').Value } else { '' }
+if (-not $GameVersion) { throw "Could not determine the AliceInCradle version from $GameManagersFile" }
+# 与 build\CradleLoader.GameVersion.props 的 OutputPath 约定一致：bin\<Configuration>\aic0<minor>\<tfm>
+$GameTag = 'aic0' + $GameVersion.Substring(2, 2)
 $Solution = Join-Path $RepoRoot 'CradleLoader.slnx'
 $CoreProject = Join-Path $RepoRoot 'CradleLoader\CradleLoader.csproj'
 $CoreAssembly = 'CradleLoader'
@@ -77,7 +82,7 @@ function Invoke-Build {
 }
 
 function Get-ProjectOutput([hashtable] $Project) {
-    Join-Path $RepoRoot "$($Project.Name)\bin\$Configuration\$($Project.Tfm)"
+    Join-Path $RepoRoot "$($Project.Name)\bin\$Configuration\$GameTag\$($Project.Tfm)"
 }
 
 function Copy-Unique([object[]] $Files, [string] $Destination) {
@@ -122,17 +127,20 @@ try {
     if (-not $Package -and -not (Test-Path -LiteralPath $PluginsDir)) {
         throw "BepInEx plugins directory not found under AicPath: $PluginsDir"
     }
-    Write-Step "[1/2] Building CradleLoader ($Configuration)"
+    Write-Step "[1/2] Building CradleLoader ($Configuration, AliceInCradle $GameVersion)"
     Invoke-Build
     if ($Package) {
         Write-Step '[2/2] Packaging release zip'
-        if (Test-Path -LiteralPath $DistDir) { Remove-Item -LiteralPath $DistDir -Recurse -Force }
+        # 只清理暂存目录：dist 里可能还放着其它游戏版本的发布包。
+        $StageDir = Join-Path $DistDir 'stage'
+        if (Test-Path -LiteralPath $StageDir) { Remove-Item -LiteralPath $StageDir -Recurse -Force }
         New-Item -ItemType Directory -Path $StageLibs -Force | Out-Null
         Copy-Outputs -Destination $StageRoot -LibsDestination $StageLibs
         Copy-Assets -Destination $StageRoot
         $version = Get-Version
         if (-not $version) { $version = 'unversioned' }
-        $zipPath = Join-Path $DistDir "CradleLoader-v$version.zip"
+        $zipPath = Join-Path $DistDir "CradleLoader-v$version-$GameTag.zip"
+        if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
         Compress-Archive -Path $StageRoot -DestinationPath $zipPath
         Remove-Item -LiteralPath (Join-Path $DistDir 'stage') -Recurse -Force
         Write-Host "Packaged: $zipPath" -ForegroundColor Green

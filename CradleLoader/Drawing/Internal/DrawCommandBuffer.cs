@@ -174,7 +174,7 @@ namespace CradleLoader.Drawing.Internal
             AddShape(new DrawOp
             {
                 Shape = ShapeKind.Polyline,
-                Points = points,
+                Points = CopyPoints(points),
                 ColorArgb = stroke.ColorArgb,
                 Thickness = stroke.Thickness,
             });
@@ -187,7 +187,7 @@ namespace CradleLoader.Drawing.Internal
                 throw new ArgumentException("A polygon needs at least three points.", nameof(points));
             }
 
-            AddShape(new DrawOp { Shape = ShapeKind.FillPolygon, Points = points, ColorArgb = paint.ColorArgb });
+            AddShape(new DrawOp { Shape = ShapeKind.FillPolygon, Points = CopyPoints(points), ColorArgb = paint.ColorArgb });
         }
 
         public override void DrawPath(DrawPath path, DrawPathStyle style)
@@ -316,6 +316,20 @@ namespace CradleLoader.Drawing.Internal
 
             opacityDepth--;
             ops.Add(new DrawOp { Kind = DrawOpKind.PopOpacity });
+        }
+
+        /// <summary>
+        /// 录制时拷一份点列：命令可能推迟执行或之后重建，调用方复用/修改自己的列表不能改变已经录下的命令。
+        /// </summary>
+        static DrawPoint[] CopyPoints(IReadOnlyList<DrawPoint> points)
+        {
+            var copy = new DrawPoint[points.Count];
+            for (int i = 0; i < copy.Length; i++)
+            {
+                copy[i] = points[i];
+            }
+
+            return copy;
         }
 
         /// <summary>补上 <see cref="DrawOpKind.Shape"/> 再入列，调用点只填自己这一种形状真正用到的字段。</summary>

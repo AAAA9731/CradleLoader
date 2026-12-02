@@ -14,7 +14,7 @@ namespace CradleLoader.Diagnostics
         /// <summary>这一帧属于谁。</summary>
         public AssemblyOwner Owner { get; internal set; }
 
-        /// <summary>这个方法是否被 Harmony 补丁改过（见 <see cref="PatchSuspects"/>）。</summary>
+        /// <summary>这个方法是否被 Harmony 补丁改过（见 <c>PatchSuspects</c>）。</summary>
         public bool IsPatched { get; internal set; }
 
         /// <summary>补丁说明，如"被「WeNeedMoreNoels」以 transpiler 改写"；未改过为 null。</summary>

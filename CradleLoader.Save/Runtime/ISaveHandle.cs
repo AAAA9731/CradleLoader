@@ -17,5 +17,8 @@ namespace CradleLoader.Save.Runtime
         void ReadPayload(byte[] payload, ushort storedVersion);
 
         void RunAfterLoad(ushort storedVersion);
+
+        /// <summary>一次换数据的操作（新游戏、读档、丢弃）整体完成后调用，排队通知订阅者。</summary>
+        void NotifyReplaced();
     }
 }

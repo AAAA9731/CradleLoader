@@ -1,6 +1,6 @@
 namespace CradleLoader.Diagnostics
 {
-    /// <summary>上一局是怎么结束的，由 <see cref="SessionSentinel"/> 在启动时判定。</summary>
+    /// <summary>上一局是怎么结束的，由 <c>SessionSentinel</c> 在启动时判定。</summary>
     public enum SessionEndKind
     {
         /// <summary>无从判断：这是第一次装 CradleLoader，或者哨兵文件写不出来（目录只读）。</summary>
@@ -17,7 +17,7 @@ namespace CradleLoader.Diagnostics
         NotClosed,
 
         /// <summary>
-        /// 卡死：<see cref="Watchdog"/> 在上一局亲眼看到主线程长时间停止推进，并留下了记录。
+        /// 卡死：<c>Watchdog</c> 在上一局亲眼看到主线程长时间停止推进，并留下了记录。
         /// 比 <see cref="NotClosed"/> 强得多——这条是有证据的，还带着"卡在谁身上"。
         /// </summary>
         Hung,

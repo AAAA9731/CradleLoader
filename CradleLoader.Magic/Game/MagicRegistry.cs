@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using nel;
+using CradleLoader.Enums;
 using CradleLoader.Magic.Definitions;
 using CradleLoader.Magic.Runtime;
 
@@ -22,7 +23,17 @@ namespace CradleLoader.Magic.Game
         private static readonly Dictionary<string, MagicRegistration> ById =
             new Dictionary<string, MagicRegistration>(StringComparer.Ordinal);
 
-        private static MagicKindAllocator allocator;
+        /// <summary>
+        /// <c>MGKIND</c> 的扩展登记表。玩家存档里存的是数字 <c>ushort</c>（<c>MagicSelector.writeBinaryTo</c>），重新编号会让
+        /// 存档里的魔法错位或被丢弃，所以在 30000–39999 区间分配并持久化（<c>BepInEx/CradleLoader/enums/nel.MGKIND.txt</c>），只增不改。
+        /// 该区间落在原版枚举的空档内且不超过存档要求的 65535；除原版枚举外还要避开原版或其它模组已放进 <c>MKind</c> 表的值。
+        /// </summary>
+        private static readonly EnumAllocation KindRange = EnumAllocation.Range(30000, 40000, IsTakenByGame);
+
+        private static EnumExtender<MGKIND> Kinds => CLAPI.Enums.For<MGKIND>(KindRange);
+
+        /// <summary>用返回引用的重载：out 版本在 MKind 表还没加载时会直接对 null 字典解引用。</summary>
+        private static bool IsTakenByGame(long value) => MKind.Get((MGKIND)value) != null;
 
         internal static bool IsReady { get; private set; }
 
@@ -42,27 +53,22 @@ namespace CradleLoader.Magic.Game
         ///
         /// 一个提供器坏掉只丢掉它自己那一条，其余魔法照常注册；映射文件整体无法读取时才放弃本轮注册。
         /// </summary>
-        internal static void Discover(string stateDirectory, IEnumerable<Assembly> assemblies)
+        internal static void Discover(IEnumerable<Assembly> assemblies)
         {
             if (IsReady)
             {
                 return;
             }
 
-            allocator = new MagicKindAllocator(stateDirectory);
-            try
+            if (!Kinds.IsAvailable)
             {
-                allocator.Load();
-            }
-            catch (Exception ex)
-            {
-                MagicLog.Error("Failed to read the magic id map; refusing to register anything: " + ex.Message);
+                MagicLog.Error("The magic id map could not be read; refusing to register anything this session.");
                 return;
             }
 
             foreach (Assembly assembly in assemblies)
             {
-                foreach (Type type in SafeTypes(assembly))
+                foreach (Type type in CLAPI.Types.Of(assembly))
                 {
                     if (!HasProviderAttribute(type))
                     {
@@ -80,15 +86,6 @@ namespace CradleLoader.Magic.Game
                             "The magic declared by " + type.FullName + " is unavailable this session: " + ex.Message);
                     }
                 }
-            }
-
-            try
-            {
-                allocator.Save();
-            }
-            catch (Exception ex)
-            {
-                MagicLog.Error("Failed to persist the magic id map: " + ex.Message);
             }
 
             IsReady = true;
@@ -141,7 +138,8 @@ namespace CradleLoader.Magic.Game
                 }
             }
 
-            MGKIND kind = allocator.Resolve(definition.Id);
+            // 分配并持久化数字 Id，同时把名字写进原版 FEnum<MGKIND>（菜单、事件命令按名字解析魔法）。
+            MGKIND kind = Kinds.Add(definition.Id, definition, enumName).Value;
             if (ByKind.ContainsKey(kind))
             {
                 throw new MagicDefinitionException(
@@ -151,7 +149,6 @@ namespace CradleLoader.Magic.Game
             var registration = new MagicRegistration(definition, kind, enumName);
             ByKind.Add(kind, registration);
             ById.Add(definition.Id, registration);
-            MagicNameBinding.Register(registration);
         }
 
         /// <summary>
@@ -172,31 +169,6 @@ namespace CradleLoader.Magic.Game
             {
                 // 特性所在程序集缺失时读取特性会抛；这种类型直接跳过。
                 return false;
-            }
-        }
-
-        private static IEnumerable<Type> SafeTypes(Assembly assembly)
-        {
-            try
-            {
-                return assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException ex)
-            {
-                var loaded = new List<Type>();
-                foreach (Type type in ex.Types)
-                {
-                    if (type != null)
-                    {
-                        loaded.Add(type);
-                    }
-                }
-
-                return loaded;
-            }
-            catch (Exception)
-            {
-                return Array.Empty<Type>();
             }
         }
     }

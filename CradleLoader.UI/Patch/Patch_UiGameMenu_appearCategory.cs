@@ -33,6 +33,8 @@ namespace CradleLoader.Patch
             __instance.quitAppearCategory();
             __instance.EditFocusInitTo = null;
             __instance.appear_categ = ct;
+            // 菜单建好之后才注册的分类，Awake 时数组还没算上它。
+            GameMenuAPI.CategoryValues.EnsureCapacity(ref __instance.AGmcCache);
             __instance.AppearC = __instance.AGmcCache[(int)ct] ??= new GameMenuCategoryController(__instance, ct, reg);
             __instance.BxRRemake(force);
             __instance.AppearC?.initAppearWhole();

@@ -95,9 +95,47 @@ namespace CradleLoader.Particles.Debugging
         internal EffectItem PlayAttackGhost(string key, float x, float y, float z, int time, AttackGhostDrawer drawer)
         {
             Stop();
+#if AIC_030_OR_GREATER
+            // 0.30 起残影由已注册的绘制函数（AddGhostEfFunc 的键）经 IInjectRenderer 渲染，与 PTCThread 的 AGD 路径一致。
+            string function = PreviewGhostFunction();
+            if (function == null)
+                return null;
+
+            EffectItem first = null;
+            for (int i = 0; i < 32; i++)
+            {
+                AttackGhostDrawer.AgdInjectRenderer renderer = drawer.getInjectRenderer(function, i);
+                if (renderer == null)
+                    break;
+
+                EffectItem item = _effect.PtcN(renderer, x, y, z, time, 0);
+                first ??= item;
+            }
+
+            return first;
+#else
             return _effect.setEffectWithSpecificFn(
                 "cl_debug_" + key, x, y, z, time, 0, drawer.FD_EfDraw);
+#endif
         }
+
+#if AIC_030_OR_GREATER
+        /// <summary>预览用的残影绘制函数：优先用原版通用敌人残影 <c>normal</c>，没有就取第一个已注册的。</summary>
+        private static string PreviewGhostFunction()
+        {
+            var registry = AttackGhostDrawer.OAgdFnS;
+            if (registry == null || registry.Count == 0)
+                return null;
+
+            if (registry.ContainsKey("normal"))
+                return "normal";
+
+            foreach (var pair in registry)
+                return pair.Key;
+
+            return null;
+        }
+#endif
 
         internal void Stop()
         {

@@ -20,6 +20,8 @@
     <AicManagedDir Condition="'$(AicGameDir)' != ''">$(AicGameDir)\AliceInCradle_Data\Managed</AicManagedDir>
   </PropertyGroup>
 
+  <Import Project="$(MSBuildThisFileDirectory)build\CradleLoader.GameVersion.props" />
+
   <Target Name="CheckAicGameDir" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'$(AicGameDir)' == ''"
            Text="aic_path.txt not found (searched upwards from $(MSBuildThisFileDirectory)).&#xA;Create aic_path.txt in the repository root. It must hold a single line: the AliceInCradle install directory, i.e. the one that contains AliceInCradle_Data." />

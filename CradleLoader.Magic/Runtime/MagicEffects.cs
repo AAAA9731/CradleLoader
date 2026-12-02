@@ -35,10 +35,10 @@ namespace CradleLoader.Magic.Runtime
         /// <summary>ARGB 染色。</summary>
         public uint TintArgb { get; set; } = 0xFFFFFFFFu;
 
-        /// <summary>一个纹理像素画成多少地图单位。</summary>
+        /// <summary>一个纹理像素画成多少像素；1 为原尺寸。</summary>
         public float PixelScale { get; set; } = 1f;
 
-        /// <summary>相对所属对象原点的偏移（地图单位）。</summary>
+        /// <summary>相对所属对象原点的偏移（像素，Y 向上）。</summary>
         public float OffsetX { get; set; }
 
         public float OffsetY { get; set; }

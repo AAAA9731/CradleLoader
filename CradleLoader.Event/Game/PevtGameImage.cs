@@ -65,7 +65,25 @@ namespace CradleLoader.Event.Game
         // ---- 内容与可见性 ----
 
         public void SetContent(string layerId, string assetId) =>
-            PevtGameHost.Guard("ImageSetContent", () => Layer(layerId, true)?.setGrp(assetId, string.Empty));
+            PevtGameHost.Guard("ImageSetContent", () =>
+            {
+                EvDrawer drawer = Layer(layerId, true);
+                if (drawer == null)
+                    return;
+
+#if AIC_030_OR_GREATER
+                // 0.30 起 setGrp 会把非背景层的着色重置为白色；换内容不应丢掉脚本用 TintTo 设好的颜色，与 0.29 行为保持一致。
+                uint tint = drawer.get_gcol();
+                drawer.setGrp(assetId, string.Empty);
+                if (drawer.get_gcol() != tint)
+                {
+                    drawer.gcol = tint;
+                    drawer.draw_flag |= EvDrawer.DRAWF_FINEMATERIAL | EvDrawer.DRAWF_REDRAW;
+                }
+#else
+                drawer.setGrp(assetId, string.Empty);
+#endif
+            });
 
         public void SetVisible(string layerId, bool visible) =>
             PevtGameHost.Guard("ImageSetVisible", () =>

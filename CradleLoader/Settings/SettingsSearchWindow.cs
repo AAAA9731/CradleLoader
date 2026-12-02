@@ -24,9 +24,9 @@ namespace CradleLoader.Settings
         static float lastX;
         static float lastY;
 
-        /// <summary>标题画面上要不要有搜索框；无模组注册设置项时不出现。</summary>
+        /// <summary>标题画面上要不要有搜索框；见 <see cref="SettingsSearchBox.HasAnythingToSearch"/>。</summary>
         internal static bool Wanted(bool isTitle)
-            => isTitle && CLAPI.Settings.Groups.Count > 0;
+            => isTitle && SettingsSearchBox.HasAnythingToSearch;
 
         /// <summary>面板一共让出多少：搜索栏本身 + 它和面板之间的留白。</summary>
         static float Take => SettingsSearchBox.StripHeight + SettingsSearchBox.StripGap;
@@ -52,10 +52,7 @@ namespace CradleLoader.Settings
 
         static void Show(float x, float y, float width)
         {
-            if (!Ensure(width))
-            {
-                return;
-            }
+            Ensure(width);
 
             lastX = x;
             lastY = y;
@@ -86,8 +83,8 @@ namespace CradleLoader.Settings
             family?.deactivate();
         }
 
-        /// <summary>首次调用时建出窗口；建不出来返回 false（调用方据此放弃显示搜索框）。</summary>
-        static bool Ensure(float width)
+        /// <summary>首次调用时建出窗口；之后只在面板宽度变化时跟上。</summary>
+        static void Ensure(float width)
         {
             if (designer != null)
             {
@@ -97,7 +94,7 @@ namespace CradleLoader.Settings
                     designer.WH(width, SettingsSearchBox.StripHeight);
                 }
 
-                return true;
+                return;
             }
 
             host = new GameObject("CradleLoader.SettingsSearch");
@@ -116,8 +113,6 @@ namespace CradleLoader.Settings
             designer.margin_in_tb = 6f;
             designer.margin_in_lr = 24f;
             designer.item_margin_x_px = 6f;
-
-            return true;
         }
     }
 }

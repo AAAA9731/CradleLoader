@@ -4,13 +4,24 @@ using nel.gm;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 游戏内 ESC 菜单的一次打开，入口是 <c>CLAPI.Game.Menu</c> 与 <see cref="GameStaticCallbackKind.GameMenuOpened"/> 回调
+    /// 游戏内 ESC 菜单的一次打开，入口是 <c>CLAPI.Game.Menu</c> 与 <see cref="CLAPI.Game.Callbacks.GameMenuOpened"/> 事件
     /// （注意与菜单分类扩展注册表 <c>CLAPI.GameMenu</c> 区分，名字接近但不是一回事）。
     /// 同一个包装器覆盖"请求已接受但菜单尚未激活"到"已激活"的整个生命周期：底层 <c>UiGameMenu</c> 是复用单例，
     /// 激活前 <c>state</c> 仍是 <c>OFFLINE</c>，所以待处理阶段单独用一个标志位（<see cref="requestPending"/>）追踪。
     /// </summary>
     public sealed class GameMenu : GameInstance
     {
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<GameMenuClosedCallbackData> closedChannel;
+
+        /// <summary>该菜单实例关闭完成后触发。</summary>
+        public event EventHandler<GameMenuClosedCallbackData> Closed
+        {
+            add => Subscribe(ref closedChannel, value, "GameMenu.Closed");
+            remove => closedChannel?.Remove(value);
+        }
+
         static readonly InstanceTable<UiGameMenu, GameMenu> Table = new();
 
         readonly UiGameMenu menu;
@@ -62,15 +73,8 @@ namespace CradleLoader.API
                     return true;
                 }
 
-                try
-                {
-                    // 用状态而不是 Unity 销毁判定：菜单对象会被复用，销毁判定要等很久才为真。
-                    return menu.state != UiGameMenu.STATE.OFFLINE;
-                }
-                catch (Exception)
-                {
-                    return false;
-                }
+                // 用状态而不是 Unity 销毁判定：菜单对象会被复用，销毁判定要等很久才为真。
+                return menu.state != UiGameMenu.STATE.OFFLINE;
             }
         }
 

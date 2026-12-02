@@ -145,7 +145,12 @@ internal static class Patch_BackgroundNoel_AttackInput
     static bool Prefix(M2MoverPr __instance, ref bool __result) => BackgroundNoelInput.None(__instance, ref __result);
 }
 
+#if AIC_030_OR_GREATER
+// 0.30 新增 consider_sticklock 参数。
+[HarmonyPatch(typeof(M2MoverPr), nameof(M2MoverPr.isMagicStickO), new[] { typeof(int), typeof(bool) })]
+#else
 [HarmonyPatch(typeof(M2MoverPr), nameof(M2MoverPr.isMagicStickO), new[] { typeof(int) })]
+#endif
 internal static class Patch_BackgroundNoel_MagicStickInput
 {
     static bool Prefix(M2MoverPr __instance, ref bool __result) => BackgroundNoelInput.None(__instance, ref __result);

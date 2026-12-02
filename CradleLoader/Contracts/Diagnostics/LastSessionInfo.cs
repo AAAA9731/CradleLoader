@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace CradleLoader.Diagnostics
 {
     /// <summary>
-    /// 上一局的结局，由 <see cref="SessionSentinel"/> 从哨兵文件读出，只在上一局未正常结束时存在
+    /// 上一局的结局，由 <c>SessionSentinel</c> 从哨兵文件读出，只在上一局未正常结束时存在
     /// （正常退出会删掉哨兵文件；崩溃/卡死时进程已死，没有别的机会汇报）。
     /// </summary>
     public sealed class LastSessionInfo
@@ -47,7 +47,7 @@ namespace CradleLoader.Diagnostics
         /// <summary>超出 <see cref="ErrorLines"/> 之外还有几类。</summary>
         public int MoreErrorKinds { get; internal set; }
 
-        /// <summary>上一局有几类错误被判定为持续反复发生（见 <see cref="ErrorRegistry"/> 的风暴判定）。</summary>
+        /// <summary>上一局有几类错误被判定为持续反复发生（见 <c>ErrorRegistry</c> 的风暴判定）。</summary>
         public int StormKinds { get; internal set; }
 
         /// <summary>控制台用的一行结论。</summary>

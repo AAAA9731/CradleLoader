@@ -73,9 +73,14 @@ namespace CradleLoader.Settings
             set => Apply(value, notify: true);
         }
 
-        /// <summary>写值并同步到字段。<paramref name="notify"/> 为 false 时不触发 <see cref="Changed"/>（加载时用）。</summary>
+        /// <summary>
+        /// 写值并同步到字段：先经 <see cref="Coerce"/> 夹到合法范围（手改 .cfg 可能写进越界值），再写 <see cref="Entry"/> 与字段。
+        /// <paramref name="notify"/> 为 false 时不触发 <see cref="Changed"/>（加载时用）。
+        /// </summary>
         internal void Apply(object value, bool notify)
         {
+            value = Coerce(value);
+
             if (Entry != null)
             {
                 Entry.BoxedValue = value;
@@ -109,6 +114,9 @@ namespace CradleLoader.Settings
             }
         }
 
+        /// <summary>写入前把值夹进合法范围；默认原样返回。非法配置（如 Min &gt; Max）或类型不对的值也原样返回，不抛。</summary>
+        private protected virtual object Coerce(object value) => value;
+
         /// <summary>由 <see cref="SettingsStore"/> 调用；子类用自己的具体类型走 <c>ConfigFile.Bind&lt;T&gt;</c>。</summary>
         internal abstract ConfigEntryBase BindTo(ConfigFile file, string section);
     }
@@ -130,14 +138,18 @@ namespace CradleLoader.Settings
         internal override ConfigEntryBase BindTo(ConfigFile file, string section)
             => file.Bind(section, Id, (T)DefaultValue, ConfigComment);
 
-        /// <summary>写进 .cfg 的注释，须压成一行——带换行会让 BepInEx 逐行写出的注释产生不合法配置行。</summary>
+        /// <summary>
+        /// 写进 .cfg 的注释；多行保留。BepInEx 6 写配置时会对说明里的每个换行补一个 <c>## </c>，逐行都成为注释。
+        /// 这里只把换行统一成 <c>\n</c>：BepInEx 只认 <c>\n</c>，而读取端 <c>File.ReadAllLines</c> 也把单独的 <c>\r</c> 当换行，
+        /// 不统一的话续行会丢掉 <c>## </c> 前缀，变成不合法的配置行。
+        /// </summary>
         string ConfigComment
         {
             get
             {
                 // 用求值后的文案，手改 .cfg 的玩家应看到"严格模式"而非键名。
                 string text = string.IsNullOrEmpty(Description) ? DisplayLabel : DisplayDescription;
-                return text.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
+                return text.Replace("\r\n", "\n").Replace('\r', '\n');
             }
         }
     }
@@ -162,6 +174,23 @@ namespace CradleLoader.Settings
         public float Min { get; internal set; }
         public float Max { get; internal set; } = 1f;
         public float Step { get; internal set; } = 0.1f;
+
+        private protected override object Coerce(object value)
+        {
+            // Min > Max 是非法配置，原样返回，不让夹取出错。
+            if (value is float f && Min <= Max)
+            {
+                // NaN 夹不掉（比较全为假），手改 .cfg 写出 NaN 时退回默认值。
+                if (float.IsNaN(f))
+                {
+                    return DefaultValue;
+                }
+
+                return Math.Min(Math.Max(f, Min), Max);
+            }
+
+            return value;
+        }
     }
 
     /// <summary>整数滑条，与 <see cref="SliderSetting"/> 走同一个 meter 控件，<c>valintv</c> 固定为步长。</summary>
@@ -172,6 +201,16 @@ namespace CradleLoader.Settings
         public int Min { get; internal set; }
         public int Max { get; internal set; } = 100;
         public int Step { get; internal set; } = 1;
+
+        private protected override object Coerce(object value)
+        {
+            if (value is int i && Min <= Max)
+            {
+                return Math.Min(Math.Max(i, Min), Max);
+            }
+
+            return value;
+        }
     }
 
     /// <summary>多选一设置项的非泛型视角，让渲染层只按"选项文案 + 当前下标"操作，与具体值类型（下标或枚举）无关。</summary>
@@ -197,6 +236,16 @@ namespace CradleLoader.Settings
 
         public string[] Choices { get; }
 
+        private protected override object Coerce(object value)
+        {
+            if (value is int index && Choices is { Length: > 0 })
+            {
+                return Math.Min(Math.Max(index, 0), Choices.Length - 1);
+            }
+
+            return value;
+        }
+
         string[] IChoiceSetting.DisplayChoices => CLAPI.Localization.TextAll(Choices);
 
         int IChoiceSetting.SelectedIndex
@@ -216,16 +265,17 @@ namespace CradleLoader.Settings
     public sealed class EnumSetting<TEnum> : ValueSettingDefinition<TEnum>, IChoiceSetting
         where TEnum : struct, Enum
     {
-        internal EnumSetting(string id, string label, TEnum def) : base(id, label, def)
+        /// <summary>选项文案由调用方（扫描器）核对过长度，为 null 时用枚举名。</summary>
+        internal EnumSetting(string id, string label, TEnum def, string[] choices) : base(id, label, def)
         {
             Values = (TEnum[])Enum.GetValues(typeof(TEnum));
-            Choices = Enum.GetNames(typeof(TEnum));
+            Choices = choices ?? Enum.GetNames(typeof(TEnum));
         }
 
         public TEnum[] Values { get; }
 
         /// <summary>选项显示文案（原始串），缺省是枚举名。</summary>
-        public string[] Choices { get; internal set; }
+        public string[] Choices { get; }
 
         string[] IChoiceSetting.DisplayChoices => CLAPI.Localization.TextAll(Choices);
 
@@ -250,5 +300,16 @@ namespace CradleLoader.Settings
 
         public int MaxLength { get; internal set; } = -1;
         public float Width { get; internal set; } = 220f;
+
+        private protected override object Coerce(object value)
+        {
+            // MaxLength < 0 表示不限长。
+            if (value is string text && MaxLength >= 0 && text.Length > MaxLength)
+            {
+                return text.Substring(0, MaxLength);
+            }
+
+            return value;
+        }
     }
 }

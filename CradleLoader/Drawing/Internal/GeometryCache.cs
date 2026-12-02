@@ -20,10 +20,13 @@ namespace CradleLoader.Drawing.Internal
 
         internal TextStyle Style { get; }
 
-        /// <summary><see cref="DrawContext.DrawText"/> 传入的原始位置，尚未经过 <see cref="LocalMatrix"/>。</summary>
+        /// <summary><see cref="DrawContext.DrawText"/> 传入的原始位置（像素），尚未经过 <see cref="LocalMatrix"/>。</summary>
         internal DrawPoint LocalPosition { get; }
 
-        /// <summary>录制时 PushTransform 栈折叠出的矩阵；与 <see cref="LocalPosition"/> 一起才是完整的局部变换。</summary>
+        /// <summary>
+        /// 录制时 PushTransform 栈折叠出的矩阵，Unity 单位；与 <see cref="LocalPosition"/> 一起才是完整的局部变换，
+        /// 套用前先用 <see cref="DrawNodeGeometry.ToUnits"/> 把位置换算过来。
+        /// </summary>
         internal Matrix4x4 LocalMatrix { get; }
 
         internal float Opacity { get; }
@@ -44,7 +47,7 @@ namespace CradleLoader.Drawing.Internal
 
         internal DrawImage Image { get; }
 
-        /// <summary><see cref="DrawContext.DrawImage"/> 传入的原始目标矩形，尚未经过 <see cref="LocalMatrix"/>。</summary>
+        /// <summary><see cref="DrawContext.DrawImage"/> 传入的原始目标矩形（像素），尚未经过 <see cref="LocalMatrix"/>。</summary>
         internal DrawRect Destination { get; }
 
         /// <summary><c>null</c> 表示用整张贴图。</summary>
@@ -52,7 +55,7 @@ namespace CradleLoader.Drawing.Internal
 
         internal uint TintArgb { get; }
 
-        /// <summary>录制时 PushTransform 栈折叠出的矩阵；与 <see cref="Destination"/> 一起才是完整的局部变换。</summary>
+        /// <summary>录制时 PushTransform 栈折叠出的矩阵，Unity 单位；与 <see cref="Destination"/> 一起才是完整的局部变换。</summary>
         internal Matrix4x4 LocalMatrix { get; }
 
         internal float Opacity { get; }
@@ -62,11 +65,64 @@ namespace CradleLoader.Drawing.Internal
     /// 把一个节点录制下来的 <see cref="DrawOp"/> 序列烘焙成几何缓存：图形命令直接写进一个裸的（不挂
     /// GameObject、不需要材质）<see cref="MeshDrawer"/>，作为节点的“源缓存”；文本命令则解析出绝对矩阵与
     /// 不透明度交给调用方去驱动 <see cref="TextMeshCacheEntry"/>。节点首次构建或 <c>Invalidate()</c> 时才跑一次，
-    /// 运行时的位置/透明度/可见性变化不会重新经过这里。
+    /// 运行时的位置/透明度/可见性变化不会重新经过这里。命令里的坐标、尺寸、线宽、半径一律是像素，
+    /// 统一交给 MeshDrawer 按 ppu 换算（Rect/Line/Circle 自带换算，多边形走 PosD，平移走 TranslateP），
+    /// 顶点数组和变换矩阵里存的都是 Unity 单位。源缓存本身从不提交给渲染管线，顶点计数始终完整，
+    /// 各后端提交时把它整体复制进管线侧的 MeshDrawer（<c>RotaTempMeshDrawer</c>）。
     /// </summary>
     internal static class GeometryCache
     {
         internal static MeshDrawer CreateSourceBuffer() => new MeshDrawer { draw_gl_only = true };
+
+        /// <summary>把源几何复制进管线侧 MeshDrawer 时用的着色：白色、alpha 取节点不透明度，与每个顶点的颜色相乘。</summary>
+        internal static Color32 TintWhite(float opacity)
+        {
+            byte a = (byte)(Mathf.Clamp01(opacity) * 255f);
+            return new Color32(255, 255, 255, a);
+        }
+
+        /// <summary>
+        /// 把一条图片命令烘焙成源缓存里的一个四边形（两个三角形）。四角经录制时的绝对矩阵变换；
+        /// TintArgb 是这条命令自己的颜色，<see cref="BakedImageOp.Opacity"/> 是录制时 PushOpacity 栈折出来的值，两者都烤进顶点颜色。
+        /// 节点运行期的不透明度是另一层，由各后端把源缓存复制进管线时再乘一次。
+        /// </summary>
+        internal static void BakeImageQuad(MeshDrawer source, BakedImageOp baked, Texture2D texture)
+        {
+            Color32 baseColor = C32.d2c(baked.TintArgb);
+            baseColor.a = (byte)(Mathf.Clamp01(baked.Opacity) * baseColor.a);
+            source.Col = baseColor;
+
+            // 目标矩形是像素，LocalMatrix 与顶点数组是 Unity 单位：先换算再套矩阵，PosUv 原样写入。
+            DrawRect rect = baked.Destination;
+            Vector3 p0 = baked.LocalMatrix.MultiplyPoint3x4(DrawNodeGeometry.ToUnits(new DrawPoint(rect.Left, rect.Bottom)));
+            Vector3 p1 = baked.LocalMatrix.MultiplyPoint3x4(DrawNodeGeometry.ToUnits(new DrawPoint(rect.Left, rect.Top)));
+            Vector3 p2 = baked.LocalMatrix.MultiplyPoint3x4(DrawNodeGeometry.ToUnits(new DrawPoint(rect.Right, rect.Top)));
+            Vector3 p3 = baked.LocalMatrix.MultiplyPoint3x4(DrawNodeGeometry.ToUnits(new DrawPoint(rect.Right, rect.Bottom)));
+
+            float u0 = 0f, v0 = 0f, u1 = 1f, v1 = 1f;
+            if (baked.SourceRect.HasValue && texture != null)
+            {
+                DrawRect src = baked.SourceRect.Value;
+                float texW = Mathf.Max(1, texture.width);
+                float texH = Mathf.Max(1, texture.height);
+                u0 = src.Left / texW;
+                u1 = src.Right / texW;
+                v0 = src.Bottom / texH;
+                v1 = src.Top / texH;
+            }
+
+            source.Tri(0, 1, 2).Tri(0, 2, 3);
+            source.PosUv(p0.x, p0.y, u0, v0);
+            source.PosUv(p1.x, p1.y, u0, v1);
+            source.PosUv(p2.x, p2.y, u1, v1);
+            source.PosUv(p3.x, p3.y, u1, v0);
+        }
+
+        // Bake 只在主线程、不重入地调用；返回的两个列表只在调用方的 Reconcile 期间读取，调用结束后不再持有，所以复用同一份缓冲（每次开始时清空）。
+        static readonly List<DrawTransform> bakeTransformStack = new();
+        static readonly List<float> bakeOpacityStack = new();
+        static readonly List<BakedTextOp> bakeTexts = new();
+        static readonly List<BakedImageOp> bakeImages = new();
 
         /// <summary>
         /// 回放一个节点的命令流，把图形写进 <paramref name="target"/>，分别返回按录制顺序排列的文本/图片命令
@@ -75,10 +131,14 @@ namespace CradleLoader.Drawing.Internal
         /// </summary>
         internal static (List<BakedTextOp> Texts, List<BakedImageOp> Images) Bake(MeshDrawer target, IReadOnlyList<DrawOp> ops)
         {
-            var transformStack = new List<DrawTransform>();
-            var opacityStack = new List<float>();
-            var texts = new List<BakedTextOp>();
-            var images = new List<BakedImageOp>();
+            List<DrawTransform> transformStack = bakeTransformStack;
+            List<float> opacityStack = bakeOpacityStack;
+            List<BakedTextOp> texts = bakeTexts;
+            List<BakedImageOp> images = bakeImages;
+            transformStack.Clear();
+            opacityStack.Clear();
+            texts.Clear();
+            images.Clear();
 
             target.Identity();
             target.base_z = 0f;
@@ -148,7 +208,8 @@ namespace CradleLoader.Drawing.Internal
             for (int i = 0; i < stack.Count; i++)
             {
                 DrawTransform t = stack[i];
-                target.Translate(t.Translation.X, t.Translation.Y, pre_transform: true);
+                // 平移是像素：走 TranslateP 按 ppu 换算，与 Rect/Line/Circle 对坐标的换算一致。
+                target.TranslateP(t.Translation.X, t.Translation.Y, pre_transform: true);
                 target.Rotate(t.Rotation, pre_transform: true);
                 target.Scale(t.ScaleX, t.ScaleY, pre_transform: true);
             }
@@ -276,7 +337,7 @@ namespace CradleLoader.Drawing.Internal
             }
             for (int i = 0; i < points.Count; i++)
             {
-                target.Pos(points[i].X, points[i].Y);
+                target.PosD(points[i].X, points[i].Y);
             }
         }
 

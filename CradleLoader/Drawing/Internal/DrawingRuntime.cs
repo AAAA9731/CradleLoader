@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -5,23 +6,24 @@ using UnityEngine.SceneManagement;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// 全部 Surface 的注册表：每帧推进 Follow，并在 Unity 场景切换/地图代数变化时按
-    /// <see cref="DrawLifetime"/> 自动释放到期的 Surface。由 <c>Plugin</c> 驱动，见
-    /// <see cref="Update"/>/<see cref="Shutdown"/>。
+    /// 全部 Surface 的注册表：每帧推进 Follow；Unity 切换场景、游戏切换当前地图时，在切换发生的那一刻
+    /// 按 <see cref="DrawLifetime"/> 释放到期的 Surface，并让剩下的 Map Surface 改挂到新地图上。
+    /// 由 <c>Plugin</c> 驱动，见 <see cref="Update"/>/<see cref="Shutdown"/>。
     /// </summary>
     internal static class DrawingRuntime
     {
         static readonly List<DrawingSurfaceRuntime> surfaces = new();
-        static int trackedSceneHandle = int.MinValue;
-        static int trackedMapGeneration = int.MinValue;
+
+        static DrawingRuntime()
+        {
+            SceneManager.activeSceneChanged += OnActiveSceneChanged;
+            CradleLoader.API.GameMapLifecycle.CurrentMapChanged += OnCurrentMapChanged;
+        }
 
         internal static void Register(DrawingSurfaceRuntime surface) => surfaces.Add(surface);
 
         internal static void Update()
         {
-            TrackSceneLifetime();
-            TrackMapLifetime();
-
             float deltaSeconds = Time.deltaTime;
             for (int i = surfaces.Count - 1; i >= 0; i--)
             {
@@ -31,12 +33,24 @@ namespace CradleLoader.Drawing.Internal
                     surfaces.RemoveAt(i);
                     continue;
                 }
-                surface.Pump(deltaSeconds);
+
+                // 单个 Surface 抛异常只上报，不能让后面的 Surface 本帧也跟着停摆。
+                try
+                {
+                    surface.Pump(deltaSeconds);
+                }
+                catch (Exception ex)
+                {
+                    CLAPI.Errors.Report(ex, $"Drawing surface pump {surface.DebugName}", typeof(DrawingRuntime).Assembly);
+                }
             }
         }
 
         internal static void Shutdown()
         {
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+            CradleLoader.API.GameMapLifecycle.CurrentMapChanged -= OnCurrentMapChanged;
+
             for (int i = surfaces.Count - 1; i >= 0; i--)
             {
                 surfaces[i].Dispose();
@@ -71,35 +85,18 @@ namespace CradleLoader.Drawing.Internal
             return new DrawingDebugStats(liveSurfaces, nodeCount, vertexCount, triangleCount, textCount, mapCallbacks, rebuildCount, activeFollow);
         }
 
-        static void TrackSceneLifetime()
+        static void OnActiveSceneChanged(Scene previous, Scene next) => DisposeWhere(DrawLifetime.Scene);
+
+        /// <summary>由地图生命周期钩子在游戏切换当前地图时同步调用。</summary>
+        static void OnCurrentMapChanged(m2d.Map2d previous, m2d.Map2d current)
         {
-            Scene scene = SceneManager.GetActiveScene();
-            if (trackedSceneHandle == int.MinValue)
+            DisposeWhere(DrawLifetime.Map);
+            for (int i = surfaces.Count - 1; i >= 0; i--)
             {
-                trackedSceneHandle = scene.handle;
-                return;
-            }
-
-            if (scene.handle != trackedSceneHandle)
-            {
-                trackedSceneHandle = scene.handle;
-                DisposeWhere(DrawLifetime.Scene);
-            }
-        }
-
-        static void TrackMapLifetime()
-        {
-            int generation = CradleLoader.API.GameBinding.MapGeneration;
-            if (trackedMapGeneration == int.MinValue)
-            {
-                trackedMapGeneration = generation;
-                return;
-            }
-
-            if (generation != trackedMapGeneration)
-            {
-                trackedMapGeneration = generation;
-                DisposeWhere(DrawLifetime.Map);
+                if (!surfaces[i].IsDisposed)
+                {
+                    surfaces[i].OnCurrentMapChanged(current);
+                }
             }
         }
 

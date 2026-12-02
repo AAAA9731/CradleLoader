@@ -9,8 +9,49 @@ namespace CradleLoader.API
     /// </summary>
     public sealed class GameStorage : GameInstance
     {
-        /// <summary>与游戏的 <c>NelItem.GRADE_MAX</c> 对齐。</summary>
-        const int MaxGrade = 4;
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<InventoryChangedCallbackData> itemAddedChannel;
+
+        /// <summary>物品实际加入该存储实例后触发。</summary>
+        public event EventHandler<InventoryChangedCallbackData> ItemAdded
+        {
+            add => Subscribe(ref itemAddedChannel, value, "GameStorage.ItemAdded");
+            remove => itemAddedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<InventoryChangedCallbackData> itemRemovedChannel;
+
+        /// <summary>物品实际从该存储实例移除后触发。</summary>
+        public event EventHandler<InventoryChangedCallbackData> ItemRemoved
+        {
+            add => Subscribe(ref itemRemovedChannel, value, "GameStorage.ItemRemoved");
+            remove => itemRemovedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<ItemsTransferredCallbackData> itemsTransferredChannel;
+
+        /// <summary>该存储实例参与的物品转移完成后触发。</summary>
+        public event EventHandler<ItemsTransferredCallbackData> ItemsTransferred
+        {
+            add => Subscribe(ref itemsTransferredChannel, value, "GameStorage.ItemsTransferred");
+            remove => itemsTransferredChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<StorageClearedCallbackData> clearedChannel;
+
+        /// <summary>
+        /// 该非空存储实例被清空后触发。模组调用 <see cref="Clear"/> 会触发，游戏自己清空（原版直接调用 <c>ItemStorage.clearAllItems</c>）也会触发；
+        /// 清空前已经是空的不触发；新游戏/读档重建世界期间，以及 <c>copyFrom</c> / <c>readBinaryFrom</c> 整体覆盖内容时的清空也不触发。
+        /// </summary>
+        public event EventHandler<StorageClearedCallbackData> Cleared
+        {
+            add => Subscribe(ref clearedChannel, value, "GameStorage.Cleared");
+            remove => clearedChannel?.Remove(value);
+        }
+
+        /// <summary>最大品级下标：游戏的 <c>NelItem.GRADE_MAX</c> 是品级个数（5），最大下标为它减 1。</summary>
+        const int MaxGrade = NelItem.GRADE_MAX - 1;
 
         static readonly InstanceTable<ItemStorage, GameStorage> Table = new();
 
@@ -163,7 +204,10 @@ namespace CradleLoader.API
             }
         }
 
-        /// <summary>清空该存储容器中的全部物品；<paramref name="newCapacity"/> 传 -1 表示保持当前容量。</summary>
+        /// <summary>
+        /// 清空该存储容器中的全部物品；<paramref name="newCapacity"/> 传 -1 表示保持当前容量。
+        /// 清空事件由 <c>ItemStorage.clearAllItems(int)</c> 的补丁统一发布（见 <see cref="Cleared"/>），这里不再重复发。
+        /// </summary>
         public void Clear(int newCapacity = -1)
         {
             EnsureUsable();
@@ -176,17 +220,8 @@ namespace CradleLoader.API
 
             try
             {
-                bool wasEmpty = s.row_max <= 0 || !HasAnything(s);
-                s.clearAllItems(newCapacity);
-
-                // 只有本来非空的容器才算一次清空事件，避免误导订阅者。
-                if (!wasEmpty)
-                {
-                    GameCallbackHub.PublishInstance(
-                        GameInstanceCallbackKind.StorageCleared,
-                        this,
-                        () => new StorageClearedCallbackData(this, newCapacity));
-                }
+                // 原生方法拿到的 _max 就是清空后的容量，-1 要先换成当前容量，否则会把容量设成负数。
+                s.clearAllItems(newCapacity < 0 ? s.row_max : newCapacity);
             }
             catch (Exception ex)
             {
@@ -277,6 +312,19 @@ namespace CradleLoader.API
                 // 问不出来就当作非空，避免漏发清空事件。
                 return true;
             }
+        }
+
+        /// <summary>清空前判断存储是否非空，供清空补丁记下"清空前的状态"。与原先 <see cref="Clear"/> 的判断一致：行数为 0 或行列表里没有东西都算空。</summary>
+        internal static bool IsNonEmpty(ItemStorage s) => s.row_max > 0 && HasAnything(s);
+
+        /// <summary>
+        /// 发布 <see cref="Cleared"/>，由 <c>ItemStorage.clearAllItems(int)</c> 的补丁在清空完成后调用（模组的 <see cref="Clear"/> 与游戏自己的清空都走这一处）。
+        /// 没有包装器就没有订阅者，直接返回。
+        /// </summary>
+        internal static void PublishCleared(ItemStorage native, int newCapacityRows)
+        {
+            GameStorage wrapper = Peek(native);
+            wrapper?.clearedChannel?.Publish(wrapper, () => new StorageClearedCallbackData(wrapper, newCapacityRows));
         }
 
         string SafeName()

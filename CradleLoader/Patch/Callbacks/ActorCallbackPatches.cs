@@ -22,7 +22,10 @@ namespace CradleLoader.Patch
         }
     }
 
-    /// <summary>镜像 HP 版本，MP 伤害入口。</summary>
+    /// <summary>
+    /// 底层 MP 伤害入口，<c>__result</c> 是实际扣掉的魔力。PR、NelEnemy 及其子类的覆写最终都调回这里，
+    /// 所以只打基类这一处；再给覆写方法加补丁会让同一次伤害发两遍。
+    /// </summary>
     [HarmonyPatch(typeof(M2Attackable), nameof(M2Attackable.applyMpDamage), new[] { typeof(int), typeof(bool), typeof(AttackInfo) })]
     internal static class Patch_M2Attackable_applyMpDamage_Callbacks
     {
@@ -38,21 +41,6 @@ namespace CradleLoader.Patch
         }
     }
 
-    /// <summary>玩家覆写了 MP 伤害入口，需单独补上；基类补丁不会覆盖这个虚方法入口。</summary>
-    [HarmonyPatch(typeof(PR), nameof(PR.applyMpDamage), new[] { typeof(int), typeof(bool), typeof(AttackInfo) })]
-    internal static class Patch_PR_applyMpDamage_Callbacks
-    {
-        [HarmonyPostfix]
-        static void Postfix(PR __instance, int __result)
-        {
-            if (__result == 0)
-            {
-                return;
-            }
-
-            GameCallbackPublishers.MpDamage(__instance, __result, __instance.mp);
-        }
-    }
 
     /// <summary>唯一真正改 <c>hp</c> 字段的地方，打这一处即可覆盖 PR 和 NelEnemy 两边。</summary>
     [HarmonyPatch(typeof(M2Attackable), nameof(M2Attackable.cureHp), new[] { typeof(int) })]
@@ -105,10 +93,14 @@ namespace CradleLoader.Patch
                 return;
             }
 
-            GameCallbackPublishers.Status(
-                target,
-                __state ? GameInstanceCallbackKind.StatusRefreshed : GameInstanceCallbackKind.StatusAdded,
-                (int)ser);
+            if (__state)
+            {
+                GameCallbackPublishers.StatusRefreshed(target, (int)ser);
+            }
+            else
+            {
+                GameCallbackPublishers.StatusAdded(target, (int)ser);
+            }
         }
     }
 
@@ -128,7 +120,7 @@ namespace CradleLoader.Patch
                 return;
             }
 
-            GameCallbackPublishers.Status(target, GameInstanceCallbackKind.StatusRemoved, (int)ser);
+            GameCallbackPublishers.StatusRemoved(target, (int)ser);
         }
     }
 
@@ -159,13 +151,13 @@ namespace CradleLoader.Patch
                 new[] { typeof(NelAttackInfo), typeof(HITTYPE).MakeByRefType(), typeof(bool) });
 
         [HarmonyPrefix]
-        static void Prefix(PR __instance, out int[] __state) => __state = new[] { __instance.hp, __instance.mp };
+        static void Prefix(PR __instance, out (int hp, int mp) __state) => __state = (__instance.hp, __instance.mp);
 
         [HarmonyPostfix]
-        static void Postfix(PR __instance, int[] __state)
+        static void Postfix(PR __instance, (int hp, int mp) __state)
         {
-            int hp = __state[0] - __instance.hp;
-            int mp = __state[1] - __instance.mp;
+            int hp = __state.hp - __instance.hp;
+            int mp = __state.mp - __instance.mp;
             if (hp != 0 || mp != 0)
             {
                 GameCallbackPublishers.DamageApplied(__instance, hp, mp);
@@ -182,13 +174,13 @@ namespace CradleLoader.Patch
                 new[] { typeof(NelAttackInfo), typeof(HITTYPE).MakeByRefType(), typeof(bool) });
 
         [HarmonyPrefix]
-        static void Prefix(NelEnemy __instance, out int[] __state) => __state = new[] { __instance.hp, __instance.mp };
+        static void Prefix(NelEnemy __instance, out (int hp, int mp) __state) => __state = (__instance.hp, __instance.mp);
 
         [HarmonyPostfix]
-        static void Postfix(NelEnemy __instance, int[] __state)
+        static void Postfix(NelEnemy __instance, (int hp, int mp) __state)
         {
-            int hp = __state[0] - __instance.hp;
-            int mp = __state[1] - __instance.mp;
+            int hp = __state.hp - __instance.hp;
+            int mp = __state.mp - __instance.mp;
             if (hp != 0 || mp != 0)
             {
                 GameCallbackPublishers.DamageApplied(__instance, hp, mp);

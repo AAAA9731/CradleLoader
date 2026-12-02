@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Reflection;
 using CradleLoader.Components;
 
 namespace CradleLoader.Addons
@@ -14,32 +12,9 @@ namespace CradleLoader.Addons
 
         public override void Start()
         {
-            AddonRuntime.Initialize(CandidateAssemblies());
+            AddonRuntime.Initialize(CLAPI.Modules.ModuleAssemblies);
         }
 
         public override void Shutdown() => AddonRuntime.Shutdown();
-
-        public override void Update() => AddonRuntime.Pump();
-
-        private static IEnumerable<Assembly> CandidateAssemblies()
-        {
-            var seen = new HashSet<Assembly>();
-
-            foreach (Assembly assembly in CLAPI.Modules.ComponentAssemblies)
-            {
-                if (seen.Add(assembly))
-                {
-                    yield return assembly;
-                }
-            }
-
-            foreach (Assembly assembly in CLAPI.Modules.PluginAssemblies)
-            {
-                if (seen.Add(assembly))
-                {
-                    yield return assembly;
-                }
-            }
-        }
     }
 }

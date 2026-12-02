@@ -6,10 +6,84 @@ namespace CradleLoader.API
     /// <summary>
     /// 场上角色（玩家/敌人/NPC 共通部分）：位置、速度、朝向、体力与魔力，以及位移、治疗和伤害；
     /// 独有状态机分别在 <see cref="GamePlayer"/>、<see cref="GameEnemy"/>。
-    /// 角色对象是对象池复用的，不要缓存原生对象，包装器会随地图切换整批失效。
+    /// 角色对象是对象池复用的，不要缓存原生对象；敌人等角色的包装器随地图切换整批失效，玩家的包装器跨图保留（见 <see cref="GamePlayer"/>）。
     /// </summary>
     public class GameCharacter : GameInstance, Drawing.IMapDrawTarget
     {
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<KnockbackAppliedCallbackData> knockbackAppliedChannel;
+
+        /// <summary>该角色实例被施加击退速度后触发。</summary>
+        public event EventHandler<KnockbackAppliedCallbackData> KnockbackApplied
+        {
+            add => Subscribe(ref knockbackAppliedChannel, value, "GameCharacter.KnockbackApplied");
+            remove => knockbackAppliedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<StatusChangedCallbackData> statusAddedChannel;
+
+        /// <summary>该角色实例新增状态效果后触发。</summary>
+        public event EventHandler<StatusChangedCallbackData> StatusAdded
+        {
+            add => Subscribe(ref statusAddedChannel, value, "GameCharacter.StatusAdded");
+            remove => statusAddedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<StatusChangedCallbackData> statusRefreshedChannel;
+
+        /// <summary>该角色实例已有状态效果被刷新后触发。</summary>
+        public event EventHandler<StatusChangedCallbackData> StatusRefreshed
+        {
+            add => Subscribe(ref statusRefreshedChannel, value, "GameCharacter.StatusRefreshed");
+            remove => statusRefreshedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<StatusChangedCallbackData> statusRemovedChannel;
+
+        /// <summary>该角色实例的状态效果被移除后触发。</summary>
+        public event EventHandler<StatusChangedCallbackData> StatusRemoved
+        {
+            add => Subscribe(ref statusRemovedChannel, value, "GameCharacter.StatusRemoved");
+            remove => statusRemovedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<DamageAppliedCallbackData> damageAppliedChannel;
+
+        /// <summary>该角色实例的一次多段伤害结算完成后触发。</summary>
+        public event EventHandler<DamageAppliedCallbackData> DamageApplied
+        {
+            add => Subscribe(ref damageAppliedChannel, value, "GameCharacter.DamageApplied");
+            remove => damageAppliedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<HpDamageAppliedCallbackData> hpDamageAppliedChannel;
+
+        /// <summary>该角色实例实际损失体力值后触发。</summary>
+        public event EventHandler<HpDamageAppliedCallbackData> HpDamageApplied
+        {
+            add => Subscribe(ref hpDamageAppliedChannel, value, "GameCharacter.HpDamageApplied");
+            remove => hpDamageAppliedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<MpDamageAppliedCallbackData> mpDamageAppliedChannel;
+
+        /// <summary>该角色实例实际损失魔力值后触发。</summary>
+        public event EventHandler<MpDamageAppliedCallbackData> MpDamageApplied
+        {
+            add => Subscribe(ref mpDamageAppliedChannel, value, "GameCharacter.MpDamageApplied");
+            remove => mpDamageAppliedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<RecoveryAppliedCallbackData> recoveryAppliedChannel;
+
+        /// <summary>该角色实例实际恢复体力值或魔力值后触发。</summary>
+        public event EventHandler<RecoveryAppliedCallbackData> RecoveryApplied
+        {
+            add => Subscribe(ref recoveryAppliedChannel, value, "GameCharacter.RecoveryApplied");
+            remove => recoveryAppliedChannel?.Remove(value);
+        }
+
         static readonly InstanceTable<M2Attackable, GameCharacter> Table = new();
 
         readonly M2Attackable target;
@@ -41,6 +115,27 @@ namespace CradleLoader.API
             return Table.Get(native, static n => new GameCharacter(n));
         }
 
+        /// <summary>只取已经建过的包装器，没建过返回 <c>null</c>（不新建）；给只在有订阅者时才值得干活的发布器用。</summary>
+        internal static GameCharacter Peek(M2Attackable native)
+        {
+            if (native == null)
+            {
+                return null;
+            }
+
+            if (native is nel.PR pr)
+            {
+                return GamePlayer.Peek(pr);
+            }
+
+            if (native is nel.NelEnemy enemy)
+            {
+                return GameEnemy.Peek(enemy);
+            }
+
+            return Table.Peek(native);
+        }
+
         internal static void InvalidateAll() => Table.InvalidateAll();
 
         internal static void SweepTable() => Table.Sweep();
@@ -48,24 +143,22 @@ namespace CradleLoader.API
         /// <summary>子类访问底层对象的唯一通道；已失效时为 <c>null</c>。</summary>
         private protected M2Attackable Native => IsValid ? target : null;
 
+        /// <summary>
+        /// 换图后这个包装器是否仍然有效。默认为假：换了一代地图即整代作废，下次取要重新包装。
+        /// 原生对象跨图仍是同一个的角色（玩家）覆写为真，此时只看原生对象还在不在。
+        /// </summary>
+        private protected virtual bool SurvivesMapChange => false;
+
         private protected override bool IsNativeAlive
         {
-            get
-            {
-                // 须用 Unity 的相等语义：对象被销毁后 == null 为真，但引用本身不为 null。
-                if (target == null)
-                {
-                    return false;
-                }
-
-                return GameRuntime.IsCurrentGeneration(this);
-            }
+            // 须用 Unity 的相等语义：对象被销毁后 == null 为真，但引用本身不为 null。
+            get => target != null && (SurvivesMapChange || GameRuntime.IsCurrentGeneration(this));
         }
 
         private protected override string Describe() => $"GameCharacter({target?.GetType().Name})";
 
-        /// <summary>这个角色是在哪一代地图上取到的。地图一换，整代包装器作废。</summary>
-        internal int MapGeneration { get; } = GameBinding.MapGeneration;
+        /// <summary>这个角色是在哪一代地图上取到的。地图一换，整代包装器作废（<see cref="SurvivesMapChange"/> 为真的除外）。</summary>
+        internal int MapGeneration { get; } = GameMapLifecycle.Generation;
 
         // ── 只读查询：失效时给零值 ────────────────────────
 
@@ -391,10 +484,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.RecoveryApplied,
-                character,
-                () => new RecoveryAppliedCallbackData(character, hp, mp));
+            character.recoveryAppliedChannel?.Publish(character, () => new RecoveryAppliedCallbackData(character, hp, mp));
         }
     }
 }

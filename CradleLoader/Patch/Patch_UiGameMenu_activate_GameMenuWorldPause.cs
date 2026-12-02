@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using m2d;
@@ -25,27 +24,12 @@ namespace CradleLoader.Patch
             var codeMatcher = new CodeMatcher(instructions);
 
             codeMatcher.MatchStartForward(new CodeMatch(ins =>
-                    IsMemoryCall(ins, nameof(M2DBase.PauseMem))))
+                    M2DMemoryCallMatcher.IsMemoryCall(ins, nameof(M2DBase.PauseMem))))
                 .ThrowIfInvalid("Could not find the M2D.PauseMem(bool) call inside UiGameMenu.activate")
                 .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Call, replacement));
 
             GameMenuPauseRuntime.ReportPatchApplied(GameMenuPauseRuntime.PatchTarget.Activate);
             return codeMatcher.Instructions();
-        }
-
-        static bool IsMemoryCall(CodeInstruction instruction, string methodName)
-        {
-            if (instruction.opcode != OpCodes.Call && instruction.opcode != OpCodes.Callvirt)
-                return false;
-
-            if (!(instruction.operand is MethodInfo method) || method.Name != methodName)
-                return false;
-
-            ParameterInfo[] parameters = method.GetParameters();
-            return method.DeclaringType != null
-                && typeof(M2DBase).IsAssignableFrom(method.DeclaringType)
-                && parameters.Length == 1
-                && parameters[0].ParameterType == typeof(bool);
         }
     }
 }

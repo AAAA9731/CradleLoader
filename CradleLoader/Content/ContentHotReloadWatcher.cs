@@ -7,6 +7,7 @@ namespace CradleLoader.Content
     /// <summary>
     /// 通用的目录轮询热重载工具：按固定间隔比较文件修改时间，变化（含首次出现）时回调一次文件路径，取代各模块各自实现的轮询热重载。
     /// 刻意不用 <see cref="FileSystemWatcher"/>——Unity/BepInEx 环境下文件锁与事件丢失更常见；只做"文件变了"这一件事，解析、编译、写回目录都留给调用方的回调。
+    /// 目录不存在时当作没有文件；已删除的文件只从记录中移除、不回调（回调的语义是"读取这个文件"，文件已不在时无可读），它若再次出现则当作新文件回调。
     /// </summary>
     public sealed class ContentHotReloadWatcher
     {
@@ -47,16 +48,39 @@ namespace CradleLoader.Content
 
         void Scan()
         {
-            foreach (string path in Directory.EnumerateFiles(directory, searchPattern, SearchOption.AllDirectories))
-            {
-                DateTime stamp = File.GetLastWriteTimeUtc(path);
-                if (stamps.TryGetValue(path, out DateTime old) && old == stamp)
-                {
-                    continue;
-                }
+            var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                stamps[path] = stamp;
-                onChanged(path);
+            // 目录被删或改名时当作空目录，不抛异常。
+            if (Directory.Exists(directory))
+            {
+                foreach (string path in Directory.EnumerateFiles(directory, searchPattern, SearchOption.AllDirectories))
+                {
+                    present.Add(path);
+
+                    DateTime stamp = File.GetLastWriteTimeUtc(path);
+                    if (stamps.TryGetValue(path, out DateTime old) && old == stamp)
+                    {
+                        continue;
+                    }
+
+                    stamps[path] = stamp;
+                    onChanged(path);
+                }
+            }
+
+            // 记录里有、本次扫描没见到的文件按删除处理：只移除记录（先收集再删，不在遍历 Keys 时修改字典）。
+            var gone = new List<string>();
+            foreach (string path in stamps.Keys)
+            {
+                if (!present.Contains(path))
+                {
+                    gone.Add(path);
+                }
+            }
+
+            foreach (string path in gone)
+            {
+                stamps.Remove(path);
             }
         }
     }

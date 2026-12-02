@@ -25,8 +25,8 @@ namespace CradleLoader.Patch
                 return;
             }
 
-            // 没有任何模组注册设置项时没有可搜的东西，不占玩家的地方。
-            if (CLAPI.Settings.Groups.Count == 0)
+            // 没有可搜的东西时不占玩家的地方。
+            if (!SettingsSearchBox.HasAnythingToSearch)
             {
                 return;
             }

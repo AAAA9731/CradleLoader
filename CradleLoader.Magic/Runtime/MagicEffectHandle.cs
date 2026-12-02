@@ -108,13 +108,19 @@ namespace CradleLoader.Magic.Runtime
             float width = frameWidth * spec.PixelScale;
             float height = frameHeight * spec.PixelScale;
 
+            // DrawRect 的 X/Y 是中心点：目标矩形以对象原点为中心，与 MagicImageHandle 一致；
+            // 取帧矩形从帧的角点加半帧偏移换成中心点。
             context.DrawImage(
                 image,
-                new DrawRect(-width * 0.5f, -height * 0.5f, width, height),
+                new DrawRect(0f, 0f, width, height),
                 new DrawImageStyle
                 {
                     TintArgb = TintArgb,
-                    SourcePixelRect = new DrawRect(column * frameWidth, row * frameHeight, frameWidth, frameHeight),
+                    SourcePixelRect = new DrawRect(
+                        column * frameWidth + frameWidth * 0.5f,
+                        row * frameHeight + frameHeight * 0.5f,
+                        frameWidth,
+                        frameHeight),
                 });
         }
 

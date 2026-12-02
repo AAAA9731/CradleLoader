@@ -112,6 +112,8 @@ namespace CradleLoader.API
         WaterChokedRelease = 436,
         Sleep = 437,
         Frozen = 438,
+        /// <summary>0.30 新增。</summary>
+        BintaSink = 439,
         Onnie = 500,
         EventGacha = 501,
         Damage = 4000,
@@ -207,6 +209,8 @@ namespace CradleLoader.API
         SgWall = 10240,
         SgWallCnc = 10496,
         Mimic = 12288,
+        /// <summary>0.30 新增。</summary>
+        LaboFly0 = 196608,
         MechGolem = 393216,
         MechGolem1 = 393217,
         WanderPuppetNpc = 458752,

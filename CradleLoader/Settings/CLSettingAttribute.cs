@@ -87,8 +87,44 @@ namespace CradleLoader.Settings
         public int Order { get; set; }
 
         /// <summary>
+        /// 分区放进设置界面的哪个分类页：原版分类 <c>general</c> / <c>sound</c> / <c>manipulate</c> / <c>ui</c> / <c>graphics</c> / <c>effects</c> / <c>effects_sp</c>，
+        /// 或用 <see cref="CLSettingCategoryAttribute"/> 声明的自定义分类 Id。缺省放进 CradleLoader 自带的"模组"分类。
+        /// 游戏版本没有分类页时（0.29 及更早）忽略，所有分区都追加在主设置页。
+        /// </summary>
+        public string Category { get; set; }
+
+        /// <summary>
         /// 该组值全部从配置文件加载完后调用的静态方法名（签名 <c>static void M()</c>）；调用时机在 <c>Plugin.Start</c>，此时所有字段已是上次退出时的值，可安全应用到运行状态。
         /// </summary>
         public string OnLoaded { get; set; }
+    }
+
+    /// <summary>
+    /// 标在类上，声明一个自定义的设置分类（设置界面顶部的一个分类页）；<see cref="CLSettingGroupAttribute.Category"/> 填同一个 Id 即可把分区放进去。
+    /// 不声明直接引用一个未知 Id 也会自动建出分类，只是标题就用 Id 本身。同一 Id 多处声明时以先扫描到的为准。
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+    public sealed class CLSettingCategoryAttribute : Attribute
+    {
+        public CLSettingCategoryAttribute(string id, string displayName = null)
+        {
+            Id = id;
+            DisplayName = displayName;
+        }
+
+        /// <summary>分类标识，不区分大小写；不能与原版分类同名。</summary>
+        public string Id { get; }
+
+        /// <summary>分类标题，显示在分类页签上（未指定 <see cref="Icon"/> 时）和说明框里；<c>&amp;</c> 开头视为本地化键，缺省用 <see cref="Id"/>。</summary>
+        public string DisplayName { get; }
+
+        /// <summary>分类页签上的图标，填游戏内 mesh 名；缺省直接把标题文字画在页签上。</summary>
+        public string Icon { get; set; }
+
+        /// <summary>页签获得焦点时说明框里的文字；<c>&amp;</c> 开头视为本地化键，缺省用标题。</summary>
+        public string Description { get; set; }
+
+        /// <summary>自定义分类之间的排序权重，小的在前；自定义分类一律排在原版分类之后。</summary>
+        public int Order { get; set; }
     }
 }

@@ -10,11 +10,6 @@ namespace CradleLoader.API
     /// </summary>
     internal static class GameBinding
     {
-        /// <summary>地图代数：<see cref="CurrentMap"/> 换实例即 +1，用于让旧地图的 <see cref="GameCharacter"/> 包装器整体失效（mover 是对象池复用的，仅比引用会误认目标）。</summary>
-        internal static int MapGeneration { get; private set; }
-
-        static Map2d lastMap;
-
         /// <summary>当前地图；没有加载地图（标题画面、读档中）时返回 <c>null</c>。</summary>
         internal static Map2d CurrentMap => Safe(static () => M2DBase.Instance?.curMap);
 
@@ -61,17 +56,6 @@ namespace CradleLoader.API
             catch (Exception)
             {
                 return null;
-            }
-        }
-
-        /// <summary>由 <see cref="GameSessionRuntime.Pump"/> 每帧调用，推进地图代数；用轮询而非补丁，因为读一个引用就够了。</summary>
-        internal static void Pump()
-        {
-            Map2d map = CurrentMap;
-            if (!ReferenceEquals(map, lastMap))
-            {
-                lastMap = map;
-                MapGeneration++;
             }
         }
     }

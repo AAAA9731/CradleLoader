@@ -10,7 +10,7 @@ namespace CradleLoader
     /// <summary>标题画面的致命错误页：本局被判定不能继续时展示原因，唯一出口是退出游戏；<see cref="Gate"/> 只要还有致命错误就一直返回 true，永不能被确认掉。</summary>
     internal static class CLFatalNotice
     {
-        internal static readonly ITitleOverlay Overlay = new TitleOverlay(Gate, AdvanceFade);
+        internal static readonly ITitleOverlay Overlay = new TitleOverlay(Gate, AdvanceFade, Hide);
 
         // ================== 布局 ==================
 
@@ -149,7 +149,8 @@ namespace CradleLoader
         /// <summary>已经发出过退出请求，避免每帧重复请求。</summary>
         static bool quitRequested;
 
-        /// <summary>每帧问一次；有致命错误就一直返回 true，没有确认可言。建页失败时（与另两页相反）直接退出游戏，而不是放行。</summary>
+        /// <summary>每帧问一次；有致命错误就一直返回 true，没有确认可言。建页失败时（与另两页相反）请求退出游戏，
+        /// 但同样返回 true 继续拦住标题菜单：退出要等约 30 帧，若此时放行，原版顶部菜单会在同一帧被激活，玩家退出前还能操作它。</summary>
         internal static bool Gate(SceneTitleTemp scene)
         {
             if (!DiagnosticsHost.IsFatal)
@@ -160,14 +161,14 @@ namespace CradleLoader
             if (buildFailed)
             {
                 RequestQuit();
-                return false;
+                return true;
             }
 
             if (designer == null && !TryBuild(scene))
             {
                 buildFailed = true;
                 RequestQuit();
-                return false;
+                return true;
             }
 
             return true;
@@ -183,6 +184,9 @@ namespace CradleLoader
             fade = Mathf.Min(1f, fade + deltaSeconds / FadeSeconds);
             designer.alpha = fade;
         }
+
+        /// <summary>被更高优先级的页顶掉时拆掉宿主与淡入状态；致命错误页本就排第一，这里只为满足接口。不动 <c>buildFailed</c>/<c>quitRequested</c>。</summary>
+        internal static void Hide() => Teardown();
 
         // ================== 建页 ==================
 

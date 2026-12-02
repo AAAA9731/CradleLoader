@@ -24,7 +24,7 @@ namespace CradleLoader.Diagnostics
         /// <summary>累计发生次数。</summary>
         public int Count { get; internal set; }
 
-        /// <summary>是否已判定为持续性故障（异常风暴）：短时间内反复发生，游戏实际已不可玩。判定见 <see cref="ErrorRegistry"/>。</summary>
+        /// <summary>是否已判定为持续性故障（异常风暴）：短时间内反复发生，游戏实际已不可玩。判定见 <c>ErrorRegistry</c>。</summary>
         public bool IsStorm { get; internal set; }
 
         /// <summary>被判定为持续性故障的时刻；没判定过为 <see cref="DateTime.MinValue"/>。</summary>

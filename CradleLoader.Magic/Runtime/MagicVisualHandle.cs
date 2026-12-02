@@ -25,7 +25,7 @@ namespace CradleLoader.Magic.Runtime
 
         public bool IsDisposed => owner == null;
 
-        /// <summary>相对所属对象原点的偏移（地图单位）。</summary>
+        /// <summary>相对所属对象原点的偏移（像素，Y 向上）。</summary>
         public GameVector2 Offset
         {
             get => offset;

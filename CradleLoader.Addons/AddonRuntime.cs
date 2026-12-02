@@ -14,7 +14,6 @@ namespace CradleLoader.Addons
 {
     internal static class AddonRuntime
     {
-        private static readonly List<IDisposable> callbacks = new List<IDisposable>();
         private static SaveHandle<AddonSaveData> save;
         private static AddonStateStore state;
         private static ModifierEngine modifiers;
@@ -22,7 +21,6 @@ namespace CradleLoader.Addons
         private static AliceItemCatalogAdapter items;
         private static AlicePluginAdapter pluginAdapter;
         private static AliceSkillAdapter skillAdapter;
-        private static AddonSaveData observedState;
 
         internal static AddonCatalog Catalog { get; private set; }
 
@@ -57,22 +55,10 @@ namespace CradleLoader.Addons
             items = new AliceItemCatalogAdapter(Catalog);
             pluginAdapter = new AlicePluginAdapter(Catalog, facets);
             skillAdapter = new AliceSkillAdapter(Catalog, facets);
-            observedState = save.Current;
             RegisterCallbacks();
             TryInstallGameAdapter();
         }
 
-        internal static void Pump()
-        {
-            if (save != null && !ReferenceEquals(observedState, save.Current))
-            {
-                observedState = save.Current;
-                ApplySavedState();
-                return;
-            }
-
-            skillAdapter?.ObserveSkills(true);
-        }
 
         internal static void TryInstallGameAdapter()
         {
@@ -183,12 +169,12 @@ namespace CradleLoader.Addons
 
         internal static void Shutdown()
         {
-            for (int index = callbacks.Count - 1; index >= 0; index--)
+            CLAPI.Game.Callbacks.MapChanged -= OnMapChanged;
+            CLAPI.Game.Callbacks.ItemObtained -= OnItemObtained;
+            if (save != null)
             {
-                callbacks[index].Dispose();
+                save.Replaced -= OnSaveReplaced;
             }
-
-            callbacks.Clear();
             pluginAdapter?.Dispose();
             skillAdapter?.Dispose();
             items?.Dispose();
@@ -212,17 +198,23 @@ namespace CradleLoader.Addons
 
         private static void RegisterCallbacks()
         {
-            callbacks.Add(CLAPI.Game.Callbacks.Register<MapChangedCallbackData>(
-                GameStaticCallbackKind.MapChanged, _ => facets?.CancelExecutions()));
-            callbacks.Add(CLAPI.Game.Callbacks.Register<ItemObtainedCallbackData>(
-                GameStaticCallbackKind.ItemObtained, data =>
-                {
-                    if (data?.Item != null && items != null && items.TryResolveCustomId(data.Item.Key, out string itemId))
-                    {
-                        facets?.UnlockOwnedFacets(itemId, false);
-                        ApplySavedState();
-                    }
-                }));
+            CLAPI.Game.Callbacks.MapChanged += OnMapChanged;
+            CLAPI.Game.Callbacks.ItemObtained += OnItemObtained;
+            save.Replaced += OnSaveReplaced;
+        }
+
+        /// <summary>新游戏、读档或丢弃分区换掉了存档数据：把这一局的状态套回原版对象。</summary>
+        private static void OnSaveReplaced(object sender, EventArgs e) => ApplySavedState();
+
+        private static void OnMapChanged(object sender, MapChangedCallbackData data) => facets?.CancelExecutions();
+
+        private static void OnItemObtained(object sender, ItemObtainedCallbackData data)
+        {
+            if (data?.Item != null && items != null && items.TryResolveCustomId(data.Item.Key, out string itemId))
+            {
+                facets?.UnlockOwnedFacets(itemId, false);
+                ApplySavedState();
+            }
         }
     }
 }

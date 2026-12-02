@@ -45,13 +45,19 @@ namespace CradleLoader.Drawing
         /// <summary>重新跑一遍所有节点的构建回调。只想更新单个节点时优先用 <see cref="DrawNode.Invalidate"/>。</summary>
         public void Invalidate() => runtime.InvalidateAll();
 
+        /// <summary>
+        /// 整个 Surface 的显隐设置。<see cref="Follow"/> 的目标不可见时画面会被临时隐藏，但这里的值不会因此被改写。
+        /// </summary>
         public bool Visible
         {
             get => runtime.Visible;
             set => runtime.Visible = value;
         }
 
-        /// <summary>整个 Surface 的锚点：Screen 下是像素偏移，Map 下是地图坐标；<see cref="Follow"/> 会持续驱动它。</summary>
+        /// <summary>
+        /// 整个 Surface 的锚点：Screen 下是 GUI 像素坐标（原点在屏幕中心），Map 下是原版地图坐标；<see cref="Follow"/> 会持续驱动它。
+        /// 节点和绘制命令都相对这个锚点，单位是像素。
+        /// </summary>
         public DrawPoint Position
         {
             get => runtime.Position;

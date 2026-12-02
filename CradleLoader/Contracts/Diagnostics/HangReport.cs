@@ -4,9 +4,9 @@ using System.Reflection;
 namespace CradleLoader.Diagnostics
 {
     /// <summary>
-    /// 一次"主线程疑似卡死"的现场记录，由 <see cref="Watchdog"/> 在后台线程构造。
+    /// 一次"主线程疑似卡死"的现场记录，由 <c>Watchdog</c> 在后台线程构造。
     /// 刻意不抓主线程堆栈（在 Mono 上不安全，可能弄死正卡住但没死的进程），
-    /// 改用 <see cref="MainThreadBeat"/> 的面包屑记录主线程正在做什么。
+    /// 改用 <c>MainThreadBeat</c> 的面包屑记录主线程正在做什么。
     /// </summary>
     public sealed class HangReport
     {

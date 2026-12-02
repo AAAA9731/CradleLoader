@@ -28,7 +28,7 @@ namespace CradleLoader.Infra
         /// <summary>CradleLoader 的运行期产出与状态目录：<c>BepInEx/CradleLoader/</c>；独立于 plugins（会被整包替换）和 config（会被单独备份）之外。</summary>
         public string StateDir => Path.Combine(Paths.BepInExRootPath, "CradleLoader");
 
-        /// <summary>错误报告目录：<c>BepInEx/CradleLoader/reports/</c>（见 <see cref="Diagnostics.ErrorReportWriter"/>），与 <see cref="StateDir"/> 里的内部状态文件分开。</summary>
+        /// <summary>错误报告目录：<c>BepInEx/CradleLoader/reports/</c>（见 <c>ErrorReportWriter</c>（Diagnostics 组件）），与 <see cref="StateDir"/> 里的内部状态文件分开。</summary>
         public string ReportsDir => Path.Combine(StateDir, "reports");
 
         /// <summary>

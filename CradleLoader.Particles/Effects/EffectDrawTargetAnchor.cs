@@ -72,7 +72,12 @@ namespace CradleLoader.Particles.Effects
 
         public bool isSoundActive(SndPlayer S) => false;
 
+#if AIC_030_OR_GREATER
+        // 0.30 起多了触发这次回调的 EfParticle。
+        public bool initSetEffect(PTCThread Thread, EffectItem Ef, EfParticle Ptc) => true;
+#else
         public bool initSetEffect(PTCThread Thread, EffectItem Ef) => true;
+#endif
 
         /// <summary>
         /// 读一次目标坐标并记为"最后已知位置"。目标可以是第三方实现，抛异常只报一次就永久按失效处理：

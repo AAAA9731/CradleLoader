@@ -6,6 +6,35 @@ namespace CradleLoader.API
     /// <summary>一张已加载的地图，生命周期是从打开到关闭的这一段；切图后旧实例失效，回调随之停止。</summary>
     public sealed class GameMap : GameInstance
     {
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<MapClosedCallbackData> closedChannel;
+
+        /// <summary>该地图实例关闭完成后触发。</summary>
+        public event EventHandler<MapClosedCallbackData> Closed
+        {
+            add => Subscribe(ref closedChannel, value, "GameMap.Closed");
+            remove => closedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<MapActionInitializedCallbackData> actionInitializedChannel;
+
+        /// <summary>该地图实例的动作逻辑初始化完成后触发。</summary>
+        public event EventHandler<MapActionInitializedCallbackData> ActionInitialized
+        {
+            add => Subscribe(ref actionInitializedChannel, value, "GameMap.ActionInitialized");
+            remove => actionInitializedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<MapActionClosedCallbackData> actionClosedChannel;
+
+        /// <summary>该地图实例的动作逻辑关闭完成后触发。</summary>
+        public event EventHandler<MapActionClosedCallbackData> ActionClosed
+        {
+            add => Subscribe(ref actionClosedChannel, value, "GameMap.ActionClosed");
+            remove => actionClosedChannel?.Remove(value);
+        }
+
         static readonly InstanceTable<Map2d, GameMap> Table = new();
 
         readonly Map2d map;
@@ -37,15 +66,8 @@ namespace CradleLoader.API
                     return false;
                 }
 
-                try
-                {
-                    // 用游戏自己的关闭标记，比"是不是 curMap"更准确——子地图本来就不是 curMap。
-                    return !map.closed;
-                }
-                catch (Exception)
-                {
-                    return false;
-                }
+                // 用游戏自己的关闭标记，比"是不是 curMap"更准确——子地图本来就不是 curMap。
+                return !map.closed;
             }
         }
 
@@ -243,7 +265,12 @@ namespace CradleLoader.API
                 return false;
             }
 
+#if AIC_030_OR_GREATER
+            // 0.30 起黑暗区域是 0~1 的强度；原版 DARK_ACTIVATE / DARK_DEACTIVATE 指令写的就是 1 / 0。
+            m2d.map_dark_area_level = enabled ? 1f : 0f;
+#else
             m2d.map_dark_area = enabled;
+#endif
             return true;
         });
 
@@ -266,17 +293,7 @@ namespace CradleLoader.API
             }
         }
 
-        string SafeKey()
-        {
-            try
-            {
-                return map?.key;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
+        string SafeKey() => map?.key;
 
         /// <summary>地图写操作的统一包装：地图缺席或调用抛异常时返回 <c>false</c>，不把异常漏给调用方。</summary>
         bool Act(string what, Func<Map2d, bool> act)

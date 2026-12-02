@@ -18,20 +18,16 @@ namespace CradleLoader.API
         public bool Force { get; }
     }
 
-    /// <summary>追加击退速度的请求；<see cref="Velocity"/> 是非负初速度，方向由 <see cref="FromRight"/> 单独决定，避免用带符号速度时漏写负号。</summary>
+    /// <summary>追加击退速度的请求，数值约定与原版 <c>addKnockbackVelocity(v0, …)</c> 的 <c>v0</c> 相同。</summary>
     public readonly struct KnockbackRequest
     {
-        public KnockbackRequest(float velocity, bool fromRight = false)
+        public KnockbackRequest(float velocity)
         {
             Velocity = velocity;
-            FromRight = fromRight;
         }
 
-        /// <summary>击退初速度，非负。</summary>
+        /// <summary>带符号的横向击退初速度：正值往右（+x）推，负值往左推，0 不击退。</summary>
         public float Velocity { get; }
-
-        /// <summary>攻击来自右侧（因此目标被往左推）。</summary>
-        public bool FromRight { get; }
     }
 
     /// <summary>
@@ -56,18 +52,21 @@ namespace CradleLoader.API
         public bool FillTargetItem { get; }
     }
 
-    /// <summary>任务的当前追踪进度。</summary>
+    /// <summary>任务的当前追踪进度（<c>GameQuest.GetProgress</c> 的返回值；任务列表表头（当前重点任务）的进度也是它）。</summary>
     public sealed class GameQuestProgress
     {
-        internal GameQuestProgress(string key, int phase, bool finished)
+        internal GameQuestProgress(GameQuest quest, int phase, bool finished)
         {
-            Key = key;
+            Quest = quest;
             Phase = phase;
             Finished = finished;
         }
 
-        /// <summary>任务的稳定键。</summary>
-        public string Key { get; }
+        /// <summary>对应的任务实例。</summary>
+        public GameQuest Quest { get; }
+
+        /// <summary>任务的稳定键，即 <c>Quest.Key</c>。</summary>
+        public string Key => Quest.Key;
 
         /// <summary>当前阶段编号。</summary>
         public int Phase { get; }
@@ -76,26 +75,6 @@ namespace CradleLoader.API
         public bool Finished { get; }
 
         public override string ToString() => $"{Key} phase={Phase}{(Finished ? " (finished)" : string.Empty)}";
-    }
-
-    /// <summary>任务列表表头的摘要视图（当前重点任务），与 <see cref="GameQuestProgress"/>（某任务的具体进度）分开，避免语义混淆。</summary>
-    public sealed class GameQuestProgressView
-    {
-        internal GameQuestProgressView(GameQuest quest, int phase, bool finished)
-        {
-            Quest = quest;
-            Phase = phase;
-            Finished = finished;
-        }
-
-        /// <summary>对应的任务实例；表头为空时整个视图就是 <c>null</c>，这里不会是 <c>null</c>。</summary>
-        public GameQuest Quest { get; }
-
-        public int Phase { get; }
-
-        public bool Finished { get; }
-
-        public override string ToString() => $"head={Quest?.Key} phase={Phase}";
     }
 
     /// <summary>当前前台背景音乐的曲目信息。</summary>

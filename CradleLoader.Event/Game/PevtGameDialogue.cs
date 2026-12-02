@@ -5,7 +5,6 @@ using nel;
 using CradleLoader.Pevt.Actors;
 using CradleLoader.Pevt.Registration;
 using CradleLoader.Pevt.Runtime;
-using CradleLoader.Utils;
 using XX;
 
 namespace CradleLoader.Event.Game

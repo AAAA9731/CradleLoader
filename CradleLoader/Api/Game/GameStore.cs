@@ -55,16 +55,13 @@ namespace CradleLoader.API
                     return null;
                 }
 
-                lock (Table)
+                if (!Table.TryGetValue(storeKey, out GameStore wrapper))
                 {
-                    if (!Table.TryGetValue(storeKey, out GameStore wrapper))
-                    {
-                        wrapper = new GameStore(native);
-                        Table[storeKey] = wrapper;
-                    }
-
-                    return wrapper;
+                    wrapper = new GameStore(native);
+                    Table[storeKey] = wrapper;
                 }
+
+                return wrapper;
             }
             catch (Exception)
             {

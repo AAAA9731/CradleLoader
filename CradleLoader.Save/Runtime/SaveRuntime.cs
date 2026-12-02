@@ -12,6 +12,15 @@ namespace CradleLoader.Save.Runtime
     {
         internal static SaveRuntime Instance { get; } = new SaveRuntime();
 
+        /// <summary>
+        /// 换数据通知（<see cref="SaveHandle{T}.Replaced"/>）的派发方式。纯内核里当场调用；接入游戏后由
+        /// <c>CLSaveComponent</c> 换成 CradleLoader 的回调队列，排到下一次回调派发，避开读档中途。
+        /// </summary>
+        internal static Action<Action> DispatchNotification = notify => notify();
+
+        /// <summary>订阅者异常的去处；接入游戏后换成 <c>CLAPI.Errors</c>。</summary>
+        internal static Action<Exception, string, System.Reflection.Assembly> ReportSubscriberError = (_, _, _) => { };
+
         readonly object gate = new object();
         readonly List<ISaveHandle> ordered = new List<ISaveHandle>();
         readonly Dictionary<string, ISaveHandle> byId = new Dictionary<string, ISaveHandle>(StringComparer.Ordinal);
@@ -95,6 +104,8 @@ namespace CradleLoader.Save.Runtime
                 frozen = true;
                 ResetLocked();
             }
+
+            NotifyAllReplaced();
         }
 
         /// <summary>
@@ -106,6 +117,7 @@ namespace CradleLoader.Save.Runtime
         /// <returns>容器在字节流中的起点；没有容器或容器不可解析时为 -1。</returns>
         internal int Load(byte[] data, int length)
         {
+            int containerStart;
             lock (gate)
             {
                 frozen = true;
@@ -140,8 +152,11 @@ namespace CradleLoader.Save.Runtime
                 }
 
                 RunAfterLoadLocked(result);
-                return result.ContainerStart;
+                containerStart = result.ContainerStart;
             }
+
+            NotifyAllReplaced();
+            return containerStart;
         }
 
         /// <summary>保存：生成要追加到原版数据后面的容器字节。失败一律抛异常，由上层拦下本次落盘。</summary>
@@ -180,33 +195,54 @@ namespace CradleLoader.Save.Runtime
                 return false;
             }
 
+            bool changed;
+            ISaveHandle handle = null;
             lock (gate)
             {
-                bool changed = preserved.RemoveAll(record => string.Equals(record.Id, id, StringComparison.Ordinal)) > 0;
+                changed = preserved.RemoveAll(record => string.Equals(record.Id, id, StringComparison.Ordinal)) > 0;
                 changed |= issues.RemoveAll(issue => string.Equals(issue.PartitionId, id, StringComparison.Ordinal)) > 0;
 
-                if (byId.TryGetValue(id, out ISaveHandle handle))
+                if (byId.TryGetValue(id, out handle))
                 {
                     handle.ResetToDefault();
                     changed = true;
                 }
-
-                return changed;
             }
+
+            handle?.NotifyReplaced();
+            return changed;
         }
 
         /// <summary>明确丢弃整个尾部容器的全部模组数据，回到"这局没有模组存档"的状态。</summary>
         internal bool DiscardAllModData()
         {
+            bool changed;
             lock (gate)
             {
-                bool changed = preserved.Count != 0 || issues.Count != 0 || loadedVersions.Count != 0;
+                changed = preserved.Count != 0 || issues.Count != 0 || loadedVersions.Count != 0;
                 ResetLocked();
-                return changed;
             }
+
+            NotifyAllReplaced();
+            return changed;
         }
 
         // ── 内部
+
+        /// <summary>出锁之后再通知：通知只是排队，但不在锁里做任何回调相关的事。</summary>
+        void NotifyAllReplaced()
+        {
+            ISaveHandle[] handles;
+            lock (gate)
+            {
+                handles = ordered.ToArray();
+            }
+
+            foreach (ISaveHandle handle in handles)
+            {
+                handle.NotifyReplaced();
+            }
+        }
 
         void ResetLocked()
         {

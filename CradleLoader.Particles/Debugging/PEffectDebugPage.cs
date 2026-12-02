@@ -97,14 +97,10 @@ namespace CradleLoader.Particles.Debugging
             _loopArmed = false;
             _loopObservedActive = false;
             _replayAt = -1f;
-            try
-            {
-                PEffectPreviewRenderer.Instance?.Stop();
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "stopping .peffect debug preview", typeof(PEffectDebugPage).Assembly);
-            }
+            CLAPI.Errors.Guard(
+                () => PEffectPreviewRenderer.Instance?.Stop(),
+                "stopping .peffect debug preview",
+                typeof(PEffectDebugPage).Assembly);
         }
 
         /// <summary>开启 Loop 时，等效果自然结束再延迟重播一次。</summary>

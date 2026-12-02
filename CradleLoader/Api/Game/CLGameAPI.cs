@@ -391,7 +391,7 @@ namespace CradleLoader
                 /// 打开游戏菜单并返回代表这次请求的实例。菜单已经打开时直接返回当前实例，不重复请求；
                 /// 请求被接受但菜单尚未激活时，返回的实例 <see cref="API.GameMenu.IsValid"/> 为真但
                 /// <see cref="IsOpen"/>/<see cref="Current"/> 仍不认它，实际打开以
-                /// <see cref="GameStaticCallbackKind.GameMenuOpened"/> 回调为准。
+                /// <see cref="Callbacks.GameMenuOpened"/> 事件为准。
                 /// </summary>
                 /// <exception cref="InvalidOperationException">世界未就绪，或原版状态拒绝了这次请求。</exception>
                 public static GameMenu Open()
@@ -480,7 +480,12 @@ namespace CradleLoader
                 /// <summary>取得当前正在执行的 <see cref="API.GameEvent"/> 实例；没有事件在跑时为 <c>null</c>。</summary>
                 public static GameEvent Current => GameEventRuntime.Current;
 
-                /// <summary>启动指定事件，返回新的 <see cref="API.GameEvent"/> 实例。</summary>
+                /// <summary>
+                /// 把指定事件排进事件栈，返回它的 <see cref="API.GameEvent"/> 实例。实例从排队那一刻起就有效，
+                /// 事件之后真正开始运行时，订阅在它上面的回调仍然送达。控制操作（读写内容、跳过设置等）只在事件真正运行时可用，
+                /// 排队中调用会抛异常或返回默认值；排队中调用 <c>Stop</c> 则把它移出队列，并发出 <c>Closed</c>（<c>completed</c> 为假）。
+                /// 若当前没有事件在跑，它会立刻开始，返回前可能已经结束，此时返回的实例已经失效。
+                /// </summary>
                 public static GameEvent Start(string eventKey)
                 {
                     if (string.IsNullOrEmpty(eventKey))
@@ -546,8 +551,11 @@ namespace CradleLoader
                 /// <summary>按任务键名取得 <see cref="API.GameQuest"/> 实例；本版本没有这个任务时返回 <c>null</c>。</summary>
                 public static GameQuest Get(string questKey) => GameQuest.Resolve(questKey);
 
-                /// <summary>获取当前任务列表表头的进度摘要；追踪列表为空时为 <c>null</c>。</summary>
-                public static GameQuestProgressView Head
+                /// <summary>
+                /// 获取当前任务列表表头（当前重点任务）的进度，即 <see cref="API.GameQuestProgress"/>；其中 <c>Quest</c> 是对应的任务实例。
+                /// 追踪列表为空时为 <c>null</c>。
+                /// </summary>
+                public static GameQuestProgress Head
                 {
                     get
                     {
@@ -566,9 +574,7 @@ namespace CradleLoader
                                 return null;
                             }
 
-                            GameQuest quest = GameQuest.Wrap(key);
-                            GameQuestProgress progress = quest?.GetProgress();
-                            return progress == null ? null : new GameQuestProgressView(quest, progress.Phase, progress.Finished);
+                            return GameQuest.Wrap(key)?.GetProgress();
                         }
                         catch (Exception)
                         {
@@ -761,24 +767,212 @@ namespace CradleLoader
                 }
             }
 
-            /// <summary>全局静态回调的注册入口。实例回调注册在对应实例自己身上。</summary>
+            /// <summary>
+            /// 全局静态事件，用 <c>+=</c> 订阅、<c>-=</c> 退订；处理函数的 sender 恒为 <c>null</c>。实例事件声明在对应的实例类型上。
+            /// 事件在游戏里发生的那一刻由补丁记下（不是每帧比对状态），处理函数延迟到 CradleLoader 的下一个派发点（Update/LateUpdate）调用，
+            /// 以派发那一刻的订阅者为准；单个处理函数抛出的异常会被单独上报，不影响其它处理函数。
+            /// 新游戏/读档整体重建世界期间的状态变化（余额、天气、插件、技能等）不发布：存档里的初值不算一次变化。
+            /// 静态事件不会自动退订，模组卸载时需自己 <c>-=</c>。
+            /// </summary>
             public static class Callbacks
             {
-                /// <summary>
-                /// 注册全局静态回调；返回的句柄不会自动回收，需在模组卸载时显式 <see cref="GameCallbackRegistration.Dispose"/>。
-                /// <typeparamref name="TData"/> 与 <paramref name="kind"/> 不匹配时抛 <see cref="ArgumentException"/>。
-                /// </summary>
-                public static GameCallbackRegistration Register<TData>(
-                    GameStaticCallbackKind kind, Action<TData> callback, GameCallbackOptions options = default)
-                    where TData : GameCallbackData
+                /// <summary>游戏场景完成初始化后触发。</summary>
+                public static event EventHandler<GameSceneStartedCallbackData> GameSceneStarted
                 {
-                    if (callback == null)
-                    {
-                        throw new ArgumentNullException(nameof(callback));
-                    }
+                    add => GameCallbackChannels.GameSceneStarted.Add(value);
+                    remove => GameCallbackChannels.GameSceneStarted.Remove(value);
+                }
 
-                    GameCallbackContract.EnsureStatic<TData>(kind);
-                    return GameCallbackHub.RegisterStatic(kind, callback, options);
+                /// <summary>新游戏初始化完成后触发。</summary>
+                public static event EventHandler<NewGameStartedCallbackData> NewGameStarted
+                {
+                    add => GameCallbackChannels.NewGameStarted.Add(value);
+                    remove => GameCallbackChannels.NewGameStarted.Remove(value);
+                }
+
+                /// <summary>存档成功读取并应用后触发。</summary>
+                public static event EventHandler<SaveLoadedCallbackData> SaveLoaded
+                {
+                    add => GameCallbackChannels.SaveLoaded.Add(value);
+                    remove => GameCallbackChannels.SaveLoaded.Remove(value);
+                }
+
+                /// <summary>存档读取失败后触发。</summary>
+                public static event EventHandler<SaveFailedCallbackData> SaveFailed
+                {
+                    add => GameCallbackChannels.SaveFailed.Add(value);
+                    remove => GameCallbackChannels.SaveFailed.Remove(value);
+                }
+
+                /// <summary>存档数据在内存序列化后触发。</summary>
+                public static event EventHandler<SaveSerializedCallbackData> SaveSerialized
+                {
+                    add => GameCallbackChannels.SaveSerialized.Add(value);
+                    remove => GameCallbackChannels.SaveSerialized.Remove(value);
+                }
+
+                /// <summary>存档文件写入完成后触发。</summary>
+                public static event EventHandler<SaveWrittenCallbackData> SaveWritten
+                {
+                    add => GameCallbackChannels.SaveWritten.Add(value);
+                    remove => GameCallbackChannels.SaveWritten.Remove(value);
+                }
+
+                /// <summary>自动保存流程结束后触发。</summary>
+                public static event EventHandler<AutoSaveCompletedCallbackData> AutoSaveCompleted
+                {
+                    add => GameCallbackChannels.AutoSaveCompleted.Add(value);
+                    remove => GameCallbackChannels.AutoSaveCompleted.Remove(value);
+                }
+
+                /// <summary>游戏语言切换完成后触发。</summary>
+                public static event EventHandler<LocaleChangedCallbackData> LocaleChanged
+                {
+                    add => GameCallbackChannels.LocaleChanged.Add(value);
+                    remove => GameCallbackChannels.LocaleChanged.Remove(value);
+                }
+
+                /// <summary>任一指定输入动作被按下后触发。</summary>
+                public static event EventHandler<ActionPressedCallbackData> ActionPressed
+                {
+                    add => GameCallbackChannels.ActionPressed.Add(value);
+                    remove => GameCallbackChannels.ActionPressed.Remove(value);
+                }
+
+                /// <summary>任一指定输入动作被释放后触发。</summary>
+                public static event EventHandler<ActionReleasedCallbackData> ActionReleased
+                {
+                    add => GameCallbackChannels.ActionReleased.Add(value);
+                    remove => GameCallbackChannels.ActionReleased.Remove(value);
+                }
+
+                /// <summary>
+                /// 当前地图变了之后触发。游戏切图分两步：先关旧图（当前地图变成"没有"，<see cref="MapChangedCallbackData.Current"/> 为 <c>null</c>），
+                /// 再打开新图（<see cref="MapChangedCallbackData.PreviousKey"/> 为 <c>null</c>），所以切一次图会收到两次。回标题时只有关图那一次。
+                /// </summary>
+                public static event EventHandler<MapChangedCallbackData> MapChanged
+                {
+                    add => GameCallbackChannels.MapChanged.Add(value);
+                    remove => GameCallbackChannels.MapChanged.Remove(value);
+                }
+
+                /// <summary>一张地图作为当前地图打开完成后触发，可取得刚打开的 <see cref="GameMap"/> 实例；派发时游戏的切图流程（含玩家落位）已经跑完。</summary>
+                public static event EventHandler<MapOpenedCallbackData> MapOpened
+                {
+                    add => GameCallbackChannels.MapOpened.Add(value);
+                    remove => GameCallbackChannels.MapOpened.Remove(value);
+                }
+
+                /// <summary>昼夜状态发生变化后触发。</summary>
+                public static event EventHandler<DayNightChangedCallbackData> DayNightChanged
+                {
+                    add => GameCallbackChannels.DayNightChanged.Add(value);
+                    remove => GameCallbackChannels.DayNightChanged.Remove(value);
+                }
+
+                /// <summary>夜晚等级发生变化后触发。</summary>
+                public static event EventHandler<NightLevelChangedCallbackData> NightLevelChanged
+                {
+                    add => GameCallbackChannels.NightLevelChanged.Add(value);
+                    remove => GameCallbackChannels.NightLevelChanged.Remove(value);
+                }
+
+                /// <summary>危险度发生变化后触发。</summary>
+                public static event EventHandler<DangerLevelChangedCallbackData> DangerLevelChanged
+                {
+                    add => GameCallbackChannels.DangerLevelChanged.Add(value);
+                    remove => GameCallbackChannels.DangerLevelChanged.Remove(value);
+                }
+
+                /// <summary>当前天气组合发生变化后触发。</summary>
+                public static event EventHandler<WeatherChangedCallbackData> WeatherChanged
+                {
+                    add => GameCallbackChannels.WeatherChanged.Add(value);
+                    remove => GameCallbackChannels.WeatherChanged.Remove(value);
+                }
+
+                /// <summary>任一事件成功打开后触发，可取得刚打开的 <see cref="GameEvent"/> 实例。</summary>
+                public static event EventHandler<EventOpenedCallbackData> EventOpened
+                {
+                    add => GameCallbackChannels.EventOpened.Add(value);
+                    remove => GameCallbackChannels.EventOpened.Remove(value);
+                }
+
+                /// <summary>任一新物品被记录为已获得后触发。</summary>
+                public static event EventHandler<ItemObtainedCallbackData> ItemObtained
+                {
+                    add => GameCallbackChannels.ItemObtained.Add(value);
+                    remove => GameCallbackChannels.ItemObtained.Remove(value);
+                }
+
+                /// <summary>地图上生成掉落物后触发。</summary>
+                public static event EventHandler<DropCreatedCallbackData> DropCreated
+                {
+                    add => GameCallbackChannels.DropCreated.Add(value);
+                    remove => GameCallbackChannels.DropCreated.Remove(value);
+                }
+
+                /// <summary>任一货币余额实际变化后触发。</summary>
+                public static event EventHandler<MoneyChangedCallbackData> MoneyChanged
+                {
+                    add => GameCallbackChannels.MoneyChanged.Add(value);
+                    remove => GameCallbackChannels.MoneyChanged.Remove(value);
+                }
+
+                /// <summary>任务首次进入追踪列表后触发，可取得新的 <see cref="GameQuest"/> 实例。</summary>
+                public static event EventHandler<QuestChangedCallbackData> QuestStarted
+                {
+                    add => GameCallbackChannels.QuestStarted.Add(value);
+                    remove => GameCallbackChannels.QuestStarted.Remove(value);
+                }
+
+                /// <summary>重点追踪任务发生变化后触发。</summary>
+                public static event EventHandler<FocusedQuestChangedCallbackData> FocusedQuestChanged
+                {
+                    add => GameCallbackChannels.FocusedQuestChanged.Add(value);
+                    remove => GameCallbackChannels.FocusedQuestChanged.Remove(value);
+                }
+
+                /// <summary>剧情旗标值实际变化后触发。</summary>
+                public static event EventHandler<StoryFlagChangedCallbackData> StoryFlagChanged
+                {
+                    add => GameCallbackChannels.StoryFlagChanged.Add(value);
+                    remove => GameCallbackChannels.StoryFlagChanged.Remove(value);
+                }
+
+                /// <summary>游戏菜单打开完成后触发，可取得新的 <see cref="GameMenu"/> 实例。</summary>
+                public static event EventHandler<GameMenuOpenedCallbackData> GameMenuOpened
+                {
+                    add => GameCallbackChannels.GameMenuOpened.Add(value);
+                    remove => GameCallbackChannels.GameMenuOpened.Remove(value);
+                }
+
+                /// <summary>当前背景音乐曲目发生变化后触发。</summary>
+                public static event EventHandler<MusicChangedCallbackData> MusicChanged
+                {
+                    add => GameCallbackChannels.MusicChanged.Add(value);
+                    remove => GameCallbackChannels.MusicChanged.Remove(value);
+                }
+
+                /// <summary>背景音乐播放/停止状态变化后触发。播放状态由 CRI 播放器自己推进、没有托管层写入点，在原版每帧的 BGM 更新里读取。</summary>
+                public static event EventHandler<MusicPlaybackChangedCallbackData> MusicPlaybackChanged
+                {
+                    add => GameCallbackChannels.MusicPlaybackChanged.Add(value);
+                    remove => GameCallbackChannels.MusicPlaybackChanged.Remove(value);
+                }
+
+                /// <summary>任一音效成功开始播放后触发，负荷带 <see cref="GameAudioPlayback"/> 实例。</summary>
+                public static event EventHandler<SoundPlayedCallbackData> SoundPlayed
+                {
+                    add => GameCallbackChannels.SoundPlayed.Add(value);
+                    remove => GameCallbackChannels.SoundPlayed.Remove(value);
+                }
+
+                /// <summary>任一音量通道数值发生变化后触发。</summary>
+                public static event EventHandler<VolumeChangedCallbackData> VolumeChanged
+                {
+                    add => GameCallbackChannels.VolumeChanged.Add(value);
+                    remove => GameCallbackChannels.VolumeChanged.Remove(value);
                 }
             }
         }

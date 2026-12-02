@@ -31,8 +31,8 @@ namespace CradleLoader.Drawing.Internal
         /// <summary>节点的 Order/Visible/存在性发生变化后调用一次，重新计算整个 Surface 的提交顺序。</summary>
         void Relayout(IReadOnlyList<int> nodeIdsInOrder);
 
-        /// <summary>由 <see cref="DrawingRuntime"/> 每帧调用；Screen 通常是空实现，Map 用来推进 Follow。</summary>
-        void Pump(float deltaSeconds);
+        /// <summary>游戏切换当前地图的那一刻由 <see cref="DrawingRuntime"/> 调用；Screen 不关心，Map 改挂到新地图上。</summary>
+        void OnCurrentMapChanged(m2d.Map2d current);
 
         DrawingDebugStats.BackendStats GetStats();
 
@@ -65,6 +65,8 @@ namespace CradleLoader.Drawing.Internal
         readonly string debugName;
         DrawPoint position;
         bool visible = true;
+        bool followVisible = true;
+        bool backendVisible = true;
         MapFollowRuntime activeFollow;
         int rebuildCount;
         bool disposed;
@@ -98,19 +100,40 @@ namespace CradleLoader.Drawing.Internal
 
         internal bool IsDisposed => disposed;
 
+        internal string DebugName => debugName;
+
+        /// <summary>
+        /// 用户设置的可见性（公开的 DrawingSurface.Visible 只读写它）。Follow 目标不可见造成的隐藏由 followVisible 单独记录，
+        /// 不改写这里；实际生效值是 visible && followVisible。
+        /// </summary>
         internal bool Visible
         {
             get => visible;
             set
             {
                 EnsureNotDisposed();
-                if (visible == value)
-                {
-                    return;
-                }
                 visible = value;
-                backend.SetSurfaceVisible(value);
+                ApplyVisible();
             }
+        }
+
+        /// <summary>把 visible && followVisible 推给后端；只在实际生效值变化时才调用，避免跟随每帧都打到后端。</summary>
+        void ApplyVisible()
+        {
+            bool effective = visible && followVisible;
+            if (effective == backendVisible)
+            {
+                return;
+            }
+            backendVisible = effective;
+            backend.SetSurfaceVisible(effective);
+        }
+
+        /// <summary>跟随结束（被释放、被替换）时调用：跟随给出的可见性复位为 true 并重新应用。</summary>
+        void ResetFollowVisible()
+        {
+            followVisible = true;
+            ApplyVisible();
         }
 
         internal DrawPoint Position
@@ -144,7 +167,18 @@ namespace CradleLoader.Drawing.Internal
             nodeIds.Add(id);
 
             backend.CreateNode(id);
-            RunBuild(record);
+            try
+            {
+                RunBuild(record);
+            }
+            catch (Exception)
+            {
+                // 构建回调抛异常：撤回刚登记的节点，不留下没有内容的残留节点。
+                nodes.Remove(id);
+                nodeIds.Remove(id);
+                backend.DestroyNode(id);
+                throw;
+            }
             Relayout();
 
             return new DrawNode(this, id);
@@ -163,6 +197,8 @@ namespace CradleLoader.Drawing.Internal
             }
 
             activeFollow?.Dispose();
+            // 旧的跟随已经结束，它给出的可见性不能一直留到新跟随的第一次 Pump 才复位。
+            ResetFollowVisible();
             var runtime = new MapFollowRuntime(target, options ?? new MapFollowOptions());
             activeFollow = runtime;
             return new MapFollowHandle(this, runtime);
@@ -174,6 +210,7 @@ namespace CradleLoader.Drawing.Internal
             if (ReferenceEquals(activeFollow, runtime))
             {
                 activeFollow = null;
+                ResetFollowVisible();
             }
         }
 
@@ -190,19 +227,28 @@ namespace CradleLoader.Drawing.Internal
                 if (activeFollow.IsDisposed)
                 {
                     activeFollow = null;
-                }
-                else if (activeFollow.Visible)
-                {
-                    Position = activeFollow.Position;
-                    Visible = true;
+                    ResetFollowVisible();
                 }
                 else
                 {
-                    Visible = false;
+                    // 目标不可见时保留最后一次的位置；这里只写 followVisible，不碰用户设置的 visible。
+                    if (activeFollow.Visible)
+                    {
+                        Position = activeFollow.Position;
+                    }
+                    followVisible = activeFollow.Visible;
+                    ApplyVisible();
                 }
             }
 
-            backend.Pump(deltaSeconds);
+        }
+
+        internal void OnCurrentMapChanged(m2d.Map2d current)
+        {
+            if (!disposed)
+            {
+                backend.OnCurrentMapChanged(current);
+            }
         }
 
         internal void InvalidateAll()
@@ -282,6 +328,7 @@ namespace CradleLoader.Drawing.Internal
             disposed = true;
             activeFollow?.Dispose();
             activeFollow = null;
+            ResetFollowVisible();
             backend.Dispose();
             nodes.Clear();
             nodeIds.Clear();
@@ -296,7 +343,22 @@ namespace CradleLoader.Drawing.Internal
 
             // MTRX/字体只有 LoadStage == 7 才能碰；还没就绪时把这次重建的落地推迟到就绪那一帧，
             // 已经就绪时 WhenReady 会同步立即执行，行为和过去直接调用一致。
-            CradleLoader.API.GameSessionRuntime.WhenReady(() => backend.RebuildNode(record.Id, ops));
+            // 推迟执行时要补一次 Relayout：Add 当时 Screen 宿主还没建，Relayout 被跳过了，不补的话这些节点的 Z 全是 0。
+            // 同步执行时 synchronous 仍为 true，由调用方自己 Relayout。节点已删除或 Surface 已释放时不再重建。
+            bool synchronous = true;
+            CradleLoader.API.GameSessionRuntime.WhenReady(() =>
+            {
+                if (disposed || !nodes.ContainsKey(record.Id))
+                {
+                    return;
+                }
+                backend.RebuildNode(record.Id, ops);
+                if (!synchronous)
+                {
+                    Relayout();
+                }
+            });
+            synchronous = false;
             rebuildCount++;
         }
 

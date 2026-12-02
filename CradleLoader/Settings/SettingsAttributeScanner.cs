@@ -14,7 +14,7 @@ namespace CradleLoader.Settings
     {
         static bool scanned;
 
-        /// <summary>在 <c>Plugin.Start</c> 里、所有插件 Awake 与 CradleLoader 模块 Init 之后调用一次。</summary>
+        /// <summary>由 <c>Plugin.Start</c> 在全部组件 Start 之后调用一次（此时所有插件已 Awake，各组件的文案 resolver 也已注册）。</summary>
         internal static void ScanAll()
         {
             if (scanned)
@@ -23,6 +23,21 @@ namespace CradleLoader.Settings
             }
 
             scanned = true;
+
+            // 分类先于分区扫描：分区引用分类时，声明过的分类须已在表里，否则会被当成未声明的自动分类。
+            foreach ((Type type, CLSettingCategoryAttribute categoryAttr)
+                     in CLAPI.Types.InModulesWith<CLSettingCategoryAttribute>())
+            {
+                try
+                {
+                    SettingsCategories.Declare(categoryAttr.Id, categoryAttr.DisplayName, categoryAttr.Icon,
+                        categoryAttr.Description, categoryAttr.Order, type);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Logger.LogError($"[CradleLoader.Settings] The category declaration on {type.FullName} is invalid; skipped: {e.Message}");
+                }
+            }
 
             int typeCount = 0;
             foreach ((Type type, CLSettingGroupAttribute groupAttr)
@@ -62,10 +77,10 @@ namespace CradleLoader.Settings
                 return false;
             }
 
-            SettingsGroupBuilder builder;
+            SettingGroup group;
             try
             {
-                builder = CLAPI.Settings.BuildFor(groupAttr.ModId, groupAttr.DisplayName, groupAttr.Order);
+                group = CLAPI.Settings.BuildFor(groupAttr.ModId, groupAttr.DisplayName, groupAttr.Order, groupAttr.Category, type.Assembly);
             }
             catch (Exception e)
             {
@@ -86,7 +101,7 @@ namespace CradleLoader.Settings
                 ValueSettingDefinition setting;
                 try
                 {
-                    setting = AddField(builder, field, attr);
+                    setting = AddField(group, field, attr);
                 }
                 catch (Exception e)
                 {
@@ -120,7 +135,7 @@ namespace CradleLoader.Settings
                 return false;
             }
 
-            builder.Register();
+            CLAPI.Settings.Register(group);
 
             // 此时该组的值已全部落进字段，可安全应用到运行状态。
             if (!string.IsNullOrEmpty(groupAttr.OnLoaded))
@@ -131,7 +146,10 @@ namespace CradleLoader.Settings
             return true;
         }
 
-        /// <summary>解析 <see cref="CLSettingAttribute.OnChanged"/>：优先 <c>M(T value)</c>，否则 <c>M()</c>；找不到只记错误不抛，避免拖垮其它模组注册。</summary>
+        /// <summary>
+        /// 解析 <see cref="CLSettingAttribute.OnChanged"/>：优先 <c>static void M(T value)</c>，否则 <c>static void M()</c>；找不到只记错误不抛，避免拖垮其它模组注册。
+        /// 委托在这里一次建好，之后每次改值只调委托，不再走反射 Invoke。
+        /// </summary>
         static Action<object> ResolveChangeHandler(Type owner, string methodName, Type valueType)
         {
             MethodInfo noArg = null;
@@ -139,7 +157,8 @@ namespace CradleLoader.Settings
 
             foreach (MethodInfo m in owner.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
             {
-                if (m.Name != methodName)
+                // 委托类型是 Action，只认 void 返回值，与报错信息里的签名一致。
+                if (m.Name != methodName || m.ReturnType != typeof(void))
                 {
                     continue;
                 }
@@ -159,12 +178,17 @@ namespace CradleLoader.Settings
             {
                 Type paramType = oneArg.GetParameters()[0].ParameterType;
                 // 事件带的是存储类型（如 double 字段实际存 float），需按形参类型转一次。
-                return v => Invoke(oneArg, [ConvertTo(v, paramType)]);
+                Action<object> bound = (Action<object>)typeof(SettingsAttributeScanner)
+                    .GetMethod(nameof(BindOneArg), BindingFlags.Static | BindingFlags.NonPublic)
+                    .MakeGenericMethod(paramType)
+                    .Invoke(null, [oneArg]);
+                return v => Invoke(oneArg, () => bound(v));
             }
 
             if (noArg != null)
             {
-                return _ => Invoke(noArg, null);
+                Action call = (Action)Delegate.CreateDelegate(typeof(Action), noArg);
+                return _ => Invoke(noArg, call);
             }
 
             Plugin.Logger.LogError(
@@ -186,32 +210,37 @@ namespace CradleLoader.Settings
                 return;
             }
 
-            Invoke(m, null);
+            Invoke(m, () => m.Invoke(null, null));
         }
 
-        /// <summary>调模组的回调；反射调用把异常包成 TargetInvocationException，这里拆开再记以保留有效堆栈。</summary>
-        static void Invoke(MethodInfo method, object[] args)
+        /// <summary>把单参回调绑成 <c>Action&lt;object&gt;</c>：形参类型在解析时定下（由 <see cref="ResolveChangeHandler"/> 经 MakeGenericMethod 调用一次），之后每次只做值转换。</summary>
+        static Action<object> BindOneArg<TParam>(MethodInfo m)
+        {
+            var typed = (Action<TParam>)Delegate.CreateDelegate(typeof(Action<TParam>), m);
+            return v => typed((TParam)ConvertTo(v, typeof(TParam)));
+        }
+
+        /// <summary>调模组的回调并兜住异常。反射调用会把异常包成 TargetInvocationException，这里拆开再报，以保留有效堆栈。</summary>
+        static void Invoke(MethodInfo method, Action call)
         {
             try
             {
-                method.Invoke(null, args);
-            }
-            catch (TargetInvocationException e)
-            {
-                CLAPI.Errors.Report(e.InnerException ?? e, $"calling {method.DeclaringType?.FullName}.{method.Name}", method.DeclaringType?.Assembly);
-                Plugin.Logger.LogError(
-                    $"[CradleLoader.Settings] {method.DeclaringType?.FullName}.{method.Name} threw an exception; ignored.");
+                call();
             }
             catch (Exception e)
             {
-                CLAPI.Errors.Report(e, $"calling {method.DeclaringType?.FullName}.{method.Name}", method.DeclaringType?.Assembly);
+                Exception inner = e is TargetInvocationException { InnerException: not null } wrapped ? wrapped.InnerException : e;
+                CLAPI.Errors.Report(inner, $"calling {method.DeclaringType?.FullName}.{method.Name}", method.DeclaringType?.Assembly);
                 Plugin.Logger.LogError(
-                    $"[CradleLoader.Settings] Failed to call {method.DeclaringType?.FullName}.{method.Name}; ignored.");
+                    $"[CradleLoader.Settings] {method.DeclaringType?.FullName}.{method.Name} threw an exception; ignored.");
             }
         }
 
-        /// <summary>按字段类型分派到对应的 Builder 方法。字段类型不受支持时记警告并返回 null。</summary>
-        static ValueSettingDefinition AddField(SettingsGroupBuilder builder, FieldInfo field, CLSettingAttribute attr)
+        /// <summary>
+        /// 按字段类型构造设置项并挂进分组；字段类型不受支持时记警告并返回 null。
+        /// 取值范围与默认值的裁剪也在这里完成。
+        /// </summary>
+        static ValueSettingDefinition AddField(SettingGroup group, FieldInfo field, CLSettingAttribute attr)
         {
             string id = string.IsNullOrEmpty(attr.Id) ? field.Name : attr.Id;
             string label = string.IsNullOrEmpty(attr.Label) ? field.Name : attr.Label;
@@ -220,32 +249,52 @@ namespace CradleLoader.Settings
 
             if (t == typeof(bool))
             {
-                return builder.Toggle(id, label, (bool)current, attr.Desc,
-                                      attr.Choices is { Length: 2 } ? attr.Choices : null);
+                var toggle = new ToggleSetting(id, label, (bool)current);
+                if (attr.Choices is { Length: 2 })
+                {
+                    toggle.StateLabels = attr.Choices;
+                }
+
+                return Add(group, toggle, attr.Desc);
             }
 
             if (t.IsEnum)
             {
-                return builder.EnumOfType(t, id, label, current, attr.Choices, attr.Desc);
+                return Add(group, NewEnum(group, t, id, label, current, attr.Choices), attr.Desc);
             }
 
             if (t == typeof(int))
             {
                 if (attr.Choices is { Length: > 0 })
                 {
-                    return builder.Choice(id, label, attr.Choices, (int)current, attr.Desc);
+                    int index = Math.Min(Math.Max((int)current, 0), attr.Choices.Length - 1);
+                    return Add(group, new ChoiceSetting(id, label, attr.Choices, index), attr.Desc);
                 }
 
+                int min = (int)attr.Min;
                 int max = double.IsNaN(attr.Max) ? 100 : (int)attr.Max;
                 int step = double.IsNaN(attr.Step) ? 1 : (int)attr.Step;
-                return builder.Int(id, label, (int)attr.Min, max, (int)current, step, attr.Desc);
+                int def = Math.Min(Math.Max((int)current, min), max);
+                return Add(group, new IntSetting(id, label, def)
+                {
+                    Min = min,
+                    Max = max,
+                    Step = step <= 0 ? 1 : step,
+                }, attr.Desc);
             }
 
             if (t == typeof(float) || t == typeof(double))
             {
+                float min = (float)attr.Min;
                 float max = double.IsNaN(attr.Max) ? 1f : (float)attr.Max;
                 float step = double.IsNaN(attr.Step) ? 0.1f : (float)attr.Step;
-                return builder.Slider(id, label, (float)attr.Min, max, Convert.ToSingle(current), step, attr.Desc);
+                float def = Math.Min(Math.Max(Convert.ToSingle(current), min), max);
+                return Add(group, new SliderSetting(id, label, def)
+                {
+                    Min = min,
+                    Max = max,
+                    Step = step <= 0f ? 0.1f : step,
+                }, attr.Desc);
             }
 
             if (t == typeof(string))
@@ -258,13 +307,48 @@ namespace CradleLoader.Settings
                         "the game's input-box control does not support hover descriptions, so Desc will not be shown.");
                 }
 
-                return builder.Text(id, label, (string)current ?? "", attr.MaxLength, desc: attr.Desc);
+                return Add(group, new TextSetting(id, label, (string)current) { MaxLength = attr.MaxLength }, attr.Desc);
             }
 
             Plugin.Logger.LogWarning(
                 $"[CradleLoader.Settings] The type {t.Name} of {field.DeclaringType?.FullName}.{field.Name} is not supported; skipped. " +
                 "Supported types: bool / int / float / double / string / enum.");
             return null;
+        }
+
+        /// <summary>写入说明并挂进分组。</summary>
+        static T Add<T>(SettingGroup group, T setting, string desc) where T : ValueSettingDefinition
+        {
+            setting.Description = desc;
+            group.Add(setting);
+            return setting;
+        }
+
+        /// <summary>
+        /// 构造 <c>EnumSetting&lt;TEnum&gt;</c>。扫描器只拿到 <see cref="Type"/>，没有编译期的类型实参，故用 <see cref="Activator"/> 按运行时类型建。
+        /// 选项文案与枚举成员数不一致时回退到枚举名。
+        /// </summary>
+        static ValueSettingDefinition NewEnum(SettingGroup group, Type enumType, string id, string label, object current, string[] choices)
+        {
+            int memberCount = Enum.GetValues(enumType).Length;
+
+            // 空枚举会让 meter 拿到 mx = -1 画坏，提前拦下。
+            if (memberCount == 0)
+            {
+                throw new ArgumentException($"The enum {enumType.Name} of setting {id} has no members");
+            }
+
+            if (choices != null && choices.Length != memberCount)
+            {
+                Plugin.Logger.LogWarning(
+                    $"[CradleLoader.Settings] The Choices length ({choices.Length}) of {group.ModId}.{id} does not match the enum member count" +
+                    $" ({memberCount}); falling back to enum names.");
+                choices = null;
+            }
+
+            return (ValueSettingDefinition)Activator.CreateInstance(
+                typeof(EnumSetting<>).MakeGenericType(enumType),
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [id, label, current, choices], null);
         }
 
         /// <summary>只有 <c>double</c> 需要转换（走 float 滑条，存值窄一档）；其余类型原样回写。</summary>

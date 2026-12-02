@@ -61,20 +61,18 @@ if (player is { IsValid: true } && player.CanAct())
 GameItem potion = CLAPI.Game.Items.Resolve("cure_s");
 CLAPI.Game.Inventory.Main?.Add(potion, count: 3);
 
-// 全局静态回调
-CLAPI.Game.Callbacks.Register<MapOpenedCallbackData>(
-    GameStaticCallbackKind.MapOpened, e => Log($"进入 {e.Map.Key}"));
+// 全局静态事件
+CLAPI.Game.Callbacks.MapOpened += (_, e) => Log($"进入 {e.Map.Key}");
 
-// 实例回调：只收发生在这一个实例身上的事件
-player.Register<PlayerDiedCallbackData>(
-    GameInstanceCallbackKind.PlayerDied, _ => Log("玩家倒下了"));
+// 实例事件：只收发生在这一个实例身上的事件，sender 就是这个实例
+player.Died += (_, _) => Log("玩家倒下了");
 ```
 
 - **静态分组** —— `Loop` / `Input` / `Assets` / `Localization` / `World` / `Items` / `Inventory` / `Menu` / `Events` / `Quests` / `Economy` / `Audio`（含 `Audio.Bgm`）
 - **实例类型** —— `GameMap`、`GameCharacter`、`GamePlayer`、`GameEnemy`、`GameItem`、`GameStorage`、`GameAudioPlayback`、`GameMenu`、`GameEvent`、`GameQuest`
 - **身份稳定** —— 同一个游戏对象在存活期内永远给出同一个包装器实例，可以直接当字典键
 - **失效即拒绝** —— 切图、关闭、销毁之后旧实例失效：只读成员返回零值/空值，写操作抛 `InvalidGameInstanceException`，绝不会安静地作用到"下一任住客"身上
-- **回调分两种** —— 28 个全局静态回调走 `CLAPI.Game.Callbacks.Register`，26 个实例回调注册在对应实例上；注册时 `TData` 与回调种类不匹配会立刻抛异常，而不是留一个永远收不到事件的注册
+- **回调就是 C# 事件** —— 28 个全局静态事件在 `CLAPI.Game.Callbacks` 上，31 个实例事件在对应实例上，统一 `EventHandler<T>`，`+=` 订阅、`-=` 退订；实例失效时挂在它上面的处理函数自动摘除
 - **公开签名不出现游戏类型** —— 收发的全是 CradleLoader 自己的类型，换游戏版本时要改的假设集中在 `CradleLoader.API` 内部
 
 <img src="../CradleLoader.Res/cl_res_icon.png" width="20" align="top" /> **资源加载**
@@ -191,18 +189,16 @@ if (player is { IsValid: true } && player.CanAct())
     player.HealHp(50);
 }
 
-CLAPI.Game.Callbacks.Register<MapOpenedCallbackData>(
-    GameStaticCallbackKind.MapOpened, e => Log($"entered {e.Map.Key}"));
+CLAPI.Game.Callbacks.MapOpened += (_, e) => Log($"entered {e.Map.Key}");
 
-player.Register<PlayerDiedCallbackData>(
-    GameInstanceCallbackKind.PlayerDied, _ => Log("player went down"));
+player.Died += (_, _) => Log("player went down");
 ```
 
 - **Static groups** — `Loop` / `Input` / `Assets` / `Localization` / `World` / `Items` / `Inventory` / `Menu` / `Events` / `Quests` / `Economy` / `Audio` (with `Audio.Bgm`)
 - **Instance types** — `GameMap`, `GameCharacter`, `GamePlayer`, `GameEnemy`, `GameItem`, `GameStorage`, `GameAudioPlayback`, `GameMenu`, `GameEvent`, `GameQuest`
 - **Stable identity** — the same game object always yields the same wrapper instance while it lives, so it is safe as a dictionary key
 - **Invalid means refused** — after a map change, a close, or a destroy, reads return zero/null and writes throw `InvalidGameInstanceException`; a stale wrapper never silently acts on the object that replaced it
-- **Two kinds of callbacks** — 28 global static kinds via `CLAPI.Game.Callbacks.Register`, 26 instance kinds registered on the instance itself; a `TData` that does not match the kind throws at registration time rather than leaving a callback that never fires
+- **Callbacks are C# events** — 28 global static events on `CLAPI.Game.Callbacks` and 31 instance events on the instances themselves, all `EventHandler<T>`: `+=` to subscribe, `-=` to unsubscribe; handlers attached to an instance are dropped automatically when it becomes invalid
 - **No game types in public signatures** — everything crossing the boundary is a CradleLoader type, so version-specific assumptions stay inside `CradleLoader.API`
 
 <img src="../CradleLoader.Lang/cl_lang_icon.png" width="20" align="top" /> **Localization (.plang)**

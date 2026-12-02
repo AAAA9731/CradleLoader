@@ -9,6 +9,17 @@ namespace CradleLoader.API
     /// </summary>
     public sealed class GameItem : GameInstance
     {
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<ItemUsedCallbackData> usedChannel;
+
+        /// <summary>该物品实例实际被使用后触发。</summary>
+        public event EventHandler<ItemUsedCallbackData> Used
+        {
+            add => Subscribe(ref usedChannel, value, "GameItem.Used");
+            remove => usedChannel?.Remove(value);
+        }
+
         static readonly InstanceTable<NelItem, GameItem> Table = new();
 
         readonly NelItem item;
@@ -97,17 +108,7 @@ namespace CradleLoader.API
             }
         }
 
-        string SafeKey()
-        {
-            try
-            {
-                return item?.key;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
+        string SafeKey() => item?.key;
 
         TValue Read<TValue>(Func<NelItem, TValue> read, TValue fallback)
         {
@@ -134,8 +135,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.ItemUsed, item, () => new ItemUsedCallbackData(item, grade, result));
+            item.usedChannel?.Publish(item, () => new ItemUsedCallbackData(item, grade, result));
         }
     }
 }

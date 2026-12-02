@@ -1,6 +1,6 @@
 using XX;
 
-namespace CradleLoader.API
+namespace CradleLoader.Settings
 {
     /// <summary>
     /// 文本块的实测尺寸；需要通过 Publicizer 访问 <c>FillBlock</c> 的私有字段 <c>Tm</c>。

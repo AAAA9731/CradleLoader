@@ -10,7 +10,8 @@ namespace CradleLoader
     /// <summary>标题菜单"设置"按钮后的"CradleLoader"模组管理页：列出 plugins 根目录 dll 的启停状态并可切换。启停改动只缓存在内存里，点"确定"才改名落盘并重启游戏；"取消"始终无条件放弃改动。</summary>
     internal static class CLManagementUI
     {
-        const string ButtonName = "CradleLoader";
+        /// <summary>按钮键沿用原版 <c>&amp;&amp;键</c> 写法，由原版 <c>TX.Get</c> 按当前语言显示产品名（中文为"摇篮模组"）。</summary>
+        const string ButtonName = "&&" + CLStrings.NameKey;
 
         /// <summary>页面自身的操作提示行。每次用时现拼——玩家随时可能在标题画面换语言。</summary>
         static string PageHint =>
@@ -207,7 +208,7 @@ namespace CradleLoader
                 return 0;
             }
 
-            string[] tokens = Settings.SettingsSearchQuery.Tokenize(query);
+            string[] tokens = Utils.SearchQuery.Tokenize(query);
             int matched = 0;
 
             try
@@ -217,7 +218,7 @@ namespace CradleLoader
                     CLModInfo info = row.Record.Info;
 
                     // 匹配文件名、展示名、作者、简介——都是原样展示的字面量，搜到什么就能看到什么。
-                    bool hit = Settings.SettingsSearchQuery.MatchesAny(
+                    bool hit = Utils.SearchQuery.MatchesAny(
                         tokens, row.Record.DisplayName,
                         info?.DisplayName, info?.Author, info?.Description);
 

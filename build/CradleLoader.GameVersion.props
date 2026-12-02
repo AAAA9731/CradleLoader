@@ -1,0 +1,52 @@
+<Project>
+
+  <!--
+    目标游戏版本。默认从 $(AicGameDir) 的 globalgamemanagers 里读 Application.version（如 0.29j、0.30i），
+    也可以用 -p:AicGameVersion=0.30i 显式指定。由各 Directory.Build.props 在解析出 AicGameDir 之后导入。
+
+    产出：
+      AicGameVersion   完整版本号，如 0.30i
+      AicGameMinor     两位次版本号，如 30
+      编译符号          AIC_0xx（只在该版本成立）与 AIC_0xx_OR_GREATER（从该版本起成立）
+      程序集元数据      AssemblyMetadata("AicGameVersion", ...)，运行时由 GameVersionGuard 校验
+
+    支持新的游戏大版本：在 AicSupportedMinors 里加一项，并在下面补一行对应的 _OR_GREATER。
+  -->
+
+  <PropertyGroup>
+    <AicSupportedMinors>29;30</AicSupportedMinors>
+    <AicGameManagersFile Condition="'$(AicGameDir)' != ''">$(AicGameDir)\AliceInCradle_Data\globalgamemanagers</AicGameManagersFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AicGameVersion)' == '' And '$(AicGameManagersFile)' != '' And Exists('$(AicGameManagersFile)')">
+    <AicGameVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(AicGameManagersFile)')), '0\.\d{2}[a-z]?\d*').Value)</AicGameVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AicGameVersion)' != ''">
+    <AicGameMinor>$([System.Text.RegularExpressions.Regex]::Match('$(AicGameVersion)', '^0\.(\d{2})').Groups[1].Value)</AicGameMinor>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(AicGameMinor)' != ''">
+    <DefineConstants>$(DefineConstants);AIC_0$(AicGameMinor)</DefineConstants>
+    <DefineConstants Condition="$(AicGameMinor) &gt;= 29">$(DefineConstants);AIC_029_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$(AicGameMinor) &gt;= 30">$(DefineConstants);AIC_030_OR_GREATER</DefineConstants>
+    <!-- 不同游戏版本的产物分目录存放，互不覆盖；TFM 仍会追加在后面。 -->
+    <OutputPath>bin\$(Configuration)\aic0$(AicGameMinor)\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(AicGameVersion)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AicGameVersion</_Parameter1>
+      <_Parameter2>$(AicGameVersion)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <!-- 只对游戏侧目标（netstandard2.1）要求版本可识别；纯前端目标不需要游戏。 -->
+  <Target Name="CheckAicGameVersion" BeforeTargets="CoreCompile" Condition="'$(TargetFramework)' == 'netstandard2.1'">
+    <Error Condition="'$(AicGameVersion)' == ''"
+           Text="Could not determine the AliceInCradle version from $(AicGameManagersFile). Pass it explicitly, e.g. -p:AicGameVersion=0.30i" />
+    <Warning Condition="'$(AicGameMinor)' != '' And !$([System.String]::Copy(';$(AicSupportedMinors);').Contains(';$(AicGameMinor);'))"
+             Text="AliceInCradle $(AicGameVersion) is not a supported target (supported: 0.$(AicSupportedMinors.Replace(';', ', 0.'))). The build will use the newest compatibility symbols; verify patches before shipping." />
+  </Target>
+
+</Project>

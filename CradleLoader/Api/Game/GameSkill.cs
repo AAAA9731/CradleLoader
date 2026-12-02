@@ -10,8 +10,37 @@ namespace CradleLoader.API
     /// </summary>
     public sealed class GameSkill : GameInstance
     {
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<SkillObtainedChangedCallbackData> obtainedChangedChannel;
+
+        /// <summary>该技能实例的获得状态实际变化后触发。</summary>
+        public event EventHandler<SkillObtainedChangedCallbackData> ObtainedChanged
+        {
+            add => Subscribe(ref obtainedChangedChannel, value, "GameSkill.ObtainedChanged");
+            remove => obtainedChangedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<SkillEnabledChangedCallbackData> enabledChangedChannel;
+
+        /// <summary>该技能实例的启用状态实际变化<b>且</b>原版技能连接重算完成后触发。</summary>
+        public event EventHandler<SkillEnabledChangedCallbackData> EnabledChanged
+        {
+            add => Subscribe(ref enabledChangedChannel, value, "GameSkill.EnabledChanged");
+            remove => enabledChangedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<SkillManipulationChangedCallbackData> manipulationChangedChannel;
+
+        /// <summary>该技能实例的操作方式配置实际变化后触发。</summary>
+        public event EventHandler<SkillManipulationChangedCallbackData> ManipulationChanged
+        {
+            add => Subscribe(ref manipulationChangedChannel, value, "GameSkill.ManipulationChanged");
+            remove => manipulationChangedChannel?.Remove(value);
+        }
+
         /// <summary>技能书物品的 key 前缀。</summary>
-        internal const string BookItemKeyPrefix = "skillbook_";
+        internal const string BookItemKeyPrefix = SkillManager.skillbook_item_header;
 
         /// <summary>
         /// 原版存档把 <c>manip_bits</c> 左移一位后写进<b>单个字节</b>
@@ -27,12 +56,19 @@ namespace CradleLoader.API
         GameSkill(PrSkill skill)
         {
             this.skill = skill;
+
+            // 建包装器这一刻的状态就是基线：之后任何一次写入都和它比。
+            try
+            {
+                CaptureBaseline(IsObtained, IsEnabled, skill?.manip_bits ?? 0);
+            }
+            catch (Exception)
+            {
+                // 读不出来就按"未获得、未启用"当基线。
+            }
         }
 
         // ── 观察快照（由 GameSkillRuntime 读写）─────────────────────────────────
-
-        /// <summary>是否已经建立过基线。为 <c>false</c> 时下一次观察只记录、不发回调。</summary>
-        internal bool StateKnown { get; private set; }
 
         internal bool LastObtained { get; private set; }
 
@@ -45,10 +81,7 @@ namespace CradleLoader.API
             LastObtained = obtained;
             LastEnabled = enabled;
             LastManipBits = manipBits;
-            StateKnown = true;
         }
-
-        internal void ClearBaseline() => StateKnown = false;
 
         internal static GameSkill Wrap(PrSkill native) => Table.Get(native, static n => new GameSkill(n));
 
@@ -56,9 +89,7 @@ namespace CradleLoader.API
 
         internal static void SweepSkills() => Table.Sweep();
 
-        internal static void InvalidateAllSkills() => Table.InvalidateAll();
-
-        /// <summary>遍历已经建过包装器的技能，用于每帧状态差分。</summary>
+        /// <summary>遍历已经建过包装器的技能，用于写入后的状态比对。</summary>
         internal static void EachLive(Action<GameSkill> visit) => Table.Each(visit);
 
         /// <summary>本层内部拿回底层定义对象。</summary>
@@ -381,17 +412,7 @@ namespace CradleLoader.API
             return result;
         }
 
-        string SafeKey()
-        {
-            try
-            {
-                return skill?.key;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
+        string SafeKey() => skill?.key;
 
         TValue Read<TValue>(Func<PrSkill, TValue> read, TValue fallback)
         {

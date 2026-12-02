@@ -66,7 +66,7 @@ CLAPI.Game.Input.WasPressed(GameInputAction.Cancel)
 
 两者用途不同：
 
-- `MainMenuAPI.IsCancelInputPressed()` 服务于标题菜单，按标题界面的固定 `Escape/X` 规则判断。
+- `MainMenuAPI.IsCancelInputPressed()` 服务于标题菜单，按标题界面的固定 `Escape/X` 规则判断；X 只在焦点不处于文字输入模式时生效（见 `InputFocus`），`Escape` 不受限。
 - `Game.Input.WasPressed(GameInputAction.Cancel)` 查询游戏动作映射，跟随玩家的改键设置。
 
 它们不是重复 API，不进行合并。
@@ -104,6 +104,6 @@ CLAPI.Game.Input.WasPressed(GameInputAction.Cancel)
 - `Game.Menu.Open/TryOpen` 走 `NelM2DBase.menu_open` 的原版正常请求流程，GameAPI 内不再存在
   直接调用 `UiGameMenu.activate()` 的第二套打开路径。
 - `GameMenu` 包装器覆盖「请求已接受 → 打开 → 关闭/取消」整段生命周期：待处理期间
-  `Menu.IsOpen == false`、`Menu.Current == null`，实际打开以 `GameMenuOpened` 回调为准；
+  `Menu.IsOpen == false`、`Menu.Current == null`，实际打开以 `CLAPI.Game.Callbacks.GameMenuOpened` 事件为准；
   对待处理包装器调用 `Close()` 会撤回请求。
 - v3 表格已同步：删除 `World.SetPauseSimulation`，补入 `Menu.IsOpen` 与 `Menu.TryOpen`。

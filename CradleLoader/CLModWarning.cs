@@ -15,7 +15,7 @@ namespace CradleLoader
     internal static class CLModWarning
     {
         /// <summary>供 <see cref="TitleOverlays"/> 调用的适配器：本类全静态，用不持有状态的适配器转发接口方法。</summary>
-        internal static readonly ITitleOverlay Overlay = new TitleOverlay(Gate, AdvanceFade);
+        internal static readonly ITitleOverlay Overlay = new TitleOverlay(Gate, AdvanceFade, Hide);
 
         // ================== 持久化 ==================
         // 配置文件是 CLErrorNotice 共用的同一个 _cl_notice.cfg，见 CLNoticeStore
@@ -141,11 +141,11 @@ namespace CradleLoader
         static readonly Wording ChineseWording = new Wording(
             "模组环境提示",
             "你的游戏装了模组，运行结果和原版并不一致。崩溃、卡死、存档损坏或任何奇怪的表现，都不能默认是游戏本体的问题。\n" +
-            "请先自己排查：在标题画面的 CradleLoader 页里关掉可疑的模组，重启看问题是否还在；全部模组都关掉后仍然复现，再用一份干净的游戏本体确认一次。在这之前请不要把问题反馈给游戏原作者或官方渠道；确认是某个模组导致的，请反馈给该模组的作者。\n" +
-            "如果 CradleLoader 自己弹出了错误报告，请把它提交到 " + ReportTarget + "。",
+            "请先自己排查：在标题画面的摇篮模组页里关掉可疑的模组，重启看问题是否还在；全部模组都关掉后仍然复现，再用一份干净的游戏本体确认一次。在这之前请不要把问题反馈给游戏原作者或官方渠道；确认是某个模组导致的，请反馈给该模组的作者。\n" +
+            "如果摇篮模组自己弹出了错误报告，请把它提交到 " + ReportTarget + "。",
             16f,
-            "CradleLoader 是非商业的社区自制框架，并非官方产品，与 NanameHacha 没有任何隶属关系，也未获得其背书或技术支持。本框架是在遵守官方模组创作规则的前提下、经游戏作者许可公开发布的；许可不等于官方认可。使用 CradleLoader 制作的模组，责任完全由各自的模组作者承担。\n" +
-                    "CradleLoader 不提供与其他模组框架的兼容层。如果强行使其兼容，后果自负。\n" +
+            "摇篮模组（CradleLoader）是非商业的社区自制框架，并非官方产品，与 NanameHacha 没有任何隶属关系，也未获得其背书或技术支持。本框架是在遵守官方模组创作规则的前提下、经游戏作者许可公开发布的；许可不等于官方认可。使用 CradleLoader 制作的模组，责任完全由各自的模组作者承担。\n" +
+                    "摇篮模组不提供与其他模组框架的兼容层。如果强行使其兼容，后果自负。\n" +
             GuidelinesUrl,
             "打开官方规则页",
             "我已了解", "中文",
@@ -226,6 +226,9 @@ namespace CradleLoader
 
             return true;
         }
+
+        /// <summary>被更高优先级的页顶掉时拆掉两个 Designer 的宿主；确认状态与建页失败标记不动，下次 Gate 轮到时用新场景重建。</summary>
+        internal static void Hide() => Teardown();
 
         /// <summary>推进淡入动画并读一次左右方向键（复用同一个每帧时机，不为此单独加钩子）。</summary>
         internal static void AdvanceFade(float deltaSeconds)

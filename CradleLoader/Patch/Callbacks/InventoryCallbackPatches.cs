@@ -1,12 +1,19 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 using nel;
 using CradleLoader.API;
 
 namespace CradleLoader.Patch
 {
-    /// <summary>打 <c>Add</c> 的 5 参数外层重载；<c>__result</c> 是实际加入数量，<c>execute == false</c> 时只是预演不算发生。</summary>
+    /// <summary>
+    /// 打带 <c>out IRow</c> 的那个 <c>Add</c>：它是真正干活的方法，5 参数重载只是转发给它，而料理变质、取出连接物品、
+    /// 午餐做菜等原版代码会直接调它。<c>__result</c> 是实际加入数量，<c>execute == false</c> 时只是预演不算发生。
+    /// </summary>
     [HarmonyPatch(typeof(ItemStorage), nameof(ItemStorage.Add),
-        new[] { typeof(NelItem), typeof(int), typeof(int), typeof(bool), typeof(bool) })]
+        new[] { typeof(NelItem), typeof(int), typeof(int), typeof(ItemStorage.IRow), typeof(bool), typeof(bool) },
+        new[] { ArgumentType.Normal, ArgumentType.Normal, ArgumentType.Normal, ArgumentType.Out, ArgumentType.Normal, ArgumentType.Normal })]
     internal static class Patch_ItemStorage_Add_Callbacks
     {
         [HarmonyPostfix]
@@ -25,8 +32,14 @@ namespace CradleLoader.Patch
     /// 不看 <c>__result</c>，改用前后 <c>getCount</c> 的差值当变化量：这样部分扣除、或游戏内部改走别的扣减路径时，
     /// 报出去的数量都还是真实少掉的那些。
     /// </summary>
+#if AIC_030_OR_GREATER
+    // 0.30 新增 prefer_unlink_row 参数。
+    [HarmonyPatch(typeof(ItemStorage), nameof(ItemStorage.Reduce),
+        new[] { typeof(NelItem), typeof(int), typeof(int), typeof(bool), typeof(bool) })]
+#else
     [HarmonyPatch(typeof(ItemStorage), nameof(ItemStorage.Reduce),
         new[] { typeof(NelItem), typeof(int), typeof(int), typeof(bool) })]
+#endif
     internal static class Patch_ItemStorage_Reduce_Callbacks
     {
         [HarmonyPrefix]
@@ -60,6 +73,50 @@ namespace CradleLoader.Patch
 
             GameCallbackPublishers.ItemsTransferred(__instance, Dest);
         }
+    }
+
+    /// <summary>
+    /// 清空存储的唯一入口 <c>ItemStorage.clearAllItems(int)</c>：模组的 <c>GameStorage.Clear</c> 与游戏自己的清空调用都走这里，
+    /// 所以 <c>Storage.Cleared</c> 在这一处统一发布。Prefix 记下清空前是否非空，Postfix 据此决定发不发。
+    /// </summary>
+    [HarmonyPatch(typeof(ItemStorage), nameof(ItemStorage.clearAllItems), new[] { typeof(int) })]
+    internal static class Patch_ItemStorage_clearAllItems_Callbacks
+    {
+        [HarmonyPrefix]
+        static void Prefix(ItemStorage __instance, out bool __state) => __state = GameStorage.IsNonEmpty(__instance);
+
+        [HarmonyPostfix]
+        static void Postfix(ItemStorage __instance, int _max, bool __state)
+        {
+            // 本来就是空的不算清空；新游戏/读档重建世界期间的整体清空也不发（那是换世界，不是有人清掉了东西）。
+            if (!__state || GameStateWatch.Rebuilding || Patch_ItemStorage_Overwrite_SuppressCleared.Active)
+            {
+                return;
+            }
+
+            GameStorage.PublishCleared(__instance, __instance.row_max);
+        }
+    }
+
+    /// <summary>
+    /// <c>copyFrom</c> / <c>readBinaryFrom</c> 内部先 <c>clearAllItems</c> 再整体写入，是"覆盖成另一份内容"而不是清空，
+    /// 这期间不发 <c>Cleared</c>。按名字收集重载：两个版本的 <c>readBinaryFrom</c> 参数表不同。
+    /// </summary>
+    [HarmonyPatch]
+    internal static class Patch_ItemStorage_Overwrite_SuppressCleared
+    {
+        static int depth;
+
+        internal static bool Active => depth > 0;
+
+        static IEnumerable<MethodBase> TargetMethods()
+            => WriteTargets.Declared(typeof(ItemStorage), nameof(ItemStorage.copyFrom), nameof(ItemStorage.readBinaryFrom));
+
+        [HarmonyPrefix]
+        static void Prefix() => depth++;
+
+        [HarmonyFinalizer]
+        static void Finalizer() => depth--;
     }
 
     /// <summary>玩家"获得记录"入口；与 Storage 是否真的增加物品是两件事，各打各的补丁。</summary>

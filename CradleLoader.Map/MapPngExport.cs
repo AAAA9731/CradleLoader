@@ -146,11 +146,10 @@ namespace CradleLoader.Map
 
             foreach (Action<MapPngExport> handler in handlers.GetInvocationList())
             {
-                try { handler(this); }
-                catch (Exception ex)
-                {
-                    CLAPI.Errors.Report(ex, "CradleLoader.Map PNG export callback", handler.Method?.DeclaringType?.Assembly);
-                }
+                CLAPI.Errors.Guard(
+                    () => handler(this),
+                    "CradleLoader.Map PNG export callback",
+                    handler.Method?.DeclaringType?.Assembly);
             }
         }
     }

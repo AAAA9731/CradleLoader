@@ -21,6 +21,8 @@
   </PropertyGroup>
 
   <!-- 只有 netstandard2.1 目标需要游戏程序集。 -->
+  <Import Project="$(MSBuildThisFileDirectory)..\build\CradleLoader.GameVersion.props" />
+
   <Target Name="CheckAicGameDir" BeforeTargets="ResolveAssemblyReferences"
           Condition="'$(TargetFramework)' == 'netstandard2.1'">
     <Error Condition="'$(AicGameDir)' == ''"

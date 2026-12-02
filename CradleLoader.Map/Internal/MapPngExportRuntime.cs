@@ -1,10 +1,14 @@
 using System;
 using System.IO;
 using m2d;
+using CradleLoader.API;
 
 namespace CradleLoader.Map.Internal
 {
-    /// <summary>单任务、逐帧推进的导图队列；转场在 Update 等待，实际 GPU 捕获在 LateUpdate 执行。</summary>
+    /// <summary>
+    /// 单任务的导图队列：进图、加载被放弃、世界卸载、当前地图被换走都由游戏事件推进；
+    /// 进图后按帧数预热，实际 GPU 捕获在 LateUpdate 执行。
+    /// </summary>
     internal static class MapPngExportRuntime
     {
         sealed class Request
@@ -20,6 +24,12 @@ namespace CradleLoader.Map.Internal
         static Request active;
 
         internal static MapPngExport Active => active?.Handle;
+
+        internal static void Initialize()
+        {
+            CLAPI.Game.Callbacks.MapOpened += OnMapOpened;
+            CLAPI.Game.Callbacks.MapChanged += OnMapChanged;
+        }
 
         internal static MapPngExport Start(string mapId, string outputPath, MapPngExportOptions options)
         {
@@ -61,8 +71,7 @@ namespace CradleLoader.Map.Internal
 
             if (ReferenceEquals(m2d.curMap, target))
             {
-                handle.SetStatus(MapPngExportStatus.PreparingScene);
-                if (active.WarmupLeft == 0) active.ReadyToRender = true;
+                BeginWarmup(active);
             }
             else
             {
@@ -85,39 +94,63 @@ namespace CradleLoader.Map.Internal
             return handle;
         }
 
+        static void BeginWarmup(Request request)
+        {
+            request.Handle.SetStatus(MapPngExportStatus.PreparingScene);
+            if (request.WarmupLeft == 0) request.ReadyToRender = true;
+        }
+
+        /// <summary>游戏打开了一张地图（回调派发时 <c>changeMap</c> 已跑完）：目标成了当前地图就开始预热。</summary>
+        static void OnMapOpened(object sender, MapOpenedCallbackData data)
+        {
+            Request request = active;
+            if (request == null || request.Handle.IsFinished || request.Handle.Status != MapPngExportStatus.LoadingMap) return;
+            if (ReferenceEquals(request.Owner.curMap, request.Target)) BeginWarmup(request);
+        }
+
+        /// <summary>当前地图换了：已经在目标图上预热、还没拍的导出就此失败。</summary>
+        static void OnMapChanged(object sender, MapChangedCallbackData data)
+        {
+            Request request = active;
+            if (request == null || request.Handle.IsFinished || request.Handle.Status == MapPngExportStatus.LoadingMap) return;
+            if (!ReferenceEquals(request.Owner.curMap, request.Target))
+                Fail(request, new InvalidOperationException("The active map changed before PNG capture began."));
+        }
+
+        /// <summary>由 <c>M2DBase.loadMapAsyncFinalize</c> 的补丁在加载队列清空时调用：原版这次没进目标图，就是放弃了它。</summary>
+        internal static void OnLoadingFinished(M2DBase owner, Map2d entered)
+        {
+            Request request = active;
+            if (request == null || request.Handle.IsFinished || request.Handle.Status != MapPngExportStatus.LoadingMap
+                || !ReferenceEquals(request.Owner, owner) || ReferenceEquals(request.Target, entered)
+                || ReferenceEquals(owner.curMap, request.Target)) return;
+
+            Fail(request, new InvalidOperationException(
+                $"The game stopped loading '{request.Target.key}' before entering it."));
+        }
+
+        /// <summary>由 <c>NelM2DBase.destruct</c> 的补丁调用：世界要卸载了。</summary>
+        internal static void OnWorldDestructing(M2DBase owner)
+        {
+            Request request = active;
+            if (request == null || request.Handle.IsFinished || !ReferenceEquals(request.Owner, owner)) return;
+            Fail(request, new InvalidOperationException("The game world was unloaded during PNG export."));
+        }
+
+        /// <summary>进图后按帧数预热，让原版把场景画稳再拍。这是按帧计数的等待，不探测任何状态。</summary>
         internal static void Update()
         {
             Request request = active;
-            if (request == null || request.Handle.IsFinished || request.ReadyToRender) return;
+            if (request == null || request.Handle.IsFinished || request.ReadyToRender
+                || request.Handle.Status != MapPngExportStatus.PreparingScene) return;
 
-            try
+            if (request.WarmupLeft > 0)
             {
-                if (!ReferenceEquals(M2DBase.Instance, request.Owner))
-                    throw new InvalidOperationException("The game world was unloaded during PNG export.");
-
-                if (!ReferenceEquals(request.Owner.curMap, request.Target))
-                {
-                    if (request.Handle.Status != MapPngExportStatus.LoadingMap)
-                        throw new InvalidOperationException("The active map changed before PNG capture began.");
-                    if (!request.Owner.isLoaderLoading())
-                        throw new InvalidOperationException(
-                            $"The game stopped loading '{request.Target.key}' before entering it.");
-                    return;
-                }
-
-                if (request.Owner.isLoaderLoading()) return;
-                request.Handle.SetStatus(MapPngExportStatus.PreparingScene);
-                if (request.WarmupLeft > 0)
-                {
-                    request.WarmupLeft--;
-                    return;
-                }
-                request.ReadyToRender = true;
+                request.WarmupLeft--;
+                return;
             }
-            catch (Exception ex)
-            {
-                Fail(request, ex);
-            }
+
+            request.ReadyToRender = true;
         }
 
         internal static void LateUpdate()
@@ -152,6 +185,8 @@ namespace CradleLoader.Map.Internal
 
         internal static void Shutdown()
         {
+            CLAPI.Game.Callbacks.MapOpened -= OnMapOpened;
+            CLAPI.Game.Callbacks.MapChanged -= OnMapChanged;
             Request request = active;
             active = null;
             request?.Handle.Fail(new InvalidOperationException(

@@ -97,7 +97,7 @@ namespace CradleLoader.Drawing
         }
     }
 
-    /// <summary>一次 <c>DrawingAPI.MeasureText</c> 的结果，单位与调用时的坐标空间一致。</summary>
+    /// <summary>一次 <c>DrawingAPI.MeasureText</c> 的结果，单位是像素，与绘制命令同一套单位。</summary>
     public readonly struct TextMeasurement : IEquatable<TextMeasurement>
     {
         public TextMeasurement(float width, float height)

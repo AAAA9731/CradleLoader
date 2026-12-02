@@ -21,17 +21,20 @@ namespace CradleLoader.Patch
         static void Postfix(UiGameMenu __instance) => GameCallbackPublishers.GameMenuClosed(__instance);
     }
 
-    /// <summary>事件真正成为当前栈顶时记账；仅入栈但尚未启动的事件不提前发布。</summary>
-    [HarmonyPatch(typeof(EV), nameof(EV.evStart))]
-    internal static class Patch_EV_evStart_Callbacks
+    /// <summary>
+    /// 事件真正开始运行时记账。挂在 <c>EV.listenerOpen</c> 的后缀上：它只被 <c>evStart</c> 调用，位于 open 与开场监听都成功之后、
+    /// <c>evRun</c> 之前。不挂在 <c>evStart</c> 后缀上，是因为很短的事件可能在 <c>evStart</c> 内部就跑完并 <c>evEnd</c>，
+    /// 那时后缀看到的 <c>curEv</c> 已经为空，Opened 与 Closed 都会丢。仅入栈但尚未启动的事件不提前发布。
+    /// </summary>
+    [HarmonyPatch(typeof(EV), "listenerOpen")]
+    internal static class Patch_EV_listenerOpen_Callbacks
     {
         [HarmonyPostfix]
-        static void Postfix()
+        static void Postfix(bool __result)
         {
-            string key = EV.curEv?.name;
-            if (!string.IsNullOrEmpty(key))
+            if (__result && EV.curEv != null)
             {
-                GameEventRuntime.OnOpened(key);
+                GameEventRuntime.OnOpened(EV.curEv.name);
             }
         }
     }

@@ -66,9 +66,20 @@ namespace CradleLoader.Localization
             }
 
             // 兼容游戏自带 key；极早期 TX 的 family 表未建好时会抛异常，须接住避免拖垮整个设置界面。
+            // 置位 Bypass 让 Patch_TX_Get 放行：上面已经问过 resolver，不必再问一遍同一个 key。
             try
             {
-                string vanilla = XX.TX.Get(key);
+                string vanilla;
+                Patch.Patch_TX_Get.Bypass = true;
+                try
+                {
+                    vanilla = XX.TX.Get(key);
+                }
+                finally
+                {
+                    Patch.Patch_TX_Get.Bypass = false;
+                }
+
                 if (!string.IsNullOrEmpty(vanilla))
                 {
                     return vanilla;

@@ -44,8 +44,16 @@ namespace CradleLoader.Diagnostics
         public IDisposable ExpectStall(string reason, double seconds)
             => Watchdog.ExpectStall(reason, seconds);
 
-        public IDisposable Activity(string what, Assembly owner)
-            => MainThreadBeat.Enter(what, owner);
+        public int BeginActivity(string what, Assembly owner)
+            => MainThreadBeat.Enter(what, owner) ? 1 : 0;
+
+        public void EndActivity(int token)
+        {
+            if (token != 0)
+            {
+                MainThreadBeat.Pop();
+            }
+        }
 
         public void Beat(int frameCount) => MainThreadBeat.Beat(frameCount);
         public void SetPaused(bool paused) => Watchdog.SetPaused(paused);

@@ -18,6 +18,7 @@ namespace CradleLoader.Event.Game.Debugging
         private const int WindowId = 0x50455654;
 
         private static GameObject _host;
+        private static IDisposable _hotkey;
         private static bool _open;
         private static bool _inputHeld;
         private static bool _cursorHeld;
@@ -47,20 +48,22 @@ namespace CradleLoader.Event.Game.Debugging
 
         // ---- 生命周期 ----
 
-        /// <summary>组件更新点每帧调一次：只负责热键与开关联动，绘制在 <see cref="PevtDebugOverlay"/> 的 OnGUI 里。</summary>
+        /// <summary>组件启动时挂上热键。关掉调试页设置时由设置的 OnChanged 收起页面，这里不用每帧看开关。</summary>
+        internal static void Start()
+        {
+            // 有原版输入框正在获得焦点时不算（与原版 IN.getKD 挡热键的规则相同），玩家打字时不会被热键打断。
+            _hotkey ??= CradleLoader.Infra.KeyPressHook.Subscribe(PevtDebugSettings.HotkeyCode, OnHotkey);
+        }
+
+        private static void OnHotkey()
+        {
+            if (PevtDebugSettings.DebugPageEnabled)
+                Toggle();
+        }
+
+        /// <summary>组件更新点每帧调一次：页面开着时推进自动播放、刷新页脚；绘制在 <see cref="PevtDebugOverlay"/> 的 OnGUI 里。</summary>
         internal static void Update()
         {
-            if (!PevtDebugSettings.DebugPageEnabled)
-            {
-                Close();
-                return;
-            }
-
-            // 走原版 IN.getKD 而不是 Input.GetKeyDown：它顺带尊重"有输入框正在获得焦点"，
-            // 玩家在原版文本框里打字时不会被热键打断。
-            if (PevtGameHost.Safe(() => IN.getKD(PevtDebugSettings.HotkeyCode), false))
-                Toggle();
-
             if (_open)
             {
                 UpdateAutoplay();
@@ -210,6 +213,8 @@ namespace CradleLoader.Event.Game.Debugging
         /// <summary>插件卸载：收起页面、放开输入标记并销毁宿主对象。</summary>
         internal static void Shutdown()
         {
+            _hotkey?.Dispose();
+            _hotkey = null;
             Close();
 
             if (_host == null)

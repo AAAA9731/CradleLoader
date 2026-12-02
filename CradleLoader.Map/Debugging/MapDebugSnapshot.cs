@@ -20,16 +20,5 @@ namespace CradleLoader.Map.Debugging
         internal PmapDocument Document;
         internal bool IsCurrent;
         internal bool IsLoading;
-
-        internal int ElementCount
-        {
-            get
-            {
-                int count = 0;
-                foreach (PmapLayer layer in Document.Layers)
-                    count += layer.Elements.Count;
-                return count;
-            }
-        }
     }
 }

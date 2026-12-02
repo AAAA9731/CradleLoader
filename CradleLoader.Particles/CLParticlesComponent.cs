@@ -17,36 +17,30 @@ namespace CradleLoader.Particles
 
         public override void Start()
         {
-            Assembly[] assemblies = CLAPI.Modules.PluginAssemblies
-                .Concat(CLAPI.Modules.ComponentAssemblies)
+            Assembly[] assemblies = CLAPI.Modules.ModuleAssemblies
                 .Where(assembly => assembly != null)
-                .Distinct()
                 .ToArray();
 
-            try
+            CLAPI.Errors.Guard(() =>
             {
                 EffectFileRegistry.Instance.ScanEmbedded(assemblies);
                 EffectFileSnapshot snapshot = EffectFileRegistry.Instance.Seal();
                 if (snapshot.Files.Count != 0)
                 {
+#if AIC_030_OR_GREATER
+                    // 0.30 起多了 MTI 与资源路径；传 null 时走 getParticleScript(key)，即 PEffectParticleScriptPatch 拦截的路径。
+                    EfParticleManager.addAdditionalFile(PEffectParticleScriptPatch.ProductionRuntimeFile, null, null);
+#else
                     EfParticleManager.addAdditionalFile(PEffectParticleScriptPatch.ProductionRuntimeFile);
+#endif
                     if (EfParticleManager.initted)
                         EfParticleManager.reloadParticleCsv(true);
                     Debug.Log($"[CradleLoader.Particles] Registered {snapshot.Files.Count} embedded .peffect file(s).");
                 }
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "CradleLoader.Particles .peffect registration", typeof(CLParticlesComponent).Assembly);
-            }
+            }, "CradleLoader.Particles .peffect registration", typeof(CLParticlesComponent).Assembly);
 
             bool enabled = CLAPI.Modules.PluginAssemblies.Any(HasDebugMarker);
             PEffectDebugRuntime.Start(enabled);
-        }
-
-        public override void Update()
-        {
-            PEffectDebugRuntime.Update();
         }
 
         public override void Shutdown()

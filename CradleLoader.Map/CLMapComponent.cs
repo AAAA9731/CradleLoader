@@ -20,7 +20,6 @@ namespace CradleLoader.Map
         {
             MapRuntime.Update();
             MapPngExportRuntime.Update();
-            MapDebugRuntime.Update();
         }
 
         public override void LateUpdate() => MapPngExportRuntime.LateUpdate();

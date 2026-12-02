@@ -3,7 +3,7 @@ using System.Reflection;
 namespace CradleLoader.Diagnostics
 {
     /// <summary>
-    /// 一个程序集的归属结论，由 <see cref="AssemblyOwnerIndex"/> 产出并长期缓存。
+    /// 一个程序集的归属结论，由 <c>AssemblyOwnerIndex</c> 产出并长期缓存。
     /// 是错误分析里日志、报告、告知页统一取用的"身份证"。
     /// </summary>
     public sealed class AssemblyOwner

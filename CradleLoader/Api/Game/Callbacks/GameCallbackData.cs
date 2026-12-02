@@ -1,6 +1,6 @@
 namespace CradleLoader.API
 {
-    /// <summary>所有回调负荷的公共基类，用于约束 <c>TData</c> 并统一携带事件发生时的帧号。</summary>
+    /// <summary>所有回调事件负荷的公共基类，统一携带事件发生时的帧号。</summary>
     public abstract class GameCallbackData
     {
         private protected GameCallbackData()
@@ -296,8 +296,8 @@ namespace CradleLoader.API
     }
 
     /// <summary>
-    /// 任务阶段发生变化。<see cref="GameStaticCallbackKind.QuestStarted"/> 与实例侧的
-    /// <see cref="GameInstanceCallbackKind.QuestUpdated"/>/<see cref="GameInstanceCallbackKind.QuestCompleted"/>
+    /// 任务阶段发生变化。<see cref="CLAPI.Game.Callbacks.QuestStarted"/> 与实例侧的
+    /// <see cref="GameQuest.Updated"/>/<see cref="GameQuest.Completed"/>
     /// 共用这一种负荷。
     /// </summary>
     public sealed class QuestChangedCallbackData : GameCallbackData
@@ -552,14 +552,14 @@ namespace CradleLoader.API
 
         public GameCharacter Character { get; }
 
-        /// <summary>本次施加的击退初速度。</summary>
+        /// <summary>本次施加的击退初速度，即原版 <c>addKnockbackVelocity</c> 收到的 <c>v0</c>：正值往右（+x），负值往左。</summary>
         public float Velocity { get; }
     }
 
     /// <summary>
-    /// 角色实例的状态效果变化。<see cref="GameInstanceCallbackKind.StatusAdded"/>、
-    /// <see cref="GameInstanceCallbackKind.StatusRefreshed"/> 与
-    /// <see cref="GameInstanceCallbackKind.StatusRemoved"/> 共用这一种负荷。
+    /// 角色实例的状态效果变化。<see cref="GameCharacter.StatusAdded"/>、
+    /// <see cref="GameCharacter.StatusRefreshed"/> 与
+    /// <see cref="GameCharacter.StatusRemoved"/> 共用这一种负荷。
     /// </summary>
     public sealed class StatusChangedCallbackData : GameCallbackData
     {
@@ -645,8 +645,8 @@ namespace CradleLoader.API
     }
 
     /// <summary>
-    /// 存储实例的物品增减。<see cref="GameInstanceCallbackKind.ItemAdded"/> 与
-    /// <see cref="GameInstanceCallbackKind.ItemRemoved"/> 共用这一种负荷。
+    /// 存储实例的物品增减。<see cref="GameStorage.ItemAdded"/> 与
+    /// <see cref="GameStorage.ItemRemoved"/> 共用这一种负荷。
     /// </summary>
     public sealed class InventoryChangedCallbackData : GameCallbackData
     {
@@ -693,7 +693,7 @@ namespace CradleLoader.API
 
         public GameStorage Storage { get; }
 
-        /// <summary>清空后设定的容量行数；未改动容量时为 -1。</summary>
+        /// <summary>清空后的容量行数，即这次清空把容量设成的值（模组 <c>Clear()</c> 传 -1 时为保持的原容量）。</summary>
         public int NewCapacityRows { get; }
     }
 

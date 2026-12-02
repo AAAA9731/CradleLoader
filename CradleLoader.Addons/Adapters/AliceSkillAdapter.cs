@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using nel;
+using CradleLoader.API;
 using CradleLoader.Addons.Catalog;
 using CradleLoader.Addons.Definitions;
 using CradleLoader.Addons.Runtime;
@@ -162,9 +163,44 @@ namespace CradleLoader.Addons.Adapters
 
         public void Dispose()
         {
+            foreach (SkillBinding binding in skills.Values)
+            {
+                Unwatch(binding);
+            }
+
             skills.Clear();
             skillIdsByBookKey.Clear();
         }
+
+        /// <summary>
+        /// 原版菜单、事件指令、技能书把自定义技能获得/移除/开关之后，跟着把状态记进 Addons 自己的存档。
+        /// 新游戏/读档时不会收到这两条回调，那时走存档替换的 <see cref="ApplySavedState"/>。
+        /// </summary>
+        private void Watch(SkillBinding binding)
+        {
+            GameSkill skill = binding.Watched;
+            if (skill == null)
+            {
+                return;
+            }
+
+            skill.ObtainedChanged += OnSkillChanged;
+            skill.EnabledChanged += OnSkillChanged;
+        }
+
+        private void Unwatch(SkillBinding binding)
+        {
+            GameSkill skill = binding.Watched;
+            if (skill == null)
+            {
+                return;
+            }
+
+            skill.ObtainedChanged -= OnSkillChanged;
+            skill.EnabledChanged -= OnSkillChanged;
+        }
+
+        private void OnSkillChanged(object sender, GameCallbackData data) => ObserveSkills(true);
 
         /// <summary>原版重跑 initScript 后旧对象作废；重新安装前先丢掉指向它们的绑定。</summary>
         private void DropStaleBindings(IReadOnlyDictionary<string, PrSkill> dictionary)
@@ -177,6 +213,7 @@ namespace CradleLoader.Addons.Adapters
                 .ToArray();
             foreach (string id in stale)
             {
+                Unwatch(skills[id]);
                 skillIdsByBookKey.Remove(skills[id].Book.key);
                 skills.Remove(id);
             }
@@ -239,8 +276,10 @@ namespace CradleLoader.Addons.Adapters
 
                     NelItem book = NelItem.GetById(bookKey, true) ?? CreateSkillBook(bookKey, definition);
                     book.value = ushort.MaxValue;
-                    skills.Add(definition.Id, new SkillBinding(definition, skill, book));
+                    var binding = new SkillBinding(definition, skill, book);
+                    skills.Add(definition.Id, binding);
                     skillIdsByBookKey[bookKey] = definition.Id;
+                    Watch(binding);
                 }
                 catch (Exception ex)
                 {
@@ -307,6 +346,7 @@ namespace CradleLoader.Addons.Adapters
                 Definition = definition;
                 Skill = skill;
                 Book = book;
+                Watched = GameSkill.Wrap(skill);
             }
 
             internal SkillDefinition Definition { get; }
@@ -314,6 +354,9 @@ namespace CradleLoader.Addons.Adapters
             internal PrSkill Skill { get; }
 
             internal NelItem Book { get; }
+
+            /// <summary>同一个原版技能对象的公开包装器，用来收它的状态回调。</summary>
+            internal GameSkill Watched { get; }
         }
     }
 

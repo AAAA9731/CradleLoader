@@ -2,7 +2,11 @@ using System;
 
 namespace CradleLoader.Drawing
 {
-    /// <summary>Drawing 使用的坐标空间。Screen 是 GUI 逻辑像素，Map 是原版地图坐标。</summary>
+    /// <summary>
+    /// Drawing 使用的坐标空间，决定 Surface 挂在哪里：Screen 挂在 GUI 上，Map 挂在当前地图上。
+    /// 两种空间里绘制命令、节点变换、文本量取的长度都是像素（Y 向上，与原版一样 64 像素 = 1 Unity 单位）；
+    /// 唯一的例外是 Map Surface 的锚点（<c>DrawingSurface.Position</c>、跟随目标与跟随参数），它是原版地图坐标。
+    /// </summary>
     public enum DrawSpace
     {
         Screen,
@@ -37,7 +41,7 @@ namespace CradleLoader.Drawing
         Map,
     }
 
-    /// <summary>Drawing 公共坐标值。Screen 空间表示 GUI 逻辑像素，Map 空间表示原版地图坐标。</summary>
+    /// <summary>Drawing 公共坐标值，单位是像素（Y 向上）；只有 Map Surface 的锚点用它装原版地图坐标，见 <see cref="DrawSpace"/>。</summary>
     public readonly struct DrawPoint : IEquatable<DrawPoint>
     {
         public DrawPoint(float x, float y)
@@ -123,7 +127,7 @@ namespace CradleLoader.Drawing
     }
 
     /// <summary>
-    /// 节点的本地 2D 仿射变换：先缩放、再旋转、再平移，<see cref="Rotation"/> 单位是弧度。
+    /// 节点的本地 2D 仿射变换：先缩放、再旋转、再平移，<see cref="Translation"/> 单位是像素，<see cref="Rotation"/> 单位是弧度。
     /// 不暴露 Unity Matrix/Transform，调用方只能通过这三个分量组合。
     /// </summary>
     public readonly struct DrawTransform : IEquatable<DrawTransform>

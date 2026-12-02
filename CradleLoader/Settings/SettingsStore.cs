@@ -111,7 +111,8 @@ namespace CradleLoader.Settings
             }
 
             Directory.CreateDirectory(CLAPI.Paths.ConfigDir);
-            var file = new ConfigFile(Path.Combine(CLAPI.Paths.ConfigDir, modId + ".cfg"), saveOnInit: true)
+            // 创建时不写盘：Bind 绑完会统一 Save 一次。
+            var file = new ConfigFile(Path.Combine(CLAPI.Paths.ConfigDir, modId + ".cfg"), saveOnInit: false)
             {
                 // 见类注释：写盘时机由 Commit 决定，不能每次赋值都写。
                 SaveOnConfigSet = false,

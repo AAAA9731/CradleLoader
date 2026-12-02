@@ -53,10 +53,10 @@ namespace CradleLoader.Localization
             });
 
             // 提示语与状态文字须压在同一行内（宽度约 130px），译文别写长。
-            loc.Register(P + HintSettings, new LocalizedText("mod name or setting")
+            loc.Register(P + HintSettings, new LocalizedText("setting or mod name")
             {
-                ["zh"] = "模组名或设置项",
-                ["ja"] = "MOD名・設定名",
+                ["zh"] = "设置项或模组名",
+                ["ja"] = "設定名・MOD名",
             });
 
             loc.Register(P + HintMods, new LocalizedText("mod name or author")

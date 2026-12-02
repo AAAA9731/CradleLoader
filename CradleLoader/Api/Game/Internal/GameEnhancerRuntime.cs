@@ -4,20 +4,18 @@ using nel;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 插件状态的观察与回调发布。两条变化来源共用这里的同一套差分逻辑，保证"恰好发一次"：
-    /// <list type="bullet">
-    /// <item>CradleLoader 自己写完后立即调 <see cref="PublishFor"/> 比较并发布，同时同步快照，避免下一帧重复发。</item>
-    /// <item>原版菜单/事件命令直接改 grade 时，由 <see cref="Pump"/> 每帧差分补发。</item>
-    /// </list>
-    /// 首次观察、进入新游戏或读档后由 <see cref="Reset"/> 重建基线且不发回调，避免把存档初值误报成玩家操作。
+    /// 插件状态的比对与回调发布。所有变化来源共用这里的同一套比对，保证"恰好发一次"：
+    /// 原版改 grade、增删强化品的方法退出时由 <see cref="EnhancerStateWatch"/> 比对，
+    /// CradleLoader 自己写完后也立即调 <see cref="PublishFor"/>；比对后同步快照，同一次变化不会发第二遍。
+    /// 新游戏/读档整体重建期间只记录不发布，存档初值不算玩家操作。
     /// </summary>
     internal static class GameEnhancerRuntime
     {
-        /// <summary>每帧观察已经建过包装器的插件；没人取过的定义没有订阅者，不值得为它每帧重建整个目录快照。</summary>
-        internal static void Pump() => GameEnhancer.EachLive(static enhancer => PublishFor(enhancer));
+        /// <summary>CradleLoader 自己改完状态后调用。</summary>
+        internal static void PublishFor(GameEnhancer enhancer) => Observe(enhancer, !GameStateWatch.Rebuilding);
 
-        /// <summary>把当前状态与快照比较，有变化就按固定顺序入队回调，并同步快照。</summary>
-        internal static void PublishFor(GameEnhancer enhancer)
+        /// <summary>把当前状态与快照比较，<paramref name="publish"/> 为 <c>true</c> 时按固定顺序入队回调；最后同步快照。</summary>
+        internal static void Observe(GameEnhancer enhancer, bool publish)
         {
             if (enhancer == null || !enhancer.IsValid)
             {
@@ -36,13 +34,6 @@ namespace CradleLoader.API
                 return;
             }
 
-            if (!enhancer.StateKnown)
-            {
-                // 首次观察只记录不发事件：这是存档初值,不是一次玩家操作。
-                enhancer.CaptureBaseline(obtained, active);
-                return;
-            }
-
             bool previousObtained = enhancer.LastObtained;
             bool previousActive = enhancer.LastActive;
             if (obtained == previousObtained && active == previousActive)
@@ -52,6 +43,10 @@ namespace CradleLoader.API
 
             // 先更新快照再发布：订阅者可能同步回调进来再读一次状态,不能让它看到旧快照。
             enhancer.CaptureBaseline(obtained, active);
+            if (!publish)
+            {
+                return;
+            }
 
             // 顺序固定：获得并启用是"先获得后启用"；启用中被移除是"先停用后失去"。
             bool obtainedGained = obtained && !previousObtained;
@@ -73,16 +68,10 @@ namespace CradleLoader.API
         }
 
         static void PublishObtained(GameEnhancer enhancer, bool previous, bool current)
-            => GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.EnhancerObtainedChanged,
-                enhancer,
-                () => new EnhancerObtainedChangedCallbackData(enhancer, previous, current));
+            => enhancer.obtainedChangedChannel?.Publish(enhancer, () => new EnhancerObtainedChangedCallbackData(enhancer, previous, current));
 
         static void PublishActive(GameEnhancer enhancer, bool previous, bool current)
-            => GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.EnhancerActiveChanged,
-                enhancer,
-                () => new EnhancerActiveChangedCallbackData(enhancer, previous, current));
+            => enhancer.activeChangedChannel?.Publish(enhancer, () => new EnhancerActiveChangedCallbackData(enhancer, previous, current));
 
         /// <summary>
         /// 状态写入后的原版重算：<c>fineEnhancerStorage</c> 会修正超出槽位的非法启用项并重建
@@ -110,8 +99,5 @@ namespace CradleLoader.API
                 return false;
             }
         }
-
-        /// <summary>新游戏、读档或目录重建后重置全部观察基线；下一次 <see cref="Pump"/> 只记录不发回调。</summary>
-        internal static void Reset() => GameEnhancer.EachLive(static enhancer => enhancer.ClearBaseline());
     }
 }

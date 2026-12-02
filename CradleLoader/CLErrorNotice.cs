@@ -12,7 +12,7 @@ namespace CradleLoader
     /// <summary>标题画面的"上一局错误情况"告知页；展示的是上一局归档的错误摘要，不是当前。玩家按确认即清空，否则一直显示。</summary>
     internal static class CLErrorNotice
     {
-        internal static readonly ITitleOverlay Overlay = new TitleOverlay(Gate, AdvanceFade);
+        internal static readonly ITitleOverlay Overlay = new TitleOverlay(Gate, AdvanceFade, Hide);
 
         // ================== 持久化 ==================
 
@@ -274,6 +274,9 @@ namespace CradleLoader
 
             return true;
         }
+
+        /// <summary>被更高优先级的页顶掉时拆掉宿主；已确认与待读状态不动，下次 Gate 轮到时重建。</summary>
+        internal static void Hide() => Teardown();
 
         internal static void AdvanceFade(float deltaSeconds)
         {

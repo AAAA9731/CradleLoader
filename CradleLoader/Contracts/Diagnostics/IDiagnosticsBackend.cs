@@ -21,7 +21,10 @@ namespace CradleLoader.Diagnostics
         LastSessionInfo LastSession { get; }
         SessionEndKind LastSessionEnd { get; }
         IDisposable ExpectStall(string reason, double seconds);
-        IDisposable Activity(string what, Assembly owner);
+        /// <summary>开始一段面包屑并返回令牌；0 表示没有压栈（非主线程、空标题等），<see cref="EndActivity"/> 对 0 无操作。</summary>
+        int BeginActivity(string what, Assembly owner);
+        /// <summary>结束 <see cref="BeginActivity"/> 返回的那一段面包屑。</summary>
+        void EndActivity(int token);
         event Action<HangReport> HangSuspected;
         double SecondsSinceLastFrame { get; }
         int HangCount { get; }

@@ -65,8 +65,8 @@ namespace CradleLoader.Diagnostics
         internal static IDisposable ExpectStall(string reason, double seconds)
             => backend.ExpectStall(reason, seconds);
 
-        internal static IDisposable Activity(string what, Assembly owner = null)
-            => backend.Activity(what, owner);
+        internal static ActivityScope Activity(string what, Assembly owner = null)
+            => new ActivityScope(backend, backend.BeginActivity(what, owner));
 
         internal static void Beat(int frameCount) => backend.Beat(frameCount);
         internal static void SetPaused(bool paused) => backend.SetPaused(paused);
@@ -126,7 +126,8 @@ namespace CradleLoader.Diagnostics
             }
 
             public IDisposable ExpectStall(string reason, double seconds) => Noop;
-            public IDisposable Activity(string what, Assembly owner) => Noop;
+            public int BeginActivity(string what, Assembly owner) => 0;
+            public void EndActivity(int token) { }
             public void Beat(int frameCount) { }
             public void SetPaused(bool paused) { }
             public void RecordCallbackInvocation(string ownerGuid, string context, double millis) { }

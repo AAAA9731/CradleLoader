@@ -27,7 +27,7 @@ namespace CradleLoader.Drawing
         public static bool operator !=(DrawPaint left, DrawPaint right) => !left.Equals(right);
     }
 
-    /// <summary>描边样式：颜色 + 粗细（像素/地图单位，取决于所在 <see cref="DrawSpace"/>）。</summary>
+    /// <summary>描边样式：颜色 + 粗细（像素）。</summary>
     public readonly struct DrawStroke : IEquatable<DrawStroke>
     {
         public DrawStroke(uint colorArgb, float thickness)
@@ -91,6 +91,10 @@ namespace CradleLoader.Drawing
     {
         public uint TintArgb { get; set; } = 0xFFFFFFFFu;
 
+        /// <summary>
+        /// 只取贴图的这一块，单位是贴图像素；为空时用整张贴图。与绘制目标一样是 <see cref="DrawRect"/>，X/Y 为中心点
+        /// （按角点构造用 <see cref="DrawRect.FromCorner"/>），纵坐标从贴图底边往上算。
+        /// </summary>
         public DrawRect? SourcePixelRect { get; set; }
     }
 }

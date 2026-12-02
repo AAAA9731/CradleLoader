@@ -330,25 +330,25 @@ namespace CradleLoader.Event.Game
                         M2Mover player = M2DBase.Instance?.curMap?.getKeyPr() as M2Mover;
                         if (player != null)
                             camera.assignBaseMover(player, -1);
-                        _followEntityKey = null;
+                        SetFollowKey(null);
                         break;
                     }
 
                     case PevtCameraTargetKind.Entity:
                         camera.assignBaseMover(follow, -1);
-                        _followEntityKey = target.Key;
+                        SetFollowKey(target.Key);
                         break;
 
                     case PevtCameraTargetKind.Point:
                         camera.assignBaseMover(null, -1);
                         camera.moveTo(x, y, MoveSpeed(frames), default(Rect));
-                        _followEntityKey = null;
+                        SetFollowKey(null);
                         break;
 
                     default:
                         camera.assignBaseMover(null, -1);
                         camera.moveToLabelPt(target.Key);
-                        _followEntityKey = null;
+                        SetFollowKey(null);
                         break;
                 }
 
@@ -389,12 +389,22 @@ namespace CradleLoader.Event.Game
                 camera.Qu.run(1f);
                 camera.callImmediateMove();
             });
+        }
 
-            WatchFollowTarget();
+        /// <summary>开始/停止跟随实体；跟随期间才订阅"mover 少了"的通知。</summary>
+        private void SetFollowKey(string key)
+        {
+            if (_followEntityKey == null && key != null)
+                PevtMoverWatch.MoversRemoved += WatchFollowTarget;
+            else if (_followEntityKey != null && key == null)
+                PevtMoverWatch.MoversRemoved -= WatchFollowTarget;
+
+            _followEntityKey = key;
         }
 
         /// <summary>
-        /// 跟随目标消失的看守：跟随会持续到事件结束，所以实体可能在动作完成之后才消失，那时既不能把已经继续往下演的事件反向掀掉，
+        /// 跟随目标消失的看守（地图上有 mover 被移除/销毁、或地图关掉时由 <see cref="PevtMoverWatch"/> 通知）：
+        /// 跟随会持续到事件结束，所以实体可能在动作完成之后才消失，那时既不能把已经继续往下演的事件反向掀掉，
         /// 也不能让 <see cref="M2Camera.MvCenter"/> 停在一个已销毁的对象上，于是把镜头交回事件开始时的快照基准。
         /// 动作进行中消失是另一回事：那由 <see cref="PevtGameCameraWait"/> 以 false 结束，组合报 PEVTR4602。
         /// </summary>
@@ -409,7 +419,7 @@ namespace CradleLoader.Event.Game
                 if (FindMover(key) != null)
                     return;
 
-                _followEntityKey = null;
+                SetFollowKey(null);
                 LostFollowKey = key;
 
                 M2Camera camera = PevtGameHost.Camera;
@@ -421,7 +431,7 @@ namespace CradleLoader.Event.Game
         public PevtWait RestoreEventSnapshot(int frames)
         {
             // 恢复快照就是"不再跟随任何本事件指定的实体"，看守随之停掉。
-            _followEntityKey = null;
+            SetFollowKey(null);
 
             PevtGameHost.Guard("RestoreCamera", () =>
             {

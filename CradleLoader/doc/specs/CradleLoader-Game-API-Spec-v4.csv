@@ -41,10 +41,10 @@ API方法,签名,功能说明
 [静态｜CLAPI.Game.Menu] IsOpen,static bool IsOpen { get; },判断游戏菜单当前是否真正激活；待处理的打开请求不计入。
 [静态｜CLAPI.Game.Menu] TryOpen,static bool TryOpen(out GameMenu menu),尝试打开游戏菜单；请求被接受返回 true，世界未就绪或被原版状态拒绝时返回 false 且 menu 为 null。
 [静态｜CLAPI.Game.Events] Current,static GameEvent? Current { get; },取得当前正在执行的 GameEvent 实例。
-[静态｜CLAPI.Game.Events] Start,static GameEvent Start(string eventKey),启动指定事件并返回 GameEvent 实例。
+[静态｜CLAPI.Game.Events] Start,static GameEvent Start(string eventKey),把指定事件排进事件栈并返回 GameEvent 实例；实例从排队起就有效，开始运行后仍是同一个实例。排队期间读取返回默认值、写入抛异常；排队中 Stop 会移出队列并发出 Closed（completed 为假）。
 [静态｜CLAPI.Game.Events] Change,static GameEvent Change(string eventKey),切换到指定事件并返回新的 GameEvent 实例。
 [静态｜CLAPI.Game.Quests] Get,static GameQuest? Get(string questKey),按任务键名取得 GameQuest 实例。
-[静态｜CLAPI.Game.Quests] Head,static GameQuestProgressView? Head { get; },获取当前任务列表的头部任务摘要。
+[静态｜CLAPI.Game.Quests] Head,static GameQuestProgress? Head { get; },获取当前任务列表头部任务的追踪进度（含所属 GameQuest）。
 静态 API｜世界、经济与音频控制,,
 API方法,签名,功能说明
 [静态｜CLAPI.Game.World] IsNight,static bool IsNight(),判断当前是否处于夜晚状态。
@@ -86,7 +86,7 @@ API方法,签名,功能说明
 [静态｜CLAPI.Game.Progress] RaiseCounter,"static uint RaiseCounter(string key, uint minimum)",把具名全局计数器抬高到至少 minimum 并返回最终值；当前值已经不小于它时不写入。
 [静态｜CLAPI.Game.Progress] GetStoryFlag,static int GetStoryFlag(string key),读取剧情标记的整数值；键不存在时返回 0。剧情标记是字符串键字典，没有键名必须预先定义的限制。
 [静态｜CLAPI.Game.Progress] HasStoryFlag,static bool HasStoryFlag(string key),判断剧情标记是否为非零值。
-[静态｜CLAPI.Game.Progress] SetStoryFlag,"static bool SetStoryFlag(string key, int value)",写入剧情标记并返回是否实际写入；变化会通过 StoryFlagChanged 静态回调通知。
+[静态｜CLAPI.Game.Progress] SetStoryFlag,"static bool SetStoryFlag(string key, int value)",写入剧情标记并返回是否实际写入；变化会触发 CLAPI.Game.Callbacks.StoryFlagChanged 事件。
 [静态｜CLAPI.Game.Progress] MainProgressText,static string? MainProgressText { get; },读取主进度的原版显示文本；取不到时为 null。
 [静态｜CLAPI.Game.Progress] SetMainProgress,static bool SetMainProgress(int value),推进主进度并返回是否实际写入。只暴露原版非绝对方式；绝对方式的参数含义尚未动态验证，因此不提供含义不明的开关。
 动态 API｜GameMap 地图实例,,
@@ -135,7 +135,7 @@ API方法,签名,功能说明
 [动态｜GameCharacter] MoveToAnchor,bool MoveToAnchor(string anchorKey),把该角色瞬时放到当前地图的具名锚点上；锚点不存在时返回 false。
 动态 API｜GamePlayer 玩家实例（继承 GameCharacter）,,
 API方法,签名,功能说明
-[动态｜GamePlayer] State,GamePlayerState State { get; },读取该玩家当前状态。
+[动态｜GamePlayer] State,GamePlayerState State { get; },读取该玩家当前状态。（GamePlayer 实例换地图不失效，新游戏/读档或回到标题时失效。）
 [动态｜GamePlayer] IsChanting,bool IsChanting { get; },判断该玩家是否正在咏唱。
 [动态｜GamePlayer] CanAct,bool CanAct(),判断该玩家当前是否可以执行游戏操作。
 [动态｜GamePlayer] ChangeState,void ChangeState(GamePlayerState state),切换该玩家到指定状态。
@@ -147,7 +147,7 @@ API方法,签名,功能说明
 [动态｜GameEnemy] State,GameEnemyState State { get; },读取该敌人当前状态。
 [动态｜GameEnemy] ChangeState,void ChangeState(GameEnemyState state),切换该敌人到目标状态。
 [动态｜GameEnemy] ApplyDamage,int ApplyDamage(EnemyDamageRequest request),按攻击参数对该敌人结算一次伤害。
-[动态｜GameEnemy] AddKnockback,void AddKnockback(KnockbackRequest request),给该敌人追加击退速度。
+[动态｜GameEnemy] AddKnockback,void AddKnockback(KnockbackRequest request),给该敌人追加击退速度；KnockbackRequest.Velocity 与原版 addKnockbackVelocity 的 v0 同一约定：带符号，正值往右推、负值往左推。
 动态 API｜GameItem 物品实例,,
 API方法,签名,功能说明
 [动态｜GameItem] Key,string Key { get; },读取该物品的稳定键名。
@@ -171,7 +171,7 @@ API方法,签名,功能说明
 [动态｜GameStorage] CanAdd,"bool CanAdd(GameItem item, int count = 1, int grade = 0)",判断指定物品能否加入该存储容器。
 [动态｜GameStorage] Add,"int Add(GameItem item, int count = 1, int grade = 0)",向该存储容器加入物品并返回实际加入数量。
 [动态｜GameStorage] Reduce,"bool Reduce(GameItem item, int count = 1, int grade = -1)",从该存储容器中移除指定数量的物品。
-[动态｜GameStorage] Clear,void Clear(int newCapacity = -1),清空该存储容器中的全部物品。
+[动态｜GameStorage] Clear,void Clear(int newCapacity = -1),清空该存储容器中的全部物品；newCapacity 传 -1 表示保持当前容量。
 [动态｜GameStorage] Use,"int Use(GameItem item, int grade = 0)",使用该存储容器中的指定物品。
 [动态｜GameStorage] Drop,"GameDrop? Drop(GameItem item, int count = 1, int grade = 0)",从该存储容器取出物品并在当前地图生成掉落物。
 动态 API｜GameEnhancer 游戏内插件实例,,
@@ -243,70 +243,70 @@ API方法,签名,功能说明
 [动态｜GameQuest] Remove,void Remove(bool considerFinished = true),从任务追踪列表中移除该任务。
 [动态｜GameQuest] SetFocused,void SetFocused(),把该任务设置为当前重点追踪任务。
 [动态｜GameQuest] IsTargetItem,"bool IsTargetItem(GameItem item, int grade = 0)",判断指定物品是否是该任务的目标。
-静态 API｜手动注册回调（统一入口，按触发领域合并说明）,,
+回调事件｜C# 事件（EventHandler<TData>），+= 订阅、-= 退订,,
 API方法,签名,功能说明
-[静态｜CLAPI.Game.Callbacks] Register,"static GameCallbackRegistration Register<TData>(GameStaticCallbackKind kind, Action<TData> callback, GameCallbackOptions options = default)",注册全局静态回调；不依赖具体游戏实例，直到显式 Dispose 或模块卸载时取消。
-[动态｜实例对象] Register,"GameCallbackRegistration Register<TData>(GameInstanceCallbackKind kind, Action<TData> callback, GameCallbackOptions options = default)",在 GameMap、GameCharacter、GamePlayer、GameEnemy、GameStorage、GameItem、GameEnhancer、GameSkill、GameEvent、GameQuest 或 GameMenu 实例上注册；只接收该实例自身触发的回调。
-可注册的静态回调｜28 项（全局触发）,,
-回调名称,注册参数 / 载荷,触发时机
-[静态回调] GameSceneStarted,GameStaticCallbackKind.GameSceneStarted → Action<GameSceneStartedCallbackData>,游戏场景完成初始化后触发。
-[静态回调] NewGameStarted,GameStaticCallbackKind.NewGameStarted → Action<NewGameStartedCallbackData>,新游戏初始化完成后触发。
-[静态回调] SaveLoaded,GameStaticCallbackKind.SaveLoaded → Action<SaveLoadedCallbackData>,存档成功读取并应用后触发。
-[静态回调] SaveFailed,GameStaticCallbackKind.SaveFailed → Action<SaveFailedCallbackData>,存档读取失败后触发。
-[静态回调] SaveSerialized,GameStaticCallbackKind.SaveSerialized → Action<SaveSerializedCallbackData>,存档数据完成内存序列化后触发。
-[静态回调] SaveWritten,GameStaticCallbackKind.SaveWritten → Action<SaveWrittenCallbackData>,存档文件写入完成后触发。
-[静态回调] AutoSaveCompleted,GameStaticCallbackKind.AutoSaveCompleted → Action<AutoSaveCompletedCallbackData>,自动保存流程结束后触发。
-[静态回调] LocaleChanged,GameStaticCallbackKind.LocaleChanged → Action<LocaleChangedCallbackData>,游戏语言切换完成后触发。
-[静态回调] ActionPressed,GameStaticCallbackKind.ActionPressed → Action<ActionPressedCallbackData>,任一指定输入动作被按下后触发。
-[静态回调] ActionReleased,GameStaticCallbackKind.ActionReleased → Action<ActionReleasedCallbackData>,任一指定输入动作被释放后触发。
-[静态回调] MapChanged,GameStaticCallbackKind.MapChanged → Action<MapChangedCallbackData>,当前地图切换完成后触发。
-[静态回调] MapOpened,GameStaticCallbackKind.MapOpened → Action<MapOpenedCallbackData>,任一地图打开完成后触发；用于取得刚打开的 GameMap 实例。
-[静态回调] DayNightChanged,GameStaticCallbackKind.DayNightChanged → Action<DayNightChangedCallbackData>,昼夜状态发生变化后触发。
-[静态回调] NightLevelChanged,GameStaticCallbackKind.NightLevelChanged → Action<NightLevelChangedCallbackData>,夜晚等级发生变化后触发。
-[静态回调] DangerLevelChanged,GameStaticCallbackKind.DangerLevelChanged → Action<DangerLevelChangedCallbackData>,危险度发生变化后触发。
-[静态回调] WeatherChanged,GameStaticCallbackKind.WeatherChanged → Action<WeatherChangedCallbackData>,当前天气组合发生变化后触发。
-[静态回调] EventOpened,GameStaticCallbackKind.EventOpened → Action<EventOpenedCallbackData>,任一事件成功打开后触发；用于取得刚打开的 GameEvent 实例。
-[静态回调] ItemObtained,GameStaticCallbackKind.ItemObtained → Action<ItemObtainedCallbackData>,玩家获得物品记录后触发。
-[静态回调] DropCreated,GameStaticCallbackKind.DropCreated → Action<DropCreatedCallbackData>,地图掉落物成功创建后触发。
-[静态回调] MoneyChanged,GameStaticCallbackKind.MoneyChanged → Action<MoneyChangedCallbackData>,任一货币余额实际变化后触发。
-[静态回调] QuestStarted,GameStaticCallbackKind.QuestStarted → Action<QuestChangedCallbackData>,任务首次进入追踪列表后触发；用于取得新的 GameQuest 实例。
-[静态回调] FocusedQuestChanged,GameStaticCallbackKind.FocusedQuestChanged → Action<FocusedQuestChangedCallbackData>,重点追踪任务发生变化后触发。
-[静态回调] StoryFlagChanged,GameStaticCallbackKind.StoryFlagChanged → Action<StoryFlagChangedCallbackData>,剧情标记值实际变化后触发。
-[静态回调] GameMenuOpened,GameStaticCallbackKind.GameMenuOpened → Action<GameMenuOpenedCallbackData>,游戏菜单打开完成后触发；用于取得新的 GameMenu 实例。
-[静态回调] MusicChanged,GameStaticCallbackKind.MusicChanged → Action<MusicChangedCallbackData>,当前背景音乐曲目发生变化后触发。
-[静态回调] MusicPlaybackChanged,GameStaticCallbackKind.MusicPlaybackChanged → Action<MusicPlaybackChangedCallbackData>,背景音乐播放或停止状态变化后触发。
-[静态回调] SoundPlayed,GameStaticCallbackKind.SoundPlayed → Action<SoundPlayedCallbackData>,任一音效成功开始播放后触发；载荷包含 GameAudioPlayback 实例。
-[静态回调] VolumeChanged,GameStaticCallbackKind.VolumeChanged → Action<VolumeChangedCallbackData>,任一音量通道数值发生变化后触发。
-可注册的动态回调｜31 项（绑定具体实例）,,
-回调名称 / 所属实例类,注册参数 / 载荷,触发时机
-[动态回调｜GameMap] MapClosed,GameInstanceCallbackKind.MapClosed → Action<MapClosedCallbackData>,该地图实例关闭完成后触发。
-[动态回调｜GameMap] MapActionInitialized,GameInstanceCallbackKind.MapActionInitialized → Action<MapActionInitializedCallbackData>,该地图实例的动作逻辑初始化完成后触发。
-[动态回调｜GameMap] MapActionClosed,GameInstanceCallbackKind.MapActionClosed → Action<MapActionClosedCallbackData>,该地图实例的动作逻辑关闭完成后触发。
-[动态回调｜GameEvent] EventClosed,GameInstanceCallbackKind.EventClosed → Action<EventClosedCallbackData>,该事件实例成功关闭后触发。
-[动态回调｜GamePlayer] PlayerStateChanged,GameInstanceCallbackKind.PlayerStateChanged → Action<PlayerStateChangedCallbackData>,该玩家实例的状态实际变化后触发。
-[动态回调｜GamePlayer] PlayerDied,GameInstanceCallbackKind.PlayerDied → Action<PlayerDiedCallbackData>,该玩家实例首次进入死亡状态后触发。
-[动态回调｜GamePlayer] PlayerRevived,GameInstanceCallbackKind.PlayerRevived → Action<PlayerRevivedCallbackData>,该玩家实例从死亡状态恢复后触发。
-[动态回调｜GameEnemy] EnemyStateChanged,GameInstanceCallbackKind.EnemyStateChanged → Action<EnemyStateChangedCallbackData>,该敌人实例的状态实际变化后触发。
-[动态回调｜GameEnemy] EnemyDied,GameInstanceCallbackKind.EnemyDied → Action<EnemyDiedCallbackData>,该敌人实例首次进入死亡状态后触发。
-[动态回调｜GameCharacter] KnockbackApplied,GameInstanceCallbackKind.KnockbackApplied → Action<KnockbackAppliedCallbackData>,该角色实例被施加击退速度后触发。
-[动态回调｜GameCharacter] StatusAdded,GameInstanceCallbackKind.StatusAdded → Action<StatusChangedCallbackData>,该角色实例获得新状态效果后触发。
-[动态回调｜GameCharacter] StatusRefreshed,GameInstanceCallbackKind.StatusRefreshed → Action<StatusChangedCallbackData>,该角色实例已有状态效果被刷新后触发。
-[动态回调｜GameCharacter] StatusRemoved,GameInstanceCallbackKind.StatusRemoved → Action<StatusChangedCallbackData>,该角色实例的状态效果被移除后触发。
-[动态回调｜GameCharacter] DamageApplied,GameInstanceCallbackKind.DamageApplied → Action<DamageAppliedCallbackData>,该角色实例的一次顶层伤害结算完成后触发。
-[动态回调｜GameCharacter] HpDamageApplied,GameInstanceCallbackKind.HpDamageApplied → Action<HpDamageAppliedCallbackData>,该角色实例实际损失生命值后触发。
-[动态回调｜GameCharacter] MpDamageApplied,GameInstanceCallbackKind.MpDamageApplied → Action<MpDamageAppliedCallbackData>,该角色实例实际损失魔力值后触发。
-[动态回调｜GameCharacter] RecoveryApplied,GameInstanceCallbackKind.RecoveryApplied → Action<RecoveryAppliedCallbackData>,该角色实例实际恢复生命值或魔力值后触发。
-[动态回调｜GameStorage] ItemAdded,GameInstanceCallbackKind.ItemAdded → Action<InventoryChangedCallbackData>,物品实际加入该存储实例后触发。
-[动态回调｜GameStorage] ItemRemoved,GameInstanceCallbackKind.ItemRemoved → Action<InventoryChangedCallbackData>,物品实际从该存储实例移除后触发。
-[动态回调｜GameStorage] ItemsTransferred,GameInstanceCallbackKind.ItemsTransferred → Action<ItemsTransferredCallbackData>,该存储实例参与的物品转移完成后触发。
-[动态回调｜GameStorage] StorageCleared,GameInstanceCallbackKind.StorageCleared → Action<StorageClearedCallbackData>,该非空存储实例被清空后触发。
-[动态回调｜GameItem] ItemUsed,GameInstanceCallbackKind.ItemUsed → Action<ItemUsedCallbackData>,该物品实例实际被使用后触发。
-[动态回调｜GameEnhancer] EnhancerObtainedChanged,GameInstanceCallbackKind.EnhancerObtainedChanged → Action<EnhancerObtainedChangedCallbackData>,该插件实例的获得状态实际变化后触发；载荷包含变化前后值。
-[动态回调｜GameEnhancer] EnhancerActiveChanged,GameInstanceCallbackKind.EnhancerActiveChanged → Action<EnhancerActiveChangedCallbackData>,该插件实例的启用状态实际变化且属性重算完成后触发。
-[动态回调｜GameSkill] SkillObtainedChanged,GameInstanceCallbackKind.SkillObtainedChanged → Action<SkillObtainedChangedCallbackData>,该技能实例的获得状态实际变化后触发；载荷包含变化前后值。
-[动态回调｜GameSkill] SkillEnabledChanged,GameInstanceCallbackKind.SkillEnabledChanged → Action<SkillEnabledChangedCallbackData>,该技能实例的启用状态实际变化且原版连接重算完成后触发。
-[动态回调｜GameSkill] SkillManipulationChanged,GameInstanceCallbackKind.SkillManipulationChanged → Action<SkillManipulationChangedCallbackData>,该技能实例的操作方式配置实际变化后触发；载荷包含选项索引和变化前后值。
-[动态回调｜GameQuest] QuestUpdated,GameInstanceCallbackKind.QuestUpdated → Action<QuestChangedCallbackData>,该任务实例的阶段发生变化后触发。
-[动态回调｜GameQuest] QuestCompleted,GameInstanceCallbackKind.QuestCompleted → Action<QuestChangedCallbackData>,该任务实例首次进入完成状态后触发。
-[动态回调｜GameQuest] QuestRemoved,GameInstanceCallbackKind.QuestRemoved → Action<QuestRemovedCallbackData>,该任务实例从追踪列表移除后触发。
-[动态回调｜GameMenu] GameMenuClosed,GameInstanceCallbackKind.GameMenuClosed → Action<GameMenuClosedCallbackData>,该菜单实例关闭完成后触发。
+[静态｜CLAPI.Game.Callbacks] 静态事件,static event EventHandler<TData> 事件名,全局静态事件，sender 恒为 null，不依赖具体游戏实例。事件在游戏里发生的那一刻由补丁记下（不是每帧比对状态），处理函数延迟到下一个派发点（Update/LateUpdate）调用，以派发那一刻的订阅者为准；新游戏/读档整体重建期间的状态变化不发布；单个处理函数抛异常只上报它自己，不影响其它处理函数。不会自动退订，模组卸载时需自己 -=。
+[动态｜实例对象] 实例事件,event EventHandler<TData> 事件名,声明在 GameMap、GameCharacter、GamePlayer、GameEnemy、GameStorage、GameItem、GameEnhancer、GameSkill、GameEvent、GameQuest、GameMenu 上，sender 是实例本身；只接收该实例自身触发的事件，派发规则同静态事件；实例失效时挂在它上面的处理函数自动摘除。
+静态事件｜28 项（CLAPI.Game.Callbacks.事件名）,,
+事件名称,事件类型 / 载荷,触发时机
+[静态事件] GameSceneStarted,EventHandler<GameSceneStartedCallbackData>,游戏场景完成初始化后触发。
+[静态事件] NewGameStarted,EventHandler<NewGameStartedCallbackData>,新游戏初始化完成后触发。
+[静态事件] SaveLoaded,EventHandler<SaveLoadedCallbackData>,存档成功读取并应用后触发。
+[静态事件] SaveFailed,EventHandler<SaveFailedCallbackData>,存档读取失败后触发。
+[静态事件] SaveSerialized,EventHandler<SaveSerializedCallbackData>,存档数据完成内存序列化后触发。
+[静态事件] SaveWritten,EventHandler<SaveWrittenCallbackData>,存档文件写入完成后触发。
+[静态事件] AutoSaveCompleted,EventHandler<AutoSaveCompletedCallbackData>,自动保存流程结束后触发。
+[静态事件] LocaleChanged,EventHandler<LocaleChangedCallbackData>,游戏语言切换完成后触发。
+[静态事件] ActionPressed,EventHandler<ActionPressedCallbackData>,任一指定输入动作被按下后触发。
+[静态事件] ActionReleased,EventHandler<ActionReleasedCallbackData>,任一指定输入动作被释放后触发。
+[静态事件] MapChanged,EventHandler<MapChangedCallbackData>,当前地图变了之后触发：关旧图时变成没有（Current 为 null），打开新图时再变成新图（PreviousKey 为 null），切一次图收到两次；回标题只有关图那一次。
+[静态事件] MapOpened,EventHandler<MapOpenedCallbackData>,一张地图作为当前地图打开完成后触发；派发时切图流程（含玩家落位）已跑完；用于取得刚打开的 GameMap 实例。
+[静态事件] DayNightChanged,EventHandler<DayNightChangedCallbackData>,昼夜状态发生变化后触发。
+[静态事件] NightLevelChanged,EventHandler<NightLevelChangedCallbackData>,夜晚等级发生变化后触发。
+[静态事件] DangerLevelChanged,EventHandler<DangerLevelChangedCallbackData>,危险度发生变化后触发。
+[静态事件] WeatherChanged,EventHandler<WeatherChangedCallbackData>,当前天气组合发生变化后触发。
+[静态事件] EventOpened,EventHandler<EventOpenedCallbackData>,任一事件成功打开后触发；用于取得刚打开的 GameEvent 实例。
+[静态事件] ItemObtained,EventHandler<ItemObtainedCallbackData>,玩家获得物品记录后触发。
+[静态事件] DropCreated,EventHandler<DropCreatedCallbackData>,地图掉落物成功创建后触发。
+[静态事件] MoneyChanged,EventHandler<MoneyChangedCallbackData>,任一货币余额实际变化后触发。
+[静态事件] QuestStarted,EventHandler<QuestChangedCallbackData>,任务首次进入追踪列表后触发；用于取得新的 GameQuest 实例。
+[静态事件] FocusedQuestChanged,EventHandler<FocusedQuestChangedCallbackData>,重点追踪任务发生变化后触发。
+[静态事件] StoryFlagChanged,EventHandler<StoryFlagChangedCallbackData>,剧情标记值实际变化后触发。
+[静态事件] GameMenuOpened,EventHandler<GameMenuOpenedCallbackData>,游戏菜单打开完成后触发；用于取得新的 GameMenu 实例。
+[静态事件] MusicChanged,EventHandler<MusicChangedCallbackData>,当前背景音乐曲目发生变化后触发。
+[静态事件] MusicPlaybackChanged,EventHandler<MusicPlaybackChangedCallbackData>,背景音乐播放或停止状态变化后触发；播放状态由 CRI 推进，在原版每帧的 BGM 更新里读取。
+[静态事件] SoundPlayed,EventHandler<SoundPlayedCallbackData>,任一音效成功开始播放后触发；载荷包含 GameAudioPlayback 实例。
+[静态事件] VolumeChanged,EventHandler<VolumeChangedCallbackData>,任一音量通道数值发生变化后触发。
+动态事件｜31 项（声明在所属实例类上）,,
+事件名称 / 所属实例类,事件类型 / 载荷,触发时机
+[动态事件｜GameMap] Closed,EventHandler<MapClosedCallbackData>,该地图实例关闭完成后触发。
+[动态事件｜GameMap] ActionInitialized,EventHandler<MapActionInitializedCallbackData>,该地图实例的动作逻辑初始化完成后触发。
+[动态事件｜GameMap] ActionClosed,EventHandler<MapActionClosedCallbackData>,该地图实例的动作逻辑关闭完成后触发。
+[动态事件｜GameEvent] Closed,EventHandler<EventClosedCallbackData>,该事件实例成功关闭后触发。
+[动态事件｜GamePlayer] StateChanged,EventHandler<PlayerStateChangedCallbackData>,该玩家实例的状态实际变化后触发。
+[动态事件｜GamePlayer] Died,EventHandler<PlayerDiedCallbackData>,该玩家实例首次进入死亡状态后触发。
+[动态事件｜GamePlayer] Revived,EventHandler<PlayerRevivedCallbackData>,该玩家实例从死亡状态恢复后触发。
+[动态事件｜GameEnemy] StateChanged,EventHandler<EnemyStateChangedCallbackData>,该敌人实例的状态实际变化后触发。
+[动态事件｜GameEnemy] Died,EventHandler<EnemyDiedCallbackData>,该敌人实例首次进入死亡状态后触发。
+[动态事件｜GameCharacter] KnockbackApplied,EventHandler<KnockbackAppliedCallbackData>,该角色实例被施加击退速度后触发；载荷 Velocity 即原版收到的 v0，带符号。
+[动态事件｜GameCharacter] StatusAdded,EventHandler<StatusChangedCallbackData>,该角色实例获得新状态效果后触发。
+[动态事件｜GameCharacter] StatusRefreshed,EventHandler<StatusChangedCallbackData>,该角色实例已有状态效果被刷新后触发。
+[动态事件｜GameCharacter] StatusRemoved,EventHandler<StatusChangedCallbackData>,该角色实例的状态效果被移除后触发。
+[动态事件｜GameCharacter] DamageApplied,EventHandler<DamageAppliedCallbackData>,该角色实例的一次顶层伤害结算完成后触发。
+[动态事件｜GameCharacter] HpDamageApplied,EventHandler<HpDamageAppliedCallbackData>,该角色实例实际损失生命值后触发。
+[动态事件｜GameCharacter] MpDamageApplied,EventHandler<MpDamageAppliedCallbackData>,该角色实例实际损失魔力值后触发。
+[动态事件｜GameCharacter] RecoveryApplied,EventHandler<RecoveryAppliedCallbackData>,该角色实例实际恢复生命值或魔力值后触发。
+[动态事件｜GameStorage] ItemAdded,EventHandler<InventoryChangedCallbackData>,物品实际加入该存储实例后触发。
+[动态事件｜GameStorage] ItemRemoved,EventHandler<InventoryChangedCallbackData>,物品实际从该存储实例移除后触发。
+[动态事件｜GameStorage] ItemsTransferred,EventHandler<ItemsTransferredCallbackData>,该存储实例参与的物品转移完成后触发。
+[动态事件｜GameStorage] Cleared,EventHandler<StorageClearedCallbackData>,该非空存储实例被清空后触发；模组调用 Clear 和游戏自己清空都算，新游戏/读档重建和整体覆盖内容（copyFrom、readBinaryFrom）时不触发。
+[动态事件｜GameItem] Used,EventHandler<ItemUsedCallbackData>,该物品实例实际被使用后触发。
+[动态事件｜GameEnhancer] ObtainedChanged,EventHandler<EnhancerObtainedChangedCallbackData>,该插件实例的获得状态实际变化后触发；载荷包含变化前后值。
+[动态事件｜GameEnhancer] ActiveChanged,EventHandler<EnhancerActiveChangedCallbackData>,该插件实例的启用状态实际变化且属性重算完成后触发。
+[动态事件｜GameSkill] ObtainedChanged,EventHandler<SkillObtainedChangedCallbackData>,该技能实例的获得状态实际变化后触发；载荷包含变化前后值。
+[动态事件｜GameSkill] EnabledChanged,EventHandler<SkillEnabledChangedCallbackData>,该技能实例的启用状态实际变化且原版连接重算完成后触发。
+[动态事件｜GameSkill] ManipulationChanged,EventHandler<SkillManipulationChangedCallbackData>,该技能实例的操作方式配置实际变化后触发；载荷包含选项索引和变化前后值。
+[动态事件｜GameQuest] Updated,EventHandler<QuestChangedCallbackData>,该任务实例的阶段实际变化后触发，覆盖原版所有改阶段的路径（含收集物不足时的阶段回退）。
+[动态事件｜GameQuest] Completed,EventHandler<QuestChangedCallbackData>,该任务实例首次进入完成状态后触发。
+[动态事件｜GameQuest] Removed,EventHandler<QuestRemovedCallbackData>,该任务实例从追踪列表移除后触发。
+[动态事件｜GameMenu] Closed,EventHandler<GameMenuClosedCallbackData>,该菜单实例关闭完成后触发。

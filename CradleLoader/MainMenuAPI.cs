@@ -38,41 +38,51 @@ namespace CradleLoader
             return reservedKeyMap.TryGetValue(name, out string key) ? key : name;
         }
 
-        /// <summary>在初始菜单添加按钮。</summary>
+        /// <summary>在初始菜单添加按钮。名称不可与已有按钮重复（既不能与名称列表重复，也不能与解析后的按钮键重复）。</summary>
         /// <param name="name">按钮名称，可用本地序列化键</param>
         /// <param name="callback">点下按钮后的回调</param>
         /// <param name="insertIndex">添加位置，-1为在最后追加（默认为-1）</param>
-        /// <exception cref="ArgumentException">当插入位置非法时抛出</exception>
+        /// <exception cref="ArgumentException">当插入位置非法，或名称已存在时抛出；抛出时不做任何修改</exception>
         public void AddButton(string name, FnBtnBindings callback, int insertIndex = -1)
         {
+            // 先全部校验，再修改：抛异常时按钮名称列表与回调表保持一致，不会留下只进了一半的按钮。
+            if (insertIndex != -1 && (insertIndex < 0 || insertIndex > buttonNames.Count))
+            {
+                throw new ArgumentException("Illegal button insert position", nameof(insertIndex));
+            }
+
+            string key = ResolveKey(name);
+            if (buttonNames.Contains(name) || callbacks.ContainsKey(key))
+            {
+                throw new ArgumentException($"A button named \"{name}\" already exists", nameof(name));
+            }
+
             if (insertIndex == -1)
             {
                 buttonNames.Add(name);
             }
             else
             {
-                if (insertIndex < 0 || insertIndex > buttonNames.Count)
-                {
-                    throw new ArgumentException("Illegal button insert position", nameof(insertIndex));
-                }
                 buttonNames.Insert(insertIndex, name);
             }
-            callbacks.Add(ResolveKey(name), callback);
+            callbacks.Add(key, callback);
         }
 
-        /// <summary>在初始菜单删除按钮。</summary>
+        /// <summary>在初始菜单删除按钮。原版内置按钮同样可以删除（删的是名称，它的原生回调不在本表内）。</summary>
         /// <param name="name">按钮名称，可用本地序列化键</param>
-        /// <returns>返回true则移除成功，false则失败或者按钮不存在</returns>
+        /// <returns>返回true则名称确实存在并已移除，false则按钮不存在</returns>
         public bool RemoveButton(string name)
         {
-            return buttonNames.Remove(name) && callbacks.Remove(ResolveKey(name));
+            bool removed = buttonNames.Remove(name);
+            callbacks.Remove(ResolveKey(name));
+            return removed;
         }
 
-        /// <summary>返回当前初始菜单按钮。</summary>
+        /// <summary>返回当前初始菜单按钮的副本；修改返回值不会影响已注册的按钮。</summary>
         /// <returns>按钮键名字符串</returns>
         public IEnumerable<string> GetCurrentButtonList()
         {
-            return buttonNames;
+            return buttonNames.ToArray();
         }
 
         /// <summary>按当前注册顺序构建实际写入游戏按钮数组的键列表。</summary>
@@ -119,7 +129,7 @@ namespace CradleLoader
         /// <summary>修正末行按钮数量不足整行时贴左对齐的问题，重算横坐标使其居中；幂等，可重复调用。</summary>
         internal static void CenterTopRow(SceneTitleTemp instance)
         {
-            BtnContainerRadio<aBtn> con = instance?.BConTop;
+            BtnContainerRadio<aBtn> con = instance != null ? instance.BConTop : null;
             if (con == null)
             {
                 return;
@@ -253,10 +263,10 @@ namespace CradleLoader
             }
         }
 
-        /// <summary>判断玩家本帧是否触发了"取消"输入；暂时把 ESC 和 X 都当作取消键处理。</summary>
+        /// <summary>判断玩家本帧是否触发了"取消"输入：ESC 任何时候都算；X 只在焦点不处于输入模式时算，见 <see cref="InputFocus"/>。</summary>
         public static bool IsCancelInputPressed()
         {
-            return Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.X);
+            return Input.GetKeyDown(KeyCode.Escape) || InputFocus.IsCancelKeyPressed();
         }
 
         /// <summary>切换标题状态机；返回是否真的切成功（场景未初始化或 changeState 抛异常都算失败）。</summary>
@@ -457,8 +467,9 @@ namespace CradleLoader
             }
 
             commandBarFadeT = CommandBarFadeSeconds;
-            ApplyButtonSlot(Current?.SubmitBtn, default);
-            ApplyButtonSlot(Current?.CancelBtn, default);
+            SceneTitleTemp current = Current;
+            ApplyButtonSlot(current != null ? current.SubmitBtn : null, default);
+            ApplyButtonSlot(current != null ? current.CancelBtn : null, default);
         }
 
         /// <summary>每帧推进确定/取消按钮条的淡入动画；淡入已完成或无打开窗口时不做任何事。</summary>
@@ -478,13 +489,15 @@ namespace CradleLoader
             ds.alpha = commandBarFadeT / CommandBarFadeSeconds;
         }
 
-        /// <summary>取出当前标题场景的 DsBlack 黑底实例；Current 为空时返回 false。</summary>
+        /// <summary>取出当前标题场景的 DsBlack 黑底实例；Current 为空或 DsBlack 已销毁时返回 false。</summary>
         bool TryGetDsBlack(out Designer ds)
         {
-            // 用类型模式而非 `!= null`：Unity Object 的运算符重载会把"已销毁但引用非空"也判为 null。
-            if (Current?.DsBlack is Designer found)
+            // 判活必须用 != null：它走 Unity 的 == 重载，已销毁的对象会被判为 null。
+            // 不能用 ?. 或 is 类型模式：它们只看 C# 引用是否为空，已销毁的对象会被当成活的。
+            SceneTitleTemp current = Current;
+            if (current != null && current.DsBlack != null)
             {
-                ds = found;
+                ds = current.DsBlack;
                 return true;
             }
 
@@ -533,7 +546,10 @@ namespace CradleLoader
                 return;
             }
 
-            if (Current?.TxOnePoint is not TextRenderer tx)
+            // 判活同 TryGetDsBlack：用 != null，不用 ?. 或 is 类型模式。
+            SceneTitleTemp current = Current;
+            TextRenderer tx = current != null ? current.TxOnePoint : null;
+            if (tx == null)
             {
                 WarnHintOnce();
                 return;

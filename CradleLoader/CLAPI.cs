@@ -27,6 +27,9 @@
         /// <summary>全系列唯一的类型扫描器，带缓存与 <c>ReflectionTypeLoadException</c> 兜底。</summary>
         public static Infra.TypesAPI Types { get; } = new();
 
+        /// <summary>扩展原版写死的枚举：给模组内容分配不冲突的枚举值，并让原版的名字解析认得它们。见 <see cref="Enums.EnumsAPI"/>。</summary>
+        public static Enums.EnumsAPI Enums { get; } = new();
+
         /// <summary>错误上报与归因：判断出问题的是模组、CradleLoader 还是原版游戏，并写出报告。</summary>
         public static Infra.ErrorsAPI Errors { get; } = new();
 

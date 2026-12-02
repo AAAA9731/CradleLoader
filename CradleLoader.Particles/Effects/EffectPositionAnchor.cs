@@ -44,6 +44,11 @@ namespace CradleLoader.Particles.Effects
 
         public bool isSoundActive(SndPlayer S) => false;
 
+#if AIC_030_OR_GREATER
+        // 0.30 起多了触发这次回调的 EfParticle。
+        public bool initSetEffect(PTCThread Thread, EffectItem Ef, EfParticle Ptc) => true;
+#else
         public bool initSetEffect(PTCThread Thread, EffectItem Ef) => true;
+#endif
     }
 }

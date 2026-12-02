@@ -9,7 +9,37 @@ namespace CradleLoader.API
     /// </summary>
     public sealed class GameQuest : GameInstance
     {
-        static readonly InstanceTable<string, GameQuest> Table = new();
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<QuestChangedCallbackData> updatedChannel;
+
+        /// <summary>该任务实例的阶段实际变化后触发，覆盖原版所有改阶段的路径；收集物不够时原版会把阶段往回调，这时也会触发。</summary>
+        public event EventHandler<QuestChangedCallbackData> Updated
+        {
+            add => Subscribe(ref updatedChannel, value, "GameQuest.Updated");
+            remove => updatedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<QuestChangedCallbackData> completedChannel;
+
+        /// <summary>该任务实例首次进入完成状态后触发。</summary>
+        public event EventHandler<QuestChangedCallbackData> Completed
+        {
+            add => Subscribe(ref completedChannel, value, "GameQuest.Completed");
+            remove => completedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<QuestRemovedCallbackData> removedChannel;
+
+        /// <summary>该任务实例从追踪列表移除后触发。</summary>
+        public event EventHandler<QuestRemovedCallbackData> Removed
+        {
+            add => Subscribe(ref removedChannel, value, "GameQuest.Removed");
+            remove => removedChannel?.Remove(value);
+        }
+
+        // 键是任务名字符串，按值比较。
+        static readonly InstanceTable<string, GameQuest> Table = new(StringComparer.Ordinal);
 
         readonly string key;
 
@@ -19,7 +49,7 @@ namespace CradleLoader.API
         }
 
         internal static GameQuest Wrap(string questKey)
-            => string.IsNullOrEmpty(questKey) ? null : Table.Get(string.Intern(questKey), static k => new GameQuest(k));
+            => string.IsNullOrEmpty(questKey) ? null : Table.Get(questKey, static k => new GameQuest(k));
 
         internal static void InvalidateAllQuests() => Table.InvalidateAll();
 
@@ -77,7 +107,7 @@ namespace CradleLoader.API
 
                 // 游戏没有直接的 "finished?" 查询，用"只在含已完成时查得到"间接判断。
                 bool finished = includeFinished && tracker.getProgress(key, false) < 0;
-                return new GameQuestProgress(key, phase, finished);
+                return new GameQuestProgress(this, phase, finished);
             }
             catch (Exception)
             {
@@ -188,17 +218,11 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.QuestUpdated,
-                quest,
-                () => new QuestChangedCallbackData(quest, previousPhase, currentPhase));
+            quest.updatedChannel?.Publish(quest, () => new QuestChangedCallbackData(quest, previousPhase, currentPhase));
 
             if (completed)
             {
-                GameCallbackHub.PublishInstance(
-                    GameInstanceCallbackKind.QuestCompleted,
-                    quest,
-                    () => new QuestChangedCallbackData(quest, previousPhase, currentPhase));
+                quest.completedChannel?.Publish(quest, () => new QuestChangedCallbackData(quest, previousPhase, currentPhase));
             }
         }
 
@@ -209,10 +233,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.QuestRemoved,
-                quest,
-                () => new QuestRemovedCallbackData(quest, consideredFinished));
+            quest.removedChannel?.Publish(quest, () => new QuestRemovedCallbackData(quest, consideredFinished));
         }
     }
 }

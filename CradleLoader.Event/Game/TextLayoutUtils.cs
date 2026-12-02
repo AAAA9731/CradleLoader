@@ -2,12 +2,12 @@ using System;
 using System.Globalization;
 using System.Text;
 
-namespace CradleLoader.Utils
+namespace CradleLoader.Event.Game
 {
     /// <summary>
     /// 与具体 UI 实现无关的文本宽度估算和手动折行工具。
     /// </summary>
-    public static class TextLayoutUtils
+    internal static class TextLayoutUtils
     {
         private const string ProhibitedLineStartCharacters =
             "，。！？；：、）》】』」〉〕］％…—～·,.!?;:%)]}";
@@ -15,7 +15,7 @@ namespace CradleLoader.Utils
         /// <summary>
         /// 按可见字符的估算像素宽度插入换行。尖括号富文本标签会原样保留且不计宽度。
         /// </summary>
-        public static string WrapRichText(
+        internal static string WrapRichText(
             string text,
             float maxWidthPx,
             float fullWidthCharacterPx = 20f,
@@ -87,7 +87,7 @@ namespace CradleLoader.Utils
         /// <summary>
         /// 返回指定 UTF-16 字符位置的估算可见像素宽度。
         /// </summary>
-        public static float GetVisibleCharacterWidth(
+        internal static float GetVisibleCharacterWidth(
             string text,
             int index,
             int characterLength,
@@ -117,7 +117,7 @@ namespace CradleLoader.Utils
         }
 
         /// <summary>判断字符是否属于中文排版中不应出现在行首的句读。</summary>
-        public static bool IsProhibitedAtLineStart(char character) =>
+        internal static bool IsProhibitedAtLineStart(char character) =>
             ProhibitedLineStartCharacters.IndexOf(character) >= 0;
     }
 }

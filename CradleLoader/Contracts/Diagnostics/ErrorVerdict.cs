@@ -22,7 +22,7 @@ namespace CradleLoader.Diagnostics
         /// <summary>其它嫌疑人，按可疑程度排序。可能为空。</summary>
         public IReadOnlyList<ErrorSuspect> Suspects { get; internal set; } = new List<ErrorSuspect>();
 
-        /// <summary>异常形状诊断（见 <see cref="ExceptionShapes"/>），比归因更具体的线索；没有时为 null。</summary>
+        /// <summary>异常形状诊断（见 <c>ExceptionShapes</c>），比归因更具体的线索；没有时为 null。</summary>
         public string Diagnosis { get; internal set; }
 
         /// <summary>建议玩家做什么。没有针对性建议时为 null，由报告按主责给出通用文案。</summary>

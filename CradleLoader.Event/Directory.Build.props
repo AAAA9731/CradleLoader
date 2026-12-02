@@ -24,6 +24,8 @@
     <AicManagedDir Condition="'$(AicGameDir)' != ''">$(AicGameDir)\AliceInCradle_Data\Managed</AicManagedDir>
   </PropertyGroup>
 
+  <Import Project="$(MSBuildThisFileDirectory)..\build\CradleLoader.GameVersion.props" />
+
   <Target Name="CheckAicGameDir" BeforeTargets="ResolveAssemblyReferences"
           Condition="'$(TargetFramework)' == 'netstandard2.1'">
     <Error Condition="'$(AicGameDir)' == ''"

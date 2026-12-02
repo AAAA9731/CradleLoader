@@ -52,5 +52,5 @@ private Task RunAsync(MagicRuntimeContext context, CancellationToken cancellatio
 
 ## 数字 ID 与存档
 
-玩家存档里存的是 `ushort` 数字 ID，不是字符串 Id。CradleLoader.Magic 在 30000–39999 区间分配数字 ID 并持久化到
-`BepInEx/CradleLoader/magic-ids.txt`；这份映射**只增不改**——编辑或重排它等于悄悄改写玩家已经学会的东西。
+玩家存档里存的是 `ushort` 数字 ID，不是字符串 Id。CradleLoader.Magic 经核心的枚举扩展工具（`CLAPI.Enums`）在 30000–39999 区间分配数字 ID 并持久化到
+`BepInEx/CradleLoader/enums/nel.MGKIND.txt`；这份映射**只增不改**——编辑或重排它等于悄悄改写玩家已经学会的东西。

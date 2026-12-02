@@ -10,10 +10,13 @@ namespace CradleLoader.Patch
     [HarmonyPatch(typeof(UiCFG), nameof(UiCFG.destruct))]
     internal static class Patch_UiCFG_destruct
     {
-        static void Postfix()
+        static void Postfix(UiCFG __instance)
         {
-            SettingsSearchFilter.Forget();
+            SettingsSearchFilter.Clear();
             SettingsSearchBox.Forget();
+#if AIC_030_OR_GREATER
+            SettingsTabs.Forget(__instance);
+#endif
         }
     }
 }

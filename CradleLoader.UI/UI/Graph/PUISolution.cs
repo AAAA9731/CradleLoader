@@ -57,7 +57,7 @@ namespace CradleLoader.UI
                 nodesByKey[edge.SourceNodeKey].Outgoing[edge.TriggerKey] = edge;
             }
 
-            PUISolutionPump.Attach(this);
+            PUISolutionCancelKeys.Attach(this);
         }
 
         public bool TryGetNode(string nodeKey, out PUIRuntime runtime)
@@ -187,10 +187,11 @@ namespace CradleLoader.UI
                 n.Runtime.Detach(this);
             }
 
-            PUISolutionPump.Detach(this);
+            PUISolutionCancelKeys.Detach(this);
         }
 
-        internal void PollCancel()
+        /// <summary>取消键按下的那一刻：给每个正显示且有焦点的节点触发一次 <see cref="CancelTriggerKey"/>。</summary>
+        internal void HandleCancelKey()
         {
             foreach (Node n in nodesByKey.Values)
             {

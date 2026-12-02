@@ -5,7 +5,7 @@ using XX;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 音效播放实例的所有权中心：创建/回收 CRI 播放器并发布 <see cref="GameStaticCallbackKind.SoundPlayed"/>。
+    /// 音效播放实例的所有权中心：创建/回收 CRI 播放器并发布 <see cref="CLAPI.Game.Callbacks.SoundPlayed"/>。
     /// </summary>
     internal static class GameAudioRuntime
     {
@@ -52,8 +52,7 @@ namespace CradleLoader.API
                 var playback = new GameAudioPlayback(player, cue);
                 live.Add(playback);
 
-                GameCallbackHub.PublishStatic(
-                    GameStaticCallbackKind.SoundPlayed, () => new SoundPlayedCallbackData(cue, playback));
+                GameCallbackChannels.SoundPlayed.Publish(null, () => new SoundPlayedCallbackData(cue, playback));
 
                 return playback;
             }

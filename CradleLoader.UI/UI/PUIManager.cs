@@ -51,7 +51,6 @@ namespace CradleLoader.UI
             XX.IN.setZ(Root.transform, UiDepth.Window);
 
             UnityEngine.Object.DontDestroyOnLoad(Root);
-            PUISolutionPump.EnsureInstance(Root);
 
             foreach (IPUI pui in DiscoverAutoRegistered())
             {
@@ -85,18 +84,19 @@ namespace CradleLoader.UI
             }
 
             // 切语言时需重新取词，详见 PUIRuntime.RefreshAllForLocaleChange。
-            API.GameSessionRuntime.LocaleChanged += OnLocaleChanged;
+            // 用先行订阅：同一次派发里先于模组的公开 LocaleChanged 回调执行，模组回调看到的已是新文案。
+            API.GameCallbackChannels.LocaleChanged.AddEarly(OnLocaleChanged);
 
             Plugin.Logger.LogMessage(
                 $"[CradleLoader.UI] Registered {puiTypes.Count} PUIs and {graphCatalog.Count} PUI state machine graphs.");
         }
 
-        private static void OnLocaleChanged(string previous, string locale)
+        private static void OnLocaleChanged(object sender, API.LocaleChangedCallbackData e)
         {
             int affected = PUIRuntime.RefreshAllForLocaleChange();
             if (affected > 0)
             {
-                Plugin.Logger.LogMessage($"[CradleLoader.UI] Language changed to {locale}; refreshed text for {affected} PUIs.");
+                Plugin.Logger.LogMessage($"[CradleLoader.UI] Language changed to {e.Current}; refreshed text for {affected} PUIs.");
             }
         }
 

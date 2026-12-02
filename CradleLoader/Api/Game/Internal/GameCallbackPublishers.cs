@@ -1,132 +1,130 @@
+using System;
 using m2d;
 using nel;
 
 namespace CradleLoader.API
 {
     /// <summary>
-    /// Harmony 补丁发布 v2 回调的唯一入口，把"事件发生"（补丁职责）和"包装、构造负荷、发布"
+    /// Harmony 补丁发布回调事件的入口，把"事件发生"（补丁职责）和"包装、构造负荷、发布"
     /// （回调层职责）分开，集中在这里处理。
     /// </summary>
     internal static class GameCallbackPublishers
     {
         // ── 角色与战斗 ─────────────────────────────────────────────────────────
+        // 下面这些事件都只发到被打角色自己的 channel，没有包装器就没有订阅者，所以用 Peek 不新建。
 
         internal static void HpDamage(M2Attackable target, int amount, int hpAfter)
         {
-            GameCharacter character = GameCharacter.Wrap(target);
+            GameCharacter character = GameCharacter.Peek(target);
             if (character == null)
             {
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.HpDamageApplied,
-                character,
-                () => new HpDamageAppliedCallbackData(character, amount, hpAfter));
+            character.hpDamageAppliedChannel?.Publish(character, () => new HpDamageAppliedCallbackData(character, amount, hpAfter));
         }
 
         internal static void MpDamage(M2Attackable target, int amount, int mpAfter)
         {
-            GameCharacter character = GameCharacter.Wrap(target);
+            GameCharacter character = GameCharacter.Peek(target);
             if (character == null)
             {
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.MpDamageApplied,
-                character,
-                () => new MpDamageAppliedCallbackData(character, amount, mpAfter));
+            character.mpDamageAppliedChannel?.Publish(character, () => new MpDamageAppliedCallbackData(character, amount, mpAfter));
         }
 
         internal static void DamageApplied(M2Attackable target, int hpDealt, int mpDealt)
         {
-            GameCharacter character = GameCharacter.Wrap(target);
+            GameCharacter character = GameCharacter.Peek(target);
             if (character == null)
             {
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.DamageApplied,
-                character,
-                () => new DamageAppliedCallbackData(character, hpDealt, mpDealt));
+            character.damageAppliedChannel?.Publish(character, () => new DamageAppliedCallbackData(character, hpDealt, mpDealt));
         }
 
         internal static void Recovery(M2Attackable target, int hp, int mp)
-            => GameCharacter.PublishRecovery(GameCharacter.Wrap(target), hp, mp);
+            => GameCharacter.PublishRecovery(GameCharacter.Peek(target), hp, mp);
 
         internal static void Knockback(M2Attackable target, float velocity)
         {
-            GameCharacter character = GameCharacter.Wrap(target);
+            GameCharacter character = GameCharacter.Peek(target);
             if (character == null)
             {
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.KnockbackApplied,
-                character,
-                () => new KnockbackAppliedCallbackData(character, velocity));
+            character.knockbackAppliedChannel?.Publish(character, () => new KnockbackAppliedCallbackData(character, velocity));
         }
 
-        internal static void Status(M2Attackable target, GameInstanceCallbackKind kind, int statusId)
+        internal static void StatusAdded(M2Attackable target, int statusId)
+            => Status(target, static c => c.statusAddedChannel, statusId);
+
+        internal static void StatusRefreshed(M2Attackable target, int statusId)
+            => Status(target, static c => c.statusRefreshedChannel, statusId);
+
+        internal static void StatusRemoved(M2Attackable target, int statusId)
+            => Status(target, static c => c.statusRemovedChannel, statusId);
+
+        static void Status(
+            M2Attackable target, Func<GameCharacter, GameCallbackChannel<StatusChangedCallbackData>> channelOf, int statusId)
         {
-            GameCharacter character = GameCharacter.Wrap(target);
+            GameCharacter character = GameCharacter.Peek(target);
             if (character == null)
             {
                 return;
             }
 
-            GameCallbackHub.PublishInstance(kind, character, () => new StatusChangedCallbackData(character, statusId));
+            channelOf(character)?.Publish(character, () => new StatusChangedCallbackData(character, statusId));
         }
 
         // ── 生命周期与存读档 ───────────────────────────────────────────────────
 
         internal static void GameSceneStarted(bool fromSave)
-            => GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.GameSceneStarted, () => new GameSceneStartedCallbackData(fromSave));
+            => GameCallbackChannels.GameSceneStarted.Publish(null, () => new GameSceneStartedCallbackData(fromSave));
 
         internal static void NewGameStarted()
         {
             // 新游戏重建整个世界，需作废上一局所有实例包装器，避免其指向新世界的对象。
             GameSessionRuntime.ResetWorld();
-            GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.NewGameStarted, () => new NewGameStartedCallbackData());
+            GameCallbackChannels.NewGameStarted.Publish(null, () => new NewGameStartedCallbackData());
         }
 
         internal static void SaveLoaded(int slot)
         {
             GameSessionRuntime.ResetWorld();
-            GameCallbackHub.PublishStatic(GameStaticCallbackKind.SaveLoaded, () => new SaveLoadedCallbackData(slot));
+            GameCallbackChannels.SaveLoaded.Publish(null, () => new SaveLoadedCallbackData(slot));
         }
 
         internal static void SaveFailed(int slot, string reason)
-            => GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.SaveFailed, () => new SaveFailedCallbackData(slot, reason));
+            => GameCallbackChannels.SaveFailed.Publish(null, () => new SaveFailedCallbackData(slot, reason));
 
         internal static void SaveSerialized(int byteCount)
-            => GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.SaveSerialized, () => new SaveSerializedCallbackData(byteCount));
+            => GameCallbackChannels.SaveSerialized.Publish(null, () => new SaveSerializedCallbackData(byteCount));
 
         internal static void SaveWritten(int slot, bool succeeded)
-            => GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.SaveWritten, () => new SaveWrittenCallbackData(slot, succeeded));
+            => GameCallbackChannels.SaveWritten.Publish(null, () => new SaveWrittenCallbackData(slot, succeeded));
 
         internal static void AutoSaveCompleted(bool succeeded)
-            => GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.AutoSaveCompleted, () => new AutoSaveCompletedCallbackData(succeeded));
+            => GameCallbackChannels.AutoSaveCompleted.Publish(null, () => new AutoSaveCompletedCallbackData(succeeded));
 
         // ── 背包与掉落 ─────────────────────────────────────────────────────────
 
         internal static void ItemAdded(ItemStorage storage, NelItem item, int count, int grade)
-            => InventoryChange(GameInstanceCallbackKind.ItemAdded, storage, item, count, grade);
+            => InventoryChange(static s => s.itemAddedChannel, storage, item, count, grade);
 
         internal static void ItemRemoved(ItemStorage storage, NelItem item, int count, int grade)
-            => InventoryChange(GameInstanceCallbackKind.ItemRemoved, storage, item, count, grade);
+            => InventoryChange(static s => s.itemRemovedChannel, storage, item, count, grade);
 
         static void InventoryChange(
-            GameInstanceCallbackKind kind, ItemStorage storage, NelItem item, int count, int grade)
+            Func<GameStorage, GameCallbackChannel<InventoryChangedCallbackData>> channelOf,
+            ItemStorage storage,
+            NelItem item,
+            int count,
+            int grade)
         {
             // Peek 而非 Wrap：没人取过的容器没有订阅者，不值得为一次内部变动新建包装器。
             GameStorage wrapper = GameStorage.Peek(storage);
@@ -141,8 +139,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                kind, wrapper, () => new InventoryChangedCallbackData(wrapper, gameItem, count, grade));
+            channelOf(wrapper)?.Publish(wrapper, () => new InventoryChangedCallbackData(wrapper, gameItem, count, grade));
         }
 
         internal static void ItemsTransferred(ItemStorage source, ItemStorage destination)
@@ -156,14 +153,12 @@ namespace CradleLoader.API
 
             if (from != null)
             {
-                GameCallbackHub.PublishInstance(
-                    GameInstanceCallbackKind.ItemsTransferred, from, () => new ItemsTransferredCallbackData(from, to));
+                from.itemsTransferredChannel?.Publish(from, () => new ItemsTransferredCallbackData(from, to));
             }
 
             if (to != null && !ReferenceEquals(from, to))
             {
-                GameCallbackHub.PublishInstance(
-                    GameInstanceCallbackKind.ItemsTransferred, to, () => new ItemsTransferredCallbackData(from, to));
+                to.itemsTransferredChannel?.Publish(to, () => new ItemsTransferredCallbackData(from, to));
             }
         }
 
@@ -175,8 +170,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.ItemObtained, () => new ItemObtainedCallbackData(gameItem, count, grade));
+            GameCallbackChannels.ItemObtained.Publish(null, () => new ItemObtainedCallbackData(gameItem, count, grade));
         }
 
         internal static void DropCreated(NelItem item, int count, int grade, float x, float y)
@@ -187,9 +181,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.DropCreated,
-                () => new DropCreatedCallbackData(new GameDrop(gameItem, count, grade, new GameVector2(x, y))));
+            GameCallbackChannels.DropCreated.Publish(null, () => new DropCreatedCallbackData(new GameDrop(gameItem, count, grade, new GameVector2(x, y))));
         }
 
         internal static void ItemUsed(NelItem item, int grade, int result)
@@ -198,8 +190,7 @@ namespace CradleLoader.API
         // ── 剧情与任务 ─────────────────────────────────────────────────────────
 
         internal static void StoryFlagChanged(string key, int previous, int current)
-            => GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.StoryFlagChanged, () => new StoryFlagChangedCallbackData(key, previous, current));
+            => GameCallbackChannels.StoryFlagChanged.Publish(null, () => new StoryFlagChangedCallbackData(key, previous, current));
 
         internal static void QuestStarted(string questKey, int phase)
         {
@@ -209,8 +200,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.QuestStarted, () => new QuestChangedCallbackData(quest, -1, phase));
+            GameCallbackChannels.QuestStarted.Publish(null, () => new QuestChangedCallbackData(quest, -1, phase));
         }
 
         internal static void QuestUpdated(string questKey, int previousPhase, int currentPhase, bool completed)
@@ -233,8 +223,7 @@ namespace CradleLoader.API
             // activate()），都要清掉"待激活"标志：包装器从这一刻起代表一个真正打开的菜单。
             menu.ConfirmActivated();
 
-            GameCallbackHub.PublishStatic(
-                GameStaticCallbackKind.GameMenuOpened, () => new GameMenuOpenedCallbackData(menu));
+            GameCallbackChannels.GameMenuOpened.Publish(null, () => new GameMenuOpenedCallbackData(menu));
         }
 
         internal static void GameMenuClosed(nel.gm.UiGameMenu native)
@@ -245,8 +234,10 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackHub.PublishInstance(
-                GameInstanceCallbackKind.GameMenuClosed, menu, () => new GameMenuClosedCallbackData(menu));
+            menu.closedChannel?.Publish(menu, () => new GameMenuClosedCallbackData(menu));
+
+            // 这一次打开到此结束；菜单对象会被原版复用，下次打开换新包装器。摘订阅排在上面的 Closed 派发之后。
+            GameMenu.Invalidate(native);
         }
     }
 }

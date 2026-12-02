@@ -93,7 +93,7 @@ namespace CradleLoader.Lang
                 + "· Send this report to their authors: one side has to rename its key. Prefix .plang keys with your own "
                 + "mod name (e.g. mymod.ok) and they can never collide.",
             chinese:
-                "· 在修好之前，上面列出的模组只保留一个（在标题画面的 CradleLoader 页里关掉其余的）。\n"
+                "· 在修好之前，上面列出的模组只保留一个（在标题画面的摇篮模组页里关掉其余的）。\n"
                 + "· 请把这份报告交给它们的作者：必须有一方改 key。给 .plang 的 key 统一加上自己的"
                 + "模组名前缀（如 mymod.ok）就永远不会再撞。",
             japanese:

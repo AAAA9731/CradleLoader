@@ -60,14 +60,10 @@ namespace CradleLoader.Map
 
             foreach (Action<MapTransition> handler in handlers.GetInvocationList())
             {
-                try
-                {
-                    handler(this);
-                }
-                catch (Exception ex)
-                {
-                    CLAPI.Errors.Report(ex, "CradleLoader.Map transition callback", handler.Method?.DeclaringType?.Assembly);
-                }
+                CLAPI.Errors.Guard(
+                    () => handler(this),
+                    "CradleLoader.Map transition callback",
+                    handler.Method?.DeclaringType?.Assembly);
             }
         }
     }

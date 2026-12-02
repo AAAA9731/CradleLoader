@@ -18,6 +18,14 @@ namespace CradleLoader.Components
         static readonly List<CLComponent> lateUpdateComponents = [];
         static readonly List<CLComponent> shutdownComponents = [];
 
+        // 各阶段的预建条目：选好组件后由 Discover 一次性生成，之后每帧只遍历数组。
+        static Entry[] bootstrapEntries = [];
+        static Entry[] awakeEntries = [];
+        static Entry[] startEntries = [];
+        static Entry[] updateEntries = [];
+        static Entry[] lateUpdateEntries = [];
+        static Entry[] shutdownEntries = [];
+
         internal static IReadOnlyList<Assembly> Assemblies => assemblies;
 
         internal static void Discover()
@@ -68,7 +76,7 @@ namespace CradleLoader.Components
 
             foreach (Assembly assembly in assemblies.Where(a => a != core))
             {
-                foreach (Type type in SafeTypes(assembly))
+                foreach (Type type in CLAPI.Types.Of(assembly))
                 {
                     try
                     {
@@ -109,48 +117,85 @@ namespace CradleLoader.Components
             SelectOverrides(nameof(CLComponent.LateUpdate), lateUpdateComponents);
             SelectOverrides(nameof(CLComponent.Shutdown), shutdownComponents);
 
+            bootstrapEntries = Prepare(bootstrapComponents, "Bootstrap", c => c.Bootstrap);
+            awakeEntries = Prepare(awakeComponents, "Awake", c => c.Awake);
+            startEntries = Prepare(startComponents, "Start", c => c.Start);
+            updateEntries = Prepare(updateComponents, "Update", c => c.Update);
+            lateUpdateEntries = Prepare(lateUpdateComponents, "LateUpdate", c => c.LateUpdate);
+            shutdownEntries = Prepare(shutdownComponents, "Shutdown", c => c.Shutdown);
+
             Plugin.Logger.LogMessage($"[CradleLoader] Loaded {components.Count} component(s): {string.Join(", ", components.Select(x => x.Id))}");
         }
 
-        internal static void Bootstrap() => Run(bootstrapComponents, "Bootstrap", component => component.Bootstrap());
+        /// <summary>某个阶段里一个组件的预建条目：绑定好的回调、面包屑标签与责任程序集，都在 <see cref="Prepare"/> 时算一次。</summary>
+        readonly struct Entry
+        {
+            internal readonly CLComponent Component;
+            internal readonly Action Invoke;
+            internal readonly string Label;
+            internal readonly Assembly Owner;
 
-        internal static void Awake() => Run(awakeComponents, "Awake", component => component.Awake());
+            internal Entry(CLComponent component, Action invoke, string label, Assembly owner)
+            {
+                Component = component;
+                Invoke = invoke;
+                Label = label;
+                Owner = owner;
+            }
+        }
 
-        internal static void Start() => Run(startComponents, "Start", component => component.Start());
+        internal static void Bootstrap() => Run(bootstrapEntries);
 
-        internal static void Update() => Run(updateComponents, "Update", component => component.Update());
+        internal static void Awake() => Run(awakeEntries);
 
-        internal static void LateUpdate() => Run(lateUpdateComponents, "LateUpdate", component => component.LateUpdate());
+        internal static void Start() => Run(startEntries);
+
+        internal static void Update() => Run(updateEntries);
+
+        internal static void LateUpdate() => Run(lateUpdateEntries);
 
         internal static void Shutdown()
         {
-            for (int i = shutdownComponents.Count - 1; i >= 0; i--)
+            for (int i = shutdownEntries.Length - 1; i >= 0; i--)
             {
-                CLComponent component = shutdownComponents[i];
-                RunOne(component, "Shutdown", component.Shutdown);
+                Entry entry = shutdownEntries[i];
+                RunOne(entry.Label, entry.Owner, entry.Invoke);
             }
         }
 
-        static void Run(IEnumerable<CLComponent> phaseComponents, string phase, Action<CLComponent> action)
+        static Entry[] Prepare(List<CLComponent> phaseComponents, string phase, Func<CLComponent, Action> bind)
         {
-            foreach (CLComponent component in phaseComponents)
+            var entries = new Entry[phaseComponents.Count];
+            for (int i = 0; i < entries.Length; i++)
             {
-                RunOne(component, phase, () => action(component));
+                CLComponent component = phaseComponents[i];
+                entries[i] = new Entry(component, bind(component), $"component {component.Id} {phase}", component.GetType().Assembly);
+            }
+
+            return entries;
+        }
+
+        static void Run(Entry[] entries)
+        {
+            for (int i = 0; i < entries.Length; i++)
+            {
+                Entry entry = entries[i];
+                RunOne(entry.Label, entry.Owner, entry.Invoke);
             }
         }
 
-        static void RunOne(CLComponent component, string phase, Action action)
+        static void RunOne(string label, Assembly owner, Action action)
         {
             try
             {
-                using (Diagnostics.DiagnosticsHost.Activity($"component {component.Id} {phase}", component.GetType().Assembly))
+                using (Diagnostics.DiagnosticsHost.Activity(label, owner))
                 {
                     action();
                 }
             }
             catch (Exception ex)
             {
-                CLAPI.Errors.Report(ex, $"component {component.Id} {phase}", component.GetType().Assembly);
+                CLAPI.Errors.Report(ex, label, owner);
             }
         }
 
@@ -183,18 +228,6 @@ namespace CradleLoader.Components
             foreach (string file in Directory.GetFiles(directory, "CradleLoader*.dll", SearchOption.TopDirectoryOnly))
             {
                 files.Add(file);
-            }
-        }
-
-        static IEnumerable<Type> SafeTypes(Assembly assembly)
-        {
-            try
-            {
-                return assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException ex)
-            {
-                return ex.Types.Where(type => type != null);
             }
         }
     }

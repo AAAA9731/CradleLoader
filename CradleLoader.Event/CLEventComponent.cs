@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using CradleLoader.Components;
 using CradleLoader.Event.Game;
 using CradleLoader.Event.Game.Debugging;
@@ -36,13 +35,13 @@ namespace CradleLoader.Event
             // 只扫插件与 CradleLoader 组件，不扫整个 AppDomain：后者要连游戏本体和 Unity 的大程序集
             // 一起反射翻一遍，而 registrar 只可能出现在这两类程序集里。组件不带 BepInPlugin，
             // 漏掉它们内置事件就没了，所以两边都要。
-            _runtime.Scan(CLAPI.Modules.PluginAssemblies
-                .Concat(CLAPI.Modules.ComponentAssemblies)
-                .Distinct());
+            _runtime.Scan(CLAPI.Modules.ModuleAssemblies);
 
             PevtScanReport report = _runtime.Seal();
             if (report.HasFatalConflicts)
                 CLAPI.Errors.Report(new InvalidOperationException(report.DescribeFatalConflicts()), "CradleLoader.Event.Registration");
+
+            PevtDebugPage.Start();
         }
 
         /// <summary>

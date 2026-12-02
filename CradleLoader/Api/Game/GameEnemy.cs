@@ -9,8 +9,28 @@ namespace CradleLoader.API
     /// </summary>
     public sealed class GameEnemy : GameCharacter
     {
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<EnemyStateChangedCallbackData> stateChangedChannel;
+
+        /// <summary>该敌人实例的状态实际变化后触发。</summary>
+        public event EventHandler<EnemyStateChangedCallbackData> StateChanged
+        {
+            add => Subscribe(ref stateChangedChannel, value, "GameEnemy.StateChanged");
+            remove => stateChangedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<EnemyDiedCallbackData> diedChannel;
+
+        /// <summary>该敌人实例首次进入死亡状态后触发。</summary>
+        public event EventHandler<EnemyDiedCallbackData> Died
+        {
+            add => Subscribe(ref diedChannel, value, "GameEnemy.Died");
+            remove => diedChannel?.Remove(value);
+        }
+
         /// <summary><c>ENEMYID</c> 最高位标记"狂暴形态"，非独立敌人种类，读编号时需先剥掉。</summary>
-        const long OverdriveFlag = 2147483648L;
+        const long OverdriveFlag = (long)ENEMYID._OVERDRIVE_FLAG;
 
         static readonly InstanceTable<NelEnemy, GameEnemy> Table = new();
 
@@ -25,12 +45,11 @@ namespace CradleLoader.API
 
         internal static GameEnemy Wrap(NelEnemy native) => Table.Get(native, static n => new GameEnemy(n));
 
+        internal static GameEnemy Peek(NelEnemy native) => Table.Peek(native);
+
         internal static void InvalidateAllEnemies() => Table.InvalidateAll();
 
         internal static void SweepEnemies() => Table.Sweep();
-
-        /// <summary>遍历当前被人持有的敌人包装器。没人取过的敌人不产生任何轮询开销。</summary>
-        internal static void EachLive(Action<GameEnemy> visit) => Table.Each(visit);
 
         NelEnemy Enemy => Native as NelEnemy;
 
@@ -66,7 +85,7 @@ namespace CradleLoader.API
 
         /// <summary>
         /// 对该敌人造成一次伤害，返回实际扣掉的体力值；魔力伤害同样结算但不在返回值中，
-        /// 需要请订阅 <see cref="GameInstanceCallbackKind.MpDamageApplied"/>。
+        /// 需要请订阅 <see cref="GameCharacter.MpDamageApplied"/>。
         /// </summary>
         public int ApplyDamage(EnemyDamageRequest request)
         {
@@ -92,17 +111,15 @@ namespace CradleLoader.API
                 return;
             }
 
-            float velocity = Math.Abs(request.Velocity);
-            if (velocity <= 0f)
+            if (request.Velocity == 0f)
             {
                 return;
             }
 
             try
             {
-                // 朝向决定推的方向：来自右侧就往左推。
-                e.is_right = request.FromRight;
-                e.addKnockbackVelocity(velocity, null, null, default);
+                // 方向就是 v0 的正负，原版不读朝向，这里也不碰 is_right。
+                e.addKnockbackVelocity(request.Velocity, null, null, default);
             }
             catch (Exception ex)
             {
@@ -133,8 +150,11 @@ namespace CradleLoader.API
 
         static bool ReadAlive(NelEnemy e) => Read(e, static x => x.is_alive, false);
 
-        /// <summary>每帧差分：状态变化与死亡两条实例回调。理由同 <see cref="GamePlayer.PumpState"/>。</summary>
-        internal void PumpState()
+        /// <summary>
+        /// 由补丁在原版改状态（<c>changeState</c>/<c>changeStateToDie</c>/<c>prepareVanish</c>）、扣血回血、
+        /// 死亡收尾与销毁之后调用：与上次记下的比，变了就发状态变化/死亡两条实例回调。
+        /// </summary>
+        internal void ObserveState(bool publish)
         {
             NelEnemy e = Enemy;
             if (e == null)
@@ -147,10 +167,10 @@ namespace CradleLoader.API
             {
                 GameEnemyState previous = lastState;
                 lastState = current;
-                GameCallbackHub.PublishInstance(
-                    GameInstanceCallbackKind.EnemyStateChanged,
-                    this,
-                    () => new EnemyStateChangedCallbackData(this, previous, current));
+                if (publish)
+                {
+                    stateChangedChannel?.Publish(this, () => new EnemyStateChangedCallbackData(this, previous, current));
+                }
             }
 
             bool alive = ReadAlive(e);
@@ -160,10 +180,9 @@ namespace CradleLoader.API
             }
 
             lastAlive = alive;
-            if (!alive)
+            if (publish && !alive)
             {
-                GameCallbackHub.PublishInstance(
-                    GameInstanceCallbackKind.EnemyDied, this, () => new EnemyDiedCallbackData(this));
+                diedChannel?.Publish(this, () => new EnemyDiedCallbackData(this));
             }
         }
     }

@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using XX;
 
@@ -12,8 +13,20 @@ namespace CradleLoader.Patch
     [HarmonyPatch(typeof(TX), nameof(TX.Get), new[] { typeof(string), typeof(string) })]
     internal static class Patch_TX_Get
     {
+        /// <summary>
+        /// 为真时 Prefix 直接放行。<see cref="Localization.LocalizationAPI"/> 自己查原版 <c>TX.Get</c> 前先置位，
+        /// 免得同一个 key 被 resolver 再问一遍。
+        /// </summary>
+        [ThreadStatic]
+        internal static bool Bypass;
+
         static bool Prefix(string title, ref string __result)
         {
+            if (Bypass)
+            {
+                return true;
+            }
+
             string resolved = CLAPI.Localization.Resolve(title);
             if (resolved == null)
             {

@@ -32,5 +32,11 @@ namespace CradleLoader.Infra
         /// <see cref="TypesAPI.InModules"/>。
         /// </summary>
         public IEnumerable<Assembly> ComponentAssemblies => Components.ComponentHost.Assemblies;
+
+        /// <summary>
+        /// 插件程序集与组件程序集的并集（去重），即 CradleLoader 认定的全部模块。要同时覆盖两边的扫描用它；
+        /// 只看其中一边（例如只要组件、或只要插件的调试标记）则直接用对应属性。
+        /// </summary>
+        public IEnumerable<Assembly> ModuleAssemblies => PluginAssemblies.Concat(ComponentAssemblies).Distinct();
     }
 }

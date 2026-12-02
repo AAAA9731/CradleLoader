@@ -24,7 +24,7 @@ namespace CradleLoader.Patch
                 return;
             }
 
-            tx.text_content += $"\n<font size=\"10\">CradleLoader v{MyPluginInfo.PLUGIN_VERSION}</font>";
+            tx.text_content += $"\n<font size=\"10\">{CradleLoader.Localization.CLStrings.ProductName} v{MyPluginInfo.PLUGIN_VERSION}</font>";
         }
     }
 }

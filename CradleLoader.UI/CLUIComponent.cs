@@ -10,9 +10,8 @@ namespace CradleLoader.UI
 
         public override void Start()
         {
-            // 必须先占住标题菜单入口，再扫描设置项，最后启动 PUI 运行时。
+            // 先占住标题菜单入口，再启动 PUI 运行时。设置项扫描是核心的事，在全部组件 Start 之后由 Plugin.Start 做。
             CLManagementUI.RegisterButton();
-            Settings.SettingsAttributeScanner.ScanAll();
             PUIManager.Init();
         }
     }

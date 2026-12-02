@@ -36,7 +36,7 @@ namespace CradleLoader.Patch
             for (int i = 0; i < categories.Count; i++)
             {
                 GameMenuAPI.CategoryRegistration reg = categories[i];
-                int categIndex = GameMenuAPI.VanillaCategoryCount + i;
+                int categIndex = (int)reg.Value;
                 bxCategory.addButton(new DsnDataButton
                 {
                     name = "categ_" + categIndex,

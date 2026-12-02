@@ -10,8 +10,28 @@ namespace CradleLoader.API
     /// </summary>
     public sealed class GameEnhancer : GameInstance
     {
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<EnhancerObtainedChangedCallbackData> obtainedChangedChannel;
+
+        /// <summary>该插件实例的获得状态实际变化后触发。</summary>
+        public event EventHandler<EnhancerObtainedChangedCallbackData> ObtainedChanged
+        {
+            add => Subscribe(ref obtainedChangedChannel, value, "GameEnhancer.ObtainedChanged");
+            remove => obtainedChangedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<EnhancerActiveChangedCallbackData> activeChangedChannel;
+
+        /// <summary>该插件实例的启用状态实际变化<b>且</b>原版属性重算完成后触发。</summary>
+        public event EventHandler<EnhancerActiveChangedCallbackData> ActiveChanged
+        {
+            add => Subscribe(ref activeChangedChannel, value, "GameEnhancer.ActiveChanged");
+            remove => activeChangedChannel?.Remove(value);
+        }
+
         /// <summary>插件对应物品的 key 前缀，见 <c>ENHA.enhancer_item_header</c>。</summary>
-        internal const string ItemKeyPrefix = "Enhancer_";
+        internal const string ItemKeyPrefix = ENHA.enhancer_item_header;
 
         static readonly InstanceTable<ENHA.Enhancer, GameEnhancer> Table = new();
 
@@ -20,12 +40,19 @@ namespace CradleLoader.API
         GameEnhancer(ENHA.Enhancer enhancer)
         {
             this.enhancer = enhancer;
+
+            // 建包装器这一刻的状态就是基线：之后任何一次写入都和它比。
+            try
+            {
+                CaptureBaseline(IsObtained, IsActive);
+            }
+            catch (Exception)
+            {
+                // 读不出来就按"未获得、未启用"当基线。
+            }
         }
 
         // ── 观察快照（由 GameEnhancerRuntime 读写）───────────────────────────────
-
-        /// <summary>是否已经建立过基线。为 <c>false</c> 时下一次观察只记录、不发回调。</summary>
-        internal bool StateKnown { get; private set; }
 
         internal bool LastObtained { get; private set; }
 
@@ -35,10 +62,7 @@ namespace CradleLoader.API
         {
             LastObtained = obtained;
             LastActive = active;
-            StateKnown = true;
         }
-
-        internal void ClearBaseline() => StateKnown = false;
 
         internal static GameEnhancer Wrap(ENHA.Enhancer native) => Table.Get(native, static n => new GameEnhancer(n));
 
@@ -48,7 +72,7 @@ namespace CradleLoader.API
 
         internal static void InvalidateAllEnhancers() => Table.InvalidateAll();
 
-        /// <summary>遍历已经建过包装器的插件，用于每帧状态差分。</summary>
+        /// <summary>遍历已经建过包装器的插件，用于写入后的状态比对。</summary>
         internal static void EachLive(Action<GameEnhancer> visit) => Table.Each(visit);
 
         /// <summary>本层内部拿回底层定义对象。</summary>
@@ -354,29 +378,9 @@ namespace CradleLoader.API
         /// <summary>启用状态是 grade 的 bit 1（值 2）；bit 0 是收藏，读取时必须屏蔽掉。</summary>
         internal static bool IsActiveGrade(int grade) => (grade & 2) == 2;
 
-        internal static int SafeTopGrade(ItemStorage.ObtainInfo info)
-        {
-            try
-            {
-                return info?.top_grade ?? 0;
-            }
-            catch (Exception)
-            {
-                return 0;
-            }
-        }
+        internal static int SafeTopGrade(ItemStorage.ObtainInfo info) => info?.top_grade ?? 0;
 
-        string SafeKey()
-        {
-            try
-            {
-                return enhancer?.key;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
+        string SafeKey() => enhancer?.key;
 
         TValue Read<TValue>(Func<ENHA.Enhancer, TValue> read, TValue fallback)
         {

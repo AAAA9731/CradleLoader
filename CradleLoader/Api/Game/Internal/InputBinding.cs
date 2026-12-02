@@ -3,7 +3,7 @@ using System;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 输入动作到游戏内部按键槽（<c>KEY.mv*</c>）的映射，并逐帧记录按住时长供松开时读取。
+    /// 输入动作到游戏内部按键槽（<c>KEY.mv*</c>）的映射，并在原版改写按键槽时记录按住时长供松开时读取。
     /// </summary>
     internal static class InputBinding
     {
@@ -15,7 +15,7 @@ namespace CradleLoader.API
         /// <summary>每个动作这一帧的按住帧数，用来在松开的那一帧把上面那份定格下来。</summary>
         static readonly int[] currentHeld = new int[AllActions.Length];
 
-        /// <summary>上一帧的按下状态，用来发布 <c>ActionPressed</c>/<c>ActionReleased</c> 两条静态回调。</summary>
+        /// <summary>上一次比对时的按下状态，用来发布 <c>ActionPressed</c>/<c>ActionReleased</c> 两条静态回调。</summary>
         static readonly bool[] wasDown = new bool[AllActions.Length];
 
         internal static int LastHeldFrames(GameInputAction action)
@@ -67,9 +67,18 @@ namespace CradleLoader.API
             }
         }
 
-        /// <summary>每帧调用：记账按住时长并发布按下/释放回调；用轮询而非打补丁，因为输入来源不止一处。</summary>
-        internal static void Pump()
+        /// <summary>
+        /// 由 <see cref="InputWatch"/> 在原版改写按键槽之后调用：原版每帧的 <c>KEY.updatePressing</c> 产生按下与松开，
+        /// 各个清按键的方法（失焦、菜单切换、强制清除）也会让按住变成松开。
+        /// <paramref name="publish"/> 为 <c>false</c> 时只记账不发回调。
+        /// </summary>
+        internal static bool Observe(bool publish)
         {
+            if (GameBinding.KeyAssign == null)
+            {
+                return false;
+            }
+
             for (int i = 0; i < AllActions.Length; i++)
             {
                 GameInputAction action = AllActions[i];
@@ -90,18 +99,24 @@ namespace CradleLoader.API
 
                 if (down)
                 {
-                    GameCallbackHub.PublishStatic(
-                        GameStaticCallbackKind.ActionPressed, () => new ActionPressedCallbackData(action));
+                    if (publish)
+                    {
+                        GameCallbackChannels.ActionPressed.Publish(null, () => new ActionPressedCallbackData(action));
+                    }
                 }
                 else
                 {
                     int held = currentHeld[i];
                     lastHeld[i] = held;
                     currentHeld[i] = 0;
-                    GameCallbackHub.PublishStatic(
-                        GameStaticCallbackKind.ActionReleased, () => new ActionReleasedCallbackData(action, held));
+                    if (publish)
+                    {
+                        GameCallbackChannels.ActionReleased.Publish(null, () => new ActionReleasedCallbackData(action, held));
+                    }
                 }
             }
+
+            return true;
         }
     }
 }

@@ -66,9 +66,7 @@ namespace CradleLoader.Infra
         /// </summary>
         public IEnumerable<Type> InModules()
         {
-            foreach (Assembly assembly in CLAPI.Modules.PluginAssemblies
-                         .Concat(CLAPI.Modules.ComponentAssemblies)
-                         .Distinct())
+            foreach (Assembly assembly in CLAPI.Modules.ModuleAssemblies)
             {
                 foreach (Type type in Of(assembly))
                 {

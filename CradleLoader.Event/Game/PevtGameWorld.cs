@@ -73,14 +73,8 @@ namespace CradleLoader.Event.Game
             _pendingMapId = mapId;
         }
 
-        /// <summary>等到目标地图成为当前地图为止。原版没有"转场完成"回调，只能轮询当前地图键。</summary>
-        public PevtWait WaitMapReady()
-        {
-            string target = _pendingMapId;
-            return new PevtPredicateWait(
-                () => string.Equals(CLAPI.Game.World.CurrentMap?.Key, target, StringComparison.Ordinal),
-                "地图转场");
-        }
+        /// <summary>等到目标地图成为当前地图为止：由 <c>MapOpened</c> 在游戏打开地图时推进，不轮询。</summary>
+        public PevtWait WaitMapReady() => new PevtGameMapReadyWait(_pendingMapId);
 
         public void PlacePlayer(string anchorId)
         {
@@ -192,5 +186,56 @@ namespace CradleLoader.Event.Game
 
         private static PevtRoutineFailureException Failed(string message) =>
             new PevtRoutineFailureException("PEVTR4001", message);
+    }
+
+    /// <summary>
+    /// 等目标地图成为当前地图。建立时已经是当前地图就直接完成（<c>ChangeMap</c> 可能同步切完）；
+    /// 否则订阅 <c>MapOpened</c>，游戏打开目标地图时完成，完成或取消时退订。
+    /// </summary>
+    internal sealed class PevtGameMapReadyWait : PevtWait
+    {
+        private readonly string _target;
+        private bool _subscribed;
+        private bool _opened;
+
+        public PevtGameMapReadyWait(string target)
+        {
+            _target = target;
+            if (string.Equals(CLAPI.Game.World.CurrentMap?.Key, target, StringComparison.Ordinal))
+            {
+                _opened = true;
+                return;
+            }
+
+            CLAPI.Game.Callbacks.MapOpened += OnMapOpened;
+            _subscribed = true;
+        }
+
+        public override string ProgressSource => "地图转场";
+
+        protected override void OnTick(PevtWaitContext context)
+        {
+            if (!_opened)
+                return;
+
+            Unsubscribe();
+            CompleteSucceeded();
+        }
+
+        protected override void OnCancelRequested() => Unsubscribe();
+
+        private void OnMapOpened(object sender, MapOpenedCallbackData data)
+        {
+            if (string.Equals(data?.Map?.Key, _target, StringComparison.Ordinal))
+                _opened = true;
+        }
+
+        private void Unsubscribe()
+        {
+            if (!_subscribed)
+                return;
+            _subscribed = false;
+            CLAPI.Game.Callbacks.MapOpened -= OnMapOpened;
+        }
     }
 }

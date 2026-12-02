@@ -6,7 +6,8 @@ using XX;
 
 namespace CradleLoader.Particles.Debugging
 {
-    [HarmonyPatch(typeof(EfParticleManager), "getParticleScript")]
+    // 0.30 起 getParticleScript 多了 (KeyValuePair<MTI, string>) 重载；必须写明参数，否则 Harmony 因重载歧义拒绝打补丁。
+    [HarmonyPatch(typeof(EfParticleManager), "getParticleScript", new[] { typeof(string) })]
     internal static class PEffectParticleScriptPatch
     {
         internal const string ProductionRuntimeFile = "__cl_peffect_runtime";

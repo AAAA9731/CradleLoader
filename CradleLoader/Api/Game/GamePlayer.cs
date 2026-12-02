@@ -5,9 +5,39 @@ namespace CradleLoader.API
 {
     /// <summary>
     /// 玩家角色，共通能力继承自 <see cref="GameCharacter"/>，这里只放玩家独有的状态机。
+    /// 玩家在换图后仍是同一个原生对象，所以包装器跨地图保留、回调不会因换图被清空；只有新游戏/读档时才整体作废。
     /// </summary>
     public sealed class GamePlayer : GameCharacter
     {
+        // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
+
+        internal GameCallbackChannel<PlayerStateChangedCallbackData> stateChangedChannel;
+
+        /// <summary>该玩家实例的状态实际变化后触发。</summary>
+        public event EventHandler<PlayerStateChangedCallbackData> StateChanged
+        {
+            add => Subscribe(ref stateChangedChannel, value, "GamePlayer.StateChanged");
+            remove => stateChangedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<PlayerDiedCallbackData> diedChannel;
+
+        /// <summary>该玩家实例首次进入死亡状态后触发。</summary>
+        public event EventHandler<PlayerDiedCallbackData> Died
+        {
+            add => Subscribe(ref diedChannel, value, "GamePlayer.Died");
+            remove => diedChannel?.Remove(value);
+        }
+
+        internal GameCallbackChannel<PlayerRevivedCallbackData> revivedChannel;
+
+        /// <summary>该玩家实例从死亡状态恢复后触发。</summary>
+        public event EventHandler<PlayerRevivedCallbackData> Revived
+        {
+            add => Subscribe(ref revivedChannel, value, "GamePlayer.Revived");
+            remove => revivedChannel?.Remove(value);
+        }
+
         static readonly InstanceTable<PR, GamePlayer> Table = new();
 
         GamePlayerState lastState;
@@ -19,7 +49,12 @@ namespace CradleLoader.API
             lastAlive = ReadAlive(target);
         }
 
+        /// <summary>换图不作废玩家包装器（见类说明），失效只靠新游戏/读档的整体作废或原生对象被销毁。</summary>
+        private protected override bool SurvivesMapChange => true;
+
         internal static GamePlayer Wrap(PR native) => Table.Get(native, static n => new GamePlayer(n));
+
+        internal static GamePlayer Peek(PR native) => Table.Peek(native);
 
         internal static void InvalidateAllPlayers() => Table.InvalidateAll();
 
@@ -106,8 +141,12 @@ namespace CradleLoader.API
 
         static bool ReadAlive(PR pr) => Read(pr, static p => p.is_alive, false);
 
-        /// <summary>每帧差分，发布状态变化/死亡/复活三条实例回调；用轮询而非打补丁，因为死亡复活入口太多，读字段更简单可靠。</summary>
-        internal void PumpState()
+        /// <summary>
+        /// 由补丁在原版改状态（<c>PR.changeState</c>）、扣血/回血/复活（<c>applyHpDamage</c>、<c>cureHp</c>、
+        /// <c>recoverFromGameOver</c>、替身复活等）之后调用：与上次记下的比，变了就发状态变化/死亡/复活三条实例回调。
+        /// 嵌套调用时内层先发，外层再比时已无变化，不会重复。
+        /// </summary>
+        internal void ObserveState(bool publish)
         {
             PR pr = Pr;
             if (pr == null)
@@ -120,10 +159,10 @@ namespace CradleLoader.API
             {
                 GamePlayerState previous = lastState;
                 lastState = current;
-                GameCallbackHub.PublishInstance(
-                    GameInstanceCallbackKind.PlayerStateChanged,
-                    this,
-                    () => new PlayerStateChangedCallbackData(this, previous, current));
+                if (publish)
+                {
+                    stateChangedChannel?.Publish(this, () => new PlayerStateChangedCallbackData(this, previous, current));
+                }
             }
 
             bool alive = ReadAlive(pr);
@@ -133,15 +172,18 @@ namespace CradleLoader.API
             }
 
             lastAlive = alive;
+            if (!publish)
+            {
+                return;
+            }
+
             if (alive)
             {
-                GameCallbackHub.PublishInstance(
-                    GameInstanceCallbackKind.PlayerRevived, this, () => new PlayerRevivedCallbackData(this));
+                revivedChannel?.Publish(this, () => new PlayerRevivedCallbackData(this));
             }
             else
             {
-                GameCallbackHub.PublishInstance(
-                    GameInstanceCallbackKind.PlayerDied, this, () => new PlayerDiedCallbackData(this));
+                diedChannel?.Publish(this, () => new PlayerDiedCallbackData(this));
             }
         }
     }

@@ -38,7 +38,12 @@ namespace CradleLoader.Map.Internal
         static int mainThreadId;
         static string lastActivity = "No .pmap activity in this session.";
 
-        internal static void Initialize() => mainThreadId = Thread.CurrentThread.ManagedThreadId;
+        internal static void Initialize()
+        {
+            mainThreadId = Thread.CurrentThread.ManagedThreadId;
+            CLAPI.Game.Callbacks.MapOpened += OnMapOpened;
+            MapPngExportRuntime.Initialize();
+        }
 
         internal static LiveMap GetCurrent()
         {
@@ -174,24 +179,21 @@ namespace CradleLoader.Map.Internal
         {
             MapHotReloadQueue.Drain(ApplyHotReload);
             MapPreviewQueue.Drain();
+        }
+
+        /// <summary>
+        /// 游戏打开了一张地图（回调派发时 <c>changeMap</c> 已整个跑完，玩家已经搬到新图上）：
+        /// 目标地图成了当前地图的转场就此完成。
+        /// </summary>
+        static void OnMapOpened(object sender, CradleLoader.API.MapOpenedCallbackData data)
+        {
             for (int i = Pending.Count - 1; i >= 0; i--)
             {
                 PendingTransition item = Pending[i];
                 try
                 {
-                    if (!ReferenceEquals(M2DBase.Instance, item.Owner))
-                    {
-                        Fail(i, new InvalidOperationException("The game world was unloaded during the map transition."));
-                        continue;
-                    }
-
                     if (!ReferenceEquals(item.Owner.curMap, item.Target))
                     {
-                        if (item.Owner.getLoaderTargetMap() == null)
-                        {
-                            Fail(i, new InvalidOperationException(
-                                $"The game stopped loading the target map before entering it: {item.Transition.TargetKey}."));
-                        }
                         continue;
                     }
 
@@ -209,8 +211,42 @@ namespace CradleLoader.Map.Internal
             }
         }
 
+        /// <summary>
+        /// 由 <c>M2DBase.loadMapAsyncFinalize</c> 的补丁在加载队列清空的那一刻调用：<paramref name="entered"/> 是原版这次要进的图，
+        /// 同一个世界里其余还在等的目标都被原版丢下了（只进最新的那张，或者根本没有要进的）。
+        /// </summary>
+        internal static void OnLoadingFinished(M2DBase owner, Map2d entered)
+        {
+            for (int i = Pending.Count - 1; i >= 0; i--)
+            {
+                PendingTransition item = Pending[i];
+                if (!ReferenceEquals(item.Owner, owner)
+                    || ReferenceEquals(item.Target, entered)
+                    || ReferenceEquals(owner.curMap, item.Target))
+                {
+                    continue;
+                }
+
+                Fail(i, new InvalidOperationException(
+                    $"The game stopped loading the target map before entering it: {item.Transition.TargetKey}."));
+            }
+        }
+
+        /// <summary>由 <c>NelM2DBase.destruct</c> 的补丁调用：这个世界要卸载了，还在等的转场全部失败。</summary>
+        internal static void OnWorldDestructing(M2DBase owner)
+        {
+            for (int i = Pending.Count - 1; i >= 0; i--)
+            {
+                if (ReferenceEquals(Pending[i].Owner, owner))
+                {
+                    Fail(i, new InvalidOperationException("The game world was unloaded during the map transition."));
+                }
+            }
+        }
+
         internal static void Shutdown()
         {
+            CLAPI.Game.Callbacks.MapOpened -= OnMapOpened;
             PmapHotReloadServer.Stop();
             var error = new InvalidOperationException("CradleLoader.Map shut down before the map transition completed.");
             foreach (PendingTransition item in Pending)

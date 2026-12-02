@@ -183,14 +183,10 @@ namespace CradleLoader.Magic.Runtime
             CancelAllWaiters();
             syncContext.Clear();
 
-            try
-            {
-                api.Close();
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "releasing magic " + Definition.Id, Definition.ProviderAssembly);
-            }
+            CLAPI.Errors.Guard(
+                () => api.Close(),
+                "releasing magic " + Definition.Id,
+                Definition.ProviderAssembly);
 
             cancellation.Dispose();
         }

@@ -11,6 +11,7 @@ namespace CradleLoader.Drawing.Internal
     /// 每帧回调里只读固定/跟随锚点、检查相机范围、取当帧 Effect Mesh，并把节点已缓存的几何/字形/图片通过
     /// <c>RotaTempMeshDrawer</c> 复制过去，回调本身不做路径离散或三角化。
     /// 地图切换时自动在新地图上重新绑定同一批缓存好的节点，不重新跑用户的构建回调。
+    /// 单位：Surface 锚点是地图坐标；节点平移和几何是像素，平移按 <c>Map2d.rCLENB</c> 换算后叠加到锚点上。
     /// </summary>
     internal sealed class MapDrawingBackend : IDrawingBackend
     {
@@ -74,6 +75,9 @@ namespace CradleLoader.Drawing.Internal
             // 自己在首次 Redraw 完成后关闭自身 GameObject 完成（见 TextMeshCacheEntry.UpdateContent）。
             textCacheHost = new GameObject("CradleLoader.Drawing.Map." + debugName + ".TextCache");
             UnityEngine.Object.DontDestroyOnLoad(textCacheHost);
+
+            // 之后的切图由 DrawingRuntime 在切换发生时通知；创建时先挂到当下的地图上。
+            OnCurrentMapChanged(CradleLoader.API.GameBinding.CurrentMap);
         }
 
         public void CreateNode(int nodeId) => nodes[nodeId] = new NodeState();
@@ -122,6 +126,7 @@ namespace CradleLoader.Drawing.Internal
             {
                 DestroyImageSlot(image);
             }
+            state.SourceShape?.destruct();
             nodes.Remove(nodeId);
         }
 
@@ -129,15 +134,9 @@ namespace CradleLoader.Drawing.Internal
         public void Relayout(IReadOnlyList<int> nodeIdsInOrder)
             => DrawBatchBuilder.Order(nodeIdsInOrder, nodeOrderOf, visibleOf: null, drawOrder);
 
-        public void Pump(float deltaSeconds)
+        public void OnCurrentMapChanged(Map2d current)
         {
-            if (disposed)
-            {
-                return;
-            }
-
-            Map2d current = CradleLoader.API.GameBinding.CurrentMap;
-            if (current == boundMap)
+            if (disposed || ReferenceEquals(current, boundMap))
             {
                 return;
             }
@@ -180,6 +179,7 @@ namespace CradleLoader.Drawing.Internal
             Unbind();
             foreach (NodeState state in nodes.Values)
             {
+                state.SourceShape?.destruct();
                 foreach (TextSlotState text in state.Texts)
                 {
                     text.Entry.Dispose();
@@ -241,10 +241,11 @@ namespace CradleLoader.Drawing.Internal
                     continue;
                 }
 
-                float nodeX = surfacePosition.X + state.Transform.Translation.X;
-                float nodeY = surfacePosition.Y + state.Transform.Translation.Y;
-                effect.x = nodeX;
-                effect.y = nodeY;
+                // 锚点是地图坐标（Y 向下），节点平移是像素（Y 向上）：按原版的 rCLENB 换算成地图坐标后叠加，
+                // 平移整体落在 EffectItem 的位置上，相机裁剪也就跟着节点走；复制几何时不再平移。
+                DrawPoint translation = state.Transform.Translation;
+                effect.x = surfacePosition.X + translation.X * boundMap.rCLENB;
+                effect.y = surfacePosition.Y - translation.Y * boundMap.rCLENB;
                 if (!callingBinder.isinCamera(effect, CullMarginX, CullMarginY))
                 {
                     continue;
@@ -267,7 +268,7 @@ namespace CradleLoader.Drawing.Internal
 
             MeshDrawer target = effect.GetMesh(
                 state.ShapeTitle, 0xFFFFFFFFu, BLEND.NORMAL, bottom_flag: plane == DrawPlane.WorldBehindActors);
-            target.Col = TintWhite(state.Opacity);
+            target.Col = GeometryCache.TintWhite(state.Opacity);
             target.RotaTempMeshDrawer(
                 0f, 0f, state.Transform.ScaleX, state.Transform.ScaleY, state.Transform.Rotation,
                 state.SourceShape, flip: false, get_color: true);
@@ -275,7 +276,7 @@ namespace CradleLoader.Drawing.Internal
 
         void DrawTexts(EffectItem effect, NodeState state)
         {
-            Matrix4x4 nodeMatrix = DrawNodeGeometry.ToMatrix(state.Transform);
+            Matrix4x4 nodeMatrix = DrawNodeGeometry.ToRotationScaleMatrix(state.Transform);
             for (int i = 0; i < state.Texts.Count; i++)
             {
                 TextSlotState text = state.Texts[i];
@@ -287,13 +288,15 @@ namespace CradleLoader.Drawing.Internal
 
                 MeshDrawer target = effect.GetMesh(
                     text.Title, textMesh.getMaterial(), bottom_flag: plane == DrawPlane.WorldBehindActors);
-                target.Col = TintWhite(state.Opacity * text.BakedOpacity);
+                target.Col = GeometryCache.TintWhite(state.Opacity * text.BakedOpacity);
 
                 Matrix4x4 full = nodeMatrix * text.LocalMatrix;
-                Vector3 localPoint = full.MultiplyPoint3x4(new Vector3(text.LocalPosition.X, text.LocalPosition.Y, 0f));
+                Vector3 localPoint = full.MultiplyPoint3x4(DrawNodeGeometry.ToUnits(text.LocalPosition));
                 Vector3 scale = full.lossyScale;
                 float rotationRadians = full.rotation.eulerAngles.z * Mathf.Deg2Rad;
-                target.RotaTempMeshDrawer(localPoint.x, localPoint.y, scale.x, scale.y, rotationRadians, textMesh, flip: false, get_color: true);
+                // RotaTempMeshDrawer 的偏移参数是像素（内部再按 ppu 换算），矩阵算出来的是 Unity 单位，换回像素再传。
+                target.RotaTempMeshDrawer(
+                    localPoint.x * IN.ppu, localPoint.y * IN.ppu, scale.x, scale.y, rotationRadians, textMesh, flip: false, get_color: true);
             }
         }
 
@@ -309,7 +312,7 @@ namespace CradleLoader.Drawing.Internal
 
                 MeshDrawer target = effect.GetMesh(
                     image.Title, image.Material, bottom_flag: plane == DrawPlane.WorldBehindActors);
-                target.Col = TintWhite(state.Opacity);
+                target.Col = GeometryCache.TintWhite(state.Opacity);
                 target.RotaTempMeshDrawer(
                     0f, 0f, state.Transform.ScaleX, state.Transform.ScaleY, state.Transform.Rotation,
                     image.SourceQuad, flip: false, get_color: true);
@@ -381,58 +384,21 @@ namespace CradleLoader.Drawing.Internal
 
             if (slot.Material == null || slot.LastTexture != texture)
             {
-                if (slot.Material != null)
-                {
-                    UnityEngine.Object.Destroy(slot.Material);
-                }
-                slot.Material = MTRX.newMtr(MTRX.blend2ShaderImg(BLEND.NORMAL));
-                slot.Material.SetTexture("_MainTex", texture);
+                Texture oldTexture = slot.LastTexture;
+                slot.Material = SharedImageMaterials.Acquire(texture);
                 slot.LastTexture = texture;
+                SharedImageMaterials.Release(oldTexture);
             }
 
-            // TintArgb 是这条命令自己的颜色，baked.Opacity 是录制时 PushOpacity 栈折出来的值，两者都要
-            // 烤进顶点颜色；节点运行期的 Opacity 是另一层，由 DrawImages 在复制到 Effect Mesh 时再乘一次。
-            Color32 baseColor = C32.d2c(baked.TintArgb);
-            baseColor.a = (byte)(Mathf.Clamp01(baked.Opacity) * baseColor.a);
-            slot.SourceQuad.Col = baseColor;
-
-            DrawRect rect = baked.Destination;
-            Vector3 p0 = baked.LocalMatrix.MultiplyPoint3x4(new Vector3(rect.Left, rect.Bottom, 0f));
-            Vector3 p1 = baked.LocalMatrix.MultiplyPoint3x4(new Vector3(rect.Left, rect.Top, 0f));
-            Vector3 p2 = baked.LocalMatrix.MultiplyPoint3x4(new Vector3(rect.Right, rect.Top, 0f));
-            Vector3 p3 = baked.LocalMatrix.MultiplyPoint3x4(new Vector3(rect.Right, rect.Bottom, 0f));
-
-            float u0 = 0f, v0 = 0f, u1 = 1f, v1 = 1f;
-            if (baked.SourceRect.HasValue && texture != null)
-            {
-                DrawRect src = baked.SourceRect.Value;
-                float texW = Mathf.Max(1, texture.width);
-                float texH = Mathf.Max(1, texture.height);
-                u0 = src.Left / texW;
-                u1 = src.Right / texW;
-                v0 = src.Bottom / texH;
-                v1 = src.Top / texH;
-            }
-
-            slot.SourceQuad.Tri(0, 1, 2).Tri(0, 2, 3);
-            slot.SourceQuad.PosUv(p0.x, p0.y, u0, v0);
-            slot.SourceQuad.PosUv(p1.x, p1.y, u0, v1);
-            slot.SourceQuad.PosUv(p2.x, p2.y, u1, v1);
-            slot.SourceQuad.PosUv(p3.x, p3.y, u1, v0);
+            GeometryCache.BakeImageQuad(slot.SourceQuad, baked, texture);
         }
 
         static void DestroyImageSlot(ImageSlotState slot)
         {
-            if (slot.Material != null)
-            {
-                UnityEngine.Object.Destroy(slot.Material);
-            }
-        }
-
-        static Color32 TintWhite(float opacity)
-        {
-            byte a = (byte)(Mathf.Clamp01(opacity) * 255f);
-            return new Color32(255, 255, 255, a);
+            SharedImageMaterials.Release(slot.LastTexture);
+            slot.LastTexture = null;
+            slot.Material = null;
+            slot.SourceQuad?.destruct();
         }
     }
 }

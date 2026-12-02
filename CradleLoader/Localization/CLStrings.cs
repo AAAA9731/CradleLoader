@@ -13,6 +13,22 @@ namespace CradleLoader.Localization
         internal const string TitleVersionLineDesc = "&" + P + "title_version.desc";
         internal const string ErrorNotice = "&" + P + "error_notice";
         internal const string ErrorNoticeDesc = "&" + P + "error_notice.desc";
+        internal const string DefaultCategory = "&" + P + "category";
+        internal const string DefaultCategoryDesc = "&" + P + "category.desc";
+        internal const string ResetLoader = "&" + P + "reset_loader";
+
+        /// <summary>
+        /// 产品名的本地化 key（不带 <c>&amp;</c>）。中文显示"摇篮模组"，其它语言保持 CradleLoader。
+        /// 注册进 <see cref="LocalizationAPI"/> 后原版 <c>TX.Get</c> 也查得到，原版控件可直接写 <c>&amp;&amp;cl.name</c>。
+        /// </summary>
+        internal const string NameKey = "cl.name";
+
+        /// <summary>产品名的 <c>&amp;</c> 形式，可直接填进设置分区标题等支持本地化键的位置。</summary>
+        internal const string Name = "&" + NameKey;
+
+        /// <summary>按当前游戏语言求值后的产品名。</summary>
+        internal static string ProductName => CLAPI.Localization.Text(Name);
+        internal const string ResetMods = "&" + P + "reset_mods";
 
         static bool registered;
 
@@ -28,6 +44,39 @@ namespace CradleLoader.Localization
 
             LocalizationAPI loc = CLAPI.Localization;
 
+            // 产品名：玩家在游戏里看到的 CradleLoader 一律走这条翻译。
+            loc.Register(NameKey, new LocalizedText("CradleLoader")
+            {
+                ["zh"] = "摇篮模组",
+                ["zh-tc"] = "搖籃模組",
+            });
+
+            // 设置界面里 CradleLoader 自带的分类页；页签宽度有限，标题要短。
+            loc.Register(P + "category", new LocalizedText("Mods")
+            {
+                ["zh"] = "模组",
+                ["ja"] = "MOD",
+            });
+
+            // 设置界面"恢复初始设置"弹窗里追加的两个勾选项。
+            loc.Register(P + "reset_loader", new LocalizedText("CradleLoader settings")
+            {
+                ["zh"] = "摇篮模组设置",
+                ["ja"] = "CradleLoader の設定",
+            });
+
+            loc.Register(P + "reset_mods", new LocalizedText("Mod settings")
+            {
+                ["zh"] = "模组设置",
+                ["ja"] = "MODの設定",
+            });
+
+            loc.Register(P + "category.desc", new LocalizedText("Settings registered by CradleLoader and installed mods.")
+            {
+                ["zh"] = "摇篮模组与已安装模组注册的设置项。",
+                ["ja"] = "CradleLoader と導入済みMODが登録した設定項目です。",
+            });
+
             loc.Register(P + "title_version", new LocalizedText("Version line on title screen")
             {
                 ["zh"] = "标题画面版本行",
@@ -38,7 +87,7 @@ namespace CradleLoader.Localization
                 "Show a \"CradleLoader vX.Y.Z\" line under the game version on the title screen.\n"
                 + "Hiding it changes nothing else.")
             {
-                ["zh"] = "在标题画面的游戏版本号下面显示一行 \"CradleLoader vX.Y.Z\"。\n"
+                ["zh"] = "在标题画面的游戏版本号下面显示一行 \"摇篮模组 vX.Y.Z\"。\n"
                        + "关掉只是不显示这一行，别的不受影响。",
                 ["ja"] = "タイトル画面のバージョン表記の下に「CradleLoader vX.Y.Z」を表示します。\n"
                        + "オフにしても表示が消えるだけです。",

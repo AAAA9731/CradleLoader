@@ -6,14 +6,20 @@ using XX;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// Screen 后端：GUI Layer 上的 <c>MultiMeshRenderer</c> 宿主，每个可见节点各自拥有一个 <c>MeshDrawer</c>（自己的子 GameObject），
-    /// 位置/旋转/缩放/深度复用该 GameObject 的 Unity Transform、不透明度靠重推已烘焙的顶点颜色，均不重新三角化。
-    /// 文本命令是独立的 <c>TextRenderer</c> 子物体直接摆放；图片命令各自一个 <c>MeshDrawer</c>（贴图不同不能共享材质），四角矩阵烘焙时已算好，运行时只需挪 Transform。
+    /// Screen 后端：GUI Layer 上的 <c>MultiMeshRenderer</c>（开 Valotile）宿主，按原版界面代码的方式直接往游戏的渲染管线提交。
+    /// 每个节点把命令流烘焙进自己的源几何（<see cref="GeometryCache.CreateSourceBuffer"/>，从不提交），形状和每张图片
+    /// 各有一个管线侧的 <c>MeshDrawer</c>（自己的子 GameObject；同一张贴图的图片槽共用一个材质，见 <see cref="SharedImageMaterials"/>）。几何或不透明度变化时走一次
+    /// <see cref="Submit"/>：clear → 按节点不透明度着色复制源几何 → <c>updateForMeshRenderer()</c>，与 Map 后端每帧往 Effect Mesh 复制是同一套做法。
+    /// 位置/旋转/缩放/深度复用 GameObject 的 Unity Transform，不重新三角化；文本命令是独立的 <c>TextRenderer</c> 子物体直接摆放。
+    /// Surface 位置、节点平移、文本位置都是像素，写进 localPosition 前按原版 <c>IN.PosP</c> 的换算（64 像素 = 1 Unity 单位）。
     /// </summary>
     internal sealed class ScreenDrawingBackend : IDrawingBackend
     {
         const float SurfaceZStep = -0.001f;
         const float NodeZStep = -0.00002f;
+
+        /// <summary>可见节点数少于这个值时节点 Z 用固定步长 <see cref="NodeZStep"/>；达到后改为把 <see cref="SurfaceZStep"/> 按节点数均分。</summary>
+        const int FixedZStepNodeLimit = 50;
 
         sealed class TextSlotState
         {
@@ -29,14 +35,14 @@ namespace CradleLoader.Drawing.Internal
             internal MeshDrawer Drawer;
             internal Material Material;
             internal Texture2D LastTexture;
-            internal Color32[] BaseColors = new Color32[4];
+            internal MeshDrawer SourceQuad;
         }
 
         sealed class NodeState
         {
+            internal MeshDrawer SourceShape;
             internal MeshDrawer ShapeDrawer;
             internal GameObject ShapeGob;
-            internal Color32[] BaseColors = Array.Empty<Color32>();
             internal bool HasShapeContent;
             internal readonly List<TextSlotState> Texts = new();
             internal readonly List<ImageSlotState> Images = new();
@@ -60,6 +66,7 @@ namespace CradleLoader.Drawing.Internal
         bool built;
         bool disposed;
         bool surfaceVisible = true;
+        DrawPoint surfacePosition;
 
         internal ScreenDrawingBackend(DrawPlane plane, int surfaceOrder, string debugName)
         {
@@ -73,10 +80,18 @@ namespace CradleLoader.Drawing.Internal
 
         public void SetSurfacePosition(DrawPoint position)
         {
+            surfacePosition = position;
             if (host != null)
             {
-                host.transform.localPosition = new Vector3(position.X, position.Y, host.transform.localPosition.z);
+                ApplySurfacePosition();
             }
+        }
+
+        /// <summary>像素 → Unity 单位，与原版 <c>IN.PosP</c> 摆放 GUI 物体的换算相同。</summary>
+        void ApplySurfacePosition()
+        {
+            Vector3 units = DrawNodeGeometry.ToUnits(surfacePosition);
+            host.transform.localPosition = new Vector3(units.x, units.y, host.transform.localPosition.z);
         }
 
         public void SetSurfaceVisible(bool visible)
@@ -101,26 +116,25 @@ namespace CradleLoader.Drawing.Internal
             }
 
             EnsureReady();
-            if (state.ShapeDrawer == null)
+            if (state.SourceShape == null)
             {
+                state.SourceShape = GeometryCache.CreateSourceBuffer();
                 state.ShapeDrawer = meshes.Make(MTRX.MtrMeshNormal);
                 state.ShapeGob = meshes.GetGob(state.ShapeDrawer);
             }
             else
             {
-                state.ShapeDrawer.clear();
+                state.SourceShape.clear();
             }
 
-            (List<BakedTextOp> texts, List<BakedImageOp> images) = GeometryCache.Bake(state.ShapeDrawer, ops);
-            state.ShapeDrawer.updateForMeshRenderer();
-            state.HasShapeContent = state.ShapeDrawer.exist_content;
-
-            int vertexMax = state.ShapeDrawer.getVertexMax();
-            state.BaseColors = new Color32[vertexMax];
-            Array.Copy(state.ShapeDrawer.getColorArray(), state.BaseColors, vertexMax);
+            (List<BakedTextOp> texts, List<BakedImageOp> images) = GeometryCache.Bake(state.SourceShape, ops);
+            state.HasShapeContent = state.SourceShape.exist_content;
 
             ReconcileTexts(state, texts, nodeId);
             ReconcileImages(state, images, nodeId);
+            SubmitAll(state);
+            // 文字 alpha 只在重建之后（这里）和 SetOpacity 里设置；ApplyVisualState 不再每次都打一遍，避免牵动文字网格。
+            ApplyTextOpacity(state);
             ApplyVisualState(state);
         }
 
@@ -140,8 +154,7 @@ namespace CradleLoader.Drawing.Internal
             state.Opacity = opacity;
             if (built)
             {
-                RecolorShape(state);
-                RecolorImages(state);
+                SubmitAll(state);
                 ApplyTextOpacity(state);
             }
         }
@@ -168,10 +181,7 @@ namespace CradleLoader.Drawing.Internal
                 return;
             }
 
-            if (state.ShapeGob != null)
-            {
-                UnityEngine.Object.Destroy(state.ShapeGob);
-            }
+            DestroyShape(state);
             foreach (TextSlotState text in state.Texts)
             {
                 text.Entry.Dispose();
@@ -194,17 +204,25 @@ namespace CradleLoader.Drawing.Internal
             // 这里只需要在节点之间分配一点相对偏移，否则会把 host 的基准 Z 重复叠加一遍。
             DrawBatchBuilder.Order(nodeIdsInOrder, nodeOrderOf, nodeVisibleOf, visibleInDrawOrder);
 
-            for (int i = 0; i < visibleInDrawOrder.Count; i++)
+            // 节点多时固定步长会伸进下一个 Surface 的 Z 范围，所以超过上限后按节点数把 SurfaceZStep 均分。
+            int count = visibleInDrawOrder.Count;
+            float step = count < FixedZStepNodeLimit ? NodeZStep : SurfaceZStep / (count + 1);
+            for (int i = 0; i < count; i++)
             {
                 NodeState state = nodes[visibleInDrawOrder[i]];
-                state.ComputedZ = NodeZStep * i;
-                ApplyVisualState(state);
+                float z = step * i;
+                // 只有 Z 真的变了才改；显隐由 SetVisible/SetSurfaceVisible 直接处理，这里不需要重走 ApplyVisualState。
+                if (state.ComputedZ != z)
+                {
+                    state.ComputedZ = z;
+                    ApplyZ(state);
+                }
             }
         }
 
-        public void Pump(float deltaSeconds)
+        public void OnCurrentMapChanged(m2d.Map2d current)
         {
-            // Screen 节点全部是事件驱动（属性 setter 直接生效），不需要每帧轮询。
+            // Screen Surface 挂在 GUI 上，与地图无关。
         }
 
         public DrawingDebugStats.BackendStats GetStats()
@@ -212,15 +230,16 @@ namespace CradleLoader.Drawing.Internal
             int vertices = 0, triangles = 0, textCount = 0;
             foreach (NodeState state in nodes.Values)
             {
-                if (state.ShapeDrawer != null)
+                // 管线侧的 MeshDrawer 提交后写入计数已清零，统计只能读从不提交的源几何。
+                if (state.SourceShape != null)
                 {
-                    vertices += state.ShapeDrawer.getVertexMax();
-                    triangles += state.ShapeDrawer.getTriMax() / 3;
+                    vertices += state.SourceShape.getVertexMax();
+                    triangles += state.SourceShape.getTriMax() / 3;
                 }
                 foreach (ImageSlotState image in state.Images)
                 {
-                    vertices += image.Drawer.getVertexMax();
-                    triangles += image.Drawer.getTriMax() / 3;
+                    vertices += image.SourceQuad.getVertexMax();
+                    triangles += image.SourceQuad.getTriMax() / 3;
                 }
                 textCount += state.Texts.Count;
             }
@@ -232,10 +251,7 @@ namespace CradleLoader.Drawing.Internal
             disposed = true;
             foreach (NodeState state in nodes.Values)
             {
-                if (state.ShapeGob != null)
-                {
-                    UnityEngine.Object.Destroy(state.ShapeGob);
-                }
+                DestroyShape(state);
                 foreach (TextSlotState text in state.Texts)
                 {
                     text.Entry.Dispose();
@@ -279,6 +295,8 @@ namespace CradleLoader.Drawing.Internal
             };
             UnityEngine.Object.DontDestroyOnLoad(host);
             IN.setZ(host.transform, ComputePlaneBaseZ(plane) + surfaceOrder * SurfaceZStep);
+            // 宿主在第一次构建时才创建，之前设的 Position 只记在字段里，这里补上。
+            ApplySurfacePosition();
 
             meshes = host.AddComponent<MultiMeshRenderer>();
             meshes.BaseZ(0f);
@@ -351,119 +369,122 @@ namespace CradleLoader.Drawing.Internal
             Texture2D texture = baked.Image.Texture;
             if (slot.Drawer == null)
             {
-                slot.Material = BuildImageMaterial(texture);
+                slot.Material = SharedImageMaterials.Acquire(texture);
+                slot.LastTexture = texture;
                 slot.Drawer = meshes.Make(slot.Material);
                 slot.Gob = meshes.GetGob(slot.Drawer);
                 slot.Gob.name = slotDebugName;
-                slot.LastTexture = texture;
-            }
-            else if (slot.LastTexture != texture)
-            {
-                slot.Drawer.clear();
-                UnityEngine.Object.Destroy(slot.Material);
-                slot.Material = BuildImageMaterial(texture);
-                slot.Drawer.setMaterial(slot.Material, cloned: true);
-                slot.LastTexture = texture;
+                slot.SourceQuad = GeometryCache.CreateSourceBuffer();
             }
             else
             {
-                slot.Drawer.clear();
+                if (slot.LastTexture != texture)
+                {
+                    Texture oldTexture = slot.LastTexture;
+                    slot.Material = SharedImageMaterials.Acquire(texture);
+                    // 材质归共享表所有，这里不传 cloned：drawer 不会去销毁它。
+                    slot.Drawer.setMaterial(slot.Material);
+                    SharedImageMaterials.Release(oldTexture);
+                    slot.LastTexture = texture;
+                }
+
+                slot.SourceQuad.clear();
             }
 
-            AuthorImageQuadGeometry(slot.Drawer, baked, texture);
-            slot.Drawer.updateForMeshRenderer();
-
-            int vertexMax = slot.Drawer.getVertexMax();
-            slot.BaseColors = new Color32[vertexMax];
-            Array.Copy(slot.Drawer.getColorArray(), slot.BaseColors, vertexMax);
+            GeometryCache.BakeImageQuad(slot.SourceQuad, baked, texture);
         }
 
-        static Material BuildImageMaterial(Texture2D texture)
+        /// <summary>
+        /// 形状的 Drawer/GameObject 是宿主上 <c>MultiMeshRenderer.Make</c> 建的，必须经 <c>DestroyOne</c> 归还：
+        /// 它会销毁 GameObject、destruct 网格并移出 MMR 的数组；只 Destroy GameObject 会在数组里留下残留条目。
+        /// </summary>
+        void DestroyShape(NodeState state)
         {
-            Material material = MTRX.newMtr(MTRX.blend2ShaderImg(BLEND.NORMAL));
-            material.SetTexture("_MainTex", texture);
-            return material;
-        }
-
-        static void AuthorImageQuadGeometry(MeshDrawer drawer, BakedImageOp baked, Texture2D texture)
-        {
-            // TintArgb 已经是这条命令自己的颜色；baked.Opacity 是录制时 PushOpacity 栈折出来的值，
-            // 两者都要烤进顶点颜色——节点运行期的 Opacity 是另一层，由 RecolorImages 在这之上再乘一次。
-            Color32 baseColor = C32.d2c(baked.TintArgb);
-            baseColor.a = (byte)(Mathf.Clamp01(baked.Opacity) * baseColor.a);
-            drawer.Col = baseColor;
-
-            DrawRect rect = baked.Destination;
-            Vector3 p0 = baked.LocalMatrix.MultiplyPoint3x4(new Vector3(rect.Left, rect.Bottom, 0f));
-            Vector3 p1 = baked.LocalMatrix.MultiplyPoint3x4(new Vector3(rect.Left, rect.Top, 0f));
-            Vector3 p2 = baked.LocalMatrix.MultiplyPoint3x4(new Vector3(rect.Right, rect.Top, 0f));
-            Vector3 p3 = baked.LocalMatrix.MultiplyPoint3x4(new Vector3(rect.Right, rect.Bottom, 0f));
-
-            float u0 = 0f, v0 = 0f, u1 = 1f, v1 = 1f;
-            if (baked.SourceRect.HasValue && texture != null)
+            if (state.ShapeDrawer != null && meshes != null)
             {
-                DrawRect src = baked.SourceRect.Value;
-                float texW = Mathf.Max(1, texture.width);
-                float texH = Mathf.Max(1, texture.height);
-                u0 = src.Left / texW;
-                u1 = src.Right / texW;
-                v0 = src.Bottom / texH;
-                v1 = src.Top / texH;
+                meshes.DestroyOne(state.ShapeDrawer);
             }
-
-            drawer.Tri(0, 1, 2).Tri(0, 2, 3);
-            drawer.PosUv(p0.x, p0.y, u0, v0);
-            drawer.PosUv(p1.x, p1.y, u0, v1);
-            drawer.PosUv(p2.x, p2.y, u1, v1);
-            drawer.PosUv(p3.x, p3.y, u1, v0);
+            else if (state.ShapeGob != null)
+            {
+                UnityEngine.Object.Destroy(state.ShapeGob);
+            }
+            state.ShapeDrawer = null;
+            state.ShapeGob = null;
+            state.SourceShape?.destruct();
         }
 
-        static void DestroyImageSlot(ImageSlotState slot)
+        void DestroyImageSlot(ImageSlotState slot)
         {
-            if (slot.Gob != null)
+            // 同 DestroyShape：Drawer 归宿主的 MultiMeshRenderer 管。
+            if (slot.Drawer != null && meshes != null)
+            {
+                meshes.DestroyOne(slot.Drawer);
+            }
+            else if (slot.Gob != null)
             {
                 UnityEngine.Object.Destroy(slot.Gob);
             }
-            if (slot.Material != null)
+            slot.Drawer = null;
+            slot.Gob = null;
+            SharedImageMaterials.Release(slot.LastTexture);
+            slot.LastTexture = null;
+            slot.Material = null;
+            slot.SourceQuad?.destruct();
+        }
+
+        /// <summary>只更新节点各 GameObject 的 Z（Relayout 改了顺序时用）；X/Y 与变换保持不动。</summary>
+        void ApplyZ(NodeState state)
+        {
+            if (state.ShapeGob != null)
             {
-                UnityEngine.Object.Destroy(slot.Material);
+                SetLocalZ(state.ShapeGob.transform, state.ComputedZ);
             }
+            foreach (ImageSlotState image in state.Images)
+            {
+                SetLocalZ(image.Gob.transform, state.ComputedZ);
+            }
+            foreach (TextSlotState text in state.Texts)
+            {
+                SetLocalZ(text.Entry.Host.transform, state.ComputedZ);
+            }
+        }
+
+        static void SetLocalZ(Transform t, float z)
+        {
+            Vector3 p = t.localPosition;
+            t.localPosition = new Vector3(p.x, p.y, z);
         }
 
         void ApplyVisualState(NodeState state)
         {
             ApplyActive(state);
 
+            Vector3 translation = DrawNodeGeometry.ToUnits(state.Transform.Translation);
             if (state.ShapeGob != null)
             {
-                state.ShapeGob.transform.localPosition = new Vector3(
-                    state.Transform.Translation.X, state.Transform.Translation.Y, state.ComputedZ);
+                state.ShapeGob.transform.localPosition = new Vector3(translation.x, translation.y, state.ComputedZ);
                 state.ShapeGob.transform.localRotation = Quaternion.Euler(0f, 0f, state.Transform.Rotation * Mathf.Rad2Deg);
                 state.ShapeGob.transform.localScale = new Vector3(state.Transform.ScaleX, state.Transform.ScaleY, 1f);
-                RecolorShape(state);
             }
 
             foreach (ImageSlotState image in state.Images)
             {
-                image.Gob.transform.localPosition = new Vector3(
-                    state.Transform.Translation.X, state.Transform.Translation.Y, state.ComputedZ);
+                image.Gob.transform.localPosition = new Vector3(translation.x, translation.y, state.ComputedZ);
                 image.Gob.transform.localRotation = Quaternion.Euler(0f, 0f, state.Transform.Rotation * Mathf.Rad2Deg);
                 image.Gob.transform.localScale = new Vector3(state.Transform.ScaleX, state.Transform.ScaleY, 1f);
             }
-            RecolorImages(state);
 
             Matrix4x4 nodeMatrix = DrawNodeGeometry.ToMatrix(state.Transform);
             foreach (TextSlotState text in state.Texts)
             {
                 Matrix4x4 full = nodeMatrix * text.LocalMatrix;
-                Vector3 pos = full.MultiplyPoint3x4(new Vector3(text.LocalPosition.X, text.LocalPosition.Y, 0f));
+                Vector3 pos = full.MultiplyPoint3x4(DrawNodeGeometry.ToUnits(text.LocalPosition));
                 Transform t = text.Entry.Host.transform;
                 t.localPosition = new Vector3(pos.x, pos.y, state.ComputedZ);
                 t.localRotation = full.rotation;
                 Vector3 scale = full.lossyScale;
                 t.localScale = new Vector3(scale.x, scale.y, 1f);
             }
-            ApplyTextOpacity(state);
         }
 
         void ApplyActive(NodeState state)
@@ -486,39 +507,29 @@ namespace CradleLoader.Drawing.Internal
             }
         }
 
-        void RecolorShape(NodeState state)
+        /// <summary>
+        /// 往游戏的渲染管线提交一次，做法与原版界面代码相同：clear → 画 → <c>updateForMeshRenderer()</c>。
+        /// 提交会把绘制数量记到 <c>ValotileRenderer</c> 上，由它每帧直接从 MeshDrawer 的数组画出来，同时把 MeshDrawer
+        /// 的写入计数清零给下一次重画用——所以提交之后不能再从管线侧的 MeshDrawer 读顶点数或颜色，要读就读源几何。
+        /// 这里画的是源几何的整体复制，节点不透明度经 <c>Col</c> 与每个顶点的颜色相乘。
+        /// </summary>
+        static void Submit(MeshDrawer target, MeshDrawer source, float opacity)
         {
-            if (state.ShapeDrawer == null || state.BaseColors.Length == 0)
-            {
-                return;
-            }
-
-            Color32[] live = state.ShapeDrawer.getColorArray();
-            int count = Mathf.Min(live.Length, state.BaseColors.Length);
-            float opacity = Mathf.Clamp01(state.Opacity);
-            for (int i = 0; i < count; i++)
-            {
-                Color32 c = state.BaseColors[i];
-                c.a = (byte)(opacity * c.a);
-                live[i] = c;
-            }
-            state.ShapeDrawer.updateForMeshRenderer();
+            target.clear();
+            target.Col = GeometryCache.TintWhite(opacity);
+            target.RotaTempMeshDrawer(0f, 0f, 1f, 1f, 0f, source, flip: false, get_color: true);
+            target.updateForMeshRenderer();
         }
 
-        void RecolorImages(NodeState state)
+        static void SubmitAll(NodeState state)
         {
-            float opacity = Mathf.Clamp01(state.Opacity);
+            if (state.ShapeDrawer != null)
+            {
+                Submit(state.ShapeDrawer, state.SourceShape, state.Opacity);
+            }
             foreach (ImageSlotState image in state.Images)
             {
-                Color32[] live = image.Drawer.getColorArray();
-                int count = Mathf.Min(live.Length, image.BaseColors.Length);
-                for (int i = 0; i < count; i++)
-                {
-                    Color32 c = image.BaseColors[i];
-                    c.a = (byte)(opacity * c.a);
-                    live[i] = c;
-                }
-                image.Drawer.updateForMeshRenderer();
+                Submit(image.Drawer, image.SourceQuad, state.Opacity);
             }
         }
 

@@ -219,9 +219,6 @@ namespace CradleLoader.Event.Game.RawCmd
             PevtGameHost.Guard("RawCmd.Release.ClearContent", () => EV.clearEventContent(_name));
             _profiles.Restore();
         }
-
-        /// <summary>供只读诊断查询。</summary>
-        public string ReaderName => _name;
     }
 
     /// <summary>

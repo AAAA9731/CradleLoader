@@ -104,16 +104,16 @@ namespace CradleLoader.Diagnostics
 
         // ================== 面包屑 ==================
 
-        /// <summary>进入一段"正在替某个模组执行代码"的区间；返回值为 struct 作用域，using 不装箱。</summary>
-        internal static Scope Enter(string what, Assembly owner)
+        /// <summary>进入一段"正在替某个模组执行代码"的区间；返回是否真的压了栈（空标题或非主线程时为 false），压了栈的须与 <see cref="Pop"/> 成对调用。</summary>
+        internal static bool Enter(string what, Assembly owner)
         {
             if (string.IsNullOrEmpty(what) || !OnMainThread)
             {
-                return default;
+                return false;
             }
 
             Push(what, owner);
-            return new Scope(true);
+            return true;
         }
 
         static void Push(string what, Assembly owner)
@@ -130,7 +130,7 @@ namespace CradleLoader.Diagnostics
             Volatile.Write(ref depth, d + 1);
         }
 
-        static void Pop()
+        internal static void Pop()
         {
             int d = Volatile.Read(ref depth) - 1;
             if (d < 0)
@@ -189,22 +189,6 @@ namespace CradleLoader.Diagnostics
         {
             int d = Volatile.Read(ref depth);
             return d > 0 ? Math.Min(d, MaxDepth) - 1 : -1;
-        }
-
-        /// <summary><see cref="Enter"/> 的作用域；非主线程或空标题时为 default，Dispose 什么都不做。</summary>
-        internal readonly struct Scope : IDisposable
-        {
-            readonly bool active;
-
-            internal Scope(bool active) => this.active = active;
-
-            public void Dispose()
-            {
-                if (active)
-                {
-                    Pop();
-                }
-            }
         }
     }
 }

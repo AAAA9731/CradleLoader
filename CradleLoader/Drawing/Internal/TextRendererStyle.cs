@@ -33,6 +33,11 @@ namespace CradleLoader.Drawing.Internal
             {
                 renderer.BorderCol(style.BorderColorArgb.Value);
             }
+            else
+            {
+                // 文字槽是复用的：没有边框时显式清成全透明（游戏用 alpha >= 1 判断有没有边框），否则会残留上一次的边框色。
+                renderer.BorderCol(0u);
+            }
         }
 
         static ALIGN ToAlign(TextHorizontalAlign align) => align switch

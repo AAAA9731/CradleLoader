@@ -63,7 +63,7 @@ namespace CradleLoader.Localization
 
             loc.Register(P + Title, new LocalizedText("CradleLoader Mod Manager")
             {
-                ["zh"] = "CradleLoader 模组管理",
+                ["zh"] = "摇篮模组 · 模组管理",
                 ["ja"] = "CradleLoader MOD管理",
             });
 
