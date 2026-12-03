@@ -11,6 +11,8 @@ namespace CradleLoader.Res.Pxls
     {
         private readonly FrameNamePolicy framePolicy;
         private readonly string framePrefix;
+        private Action<PxlsCharacterHandle> ready;
+        private Action<PxlsCharacterHandle> faulted;
 
         public ResourceId Id { get; }
 
@@ -28,8 +30,27 @@ namespace CradleLoader.Res.Pxls
         /// <summary>未就绪为 <c>null</c>。</summary>
         public XX.MImage Image { get; private set; }
 
-        public event Action<PxlsCharacterHandle> Ready;
-        public event Action<PxlsCharacterHandle> Faulted;
+        /// <summary>加载完成时调用；订阅时已经完成的话当场调用一次（同一路径的句柄是共用的，别人可能先加载好了）。</summary>
+        public event Action<PxlsCharacterHandle> Ready
+        {
+            add
+            {
+                if (IsReady) Raise(value, nameof(Ready));
+                else if (!IsFaulted) ready += value;
+            }
+            remove => ready -= value;
+        }
+
+        /// <summary>加载失败时调用；订阅时已经失败的话当场调用一次。</summary>
+        public event Action<PxlsCharacterHandle> Faulted
+        {
+            add
+            {
+                if (IsFaulted) Raise(value, nameof(Faulted));
+                else if (!IsReady) faulted += value;
+            }
+            remove => faulted -= value;
+        }
 
         internal PxlsCharacterHandle(ResourceId id, string title, FrameNamePolicy framePolicy, string framePrefix)
         {
@@ -55,26 +76,40 @@ namespace CradleLoader.Res.Pxls
             Image = image;
             ExternalTextureCount = externalTextureCount;
             IsReady = true;
-            Raise(Ready, nameof(Ready));
+            Action<PxlsCharacterHandle> callbacks = ready;
+            ready = null;
+            faulted = null;
+            Raise(callbacks, nameof(Ready));
         }
 
         internal void MarkFaulted(ResourceLoadException error)
         {
             Error = error;
             IsFaulted = true;
-            Raise(Faulted, nameof(Faulted));
+            Action<PxlsCharacterHandle> callbacks = faulted;
+            ready = null;
+            faulted = null;
+            Raise(callbacks, nameof(Faulted));
         }
 
-        /// <summary>一个模组的回调炸了不该连累其它在途 PXLS 的收尾，所以异常只记日志、不外传。</summary>
-        private void Raise(Action<PxlsCharacterHandle> callback, string callbackName)
+        /// <summary>逐个调用；回调抛的异常只记日志，不影响其它回调和其它在途 PXLS 的收尾。</summary>
+        private void Raise(Action<PxlsCharacterHandle> callbacks, string callbackName)
         {
-            try
+            if (callbacks == null)
             {
-                callback?.Invoke(this);
+                return;
             }
-            catch (Exception ex)
+
+            foreach (Delegate callback in callbacks.GetInvocationList())
             {
-                Plugin.Logger.LogError($"[CradleLoader.Res] The {callbackName} callback of {Title} threw an exception: {ex}");
+                try
+                {
+                    ((Action<PxlsCharacterHandle>)callback)(this);
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Logger.LogError($"[CradleLoader.Res] The {callbackName} callback of {Title} threw an exception: {ex}");
+                }
             }
         }
     }

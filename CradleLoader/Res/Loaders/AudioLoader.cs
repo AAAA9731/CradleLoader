@@ -15,15 +15,23 @@ namespace CradleLoader.Res.Loaders
         {
             string extension = Path.GetExtension(absolutePath);
 
-            if (string.Equals(extension, ".wav", StringComparison.OrdinalIgnoreCase))
+            try
             {
-                WavData wav = WavParser.Parse(bytes, id);
-                return CreateClip(id, wav.Samples, wav.SampleCount, wav.Channels, wav.SampleRate);
-            }
+                if (string.Equals(extension, ".wav", StringComparison.OrdinalIgnoreCase))
+                {
+                    WavData wav = WavParser.Parse(bytes, id);
+                    return CreateClip(id, wav.Samples, wav.SampleCount, wav.Channels, wav.SampleRate);
+                }
 
-            if (string.Equals(extension, ".ogg", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(extension, ".ogg", StringComparison.OrdinalIgnoreCase))
+                {
+                    return FromOgg(bytes, id);
+                }
+            }
+            catch (Exception ex) when (!(ex is ResourceLoadException))
             {
-                return FromOgg(bytes, id);
+                // 文件损坏时解码器和 AudioClip.Create 抛的异常各式各样；统一成 ResourceLoadException，非严格模式下才会换成占位静音。
+                throw new ResourceLoadException(id, $"Failed to decode audio: {ex.Message}", ex);
             }
 
             throw new ResourceLoadException(id, $"Unsupported audio extension: \"{extension}\" (only .wav/.ogg are supported).");

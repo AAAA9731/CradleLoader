@@ -15,7 +15,7 @@ namespace CradleLoader.Res
         /// <summary>PixelLiner 角色（<c>.pxls</c>/<c>.pxl</c>）。</summary>
         Pxls,
 
-        /// <summary>原始音频（<c>.wav</c>/<c>.ogg</c>/<c>.mp3</c>）。</summary>
+        /// <summary>音频（<c>.wav</c>/<c>.ogg</c>）。</summary>
         Audio,
 
         /// <summary>原始视频（<c>.mp4</c>）。</summary>

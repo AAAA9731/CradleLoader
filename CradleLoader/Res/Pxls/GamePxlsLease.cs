@@ -4,25 +4,42 @@ using PixelLiner;
 namespace CradleLoader.Res.Pxls
 {
     /// <summary>
-    /// 借用一个原版 PXLS 的只读句柄；与 <see cref="PxlsCharacterHandle"/> 的关键区别是所有权——那个是 CradleLoader.Res 自己加载、自己释放的模组资源，这个只是把原版已经加载好的 <see cref="PxlCharacter"/> 投影出来。
+    /// 借用一个原版 PXLS 的只读句柄。<see cref="PxlsCharacterHandle"/> 是 CradleLoader 自己加载、自己释放的模组资源；这个只把原版当前加载着的 <see cref="PxlCharacter"/> 投影出来。
+    /// 每次读 <see cref="Character"/>、<see cref="Image"/>、<see cref="IsReady"/> 都重新查原版字典：原版按需加载、也会卸载，借用时还没加载的资源，之后读到的就是加载好的。
     /// 释放本句柄只撤销这次借用，不调用 <c>disposeCharacter</c> 或 <c>releaseMI</c>，原版对象的生命周期归游戏管。
     /// </summary>
     public sealed class GamePxlsLease
     {
         private bool released;
+        private PxlCharacter character;
+        private XX.MImage image;
 
         public GamePxlsId Id { get; }
 
-        /// <summary>解析用的 <c>PxlsLoader</c> title；诊断时能看出到底试的是哪个键。</summary>
+        /// <summary>最近一次命中的 <c>PxlsLoader</c> title，诊断时能看出命中的是哪个键；还没命中过时为 <c>null</c>。</summary>
         public string Title { get; internal set; }
 
-        /// <summary>原版资源尚未加载时为 <c>null</c>。</summary>
-        public PxlCharacter Character { get; private set; }
+        /// <summary>原版当前加载着的角色；还没加载、已被原版卸载或借用已撤销时为 <c>null</c>。</summary>
+        public PxlCharacter Character
+        {
+            get
+            {
+                GamePxlsBridge.Refresh(this);
+                return character;
+            }
+        }
 
-        /// <summary>原版资源尚未加载时为 <c>null</c>。</summary>
-        public XX.MImage Image { get; private set; }
+        /// <summary>原版给这个角色建好的 MImage；原版还没建时为 <c>null</c>。</summary>
+        public XX.MImage Image
+        {
+            get
+            {
+                GamePxlsBridge.Refresh(this);
+                return image;
+            }
+        }
 
-        public bool IsReady => !released && Character != null;
+        public bool IsReady => Character != null;
 
         /// <summary>借用已经撤销；此后 <see cref="IsReady"/> 恒为 false。</summary>
         public bool IsReleased => released;
@@ -34,12 +51,12 @@ namespace CradleLoader.Res.Pxls
             if (released)
                 return;
 
-            Character = character;
-            Image = image;
+            this.character = character;
+            this.image = image;
         }
 
-        /// <summary>永远走当前 <see cref="Character"/>——不要跨帧缓存返回值。</summary>
-        public PxlPose GetPose(string name) => IsReady ? Character.getPoseByName(name) : null;
+        /// <summary>不要跨帧缓存返回值。</summary>
+        public PxlPose GetPose(string name) => Character?.getPoseByName(name);
 
         /// <summary>原版帧名直接就是全局键，不像模组资源那样需要加前缀。</summary>
         public PxlFrame GetFrame(string frameName) => IsReady ? XX.MTRX.getPF(frameName) : null;
@@ -53,8 +70,8 @@ namespace CradleLoader.Res.Pxls
                 return;
 
             released = true;
-            Character = null;
-            Image = null;
+            character = null;
+            image = null;
             GamePxlsBridge.Forget(this);
         }
 

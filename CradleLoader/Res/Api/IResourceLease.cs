@@ -7,7 +7,7 @@ namespace CradleLoader.Res
     {
         ResourceId Id { get; }
 
-        /// <summary>已释放抛 <see cref="ObjectDisposedException"/>；加载失败抛 <see cref="ResourceLoadException"/>/<see cref="ResourceNotFoundException"/>；仍在加载中抛 <see cref="InvalidOperationException"/>。</summary>
+        /// <summary>已释放时抛 <see cref="ObjectDisposedException"/>。找不到、加载失败在取得租约时就抛出了。</summary>
         T Value { get; }
 
         bool IsDisposed { get; }

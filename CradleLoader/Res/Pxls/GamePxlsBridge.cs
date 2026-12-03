@@ -14,7 +14,7 @@ namespace CradleLoader.Res.Pxls
             new Dictionary<GamePxlsId, List<GamePxlsLease>>();
 
         /// <summary>
-        /// 借用一个原版 PXLS。立刻返回句柄；原版资源可能还没加载完，调用方轮询 <see cref="GamePxlsLease.IsReady"/>。
+        /// 借用一个原版 PXLS。立刻返回句柄；原版资源可能还没加载，之后读 <see cref="GamePxlsLease.IsReady"/> 就知道加载好了没有。
         /// </summary>
         public static GamePxlsLease Borrow(GamePxlsId id)
         {
@@ -38,8 +38,7 @@ namespace CradleLoader.Res.Pxls
         public static GamePxlsLease Borrow(string logicalPath) => Borrow(GamePxlsId.Parse(logicalPath));
 
         /// <summary>
-        /// 重新查一次原版字典。资源在借用之后才加载完是常态（事件先声明、原版随后才把 Bundle 拉进来），
-        /// 所以每次轮询都要重查，不能只在借用那一刻看一眼。
+        /// 重新查一次原版字典，查不到时清掉句柄上旧的引用。句柄的 <c>Character</c>、<c>Image</c>、<c>IsReady</c> 每次读取都会调用它，一般不用自己调。
         /// </summary>
         public static bool Refresh(GamePxlsLease lease)
         {
@@ -81,6 +80,8 @@ namespace CradleLoader.Res.Pxls
                 return true;
             }
 
+            // 原版卸载了这个角色：不留着已经失效的对象。
+            lease.Bind(null, null);
             return false;
         }
 

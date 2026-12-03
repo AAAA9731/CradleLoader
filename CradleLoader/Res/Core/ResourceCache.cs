@@ -21,7 +21,6 @@ namespace CradleLoader.Res.Core
                 entry = new ResourceCacheEntry
                 {
                     Id = id,
-                    State = ResourceState.Ready,
                     Value = value,
                     Unloader = unloader,
                 };
@@ -42,7 +41,6 @@ namespace CradleLoader.Res.Core
             }
 
             entries.Remove(entry.Id);
-            entry.State = ResourceState.Unloaded;
 
             try
             {

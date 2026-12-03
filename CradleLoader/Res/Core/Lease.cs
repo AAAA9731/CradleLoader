@@ -1,11 +1,10 @@
 using System;
-using System.Runtime.ExceptionServices;
 using System.Threading;
 using CradleLoader.Res.Runtime;
 
 namespace CradleLoader.Res.Core
 {
-    /// <summary><see cref="IResourceLease{T}"/> 的唯一实现，被所有加载路径（同步/异步）共用。</summary>
+    /// <summary><see cref="IResourceLease{T}"/> 的实现。加载是同步的，失败在取用时就抛出、不进缓存，所以拿到的租约一定有值。</summary>
     internal sealed class Lease<T> : IResourceLease<T>
     {
         private readonly ResourceCacheEntry entry;
@@ -29,24 +28,7 @@ namespace CradleLoader.Res.Core
                     throw new ObjectDisposedException(nameof(Lease<T>), $"Lease already released: {entry.Id}");
                 }
 
-                switch (entry.State)
-                {
-                    case ResourceState.Ready:
-                        return (T)entry.Value;
-
-                    case ResourceState.Faulted:
-                        // 原样重新抛出已知的诊断异常（保留堆栈），不再套一层 ResourceLoadException。
-                        if (entry.Error is ResourceNotFoundException || entry.Error is ResourceLoadException)
-                        {
-                            ExceptionDispatchInfo.Capture(entry.Error).Throw();
-                        }
-
-                        throw new ResourceLoadException(entry.Id, $"Load failed: {entry.Error?.Message}", entry.Error);
-
-                    default:
-                        // 同步加载路径不会走到这里；留给异步的 Loading/Pending 状态。
-                        throw new InvalidOperationException($"Resource is not ready yet: {entry.Id} (current state {entry.State})");
-                }
+                return (T)entry.Value;
             }
         }
 

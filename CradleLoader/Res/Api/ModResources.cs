@@ -131,7 +131,7 @@ namespace CradleLoader.Res
 
         /// <summary>
         /// 读取 PixelLiner 角色（<c>.pxls</c>/<c>.pxl</c>），因跨帧解析而立即返回 <see cref="PxlsCharacterHandle"/>，订阅其 <c>Ready</c>/<c>Faulted</c> 事件获知结果。
-        /// 必须在 <see cref="CradleLoader.API.GameSessionRuntime.IsReady"/> 之后调用，否则抛 <see cref="InvalidOperationException"/>（不受严格模式影响）。
+        /// 必须在 <see cref="CLAPI.Game.Assets.IsReady"/> 之后调用，否则抛 <see cref="InvalidOperationException"/>（不受严格模式影响）。
         /// </summary>
         public IResourceLease<PxlsCharacterHandle> Pxls(string path, PxlsImportSettings over = null)
         {
@@ -142,7 +142,7 @@ namespace CradleLoader.Res
                 {
                     throw new InvalidOperationException(
                         $"[CradleLoader.Res] {id} loaded too early: PXLS must be loaded after the game is ready. " +
-                        "Wrap the call in a API.GameSessionRuntime.WhenReady(...) callback.");
+                        "Wrap the call in CLAPI.Game.Assets.WhenReady(...).");
                 }
 
                 byte[] bytes = LoadBytes(id, out string absolutePath, out string mountRoot);
