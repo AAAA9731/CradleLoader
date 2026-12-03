@@ -1,7 +1,7 @@
 using nel;
 using UnityEngine;
 using XX;
-using CradleLoader.UI;
+using CradleLoader.Infra;
 
 namespace CradleLoader.Settings.UI
 {

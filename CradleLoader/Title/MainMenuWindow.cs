@@ -50,8 +50,5 @@ namespace CradleLoader.Title
 
         /// <summary>不显示底部"取消"按钮（取消键仍然有效）；只给 <see cref="UI.MainMenuCuiFacade"/> 兼容它的 <c>cancelLabel: null</c>。</summary>
         internal bool HideCancelButton { get; set; }
-
-        /// <summary>窗口自己处理取消键，主菜单不再把取消键转给 <see cref="OnCancel"/>；CUI 状态机自带取消键处理，避免一次按键退两级。</summary>
-        internal bool CancelInputHandledByWindow { get; set; }
     }
 }

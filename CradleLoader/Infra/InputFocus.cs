@@ -1,6 +1,6 @@
 using XX;
 
-namespace CradleLoader.UI
+namespace CradleLoader.Infra
 {
     /// <summary>
     /// 键盘焦点机制：焦点处于文字输入模式时，按键是在打字，不当作操作键。

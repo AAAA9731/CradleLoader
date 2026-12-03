@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CradleLoader.Drawing.Internal;
-using CradleLoader.UI;
+using CradleLoader.Infra;
 using UnityEngine;
 
 namespace CradleLoader.Drawing
@@ -339,7 +339,7 @@ namespace CradleLoader.Drawing
         internal int RebuildCount => rebuildCount;
 
         /// <summary>
-        /// 把 Screen Surface 的深度钉在 <paramref name="backZ"/>（往前占 <see cref="CradleLoader.UI.UiDepth.PinnedSurfaceDepth"/>），
+        /// 把 Screen Surface 的深度钉在 <paramref name="backZ"/>（往前占 <see cref="CradleLoader.Infra.UiDepth.PinnedSurfaceDepth"/>），
         /// 不再参与所在平面的自动分配。给要贴着某个原版 UI 对象画的内部调用方用（CUI 自定义控件跟随占位控件）。
         /// </summary>
         internal void PinScreenDepth(float backZ)

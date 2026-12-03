@@ -17,7 +17,7 @@ namespace CradleLoader.Localization
 
             CLStrings.Register(loc);
             Title.NoticeStrings.Register(loc);
-            UI.SearchStrings.Register(loc);
+            Infra.SearchStrings.Register(loc);
             Loader.ModManagerStrings.Register(loc);
             Save.SaveStrings.Register(loc);
         }

@@ -2,7 +2,7 @@ using System;
 using CradleLoader.Localization;
 using XX;
 
-namespace CradleLoader.UI
+namespace CradleLoader.Infra
 {
     /// <summary>
     /// 一行搜索栏：标签 + 输入框 + 右侧状态文字，被设置界面与模组管理页共用同一份实现，输入走 <c>fnChangedDelay</c> 防抖。

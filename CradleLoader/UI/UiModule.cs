@@ -1,8 +1,6 @@
-using CradleLoader.Loader;
-
 namespace CradleLoader.UI
 {
-    /// <summary>模组管理入口按钮与 CUI。</summary>
+    /// <summary>CUI：模组用 .cui 写的界面（由 CradleToolkit 生成代码）。</summary>
     internal static class UiModule
     {
         static bool initialized;
@@ -12,7 +10,6 @@ namespace CradleLoader.UI
             if (initialized) return;
             initialized = true;
 
-            CLManagementUI.RegisterButton();
             CUIManager.Init();
         }
     }

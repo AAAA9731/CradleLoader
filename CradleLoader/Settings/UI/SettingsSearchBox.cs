@@ -1,6 +1,6 @@
 using CradleLoader.Localization;
 using XX;
-using CradleLoader.UI;
+using CradleLoader.Infra;
 
 namespace CradleLoader.Settings.UI
 {

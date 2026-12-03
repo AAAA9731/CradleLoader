@@ -5,7 +5,7 @@ using XX;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 把一张 <see cref="MImage"/> 装配进 <see cref="DsnDataImg"/> 的唯一实现。
+    /// 把一张 <see cref="MImage"/> 装进 <see cref="DsnDataImg"/>（.cui 的图片控件用）。
     /// <c>UvRect</c> 实际是纹理像素矩形（非归一化 UV），绘制尺寸由 UvRect × scale 决定（与 swidth/sheight 无关）；
     /// 这里把归一化 Uv 换算成像素矩形，并把 scale 乘上"等比缩放到声明 Width×Height"的系数。
     /// </summary>

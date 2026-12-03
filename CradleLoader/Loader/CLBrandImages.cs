@@ -3,7 +3,7 @@ using System.IO;
 using CradleLoader.Res;
 using XX;
 
-namespace CradleLoader
+namespace CradleLoader.Loader
 {
     /// <summary>CradleLoader 随包分发的自带图片；硬编码在 <see cref="Infra.PathsAPI.CLRoot"/> 下，通过自身资源子系统（<see cref="ResAPI"/>）加载。</summary>
     internal static class CLBrandImages

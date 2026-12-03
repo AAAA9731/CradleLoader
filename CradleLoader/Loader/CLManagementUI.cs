@@ -5,7 +5,7 @@ using nel;
 using CradleLoader.Localization;
 using UnityEngine;
 using XX;
-using CradleLoader.UI;
+using CradleLoader.Infra;
 using CradleLoader.Title;
 using CradleLoader.Loader.Packages;
 
@@ -59,7 +59,7 @@ namespace CradleLoader.Loader
 
         /// <summary>列表上方那条搜索栏。栏本身的画法与设置界面那条共用，见 <see cref="CLSearchRow"/>。</summary>
         static readonly CLSearchRow search = new CLSearchRow(
-            "plrs:manager:search", UI.SearchStrings.HintMods, Filter);
+            "plrs:manager:search", Infra.SearchStrings.HintMods, Filter);
 
         /// <summary>登记标题菜单入口按钮；<c>insertIndex: 3</c> 把它放在"设置"后面，与其它模组何时注册按钮无关。</summary>
         internal static void RegisterButton()
@@ -174,7 +174,7 @@ namespace CradleLoader.Loader
                 return 0;
             }
 
-            string[] tokens = UI.SearchQuery.Tokenize(query);
+            string[] tokens = Infra.SearchQuery.Tokenize(query);
             int matched = 0;
 
             try
@@ -184,7 +184,7 @@ namespace CradleLoader.Loader
                     ModPackage package = row.Package;
 
                     // 匹配文件名、Name、Id、作者、简介。
-                    bool hit = UI.SearchQuery.MatchesAny(
+                    bool hit = Infra.SearchQuery.MatchesAny(
                         tokens, Path.GetFileName(package.SourcePath),
                         package.Name, package.Id, package.Author, package.Description);
 

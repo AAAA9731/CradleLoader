@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace CradleLoader.UI
+namespace CradleLoader.Infra
 {
     /// <summary>
     /// 搜索框（设置界面与模组管理页共用）的匹配规则，只做字符串判定。调用方须传入已按当前语言求值的显示串（非本地化键、非其它语言译文），确保玩家眼前看到的字才能搜到。

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using nel.title;
 using XX;
-using CradleLoader.UI;
+using CradleLoader.Infra;
 
 namespace CradleLoader.Title
 {
@@ -200,7 +200,7 @@ namespace CradleLoader.Title
                 return;
             }
 
-            if (!window.CancelInputHandledByWindow && IsCancelInputPressed())
+            if (IsCancelInputPressed())
             {
                 CLAPI.Errors.Guard(window.OnCancel, $"the cancel handler of main menu button \"{key}\"");
             }

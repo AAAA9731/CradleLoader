@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using CradleLoader.UI;
+using CradleLoader.Infra;
 using UnityEngine.SceneManagement;
 
 namespace CradleLoader.Drawing.Internal

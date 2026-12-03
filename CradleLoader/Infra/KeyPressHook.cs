@@ -1,6 +1,5 @@
 using System;
 using UnityEngine.InputSystem;
-using CradleLoader.UI;
 
 namespace CradleLoader.Infra
 {

@@ -6,12 +6,15 @@ using UnityEngine;
 
 namespace CradleLoader.UI
 {
-    /// <summary>单个 <see cref="ICUI"/> 的运行时实例，持有专属 GameObject 并以状态机驱动构建/显示/隐藏/销毁的生命周期。</summary>
+    /// <summary>
+    /// 一个 <see cref="ICUI"/> 的运行时实例：持有自己的 GameObject，管构建、显示、隐藏、销毁。
+    /// 第一次 <see cref="Show"/> 时才构建；文案在构建时求值，切换语言后会重建（见 <see cref="RefreshAllForLocaleChange"/>）。
+    /// </summary>
     public class CUIRuntime
     {
         private static readonly ConditionalWeakTable<ICUI, CUIRuntime> handlerIndex = new ConditionalWeakTable<ICUI, CUIRuntime>();
 
-        // 用于语言切换时枚举所有已构建实例；ConditionalWeakTable 不可枚举，故单独维护弱引用列表，扫描时顺手清理死条目。
+        // 切换语言时要枚举全部实例；ConditionalWeakTable 不能枚举，另存一份弱引用列表，扫描时顺手清掉已回收的。
         private static readonly List<WeakReference<CUIRuntime>> liveInstances = new List<WeakReference<CUIRuntime>>();
 
         public ICUI Handler { get; }
@@ -22,29 +25,15 @@ namespace CradleLoader.UI
         private UiBoxDesignerFamily family;
         private UiBoxDesigner window;
 
-        private List<CUISolution> owners;
-
+        /// <exception cref="ArgumentException">这个 <paramref name="handler"/> 已经有运行时实例。</exception>
         public CUIRuntime(ICUI handler)
         {
             Handler = handler ?? throw new ArgumentNullException(nameof(handler));
-
-            // Add 在键已存在时会抛异常，天然禁止同一个 ICUI 被重复包裹。
             handlerIndex.Add(handler, this);
             liveInstances.Add(new WeakReference<CUIRuntime>(this));
         }
 
-        /// <summary>推荐的创建入口；不涉及名字表注册。</summary>
-        public static CUIRuntime Create(ICUI handler)
-        {
-            if (handler == null)
-            {
-                throw new ArgumentNullException(nameof(handler));
-            }
-
-            return new CUIRuntime(handler);
-        }
-
-        /// <summary>反查某个 <see cref="ICUI"/> 对应的 <see cref="CUIRuntime"/>；未被 <see cref="Create"/> 包裹过时为 null。</summary>
+        /// <summary>查某个 <see cref="ICUI"/> 的运行时实例；没有时为 null。</summary>
         public static CUIRuntime Of(ICUI handler)
         {
             if (handler == null)
@@ -55,16 +44,53 @@ namespace CradleLoader.UI
             return handlerIndex.TryGetValue(handler, out CUIRuntime runtime) ? runtime : null;
         }
 
-        /// <summary>触发一次状态迁移；非法迁移（例如已销毁后继续操作）会抛出异常。</summary>
-        public void Show() => Fire(CUITrigger.Show);
+        /// <summary>显示；还没构建时先构建（GetUIWindow + BuildUI）。构建抛异常时拆掉已建的部分、保持未构建，异常照常抛出。</summary>
+        /// <exception cref="InvalidOperationException">已销毁。</exception>
+        public void Show()
+        {
+            ThrowIfDestroyed(nameof(Show));
+            if (State == CUIState.Shown)
+            {
+                return;
+            }
 
-        /// <summary>隐藏（不销毁，可再次 Show）。</summary>
-        public void Hide() => Fire(CUITrigger.Hide);
+            if (State == CUIState.Unbuilt)
+            {
+                Build();
+            }
 
-        /// <summary>销毁；销毁后不可再显示。</summary>
-        public void Destroy() => Fire(CUITrigger.Destroy);
+            family.activate();
+            State = CUIState.Shown;
+        }
 
-        /// <summary>让这个 CUI 抢占引擎输入焦点。未构建（Unbuilt/Destroyed）时什么都不做。</summary>
+        /// <summary>隐藏，不销毁，可以再 <see cref="Show"/>。没在显示时什么都不做。</summary>
+        /// <exception cref="InvalidOperationException">已销毁。</exception>
+        public void Hide()
+        {
+            ThrowIfDestroyed(nameof(Hide));
+            if (State != CUIState.Shown)
+            {
+                return;
+            }
+
+            family.deactivate();
+            State = CUIState.Hidden;
+        }
+
+        /// <summary>销毁，之后不能再显示。</summary>
+        /// <exception cref="InvalidOperationException">已销毁。</exception>
+        public void Destroy()
+        {
+            ThrowIfDestroyed(nameof(Destroy));
+            if (State != CUIState.Unbuilt)
+            {
+                Teardown();
+            }
+
+            State = CUIState.Destroyed;
+        }
+
+        /// <summary>让这个 CUI 拿到原版的输入焦点；没构建时什么都不做。</summary>
         public void Focus()
         {
             if (window == null)
@@ -76,172 +102,62 @@ namespace CradleLoader.UI
             window.Focus();
         }
 
-        /// <summary>当前是否拿到引擎焦点；未构建（Unbuilt/Destroyed）时视为未聚焦。</summary>
+        /// <summary>当前是否拿着输入焦点；没构建时为 false。</summary>
         public bool IsFocused => window != null && window.isFocused();
 
-        /// <summary>当前"拥有"本实例、接收 <see cref="RaiseEvent"/> 路由的 <see cref="CUISolution"/>；未加入任何图或未被设为当前节点时为 null。</summary>
-        internal CUISolution Controller { get; set; }
-
-        internal void Attach(CUISolution solution)
+        private void ThrowIfDestroyed(string operation)
         {
-            owners ??= new List<CUISolution>();
-            if (!owners.Contains(solution))
+            if (State == CUIState.Destroyed)
             {
-                owners.Add(solution);
-            }
-        }
-
-        internal void Detach(CUISolution solution)
-        {
-            owners?.Remove(solution);
-            if (Controller == solution)
-            {
-                Controller = null;
-            }
-        }
-
-        /// <summary>把触发键路由给 <see cref="Controller"/>（若为空则路由给唯一加入的 <see cref="CUISolution"/>）；无法确定归属时记日志并忽略。</summary>
-        public void RaiseEvent(string triggerKey)
-        {
-            if (string.IsNullOrEmpty(triggerKey) || State == CUIState.Destroyed)
-            {
-                return;
-            }
-
-            CUISolution target = Controller;
-
-            if (target == null && owners != null)
-            {
-                if (owners.Count == 1)
-                {
-                    target = owners[0];
-                }
-                else if (owners.Count > 1)
-                {
-                    Plugin.Logger.LogWarning(
-                        $"[CUI] \"{Handler.Name}\" belongs to {owners.Count} CUISolutions at once and has no current " +
-                        $"Controller, so there is no way to decide who the trigger key \"{triggerKey}\" should go to; ignored.");
-                    return;
-                }
-            }
-
-            target?.Fire(this, triggerKey);
-        }
-
-        internal void Fire(CUITrigger trigger)
-        {
-            CUIState from = State;
-            CUIState to = Transition(from, trigger);
-            ApplyEntryAction(from, to);
-            State = to;
-        }
-
-        private static CUIState Transition(CUIState current, CUITrigger trigger)
-        {
-            if (current == CUIState.Destroyed)
-            {
-                throw new InvalidOperationException($"The CUI has been destroyed; cannot run {trigger}");
-            }
-
-            switch (trigger)
-            {
-                case CUITrigger.Show:
-                    return CUIState.Shown;
-                case CUITrigger.Hide:
-                    return current == CUIState.Shown ? CUIState.Hidden : current;
-                case CUITrigger.Destroy:
-                    return CUIState.Destroyed;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(trigger), trigger, null);
-            }
-        }
-
-        /// <summary>执行迁移到 <paramref name="to"/> 的入口动作；状态没有真正变化时什么都不做。</summary>
-        private void ApplyEntryAction(CUIState from, CUIState to)
-        {
-            if (from == to)
-            {
-                return;
-            }
-
-            switch (to)
-            {
-                case CUIState.Shown:
-                    if (from == CUIState.Unbuilt)
-                    {
-                        Build();
-                    }
-                    Activate();
-                    break;
-
-                case CUIState.Hidden:
-                    if (from == CUIState.Shown)
-                    {
-                        Deactivate();
-                    }
-                    break;
-
-                case CUIState.Destroyed:
-                    if (from != CUIState.Unbuilt)
-                    {
-                        Teardown();
-                    }
-                    break;
+                throw new InvalidOperationException($"CUI \"{Handler.Name}\" has been destroyed; cannot {operation}.");
             }
         }
 
         private void Build()
         {
-            host = CreateHostObject($"CUI.{Handler.Name}");
-            family = host.AddComponent<UiBoxDesignerFamily>();
-            window = Handler.GetUIWindow(family);
-            try
-            {
-                Handler.BuildUI(window);
-            }
-            catch (Exception)
-            {
-                Teardown(); //构建异常则直接删除，让调用方抛出异常
-            }
-        }
-
-        /// <summary>新建一个挂在 <see cref="CUIManager.Root"/> 下的宿主 GameObject；须保持启用状态，因为 <see cref="UiBoxDesignerFamily"/> 依赖 OnEnable 初始化，提前禁用会导致 NullReferenceException。</summary>
-        private static GameObject CreateHostObject(string name)
-        {
-            var hostObject = new GameObject(name);
+            // 宿主要保持启用：UiBoxDesignerFamily 在 OnEnable 里初始化，提前禁用会 NullReferenceException。
+            host = new GameObject($"CUI.{Handler.Name}");
             if (CUIManager.Root != null)
             {
-                hostObject.transform.SetParent(CUIManager.Root.transform, false);
+                host.transform.SetParent(CUIManager.Root.transform, false);
             }
 
-            return hostObject;
-        }
-
-        private void Activate()
-        {
-            family.activate();
-        }
-
-        private void Deactivate()
-        {
-            family.deactivate();
+            try
+            {
+                family = host.AddComponent<UiBoxDesignerFamily>();
+                window = Handler.GetUIWindow(family);
+                Handler.BuildUI(window);
+            }
+            catch
+            {
+                Teardown();
+                throw;
+            }
         }
 
         private void Teardown()
         {
-            family.destruct();
-            UnityEngine.Object.Destroy(host);
+            if (family != null)
+            {
+                family.destruct();
+            }
+
+            if (host != null)
+            {
+                UnityEngine.Object.Destroy(host);
+            }
+
             host = null;
             family = null;
             window = null;
         }
 
-        /// <summary>语言切换后重建所有已构建实例以刷新词条，返回受影响的个数（因文本只在 <see cref="Build"/> 时求值一次）。</summary>
+        /// <summary>切换语言后重建所有已构建的实例，返回重建的个数。单个重建失败只记日志。</summary>
         internal static int RefreshAllForLocaleChange()
         {
             int affected = 0;
 
-            // 倒着走以便顺手移除已被 GC 回收的死条目。
+            // 倒着走，顺手移除已被回收的条目。
             for (int i = liveInstances.Count - 1; i >= 0; i--)
             {
                 if (!liveInstances[i].TryGetTarget(out CUIRuntime runtime))
@@ -250,7 +166,6 @@ namespace CradleLoader.UI
                     continue;
                 }
 
-                // 单个 CUI 重建失败不应影响其它 CUI。
                 try
                 {
                     if (runtime.RefreshForLocaleChange())
@@ -267,7 +182,7 @@ namespace CradleLoader.UI
             return affected;
         }
 
-        /// <summary>Shown 的立刻重建并恢复显示/焦点；Hidden 的只拆掉打回 Unbuilt，下次 Show 时再建；其它状态不处理。</summary>
+        /// <summary>显示中的立即重建并恢复显示和焦点；隐藏的只拆掉，下次 Show 时再建。重建失败时回到未构建。</summary>
         private bool RefreshForLocaleChange()
         {
             switch (State)
@@ -275,12 +190,15 @@ namespace CradleLoader.UI
                 case CUIState.Shown:
                     bool wasFocused = IsFocused;
                     Teardown();
+                    State = CUIState.Unbuilt;
                     Build();
-                    Activate();
+                    family.activate();
+                    State = CUIState.Shown;
                     if (wasFocused)
                     {
                         Focus();
                     }
+
                     return true;
 
                 case CUIState.Hidden:

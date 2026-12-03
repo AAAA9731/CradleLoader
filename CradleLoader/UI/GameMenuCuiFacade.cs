@@ -3,24 +3,20 @@ using System;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 把已注册的 CUI 内容直接接到 <see cref="CLAPI.Game.Menu.AddCategory"/> 的分类内容区上；只接受 <see cref="ICUI"/>，
-    /// 分类内容区尺寸固定，不调用 <see cref="ICUI.GetUIWindow"/>，.cui 里声明的 Window 宽高不生效。
+    /// 把 CUI 的内容接到 ESC 菜单的分类内容区上（<see cref="CLAPI.Game.Menu.AddCategory"/>）。
+    /// 分类内容区的尺寸是固定的，只调用 <see cref="ICUI.BuildUI"/>，不调用 <see cref="ICUI.GetUIWindow"/>，.cui 里声明的窗口宽高不生效。
     /// </summary>
     public sealed class GameMenuCuiFacade
     {
         internal GameMenuCuiFacade() { }
 
-        /// <summary>
-        /// 在游戏菜单左侧追加一个分类，内容由 <paramref name="cui"/> 的 <see cref="ICUI.BuildUI"/>
-        /// 直接填充；等价于 <c>CLAPI.Game.Menu.AddCategory(name, displayName, cui.BuildUI, canEnter)</c>。
-        /// </summary>
-        /// <param name="name">分类内部标识，规则与 <see cref="CLAPI.Game.Menu.AddCategory"/> 一致</param>
-        /// <param name="displayName">左侧分类按钮显示文案</param>
-        /// <param name="cui">提供内容的 CUI；只用到它的 BuildUI，不会调用 GetUIWindow</param>
-        /// <param name="canEnter">是否允许进入该分类；默认始终允许</param>
-        /// <param name="insertIndex">添加位置，规则与 <see cref="CLAPI.Game.Menu.AddCategory"/> 一致，-1为在最后追加（默认为-1）</param>
-        /// <returns>分配到的 CATEG 整数值</returns>
-        public int AddCategory(string name, string displayName, ICUI cui, Func<bool> canEnter = null, int insertIndex = -1)
+        /// <summary>在 ESC 菜单左侧加一个分类，内容由 <paramref name="cui"/> 的 <see cref="ICUI.BuildUI"/> 填充。</summary>
+        /// <param name="displayName">分类按钮的文案，可以写 <c>&amp;&amp;key</c>。</param>
+        /// <param name="cui">提供内容的 CUI。</param>
+        /// <param name="canEnter">能否进入这个分类；默认总能进入。</param>
+        /// <param name="insertIndex">添加位置，规则与 <see cref="CLAPI.Game.Menu.AddCategory"/> 一致，-1 加在最后。</param>
+        /// <returns>分配到的 CATEG 整数值。</returns>
+        public int AddCategory(string displayName, ICUI cui, Func<bool> canEnter = null, int insertIndex = -1)
         {
             if (cui == null)
             {
@@ -30,15 +26,16 @@ namespace CradleLoader.UI
             return CLAPI.Game.Menu.AddCategory(displayName, cui.BuildUI, canEnter, insertIndex);
         }
 
-        /// <summary>按已注册的 CUI 名字解析；解析不到直接抛异常。</summary>
-        public int AddCategory(string name, string displayName, string cuiName, Func<bool> canEnter = null, int insertIndex = -1)
+        /// <summary>同上，CUI 按名字取。</summary>
+        /// <exception cref="ArgumentException"><paramref name="cuiName"/> 没有注册。</exception>
+        public int AddCategory(string displayName, string cuiName, Func<bool> canEnter = null, int insertIndex = -1)
         {
-            if (!UIAPI.Cui.TryGet(cuiName, out CUIRuntime runtime))
+            if (!UIAPI.Cui.TryGet(cuiName ?? string.Empty, out CUIRuntime runtime))
             {
                 throw new ArgumentException($"\"{cuiName}\" is not a registered CUI", nameof(cuiName));
             }
 
-            return AddCategory(name, displayName, runtime.Handler, canEnter, insertIndex);
+            return AddCategory(displayName, runtime.Handler, canEnter, insertIndex);
         }
     }
 }

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using CradleLoader.Localization;
-using CradleLoader.UI;
+using CradleLoader.Infra;
 using nel;
 using UnityEngine;
 using XX;

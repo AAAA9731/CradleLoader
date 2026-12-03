@@ -3,7 +3,7 @@
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 标注在 <see cref="ICUI"/> 实现上以参与自动注册：<see cref="CUIManager.Init"/> 会创建实例并按 <see cref="ICUI.Name"/> 注册为共享实例。要求有公开无参构造函数。
+    /// 标在 <see cref="ICUI"/> 实现上：启动时创建实例，按 <see cref="ICUI.Name"/> 注册成共享实例。需要公开的无参构造函数。
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
     public sealed class CUIAutoRegistrationAttribute : Attribute

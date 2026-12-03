@@ -1,5 +1,5 @@
 using CradleLoader.Localization;
-using CradleLoader.UI;
+using CradleLoader.Infra;
 
 namespace CradleLoader.Title
 {

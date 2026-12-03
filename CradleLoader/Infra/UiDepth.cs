@@ -1,7 +1,7 @@
 using System;
 using CradleLoader.Drawing;
 
-namespace CradleLoader.UI
+namespace CradleLoader.Infra
 {
     /// <summary>
     /// CradleLoader 自建 UI 与 Drawing Screen 平面的 z 值约定。游戏 UI 全在同一个 render queue，

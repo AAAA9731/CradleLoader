@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using XX;
-using CradleLoader.UI;
+using CradleLoader.Infra;
 
 namespace CradleLoader.Settings.UI
 {

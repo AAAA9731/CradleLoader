@@ -1,6 +1,6 @@
 using CradleLoader.Localization;
 
-namespace CradleLoader.UI
+namespace CradleLoader.Infra
 {
     /// <summary>
     /// 搜索栏（<see cref="CLSearchRow"/>）的内置文案；设置界面和模组管理页共用一张表，仅提示语各用各的。写法见 <see cref="BuiltinTexts"/>。
