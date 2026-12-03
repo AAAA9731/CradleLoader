@@ -8,7 +8,7 @@ namespace CradleLoader.Res.Mounts
     {
         private static readonly string[] TextureExtensions = { ".png", ".jpg", ".jpeg" };
         private static readonly string[] PxlsExtensions = { ".pxls", ".pxl" };
-        // mp3 暂不在候选列表里：目前没有 mp3 解码器（见 Loaders/AudioLoader.cs）。
+        // 不认 mp3：没有 mp3 解码器。
         private static readonly string[] AudioExtensions = { ".ogg", ".wav" };
         private static readonly string[] VideoExtensions = { ".mp4" };
 

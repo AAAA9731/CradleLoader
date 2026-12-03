@@ -3,7 +3,7 @@ using System.IO;
 
 namespace CradleLoader.Res.Mounts
 {
-    /// <summary>一个磁盘根目录。先试精确大小写（快路径），未命中再查惰性建立的大小写不敏感索引；索引目前不会失效（运行期不会有文件变化）。</summary>
+    /// <summary>一个磁盘根目录。先按原样的大小写找，找不到再查大小写不敏感的索引；索引第一次用到时建立，之后不更新（运行期间素材目录不变）。</summary>
     internal sealed class DirectoryMount
     {
         internal string RootPath { get; }

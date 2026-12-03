@@ -5,8 +5,7 @@ using PixelLiner;
 namespace CradleLoader.Res.Pxls
 {
     /// <summary>
-    /// 原版 PXLS 的只读借用桥：通过 <c>MTI</c>/<c>MTRX</c>/<c>PxlsLoader</c> 已有的全局 title 字典按 title 查询、把状态投影成统一句柄，不重新加载、不复制 atlas、也不导出到模组目录。
-    /// 本桥只复用资源加载类，不调用 <c>EV.readOneLine</c>、不创建 <c>EvReader</c>、不提交任何 CMD 文本。
+    /// 原版 PXLS 的只读借用：按 title 查原版 <c>PxlsLoader</c> 的全局字典，把结果投影成 <see cref="GamePxlsLease"/>；不重新加载，不复制图集。
     /// </summary>
     public static class GamePxlsBridge
     {
@@ -66,7 +65,7 @@ namespace CradleLoader.Res.Pxls
                 XX.MImage image;
                 try
                 {
-                    // no_make_mi: true —— 只取原版已经建好的 MImage，绝不替它新建一个。
+                    // no_make_mi：只取原版建好的 MImage，不替它新建。
                     image = XX.MTRX.getMI(character, no_make_mi: true);
                 }
                 catch (Exception)
@@ -88,7 +87,7 @@ namespace CradleLoader.Res.Pxls
         /// <summary>
         /// title 候选链。原版对不同资源族用的键不完全一致（有的是带目录的完整逻辑路径，
         /// 有的只用 PXLS 名），所以按"最具体优先"依次试，命中即止；
-        /// <see cref="GamePxlsLease.Title"/> 会记下真正命中的那个，便于排查。
+        /// <see cref="GamePxlsLease.Title"/> 记下实际命中的那个，便于排查。
         /// </summary>
         public static IEnumerable<string> CandidateTitles(GamePxlsId id)
         {
@@ -124,9 +123,7 @@ namespace CradleLoader.Res.Pxls
             }
         }
 
-        /// <summary>
-        /// 撤销全部借用。插件卸载时调用——同样只丢引用，不碰原版对象的生命周期。
-        /// </summary>
+        /// <summary>撤销全部借用。只丢引用，不碰原版对象的生命周期。</summary>
         public static int ReleaseAll()
         {
             List<GamePxlsLease> all = new List<GamePxlsLease>();

@@ -4,8 +4,8 @@ using PixelLiner;
 namespace CradleLoader.Res.Pxls
 {
     /// <summary>
-    /// 模组代码唯一能拿到的 PXLS 句柄；因解析要跨帧完成，调用点没法用同步 try/catch，只能立刻拿到 handle 后订阅 <see cref="Ready"/>/<see cref="Faulted"/>。
-    /// <see cref="Character"/>/<see cref="Image"/> 在 <see cref="IsReady"/> 变 true 前恒为 <c>null</c>，避免提前暴露引发空纹理陷阱。
+    /// 模组加载的 PXLS 句柄。解析要跨帧完成，所以取用时立即返回句柄，结果看 <see cref="Ready"/>/<see cref="Faulted"/> 事件或 <see cref="IsReady"/>/<see cref="IsFaulted"/>。
+    /// <see cref="Character"/>/<see cref="Image"/> 在就绪前为 <c>null</c>，不会提前拿到还没填好的纹理。
     /// </summary>
     public sealed class PxlsCharacterHandle
     {
@@ -60,7 +60,7 @@ namespace CradleLoader.Res.Pxls
             this.framePrefix = framePrefix ?? "";
         }
 
-        /// <summary>永远走当前 <see cref="Character"/>——不要跨帧缓存返回值。</summary>
+        /// <summary>不要跨帧缓存返回值。</summary>
         public PxlPose GetPose(string name) => Character?.getPoseByName(name);
 
         /// <summary>按 <see cref="QualifiedFrameName"/> 从全局 <c>XX.MTRX.getPF</c> 取当前注册的帧；<see cref="FrameNamePolicy.None"/> 下恒返回 <c>null</c>。</summary>

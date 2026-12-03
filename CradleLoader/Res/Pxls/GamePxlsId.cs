@@ -4,9 +4,7 @@ namespace CradleLoader.Res.Pxls
 {
     /// <summary>
     /// 一个原版 PXLS 的逻辑标识：Bundle 逻辑路径 + PXLS 名，例如 <c>EvImg/__ev_n.pxls</c>。
-    ///
-    /// 刻意只接受逻辑路径，不接受任意磁盘绝对路径——借用原版资源是一个受控入口，
-    /// 不是让模组读任意文件的口子。
+    /// 只接受逻辑路径，不接受磁盘绝对路径：借用原版资源不是读任意文件的入口。
     /// </summary>
     public readonly struct GamePxlsId : IEquatable<GamePxlsId>
     {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Save.Format
 {
-    /// <summary>容器 framing 的大端整数读写。读取端一律先查边界再取值，越界返回 false 而不是抛异常。</summary>
+    /// <summary>容器 framing 的大端整数读写。读取前先查边界，越界返回 false，不抛异常。</summary>
     internal static class BigEndian
     {
         internal static void WriteUInt16(List<byte> buffer, ushort value)

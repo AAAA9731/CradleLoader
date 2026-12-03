@@ -7,7 +7,7 @@ using UnityEngine;
 namespace CradleLoader.Res
 {
     /// <summary>
-    /// "拿了不还"入口：按路径去重、永不需要手动 Dispose，生命周期与所属 <see cref="ModResources"/> 绑定，统一通过 <see cref="ReleaseAll"/> 释放。
+    /// "拿了不还"入口：按路径去重，不用手动 Dispose，生命周期与所属 <see cref="ModResources"/> 绑定，用 <see cref="ReleaseAll"/> 一起释放。
     /// 找不到/加载失败时的行为由 <see cref="Settings.CLSettings.ResStrictMode"/> 控制：开启抛异常，关闭则记录错误日志并返回占位对象（不影响参数错误之类的用法错误照常抛出）。
     /// </summary>
     public sealed class OwnerScope
@@ -87,7 +87,7 @@ namespace CradleLoader.Res
             }
         }
 
-        /// <summary>释放这个作用域持有的全部资源；目前只能手动调用。</summary>
+        /// <summary>释放这个作用域持有的全部资源。</summary>
         public void ReleaseAll()
         {
             foreach ((object _, IDisposable cleanup) in held.Values)

@@ -2,7 +2,7 @@ using System;
 
 namespace CradleLoader.Res
 {
-    /// <summary>一次性的资源租约；<see cref="Dispose"/> 减少引用计数，归零时卸载资源。重复 Dispose 必须无害。</summary>
+    /// <summary>资源租约；<see cref="Dispose"/> 减少引用计数，归零时卸载资源。重复 Dispose 无害。</summary>
     public interface IResourceLease<out T> : IDisposable
     {
         ResourceId Id { get; }

@@ -34,7 +34,7 @@ namespace CradleLoader.Res.Core
 
         public void Dispose()
         {
-            // CAS 只可能成功一次，保证重复 Dispose（using/手动/终结器）无害。
+            // 只有第一次能把 0 换成 1，重复 Dispose（using、手动、终结器）无害。
             if (Interlocked.Exchange(ref disposedFlag, 1) != 0)
             {
                 return;
@@ -58,7 +58,7 @@ namespace CradleLoader.Res.Core
             }
             catch
             {
-                // 终结器里绝不能再抛异常。
+                // 终结器里不能抛异常。
             }
 
             MainThreadDispatcher.Enqueue(() => ResourceCache.Release(entry));

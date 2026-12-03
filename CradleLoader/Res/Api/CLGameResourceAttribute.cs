@@ -7,12 +7,12 @@ namespace CradleLoader.Res
     ///
     /// 字段类型决定拿到什么：
     /// <list type="bullet">
-    /// <item><see cref="Pxls.GamePxlsLease"/>：完整借用句柄，可以查 <c>IsReady</c>、取 pose/frame、显式 <c>Release()</c>。</item>
-    /// <item><c>PixelLiner.PxlCharacter</c>：直接拿原版角色对象；资源还没加载完时为 <c>null</c>。</item>
-    /// <item><c>XX.MImage</c>：直接拿原版图像；资源还没加载完时为 <c>null</c>。</item>
+    /// <item><see cref="Pxls.GamePxlsLease"/>：借用句柄，启动时就填好；可以查 <c>IsReady</c>、取 pose/frame、<c>Release()</c>。</item>
+    /// <item><c>PixelLiner.PxlCharacter</c>：原版角色对象。</item>
+    /// <item><c>XX.MImage</c>：原版图像。</item>
     /// </list>
     ///
-    /// 后两种绑定时若原版尚未加载完会一直是 <c>null</c>，需要等待的场景应改用 <see cref="Pxls.GamePxlsLease"/>。
+    /// 后两种在游戏资源就绪后取一次，那时原版还没加载的资源会一直是 <c>null</c>；资源会晚些加载的，用 <see cref="Pxls.GamePxlsLease"/>。
     /// </summary>
     /// <example>
     /// <code>

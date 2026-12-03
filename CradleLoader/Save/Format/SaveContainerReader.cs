@@ -5,7 +5,7 @@ using System.Text;
 
 namespace CradleLoader.Save.Format
 {
-    /// <summary>从存档末尾反向定位并解析尾部容器，只管 framing 和 CRC，不解析 payload。拿不准的一律判为损坏。</summary>
+    /// <summary>从存档末尾反向定位并解析尾部容器，只管 framing 和 CRC，不解析 payload。拿不准的都判为损坏。</summary>
     internal static class SaveContainerReader
     {
         static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
@@ -19,7 +19,7 @@ namespace CradleLoader.Save.Format
                 return SaveContainerReadResult.Absent();
             }
 
-            // 没有结束魔数就当作"这个存档根本没有容器"，不是损坏。
+            // 没有结束魔数说明这个存档没有容器，不算损坏。
             if (!BigEndian.MatchesAscii(data, length, length - SaveFormatLimits.EndMagic.Length, SaveFormatLimits.EndMagic))
             {
                 return SaveContainerReadResult.Absent();
@@ -94,7 +94,7 @@ namespace CradleLoader.Save.Format
 
             if (!containerCrcOk && !anyDamaged)
             {
-                // 每个 payload 都自洽，说明坏在 framing/元数据字节上——整块都不能信。
+                // 每个 payload 的 CRC 都对，说明坏在 framing 或元数据上，整块都不能信。
                 return SaveContainerReadResult.Corrupt("容器 CRC 校验失败，且没有任何单个分区能定位损坏。");
             }
 
@@ -145,7 +145,7 @@ namespace CradleLoader.Save.Format
 
                 offset += 12;
 
-                // 先校验长度再分配，绝不按一个可能被改坏的 u32 去申请内存。
+                // 先校验长度再分配，不按可能被改坏的长度申请内存。
                 if (payloadLength > SaveFormatLimits.MaxPartitionPayload || offset + payloadLength > end)
                 {
                     throw new InvalidDataException($"分区 {id} 的 payloadLength 字段 {payloadLength} 不合法。");

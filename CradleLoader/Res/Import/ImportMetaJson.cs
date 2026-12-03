@@ -12,7 +12,7 @@ namespace CradleLoader.Res.Import
     /// </summary>
     internal static class ImportMetaJson
     {
-        /// <summary>Schema 里已命名但当前构建还没有对应 DTO 的节；出现在 JSON 里合法，不应报"未知节名"警告。</summary>
+        /// <summary>认得的节名，包括还没有对应设置类型的 audio、video；出现在 JSON 里不报"未知节名"警告。</summary>
         private static readonly HashSet<string> ReservedSectionNames =
             new HashSet<string>(StringComparer.Ordinal) { "texture", "pxls", "audio", "video" };
 
@@ -37,7 +37,7 @@ namespace CradleLoader.Res.Import
 
         /// <summary>
         /// 读取、解析并校验一个 <c>.import.json</c> 文件；不存在返回 <c>null</c>，语法错误或拼错键都记日志并返回 <c>null</c>（整份覆盖作废，不中断其它加载）。
-        /// 校验必须紧跟 <see cref="JObject.Parse(string)"/> 之后做——合并后再校验会丢失行列号诊断信息。
+        /// 校验必须紧跟 <see cref="JObject.Parse(string)"/> 之后做：合并后再校验会丢失行列号诊断信息。
         /// </summary>
         internal static JObject TryLoad(string jsonFilePath)
         {
@@ -82,7 +82,7 @@ namespace CradleLoader.Res.Import
                             $"[CradleLoader.Res] Section \"{property.Name}\" in {sourcePath} is not a known kind and is not on the reserved list " +
                             "(texture/pxls/audio/video); ignored -- check for a misspelled section name.");
                     }
-                    // 保留名单内但当前构建还没实现 DTO 的节：安静跳过，不校验也不警告。
+                    // 还没有设置类型的预留节：跳过，不校验也不警告。
                     continue;
                 }
 
@@ -102,7 +102,7 @@ namespace CradleLoader.Res.Import
 
                 try
                 {
-                    // 仅用克隆探路验证字段合法性，真正生效的仍是原始 sectionObject。
+                    // 用去掉 null 的副本校验字段，生效的仍是原始 sectionObject。
                     StripNullProperties(sectionObject).ToObject(dtoType, StrictSerializer);
                 }
                 catch (JsonSerializationException ex)

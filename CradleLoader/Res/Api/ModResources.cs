@@ -14,7 +14,7 @@ using UnityEngine;
 
 namespace CradleLoader.Res
 {
-    /// <summary>一个模组的资源句柄：挂载注册 + 全部取用入口。通过 <see cref="ResAPI.For"/> 取得，每个 <c>modId</c> 全进程单例。</summary>
+    /// <summary>一个模组的资源句柄：挂载目录、取用素材。从 <see cref="ResAPI.For"/> 取得，同一个 <c>modId</c> 只有一个实例。</summary>
     public sealed class ModResources
     {
         private readonly MountTable mountTable = new MountTable();
@@ -30,7 +30,7 @@ namespace CradleLoader.Res
             Own = new OwnerScope(this);
         }
 
-        // ==================== 挂载 ====================
+        // 挂载
 
         /// <summary>
         /// 约定挂载 <see cref="Infra.PathsAPI.DefaultResRootOf"/>：模组包是包的 <c>Res/</c>，普通 BepInEx 插件是 DLL 所在目录下、与 DLL 同名的子文件夹；必须由模组自己的代码直接调用，不能包一层再转发，否则 <see cref="Assembly.GetCallingAssembly"/> 会取到转发者的目录。
@@ -71,7 +71,7 @@ namespace CradleLoader.Res
         public bool TryResolve(ResourceId id, out string absolutePath) =>
             mountTable.TryResolve(id, out absolutePath, out _);
 
-        // ==================== 同步取用 ====================
+        // 取用
 
         /// <summary>读取原始字节。<paramref name="path"/> 必须自带扩展名（不做扩展名探测）。</summary>
         public IResourceLease<byte[]> Bytes(string path)
@@ -217,7 +217,7 @@ namespace CradleLoader.Res
             }
         }
 
-        // ==================== [CLResource] 静态字段绑定 ====================
+        // [CLResource] 静态字段绑定
 
         /// <summary>扫描调用方自己程序集里的全部类型，把标了 <see cref="CLResourceAttribute"/> 的 static 字段一次性填好。</summary>
         /// <returns>本次成功绑定的字段数。</returns>
@@ -245,7 +245,7 @@ namespace CradleLoader.Res
             return bound;
         }
 
-        /// <summary>只扫描单个类型——如果想缩小范围，或者要绑定别的程序集里的类型，用这个重载。</summary>
+        /// <summary>只扫描单个类型；要缩小范围或绑定别的程序集里的类型时用。</summary>
         /// <returns>本次成功绑定的字段数。</returns>
         public int BindStaticFields(Type type)
         {
@@ -285,8 +285,7 @@ namespace CradleLoader.Res
             return bound;
         }
 
-        /// <summary>按字段类型分派到对应的 <see cref="Own"/> 方法。字段类型不受支持时抛异常
-        /// （由 <see cref="BindStaticFields(Type)"/> 捕获并记日志，不会中断其余字段的绑定）。</summary>
+        /// <summary>按字段类型分派到对应的 <see cref="Own"/> 方法。类型不支持时抛异常，由 <see cref="BindStaticFields(Type)"/> 记日志，其余字段照常绑定。</summary>
         private void BindField(FieldInfo field, string path)
         {
             Type fieldType = field.FieldType;
@@ -311,8 +310,7 @@ namespace CradleLoader.Res
 
             if (fieldType == typeof(PxlsCharacterHandle))
             {
-                // PXLS 解析依赖只在游戏就绪后才存在的字典；AutoBindScanner 通常在游戏就绪前跑，
-                // 所以包进 WhenReady：已就绪立即执行，否则注册一次性回调等就绪后再绑定。
+                // PXLS 要等游戏资源就绪才能解析；自动绑定在就绪前跑，所以排到就绪之后再绑。
                 API.GameSessionRuntime.WhenReady(() =>
                 {
                     try

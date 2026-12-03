@@ -4,8 +4,7 @@ using UnityEngine;
 namespace CradleLoader.Res.Runtime
 {
     /// <summary>
-    /// CradleLoader.Res 唯一的每帧泵，挂在 <see cref="ResHost"/> 的常驻 GameObject 上。
-    /// 不用游戏的 <c>LoadTicketManager</c> 或各自建协程（两者都有诊断/预算方面的缺陷），改用显式 <see cref="Tick"/> 事件，各子系统订阅并共享同一个 <see cref="FrameBudget"/>。
+    /// 素材系统的每帧泵，挂在 <see cref="ResHost"/> 上。订阅 <see cref="Tick"/> 的各方共用同一份 <see cref="FrameBudget"/>。
     /// </summary>
     internal sealed class ResPump : MonoBehaviour
     {
@@ -16,10 +15,9 @@ namespace CradleLoader.Res.Runtime
 
         private void Update()
         {
-            // 1) 先把后台线程/终结器排过来的动作在主线程上执行掉。
+            // 先执行终结器排过来的动作。
             MainThreadDispatcher.Drain();
 
-            // 2) 开始计时本帧预算，供后续各订阅方共享。
             budget.Begin(Settings.CLSettings.ResFrameBudgetMilliseconds);
 
             try

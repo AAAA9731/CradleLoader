@@ -3,8 +3,7 @@ using System.IO;
 
 namespace CradleLoader.Res.Pxls
 {
-    /// <summary>title 计算 + 外置纹理文件名候选链，两者都是纯字符串/路径运算，不碰任何游戏状态
-    /// （<see cref="Loaders.PxlsLoadOperation"/> 是唯一调用方）。</summary>
+    /// <summary>PXLS 的 title 和外置贴图的候选文件名，只做字符串和路径运算。</summary>
     internal static class PxlsNaming
     {
         /// <summary><c>PxlsLoader</c> 的 title 字典是进程级全局的；<c>"pr:"</c> 前缀 + modId 避免撞原版和跨模组撞车。</summary>

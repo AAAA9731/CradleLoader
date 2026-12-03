@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 
 namespace CradleLoader.Res.Runtime
 {
-    /// <summary>后台线程到主线程的唯一桥梁（终结器、后台 I/O、文件监听回调等排队用）；用 <see cref="ConcurrentQueue{T}"/> 而非锁，因为出队仅在主线程单线程执行。</summary>
+    /// <summary>把终结器线程上的动作排到主线程执行（租约没释放就被回收时用）。只在主线程出队，所以用 <see cref="ConcurrentQueue{T}"/> 就够了。</summary>
     internal static class MainThreadDispatcher
     {
         private static readonly ConcurrentQueue<Action> queue = new ConcurrentQueue<Action>();
@@ -22,7 +22,7 @@ namespace CradleLoader.Res.Runtime
         /// <summary>只应由 <see cref="ResPump"/> 在主线程 <c>Update()</c> 里调用。</summary>
         internal static void Drain()
         {
-            // 用计数上限而非无限循环，防止排队动作又排新动作导致死循环。
+            // 每帧最多执行 4096 个，排队的动作又排新动作时不会死循环。
             int budget = 4096;
             while (budget-- > 0 && queue.TryDequeue(out Action action))
             {

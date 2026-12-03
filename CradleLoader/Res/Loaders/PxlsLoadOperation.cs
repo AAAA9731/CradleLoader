@@ -90,7 +90,7 @@ namespace CradleLoader.Res.Loaders
             {
                 TeardownReady();
             }
-            // Faulted 的情况：Fail() 里已经 disposeCharacter 过了，这里不需要再做什么。
+            // 失败的在 Fail() 里已经 disposeCharacter 过。
         }
 
         private void Finish()
@@ -167,7 +167,7 @@ namespace CradleLoader.Res.Loaders
                     throw new ResourceLoadException(handle.Id, $"Failed to read external texture #{i} of {title}: {path}", ex);
                 }
 
-                // 复用现有 TextureLoader/ImportMetaResolver：外置贴图同样吃 _import.json。
+                // 外置贴图同样按 _import.json 导入。
                 ResourceId textureId = new ResourceId(handle.Id.ModId, ResourceKind.Texture, handle.Id.Path + ".texture" + i);
                 TextureImportSettings textureSettings = ImportMetaResolver.ResolveTexture(mountRoot, path);
                 ownedTextures[i] = TextureLoader.FromBytes(bytes, textureId, textureSettings);

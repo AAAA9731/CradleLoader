@@ -4,7 +4,7 @@ namespace CradleLoader.Res
 {
     /// <summary>
     /// 标在 static 字段上，声明"资源加载完成后自动填入这个字段"；字段类型决定资源种类（<c>byte[]</c>/<c>Texture2D</c>/<c>XX.MImage</c>/<c>PxlsCharacterHandle</c>/<c>AudioClip</c>/<c>VideoHandle</c>），类本身必须先打 <see cref="CLResourceFolderAttribute"/>，否则不会被 <see cref="Runtime.AutoBindScanner"/> 自动绑定（只记警告）。
-    /// 填入方式等价于 <see cref="ModResources.Own"/>：一次性获取、永不释放、生命周期与模组绑定。
+    /// 填入方式等价于 <see cref="ModResources.Own"/>：取一次、不释放，生命周期与模组绑定。
     /// </summary>
     /// <example>
     /// <code>
@@ -28,8 +28,7 @@ namespace CradleLoader.Res
     ///     public static AudioClip HitSfx;
     /// }
     ///
-    /// // 不需要写 Plugin.Awake()/Init() 里的任何代码——CradleLoader.Res 启动时自动填好，
-    /// // 随时可以直接用 MyImages.PreviewNoel / MySounds.HitSfx。
+    /// // 启动时自动填好，不用在 Awake 里写代码，之后直接用 MyImages.PreviewNoel / MySounds.HitSfx。
     /// </code>
     /// </example>
     [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]

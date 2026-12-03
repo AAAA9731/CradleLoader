@@ -4,7 +4,7 @@ using CradleLoader.Res.Loaders;
 
 namespace CradleLoader.Res.Runtime
 {
-    /// <summary>PXLS 复合加载在途列表；PXLS 是唯一天生跨帧的资源种类，挂在 <see cref="ResPump.Tick"/> 上推进，不是通用异步框架。</summary>
+    /// <summary>在途的 PXLS 加载，挂在 <see cref="ResPump.Tick"/> 上逐帧推进（只有 PXLS 要跨帧加载）。</summary>
     internal static class PxlsPump
     {
         private static readonly List<PxlsLoadOperation> inFlight = new List<PxlsLoadOperation>();
@@ -29,7 +29,7 @@ namespace CradleLoader.Res.Runtime
 
         private static void Advance(FrameBudget budget)
         {
-            // 每个 in-flight 单独 try/catch，避免一个模组的回调炸了连累其它 PXLS 的收尾。
+            // 逐个 try/catch：一个加载出错不影响其它 PXLS 收尾。
             for (int i = inFlight.Count - 1; i >= 0; i--)
             {
                 PxlsLoadOperation operation = inFlight[i];

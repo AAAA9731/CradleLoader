@@ -6,9 +6,8 @@ using System.Reflection;
 namespace CradleLoader.Res.Runtime
 {
     /// <summary>
-    /// 全自动发现：扫描全部已加载的 BepInEx 插件程序集，找到打了 <see cref="CLResourceFolderAttribute"/> 的 static 类，
-    /// 挂载类特性指定的文件夹并回填打了 <see cref="CLResourceAttribute"/> 的静态字段。
-    /// 类特性是自动绑定的必要条件，没打特性的类只会收到警告，不会猜测默认文件夹；仍可用 <c>ModResources.MountDefault()</c>/<c>BindStaticFields(Type)</c> 手动绑定。
+    /// 启动时扫描插件程序集里标了 <see cref="CLResourceFolderAttribute"/> 的 static 类：挂载类特性指定的文件夹，回填标了 <see cref="CLResourceAttribute"/> 的静态字段。
+    /// 没标类特性的类只记警告，不猜默认文件夹；也可以用 <c>ModResources.MountDefault()</c>/<c>BindStaticFields(Type)</c> 手动绑定。
     /// </summary>
     internal static class AutoBindScanner
     {
@@ -36,7 +35,7 @@ namespace CradleLoader.Res.Runtime
                 $"[CradleLoader.Res] Automatic resource discovery finished: found {totalFolders} resource folders, bound {totalFields} resource fields.");
         }
 
-        /// <returns>(挂载的不同文件夹数, 成功绑定的字段数)——都只统计这个程序集自己的。</returns>
+        /// <returns>(挂载的不同文件夹数, 成功绑定的字段数)，只统计这个程序集。</returns>
         private static (int Folders, int Fields) ScanAssembly(Assembly assembly)
         {
             // 模组包里的程序集相对包的 Res/；普通 BepInEx 插件相对 dll 所在目录。

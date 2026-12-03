@@ -1,8 +1,7 @@
 namespace CradleLoader.Save.Format
 {
     /// <summary>
-    /// IEEE 802.3 CRC-32（反射式，多项式 0xEDB88320，初值与终值均取反）。存档容器同时用它校验
-    /// 单个分区 payload 和整个容器，用来把"截断/位翻转"和"根本没有容器"区分开。
+    /// IEEE 802.3 CRC-32（反射式，多项式 0xEDB88320，初值与终值均取反）。存档容器用它校验每个分区的 payload 和整个容器，发现截断和位翻转。
     /// </summary>
     internal static class Crc32
     {
