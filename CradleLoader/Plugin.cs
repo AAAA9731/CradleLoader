@@ -21,7 +21,7 @@ namespace CradleLoader
             Logger = base.Logger;
 
             // 游戏版本与构建目标不一致时什么都不启动：各模块、补丁和每帧泵都可能碰到已改变的游戏成员。
-            // 提示框由另一个组件绘制；禁用本组件后 Start、Update、LateUpdate 都不会再被调用，只剩 OnApplicationFocus/Pause/Quit 还会来（它们自己判断 Blocked）。
+            // 提示框由另一个组件（GameVersionNotice）绘制；禁用本组件后 Start、Update、LateUpdate 都不会再被调用。
             string versionProblem = Infra.GameVersionGuard.Check();
             if (versionProblem != null)
             {

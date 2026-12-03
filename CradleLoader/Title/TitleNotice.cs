@@ -19,6 +19,9 @@ namespace CradleLoader.Title
 
         const float FadeSeconds = 0.22f;
 
+        /// <summary>整页底板的颜色（ARGB）。</summary>
+        const uint BackdropColor = 0xF0000000u;
+
         static readonly Color32 BorderColor = C32.d2c(3707764736u);
 
         GameObject host;
@@ -37,8 +40,6 @@ namespace CradleLoader.Title
         /// <summary>正文最大宽度（像素）；窗口太窄时两侧各留 40 像素。</summary>
         protected abstract float ContentWidth { get; }
 
-        protected virtual uint BackdropColor => 0xF0000000u;
-
         /// <summary>块与块之间的竖直间距。</summary>
         protected virtual float RowGap => 0f;
 
@@ -52,9 +53,6 @@ namespace CradleLoader.Title
 
         /// <summary>正文排好、激活之前调用；放正文以外的东西（角上的按钮之类）。</summary>
         protected virtual void BuildExtras() { }
-
-        /// <summary>建页失败时要不要继续拦住标题菜单。默认放行：锁死玩家比少看一页提示严重得多。</summary>
-        protected virtual bool OnBuildFailed() => false;
 
         /// <summary>页面显示期间每帧调用。</summary>
         protected virtual void OnFrame() { }
@@ -77,7 +75,8 @@ namespace CradleLoader.Title
                 buildFailed = true;
             }
 
-            return buildFailed ? OnBuildFailed() : true;
+            // 建页失败就放行：锁死玩家比少看一页提示严重得多。
+            return !buildFailed;
         }
 
         /// <summary>推进淡入；由 <see cref="Patch.Patch_SceneTitleTemp_runIRD"/> 每帧调用。</summary>
@@ -247,7 +246,7 @@ namespace CradleLoader.Title
         }
 
         /// <summary>
-        /// 本页文案，<paramref name="key"/> 用 <see cref="NoticeStrings"/> 的常量。只查 CradleLoader 的文案表，不经过原版表——致命错误页要在本地化机制自身出问题时也能显示。
+        /// 本页文案，<paramref name="key"/> 用 <see cref="NoticeStrings"/> 的常量。只查 CradleLoader 的文案表，不经过原版表——本地化机制自身出问题时告知页也要能显示。
         /// <paramref name="locale"/> 省略时取游戏当前语言。
         /// </summary>
         protected static string Text(string key, string locale = null) => CLAPI.Localization.Builtin(key, locale);

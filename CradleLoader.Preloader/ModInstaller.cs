@@ -33,7 +33,6 @@ namespace CradleLoader.Preloader
 
             Dictionary<string, ModInstallRecord> previousInstalls = PreviousInstalls(previous);
             bool sameLoader = previous != null && previous.Loader == state.Loader;
-            RemoveLegacyCache();
 
             // 装错了版本：CradleLoader 本体这次不会启动，模组包也一个都不装，上次装的全部撤掉。
             if (gameVersion != null && runningVersion != null && !string.Equals(gameVersion, runningVersion, StringComparison.OrdinalIgnoreCase))
@@ -53,7 +52,7 @@ namespace CradleLoader.Preloader
             candidates = new ModDependencyGraph(candidates.Where(p => p.State == ModRecordState.Installed)).InstallOrder();
 
             // 先判断哪些包没变：没变的直接沿用上次的产物，并占住它们的程序集名。
-            HashSet<string> external = ExternalAssemblyNames();
+            Dictionary<string, string> external = ExternalAssemblies();
             var owners = new Dictionary<string, ModPackageRecord>(StringComparer.OrdinalIgnoreCase);
             var changed = new List<ModPackageRecord>();
             foreach (ModPackageRecord package in candidates)
@@ -87,7 +86,7 @@ namespace CradleLoader.Preloader
             // 没变的包当初让给别人的程序集，如果现在没人提供了，也要重装。
             foreach (ModPackageRecord package in candidates.Where(p => p.Install != null && !changed.Contains(p)).ToList())
             {
-                if (package.Install.SkippedAssemblies.Any(name => !external.Contains(name) && !(owners.TryGetValue(name, out ModPackageRecord owner) && owner != package)))
+                if (package.Install.SkippedAssemblies.Any(name => !external.ContainsKey(name) && !(owners.TryGetValue(name, out ModPackageRecord owner) && owner != package)))
                 {
                     foreach (string file in package.Install.Assemblies)
                     {
@@ -151,7 +150,7 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>完整装一个包：插件目录、各模块的内容目录、生成的插件。出错时抛异常，调用方负责清理。</summary>
-        static void Install(ModPackageRecord package, HashSet<string> external, Dictionary<string, ModPackageRecord> owners)
+        static void Install(ModPackageRecord package, Dictionary<string, string> external, Dictionary<string, ModPackageRecord> owners)
         {
             ModInstallRecord install = package.Install;
             string pluginDir = ModLayout.PluginDirectoryOf(package.Id);
@@ -207,7 +206,7 @@ namespace CradleLoader.Preloader
 
             using (var resolver = new ModAssemblyResolver(name => owners.TryGetValue(name, out ModPackageRecord owner) && owner != package
                        ? Path.Combine(ModLayout.PluginDirectoryOf(owner.Id), owner.Install.Assemblies.First(a => Is(Path.GetFileNameWithoutExtension(a), name)))
-                       : null))
+                       : external.TryGetValue(name, out string path) ? path : null))
             {
                 var assemblies = new List<AssemblyDefinition>();
                 var written = new List<(string Name, ModSourceFile File, byte[] Bytes)>();
@@ -233,10 +232,10 @@ namespace CradleLoader.Preloader
                         continue;
                     }
 
-                    if (external.Contains(name) || (owners.TryGetValue(name, out ModPackageRecord owner) && owner != package))
+                    if (external.ContainsKey(name) || (owners.TryGetValue(name, out ModPackageRecord owner) && owner != package))
                     {
                         skipped.Add(name);
-                        string by = external.Contains(name) ? "an assembly that is already installed" : $"mod package '{owners[name].Id}'";
+                        string by = external.ContainsKey(name) ? "an assembly that is already installed" : $"mod package '{owners[name].Id}'";
                         ModPreloader.Logger.LogWarning($"Mod package '{package.Id}': Assemblies/{name}.dll is not installed, {by} provides an assembly with the same name.");
                         continue;
                     }
@@ -245,7 +244,10 @@ namespace CradleLoader.Preloader
                 }
 
                 var modAssemblies = new HashSet<string>(dlls.Select(d => Path.GetFileNameWithoutExtension(d.Path)), StringComparer.OrdinalIgnoreCase);
-                TypeDefinition entry = ModEntryFinder.Find(assemblies, name => modAssemblies.Contains(name) || owners.ContainsKey(name));
+                TypeDefinition entry = ModEntryFinder.Find(
+                    assemblies,
+                    name => !modAssemblies.Contains(name) && !owners.ContainsKey(name) && IsGameOrBepInEx(external, name),
+                    package.Id);
                 string entryAssembly = entry?.Module.Assembly.Name.Name;
                 if (entryAssembly != null && skipped.Contains(entryAssembly))
                 {
@@ -423,29 +425,13 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>旧版本在 Awake 里解包用的缓存目录，现在用不到了。</summary>
-        static void RemoveLegacyCache()
-        {
-            try
-            {
-                if (Directory.Exists(ModLayout.LegacyCacheDir))
-                {
-                    Directory.Delete(ModLayout.LegacyCacheDir, true);
-                }
-            }
-            catch (Exception ex)
-            {
-                ModPreloader.Logger.LogWarning($"Could not delete the old package cache {ModLayout.LegacyCacheDir}: {ex.Message}");
-            }
-        }
-
         /// <summary>
-        /// 模组包以外已经有的程序集名：BepInEx/core、游戏的 Managed、patchers 和 plugins（不含模组包的插件根）。
-        /// 包里有同名 dll 时不放进去，运行时用已有的那份。
+        /// 模组包以外已经有的程序集：程序集名 → dll 路径，来自 BepInEx/core、游戏的 Managed、patchers 和 plugins（不含模组包的插件根），同名的先到先得。
+        /// 包里有同名 dll 时不放进去，运行时用已有的那份；找入口类时基类链走到普通插件或库里，也从这里找到 dll 去解析。
         /// </summary>
-        static HashSet<string> ExternalAssemblyNames()
+        static Dictionary<string, string> ExternalAssemblies()
         {
-            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             void Add(string dir, SearchOption option)
             {
                 if (!Directory.Exists(dir))
@@ -455,9 +441,10 @@ namespace CradleLoader.Preloader
 
                 foreach (string file in Directory.GetFiles(dir, "*.dll", option))
                 {
-                    if (!ModLayout.IsUnder(file, ModLayout.ModPluginsDir))
+                    string name = Path.GetFileNameWithoutExtension(file);
+                    if (!ModLayout.IsUnder(file, ModLayout.ModPluginsDir) && !paths.ContainsKey(name))
                     {
-                        names.Add(Path.GetFileNameWithoutExtension(file));
+                        paths[name] = file;
                     }
                 }
             }
@@ -466,8 +453,13 @@ namespace CradleLoader.Preloader
             Add(Paths.ManagedPath, SearchOption.TopDirectoryOnly);
             Add(Paths.PatcherPluginPath, SearchOption.AllDirectories);
             Add(Paths.PluginPath, SearchOption.AllDirectories);
-            return names;
+            return paths;
         }
+
+        /// <summary>游戏（Managed，含系统库）或 BepInEx/core 自带的程序集：它们不引用 CradleLoader，里面不可能有 CLMod 的子类。</summary>
+        static bool IsGameOrBepInEx(Dictionary<string, string> external, string name)
+            => external.TryGetValue(name, out string path)
+               && (ModLayout.IsUnder(path, Paths.ManagedPath) || ModLayout.IsUnder(path, Paths.BepInExAssemblyDirectory));
 
         static ModsState ReadPrevious()
         {

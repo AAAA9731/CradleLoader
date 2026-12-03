@@ -12,7 +12,6 @@ namespace CradleLoader.EscMenu
         /// <summary>一次 <see cref="Add"/> 注册的完整信息。</summary>
         internal sealed class CategoryRegistration
         {
-            public string Name;
             /// <summary>显示名的原始串，可能是 <c>&amp;&amp;</c> 开头的本地化键；重建分类列表时才求值。</summary>
             public string DisplayName;
             public Action<UiBoxDesigner> BuildContent;
@@ -35,11 +34,10 @@ namespace CradleLoader.EscMenu
         static readonly List<CategoryRegistration> categories = [];
 
         /// <summary>登记一个自定义分类并返回分配到的 <c>CATEG</c> 整数值，参数语义见 <see cref="CLAPI.Game.Menu.AddCategory"/>。</summary>
-        internal static int Add(string name, string displayName, Action<UiBoxDesigner> buildContent, Func<bool> canEnter, int insertIndex)
+        internal static int Add(string displayName, Action<UiBoxDesigner> buildContent, Func<bool> canEnter, int insertIndex)
         {
             var registration = new CategoryRegistration
             {
-                Name = name,
                 DisplayName = displayName,
                 BuildContent = buildContent ?? throw new ArgumentNullException(nameof(buildContent)),
                 CanEnter = canEnter ?? (() => true),
@@ -50,14 +48,9 @@ namespace CradleLoader.EscMenu
                 throw new ArgumentException("Illegal category insert position", nameof(insertIndex));
             }
 
-            // name 不要求唯一，扩展登记表的键要唯一：重名时补序号。值不持久化，键只在本局内有意义。
-            string key = string.IsNullOrEmpty(name) ? "category" : name;
-            for (int suffix = 2; CategoryValues.TryGet(key, out _); suffix++)
-            {
-                key = (string.IsNullOrEmpty(name) ? "category" : name) + "#" + suffix;
-            }
-
-            registration.Value = CategoryValues.Add(key, registration, "CL_GM_" + CategoryValues.Extensions.Count).Value;
+            // 扩展登记表的键按登记先后编号，同时用作原版名字解析的名字。值不持久化，键只在本局内有意义。
+            string key = "CL_GM_" + CategoryValues.Extensions.Count;
+            registration.Value = CategoryValues.Add(key, registration).Value;
 
             if (insertIndex == -1)
             {

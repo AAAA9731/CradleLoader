@@ -42,7 +42,10 @@ namespace CradleLoader.Preloader
             return KeepNewestPerId(packages);
         }
 
-        /// <summary>读一个包的清单：清单读不出或有误为 Invalid，禁用为 Disabled，其余为 Installed（游戏版本和同 Id 之后再筛）。</summary>
+        /// <summary>
+        /// 读一个包的清单：禁用的为 Disabled（清单有误时原因照样记下，模组管理器里能看到，但不算加载失败），
+        /// 启用的清单读不出或有误为 Invalid，其余为 Installed（游戏版本和同 Id 之后再筛）。
+        /// </summary>
         static ModPackageRecord ReadPackage(string path, bool isFolder)
         {
             string fileName = Path.GetFileName(path);
@@ -62,8 +65,10 @@ namespace CradleLoader.Preloader
             catch (Exception ex)
             {
                 // 只影响这一个包；ModPackageException 的消息本身就是给玩家看的。包本身不是合法 zip 的，归到"解包出错"。
+                // 玩家已经禁用的包不算失败，否则标题画面每次启动都会弹加载失败告知。
                 ModProblemKind kind = ex.InnerException is InvalidDataException ? ModProblemKind.Install : ModProblemKind.Manifest;
-                package.Fail(ModRecordState.Invalid, kind, ex is ModPackageException ? ex.Message : "About/About.xml: " + ex.Message);
+                package.Fail(package.Enabled ? ModRecordState.Invalid : ModRecordState.Disabled, kind,
+                    ex is ModPackageException ? ex.Message : "About/About.xml: " + ex.Message);
             }
 
             return package;

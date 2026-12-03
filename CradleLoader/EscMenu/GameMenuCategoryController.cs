@@ -27,9 +27,8 @@ namespace CradleLoader.EscMenu
             }
             catch (Exception ex)
             {
-                // 直接用回调所在程序集作为责任人，不必走堆栈推断。
+                // 只坏这一个分类的内容，菜单照常打开。
                 CLAPI.Errors.Report(ex, $"building the content of custom category \"{reg.DisplayName}\"");
-                Plugin.Logger.LogError($"[CradleLoader] Building the content of custom category \"{reg.DisplayName}\" threw an exception; ignored.");
             }
 
             return true;

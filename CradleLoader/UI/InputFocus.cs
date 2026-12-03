@@ -1,11 +1,11 @@
-using UnityEngine;
 using XX;
 
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 键盘焦点机制：焦点处于文字输入模式时，字母键 Z（确定）和 X（取消）是在打字，不当作操作键。
-    /// 自己读 Z/X 的界面代码都应走这里，而不是直接 <c>Input.GetKeyDown</c>。
+    /// 键盘焦点机制：焦点处于文字输入模式时，按键是在打字，不当作操作键。
+    /// 界面代码读操作键一律用原版输入（<c>IN.isSubmit</c>、<c>IN.isCancelPD</c> 等，跟随玩家改键），再用 <see cref="IsTyping"/> 挡掉打字时的按键，
+    /// 不直接读 <c>Input.GetKeyDown</c> 的固定按键。
     /// </summary>
     public static class InputFocus
     {
@@ -15,11 +15,5 @@ namespace CradleLoader.UI
         /// CradleLoader 的搜索栏、设置里的文本项都是原版输入框，自动算在内。
         /// </summary>
         public static bool IsTyping => LabeledInputField.focus_exist;
-
-        /// <summary>本帧按下了确定键 Z，且焦点不处于输入模式。</summary>
-        public static bool IsSubmitKeyPressed() => !IsTyping && Input.GetKeyDown(KeyCode.Z);
-
-        /// <summary>本帧按下了取消键 X，且焦点不处于输入模式。</summary>
-        public static bool IsCancelKeyPressed() => !IsTyping && Input.GetKeyDown(KeyCode.X);
     }
 }

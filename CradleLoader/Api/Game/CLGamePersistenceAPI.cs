@@ -11,9 +11,6 @@ namespace CradleLoader
             /// <summary>原版自动存档入口。写入在调用返回前完成。</summary>
             public static class Save
             {
-                /// <summary>判断当前玩家与地图状态是否允许普通自动存档（原版 <c>COOK.canSave</c>）。</summary>
-                public static bool CanAutosave => COOK.canSave();
-
                 /// <summary>请求自动存档并返回原版是否接受了这次请求；世界还没建好、或原版拒绝时返回 <c>false</c>。Force 模式要求调用方先确认游戏状态安全。</summary>
                 /// <exception cref="ArgumentException"><paramref name="mode"/> 不是本枚举定义的值。</exception>
                 public static bool RequestAutosave(GameAutosaveMode mode = GameAutosaveMode.Normal)

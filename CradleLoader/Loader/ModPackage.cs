@@ -54,7 +54,7 @@ namespace CradleLoader.Loader
         /// <summary>本次启动的加载状态。</summary>
         public ModPackageState State { get; internal set; }
 
-        /// <summary>没加载的原因（英文，一句话）；正常时为 null。</summary>
+        /// <summary>没加载的原因（英文，一句话）；正常时为 null。禁用的包清单有误时也有，但它不算加载失败。</summary>
         public string Problem { get; internal set; }
 
         /// <summary>

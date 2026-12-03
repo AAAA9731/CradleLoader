@@ -27,7 +27,7 @@ namespace CradleLoader.UI
                 throw new ArgumentNullException(nameof(pui));
             }
 
-            return CLAPI.Game.Menu.AddCategory(name, displayName, pui.BuildUI, canEnter, insertIndex);
+            return CLAPI.Game.Menu.AddCategory(displayName, pui.BuildUI, canEnter, insertIndex);
         }
 
         /// <summary>按已注册的 PUI 名字解析；解析不到直接抛异常。</summary>

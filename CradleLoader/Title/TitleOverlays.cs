@@ -2,12 +2,11 @@ using nel.title;
 
 namespace CradleLoader.Title
 {
-    /// <summary>标题画面一次性告知页的注册表，按固定优先级顺序问一遍：致命错误 > 模组环境提示 > 模组加载失败 > 本次运行的错误。</summary>
+    /// <summary>标题画面一次性告知页的注册表，按固定优先级顺序问一遍：模组环境提示 > 模组加载失败 > 本次运行的错误。</summary>
     internal static class TitleOverlays
     {
         static readonly TitleNotice[] all =
         [
-            CLFatalNotice.Instance,
             CLModWarning.Instance,
             CLModLoadNotice.Instance,
             CLErrorNotice.Instance,

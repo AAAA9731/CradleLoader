@@ -246,14 +246,13 @@ namespace CradleLoader.Settings.UI
         /// <summary>把已注册的分区按声明它的程序集归到模组名下；CradleLoader 自己的分区排序权重最小，排在最前。</summary>
         static void Collect()
         {
-            var byOwner = new Dictionary<object, Mod>();
+            var byOwner = new Dictionary<Assembly, Mod>();
             foreach (SettingGroup group in CLAPI.Settings.Groups)
             {
-                object key = (object)group.OwnerAssembly ?? group;
-                if (!byOwner.TryGetValue(key, out Mod mod))
+                if (!byOwner.TryGetValue(group.OwnerAssembly, out Mod mod))
                 {
                     mod = new Mod(NameOf(group));
-                    byOwner[key] = mod;
+                    byOwner[group.OwnerAssembly] = mod;
                     mods.Add(mod);
                 }
 
@@ -271,7 +270,7 @@ namespace CradleLoader.Settings.UI
 
             Assembly assembly = group.OwnerAssembly;
             string name = Loader.Packages.ModPackageRegistry.Of(assembly)?.Name;
-            if (string.IsNullOrEmpty(name) && assembly != null)
+            if (string.IsNullOrEmpty(name))
             {
                 foreach (BepInEx.PluginInfo plugin in CLAPI.Modules.Plugins)
                 {

@@ -105,8 +105,11 @@ namespace CLTest
         }
 
         [Test(Stage.Startup, "本地化：&&key 求值、单个 & 原样、原版 key 优先、加载器文案进原版查表", Order = 35)]
-        static void LocalizationConvention()
+        static IEnumerator LocalizationConvention()
         {
+            // 原版文本表在标题画面异步载入，OnDataLoaded 时可能还没好。
+            yield return Wait.Until(() => XX.TX.Get("Submit") != "", 1200, "vanilla text tables loaded");
+
             Check.Equal("A & B", CLAPI.Localization.Text("A & B"), "a single & is literal text");
             Check.Equal("&cl_name", CLAPI.Localization.Text("&cl_name"), "&key is literal text, not a key");
             Check.Equal(null, CLAPI.Localization.Text(null), "null stays null");

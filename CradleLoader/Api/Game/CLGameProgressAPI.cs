@@ -49,22 +49,6 @@ namespace CradleLoader
                 /// <summary>写入具名全局计数器并返回是否实际写入；键名未定义时不做任何事。</summary>
                 public static bool SetCounter(string key, uint value)
                     => HasCounter(key) && IsReady && Run(() => GF.setC(key, value));
-
-                /// <summary>
-                /// 把具名全局计数器抬高到至少 <paramref name="minimum"/> 并返回最终值；
-                /// 当前值已经不小于它时不写入。对应原版的"取较大值"语义。
-                /// </summary>
-                public static uint RaiseCounter(string key, uint minimum)
-                {
-                    uint current = GetCounter(key);
-                    if (current >= minimum)
-                    {
-                        return current;
-                    }
-
-                    return SetCounter(key, minimum) ? minimum : current;
-                }
-
                 // ---- 剧情标记（原版 SF）----
 
                 /// <summary>
@@ -85,10 +69,6 @@ namespace CradleLoader
                 public static bool HasStoryFlag(string key) => GetStoryFlag(key) != 0;
 
                 // ---- 主进度（原版 PVV）----
-
-                /// <summary>读取主进度的原版显示文本；取不到时为 <c>null</c>。</summary>
-                public static string MainProgressText
-                    => IsReady ? GF.getPVV() : null;
 
                 /// <summary>
                 /// 推进主进度并返回是否实际写入。

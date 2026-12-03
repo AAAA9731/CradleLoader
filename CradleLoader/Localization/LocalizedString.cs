@@ -1,13 +1,10 @@
-// 本文件被链接进 nullable 设置不同的两个项目，固定语境以避免一边刷警告。
-#nullable disable
-
 namespace CradleLoader.Localization
 {
     /// <summary>
     /// "显示用字符串"本地化键约定的唯一判定实现，与原版一致：<c>&amp;&amp;</c> 开头表示本地化键，其余（包括单个 <c>&amp;</c>）都是字面文字。
     /// 与原版内联写法（<c>TX.ReplaceTX</c>）不同的是，这里把 <c>&amp;&amp;</c> 之后的整段都当作 key，不按字母、数字、下划线截断；
     /// 但要让同一个 key 在原版控件里也能用，key 只应由字母、数字和下划线组成（如 <c>mymod_ok</c>）。
-    /// 被多个模块（设置项文案、.pui 编译期展开、编辑器预览）共用；因链接进 net472 VSIX 编译，不得引用 UnityEngine / XX / BepInEx 或 CradleLoader 其它类型。
+    /// 本地化查询（<see cref="LocalizationAPI"/>）和各模块的文案处理都按它判定。
     /// </summary>
     public static class LocalizedString
     {

@@ -7,7 +7,7 @@ namespace CradleLoader.Errors
 {
     /// <summary>
     /// 本局的错误记录：每类错误（异常类型 + 上下文 + 抛出位置）一条，重复发生只计数，日志里只在第 1、10、100……次各写一笔。
-    /// 致命错误另外登记，一条都不合并。标题画面的错误告知页与致命错误页从这里取数据。线程安全。
+    /// 标题画面的错误告知页从这里取数据。线程安全。
     /// </summary>
     internal static class ErrorLog
     {
@@ -33,14 +33,9 @@ namespace CradleLoader.Errors
         /// <summary>最多记多少类；再往后的新类别照常写日志，但不进告知页，防止异常风暴吃光内存。</summary>
         const int MaxEntries = 64;
 
-        /// <summary>致命错误最多留几条完整记录，超出只计数。</summary>
-        const int MaxFatals = 8;
-
         static readonly object gate = new();
         static readonly List<Entry> entries = [];
         static readonly Dictionary<string, Entry> byKey = new(StringComparer.Ordinal);
-        static readonly List<FatalError> fatals = [];
-        static int fatalCount;
 
         /// <summary>防重入：记录过程中自己打的日志、自己抛的异常不能绕回来再记一条。</summary>
         [ThreadStatic]
@@ -54,30 +49,6 @@ namespace CradleLoader.Errors
                 lock (gate)
                 {
                     return entries.ToArray();
-                }
-            }
-        }
-
-        /// <summary>本局报出过的致命错误总数。</summary>
-        internal static int FatalCount
-        {
-            get
-            {
-                lock (gate)
-                {
-                    return fatalCount;
-                }
-            }
-        }
-
-        /// <summary>第一条致命错误（告知页展示的那一条），后续往往是它的连锁反应。</summary>
-        internal static FatalError FirstFatal
-        {
-            get
-            {
-                lock (gate)
-                {
-                    return fatals.Count > 0 ? fatals[0] : null;
                 }
             }
         }
@@ -114,44 +85,6 @@ namespace CradleLoader.Errors
             catch (Exception)
             {
                 // 记录本身出错只能放弃，不能再往外抛。
-            }
-            finally
-            {
-                inside = false;
-            }
-        }
-
-        /// <summary>登记一条致命错误并写日志。</summary>
-        internal static void Fatal(FatalError fatal)
-        {
-            if (fatal == null || inside)
-            {
-                return;
-            }
-
-            inside = true;
-            try
-            {
-                lock (gate)
-                {
-                    fatalCount++;
-                    if (fatals.Count < MaxFatals)
-                    {
-                        fatals.Add(fatal);
-                    }
-                }
-
-                Plugin.Logger.LogError($"[CradleLoader] Fatal error (reported by {fatal.Source}): {fatal.Reason?.Neutral}");
-                foreach (string detail in fatal.Details)
-                {
-                    Plugin.Logger.LogError($"[CradleLoader]   * {detail}");
-                }
-
-                Plugin.Logger.LogError("[CradleLoader] This session cannot continue: the title screen will block the menu and ask the player to quit.");
-            }
-            catch (Exception)
-            {
-                // 登记本身出错也不能往外抛；fatalCount 已经加过，告知页仍会拦住玩家。
             }
             finally
             {

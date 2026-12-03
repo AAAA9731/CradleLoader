@@ -4,8 +4,9 @@ using nel;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 本层唯一接触游戏内部结构的地方：统一取出玩家、当前地图、背包、按键对象等根引用，
-    /// 集中换版本时要改的假设。全是字段读取与空值传递，任意时刻调用都不会抛异常；还没建好时返回 <c>null</c>。
+    /// 统一取出玩家、当前地图、背包、按键对象等常用根引用，把这些取法集中在一处，换游戏版本时少改几处。
+    /// Api 层其它文件和各模块仍会直接读写原版对象，这里只收拢"根引用从哪儿取"这一类假设。
+    /// 全是字段读取与空值传递，任意时刻调用都不会抛异常；还没建好时返回 <c>null</c>。
     /// </summary>
     internal static class GameBinding
     {
@@ -29,9 +30,6 @@ namespace CradleLoader.API
 
         /// <summary>强化品存储。</summary>
         internal static ItemStorage EnhancerStorage => ItemManager?.StEnhancer;
-
-        /// <summary>住宅仓库。</summary>
-        internal static ItemStorage HouseStorage => ItemManager?.StHouseInventory;
 
         /// <summary>任务追踪器。</summary>
         internal static QuestTracker Quests => NelM2D?.QUEST;

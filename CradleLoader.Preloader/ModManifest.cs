@@ -35,7 +35,7 @@ namespace CradleLoader.Preloader
             }
             if (!IsValidId(id))
             {
-                throw new ModPackageException($"Id '{id}' is not valid. Use only letters, digits, '.', '_' and '-', and not only dots.");
+                throw new ModPackageException($"Id '{id}' is not valid. Use only letters, digits, '.', '_' and '-', and do not end it with '.' (Windows drops a trailing dot from folder names).");
             }
             if (IsReserved(id))
             {
@@ -105,7 +105,7 @@ namespace CradleLoader.Preloader
                 }
                 if (!IsValidId(id))
                 {
-                    throw new ModPackageException($"Dependency Id '{id}' is not valid. Use only letters, digits, '.', '_' and '-', and not only dots.");
+                    throw new ModPackageException($"Dependency Id '{id}' is not valid. Use only letters, digits, '.', '_' and '-', and do not end it with '.'.");
                 }
                 if (string.Equals(id, ownId, StringComparison.OrdinalIgnoreCase))
                 {
@@ -131,8 +131,11 @@ namespace CradleLoader.Preloader
             return string.IsNullOrEmpty(text) ? null : text;
         }
 
-        /// <summary>Id 同时是插件目录和内容目录的名字，所以不能只由点组成（".."、"."）。</summary>
-        static bool IsValidId(string id) => IdPattern.IsMatch(id) && id.Trim('.').Length > 0;
+        /// <summary>
+        /// Id 同时是插件目录和内容目录的名字，所以不能以点结尾：Windows 会把目录名末尾的点去掉，
+        /// 装好的目录名就和 Id 对不上，每次启动都会被当成残留删掉。只由点组成的（"."、".."）也就一并排除了。
+        /// </summary>
+        static bool IsValidId(string id) => IdPattern.IsMatch(id) && !id.EndsWith(".", StringComparison.Ordinal);
 
         static bool IsReserved(string id)
             => string.Equals(id, ModLayout.LoaderGuid, StringComparison.OrdinalIgnoreCase)

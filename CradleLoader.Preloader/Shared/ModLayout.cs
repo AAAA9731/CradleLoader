@@ -34,9 +34,6 @@ namespace CradleLoader.Loader.Packages
         /// <summary>为模组包生成的 BepInEx 插件的根：<c>BepInEx/plugins/CradleLoader.Mods/</c>，每个包一个以 Id 命名的子目录。</summary>
         internal static string ModPluginsDir => Path.Combine(Paths.PluginPath, "CradleLoader.Mods");
 
-        /// <summary>旧版本的解包缓存 <c>BepInEx/CradleLoader/cmod/</c>；现在不用了，预加载器见到就删。</summary>
-        internal static string LegacyCacheDir => Path.Combine(StateDir, "cmod");
-
         /// <summary>某个包的插件目录：包里的 dll 与生成的插件 dll。</summary>
         internal static string PluginDirectoryOf(string id) => Path.Combine(ModPluginsDir, id);
 

@@ -11,18 +11,9 @@ namespace CradleLoader.Settings
     /// </summary>
     internal static class SettingsAttributeScanner
     {
-        static bool scanned;
-
         /// <summary>由 <c>Plugin.Start</c> 在各模块初始化之后调用一次（此时所有插件已 Awake，各模块都已初始化）。</summary>
         internal static void ScanAll()
         {
-            if (scanned)
-            {
-                return;
-            }
-
-            scanned = true;
-
             int typeCount = 0;
             foreach ((Type type, CLSettingGroupAttribute groupAttr)
                      in CLAPI.Types.InPluginsWith<CLSettingGroupAttribute>())
@@ -61,10 +52,61 @@ namespace CradleLoader.Settings
                 return false;
             }
 
-            SettingGroup group;
+            // 字段在 populate 里加进分组；Declare 随后登记分组并立刻把配置文件里存的值灌进字段。
+            int AddFields(SettingGroup group)
+            {
+                int added = 0;
+                foreach ((FieldInfo field, CLSettingAttribute attr) in fields)
+                {
+                    if (field.IsInitOnly || field.IsLiteral)
+                    {
+                        Plugin.Logger.LogWarning(
+                            $"[CradleLoader.Settings] {type.FullName}.{field.Name} is readonly/const and cannot be written back; skipped.");
+                        continue;
+                    }
+
+                    SettingDefinition setting;
+                    try
+                    {
+                        setting = AddField(group, field, attr);
+                    }
+                    catch (Exception e)
+                    {
+                        Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to register {type.FullName}.{field.Name}; skipped: {e.Message}");
+                        continue;
+                    }
+
+                    if (setting == null)
+                    {
+                        continue;
+                    }
+
+                    // 字段就是值本身，设置项的读写都直接落在字段上。须在 Declare 绑定存储前挂好：绑定时会立刻把配置文件里存的值灌进字段。
+                    Type fieldType = field.FieldType;
+                    setting.ReadField = fieldType == typeof(double)
+                        ? () => Convert.ToSingle(field.GetValue(null))
+                        : () => field.GetValue(null);
+                    setting.WriteField = v => field.SetValue(null, ConvertTo(v, fieldType));
+
+                    if (!string.IsNullOrEmpty(attr.OnChanged))
+                    {
+                        Action<object> handler = ResolveChangeHandler(type, attr.OnChanged, fieldType);
+                        if (handler != null)
+                        {
+                            setting.Changed += handler;
+                        }
+                    }
+
+                    added++;
+                }
+
+                return added;
+            }
+
+            int count;
             try
             {
-                group = CLAPI.Settings.BuildFor(groupAttr.ModId, groupAttr.DisplayName, groupAttr.Order, type.Assembly);
+                count = CLAPI.Settings.Declare(groupAttr.ModId, groupAttr.DisplayName, groupAttr.Order, type.Assembly, AddFields);
             }
             catch (Exception e)
             {
@@ -72,57 +114,10 @@ namespace CradleLoader.Settings
                 return false;
             }
 
-            int added = 0;
-            foreach ((FieldInfo field, CLSettingAttribute attr) in fields)
-            {
-                if (field.IsInitOnly || field.IsLiteral)
-                {
-                    Plugin.Logger.LogWarning(
-                        $"[CradleLoader.Settings] {type.FullName}.{field.Name} is readonly/const and cannot be written back; skipped.");
-                    continue;
-                }
-
-                SettingDefinition setting;
-                try
-                {
-                    setting = AddField(group, field, attr);
-                }
-                catch (Exception e)
-                {
-                    Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to register {type.FullName}.{field.Name}; skipped: {e.Message}");
-                    continue;
-                }
-
-                if (setting == null)
-                {
-                    continue;
-                }
-
-                // 字段就是值本身，设置项的读写都直接落在字段上。须在 Register 前挂好：Register 会立刻把配置文件里存的值灌进字段。
-                Type fieldType = field.FieldType;
-                setting.ReadField = fieldType == typeof(double)
-                    ? () => Convert.ToSingle(field.GetValue(null))
-                    : () => field.GetValue(null);
-                setting.WriteField = v => field.SetValue(null, ConvertTo(v, fieldType));
-
-                if (!string.IsNullOrEmpty(attr.OnChanged))
-                {
-                    Action<object> handler = ResolveChangeHandler(type, attr.OnChanged, fieldType);
-                    if (handler != null)
-                    {
-                        setting.Changed += handler;
-                    }
-                }
-
-                added++;
-            }
-
-            if (added == 0)
+            if (count == 0)
             {
                 return false;
             }
-
-            CLAPI.Settings.Register(group);
 
             // 此时该组的值已全部落进字段，可安全应用到运行状态。
             if (!string.IsNullOrEmpty(groupAttr.OnLoaded))

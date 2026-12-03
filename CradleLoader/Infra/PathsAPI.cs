@@ -60,12 +60,6 @@ namespace CradleLoader.Infra
             return Path.Combine(string.IsNullOrEmpty(directory) ? "." : directory, name);
         }
 
-        /// <summary>
-        /// <paramref name="path"/> 是否在 <paramref name="directory"/> 之下（不含目录本身），不区分大小写（Windows 文件系统）。
-        /// 路径非法时返回 false。核心里判断"文件属于哪个目录/包"一律走这里。
-        /// </summary>
-        internal static bool IsUnder(string path, string directory) => ModLayout.IsUnder(path, directory);
-
         /// <summary>幂等创建各目录；由 <see cref="Plugin"/> 在 Awake 阶段尽早调用一次。</summary>
         internal void EnsureDirectories()
         {

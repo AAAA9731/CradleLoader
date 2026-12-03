@@ -54,15 +54,5 @@ namespace CradleLoader.Errors
                 ErrorLog.Report(ex, context);
                 return fallback;
             }
-        }
-
-        /// <summary>
-        /// 报出一个致命错误：模组环境坏了、这一局不该继续。CradleLoader 会写日志并在标题画面拦住玩家，只留"退出游戏"一个出口
-        /// （单个功能坏掉请用 <see cref="Report(Exception, string)"/>）。用在模块初始化阶段；只登记，不阻塞、不抛异常、不结束进程。
-        /// </summary>
-        public void Fatal(FatalError fatal)
-        {
-            ErrorLog.Fatal(fatal);
-        }
-    }
+        }    }
 }

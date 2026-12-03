@@ -26,12 +26,6 @@ namespace CradleLoader
             /// <summary>玩家输入的只读查询：只暴露游戏动作而非虚拟键码，天然跟随改键设置，键鼠手柄同一套代码。</summary>
             public static class Input
             {
-                /// <summary>获取鼠标当前的屏幕坐标（游戏的 GUI 坐标系，1280×720 基准）。</summary>
-                public static Vector2 MousePosition => IN.Mouse;
-
-                /// <summary>获取本帧鼠标滚轮的滚动量。</summary>
-                public static Vector2 MouseWheelDelta => IN.MouseWheel;
-
                 /// <summary>判断指定输入动作当前是否正被按下。</summary>
                 public static bool IsHeld(GameInputAction action) => InputBinding.Value(action) > 0f;
 
@@ -99,20 +93,7 @@ namespace CradleLoader
             public static class Localization
             {
                 /// <summary>获取游戏当前使用的语言区域代码（如 <c>"_"</c>/<c>"en"</c>/<c>"zh-cn"</c>）；语言表还没加载时为 <c>null</c>。</summary>
-                public static string CurrentLocale => TX.getCurrentFamily()?.key;
-
-                /// <summary>切换游戏当前使用的语言（原版 <c>TX.changeFamily</c>）；切换完成后触发 <see cref="Callbacks.LocaleChanged"/>。</summary>
-                /// <exception cref="ArgumentException"><paramref name="locale"/> 为空。</exception>
-                public static void Change(string locale)
-                {
-                    if (string.IsNullOrEmpty(locale))
-                    {
-                        throw new ArgumentException("Locale cannot be empty.", nameof(locale));
-                    }
-
-                    TX.changeFamily(locale);
-                }
-            }
+                public static string CurrentLocale => TX.getCurrentFamily()?.key;            }
 
             /// <summary>世界状态：当前地图与玩家、换图、日夜、天气、危险度、黑暗区域。</summary>
             public static class World
@@ -207,26 +188,8 @@ namespace CradleLoader
                     return night != null;
                 }
 
-                /// <summary>随机重新选择当前天气；日夜控制器还没建好时返回 <c>false</c>。</summary>
-                public static bool ShuffleWeather()
-                {
-                    NightController night = GameBinding.Night;
-                    night?.weatherShuffle();
-                    return night != null;
-                }
-
-                /// <summary>获取当前危险等级：算敌人强度用的 0–10 浮点尺度，非玩家状态页显示值（那个用 <see cref="GetDangerMeter"/>）；控制器还没建好时为 0。</summary>
+                /// <summary>获取当前危险等级：算敌人强度用的 0–10 浮点尺度，不是玩家状态页上显示的危险度计数值；控制器还没建好时为 0。</summary>
                 public static float DangerLevel => GameBinding.Night?.getDangerLevel() ?? 0f;
-
-                /// <summary>
-                /// 获取当前危险度计数值，也就是玩家在状态页/传送确认框上看到的那个数；控制器还没建好时为 0。
-                /// <paramref name="real"/> 为真时不含手动附加值。
-                /// </summary>
-                public static int GetDangerMeter(bool real = true, bool raw = false)
-                    => GameBinding.Night?.getDangerMeterVal(real, raw) ?? 0;
-
-                /// <summary>获取手动附加的危险度；控制器还没建好时为 0。</summary>
-                public static int DangerBonus => GameBinding.Night?.getDangerAddedVal() ?? 0;
 
                 /// <summary>设置手动附加的危险度（0–45，游戏内部会截断）；基础危险度无法从外部安全改写。控制器还没建好时返回 <c>false</c>。</summary>
                 /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> 为负数。</exception>
@@ -241,17 +204,6 @@ namespace CradleLoader
                     night?.setAdditionalDangerLevelManual(value);
                     return night != null;
                 }
-
-                /// <summary>设置夜晚系统记录的战斗次数（危险度的推进会参考它）；控制器还没建好时返回 <c>false</c>。</summary>
-                public static bool SetBattleCount(int count)
-                {
-                    NightController night = GameBinding.Night;
-                    night?.setBattleCount(count);
-                    return night != null;
-                }
-
-                /// <summary>当前地图是否处于黑暗区域；还没进入游戏世界时为 <c>false</c>。</summary>
-                public static bool IsDark => M2DBase.Instance?.map_dark_area ?? false;
 
                 /// <summary>
                 /// 开关当前地图的黑暗区域（原版事件指令 <c>DARK_ACTIVATE</c>/<c>DARK_DEACTIVATE</c> 的效果）；还没进入游戏世界时返回 <c>false</c>。
@@ -285,20 +237,11 @@ namespace CradleLoader
                     => string.IsNullOrEmpty(itemKey) || NelItem.OData == null ? null : NelItem.GetById(itemKey, no_error: true);
             }
 
-            /// <summary>四个物品存储容器。物品管理器还没建好（标题画面、读档中）时都为 <c>null</c>。</summary>
+            /// <summary>物品存储容器。其余容器（贵重物品、强化物品、住宅仓库）直接从原版 <c>NelM2DBase.IMNG</c> 取。</summary>
             public static class Inventory
             {
-                /// <summary>主物品栏。</summary>
+                /// <summary>主物品栏；物品管理器还没建好（标题画面、读档中）时为 <c>null</c>。</summary>
                 public static ItemStorage Main => GameBinding.Inventory;
-
-                /// <summary>贵重物品栏。</summary>
-                public static ItemStorage Precious => GameBinding.PreciousStorage;
-
-                /// <summary>强化物品（插件）栏。</summary>
-                public static ItemStorage Enhancer => GameBinding.EnhancerStorage;
-
-                /// <summary>住宅仓库。</summary>
-                public static ItemStorage House => GameBinding.HouseStorage;
             }
 
             /// <summary>
@@ -347,7 +290,6 @@ namespace CradleLoader
                 }
 
                 /// <summary>在游戏菜单左侧追加一个自定义分类，内容用 <paramref name="buildContent"/> 通过 Designer API 填充。</summary>
-                /// <param name="name">分类内部标识，仅作标记，不要求唯一</param>
                 /// <param name="displayName">左侧分类按钮显示文案；写 <c>&amp;&amp;key</c> 按当前语言求值，切换语言后跟着变</param>
                 /// <param name="buildContent">分类被打开时如何填充内容区</param>
                 /// <param name="canEnter">是否允许进入该分类；返回 false 时表现为原版"锁定"效果</param>
@@ -356,8 +298,8 @@ namespace CradleLoader
                 /// <exception cref="ArgumentNullException"><paramref name="buildContent"/> 为 <c>null</c>。</exception>
                 /// <exception cref="ArgumentException">插入位置非法。</exception>
                 public static int AddCategory(
-                    string name, string displayName, Action<UiBoxDesigner> buildContent, Func<bool> canEnter = null, int insertIndex = -1)
-                    => GameMenuCategories.Add(name, displayName, buildContent, canEnter, insertIndex);
+                    string displayName, Action<UiBoxDesigner> buildContent, Func<bool> canEnter = null, int insertIndex = -1)
+                    => GameMenuCategories.Add(displayName, buildContent, canEnter, insertIndex);
             }
 
             /// <summary>剧情事件。正在运行的事件是 <c>EV.curEv</c>，其余状态（内容表、跳过设置……）都在原版静态类 <c>EV</c> 上。</summary>
@@ -426,10 +368,6 @@ namespace CradleLoader
                     QuestTracker.Quest quest = Find(questKey);
                     return tracker == null || quest == null ? null : tracker.getProgressObject(quest, includeFinished);
                 }
-
-                /// <summary>任务栏顶上的重点任务；追踪列表为空或世界还没建好时为 <c>null</c>。</summary>
-                public static QuestTracker.QuestProgress Head => GameBinding.Quests?.getHeadQuest();
-
                 /// <summary>
                 /// 移除任务，与原版 <c>QuestTracker.remove</c> 同一语义：总是从进行中列表删；<paramref name="alsoFinished"/> 为真时连已完成列表也删。
                 /// 返回是否真的删掉了东西（删掉时触发 <see cref="Callbacks.QuestRemoved"/>）；本版本没有这个任务、或任务系统还没建好时返回 <c>false</c>。

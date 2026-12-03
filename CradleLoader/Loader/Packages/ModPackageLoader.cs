@@ -19,8 +19,6 @@ namespace CradleLoader.Loader.Packages
         /// <summary>保护下面两张表：AssemblyResolve 可能在别的线程触发。</summary>
         static readonly object sync = new();
 
-        static bool installed;
-
         /// <summary>程序集简单名 → 所属的包与它在插件目录里的 dll 路径。</summary>
         static readonly Dictionary<string, (ModPackage Package, string Path)> filesByName = new(StringComparer.OrdinalIgnoreCase);
 
@@ -30,12 +28,6 @@ namespace CradleLoader.Loader.Packages
         /// <summary>由 Plugin.Awake 在版本检查通过后调用：读状态文件建包列表，订阅 BepInEx 的插件加载事件。</summary>
         internal static void Install()
         {
-            if (installed)
-            {
-                return;
-            }
-            installed = true;
-
             List<ModPackage> packages = ReadState()?.Packages.Select(ToPackage).ToList() ?? [];
             ModPackageRegistry.SetAll(packages);
             RegisterAssemblyFiles(packages);
@@ -58,7 +50,7 @@ namespace CradleLoader.Loader.Packages
             {
                 if (package.Plugin?.Instance is CLMod mod)
                 {
-                    // Guard 默认把 mod.InvokeDataLoaded 记在 CradleLoader 头上，这里显式点名入口类所在的程序集。
+                    // 出错时报告里写明是哪个包的 OnDataLoaded。
                     CLAPI.Errors.Guard(
                         mod.InvokeDataLoaded,
                         $"running OnDataLoaded of mod package {package.Id}");

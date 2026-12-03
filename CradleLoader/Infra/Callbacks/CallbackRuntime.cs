@@ -6,8 +6,10 @@ using System.Reflection;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 回调系统的唯一派发核心，只能在 Unity 主线程使用：<see cref="Enqueue"/> 与 <see cref="Drain"/> 都只在主线程调用，
-    /// 队列与订阅表因此都不加锁。<see cref="Drain"/> 按入队顺序执行以保证跨事件因果顺序。
+    /// 主线程的延后执行队列：补丁和子系统在原版调用栈里不便当场做的事用 <see cref="Enqueue"/> 排队，
+    /// 由 <see cref="Plugin.Update"/>/<see cref="Plugin.LateUpdate"/> 里的 <see cref="Drain"/> 按入队顺序执行，保证前后因果顺序。
+    /// 只能在 Unity 主线程使用，队列因此不加锁。
+    /// 游戏回调事件不在这里排队（<see cref="API.GameCallbackChannel{TData}"/> 在原版调用栈里当场同步发布），只借用 <see cref="Invoke{TData}"/> 隔离单个订阅者的异常。
     /// </summary>
     internal static class CallbackRuntime
     {
@@ -68,7 +70,7 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>执行单个订阅者：异常记在该订阅者所在的模组头上，不影响其它订阅者。</summary>
+        /// <summary>执行单个订阅者：异常经 <see cref="CLAPI.Errors.Report"/> 上报（以 <paramref name="label"/> 为上下文），不影响其它订阅者。</summary>
         /// <param name="label">错误记录里显示的名字，由调用方预先拼好（例如 <c>Callback: MapChanged</c>）。</param>
         internal static void Invoke<TData>(EventHandler<TData> handler, object sender, TData data, string label)
         {

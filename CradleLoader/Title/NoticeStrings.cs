@@ -30,14 +30,6 @@ namespace CradleLoader.Title
         internal const string ModLoadDependencyNotLoaded = "&&cl_notice_modload_dependency_not_loaded";
         internal const string ModLoadOther = "&&cl_notice_modload_other";
 
-        internal const string FatalHeading = "&&cl_notice_fatal_heading";
-        internal const string FatalSource = "&&cl_notice_fatal_source";
-        internal const string FatalMoreDetails = "&&cl_notice_fatal_more_details";
-        internal const string FatalOthers = "&&cl_notice_fatal_others";
-        internal const string FatalDefaultAction = "&&cl_notice_fatal_default_action";
-        internal const string FatalQuit = "&&cl_notice_fatal_quit";
-        internal const string FatalHint = "&&cl_notice_fatal_hint";
-
         internal const string WarningHeading = "&&cl_notice_warning_heading";
         internal const string WarningBody = "&&cl_notice_warning_body";
         internal const string WarningDisclaimer = "&&cl_notice_warning_disclaimer";
@@ -125,36 +117,6 @@ namespace CradleLoader.Title
                 zh: "没有被 BepInEx 加载",
                 zhTc: "未被 BepInEx 載入",
                 ja: "BepInEx に読み込まれませんでした");
-
-            // ---------- 致命错误 ----------
-            loc.Register(FatalHeading, "CANNOT CONTINUE: BROKEN MOD SETUP",
-                zh: "无法继续：模组环境有问题",
-                zhTc: "無法繼續：模組環境有問題",
-                ja: "続行不可：MOD環境に問題があります");
-            loc.Register(FatalSource, "reported by {0}",
-                zh: "由 {0} 判定",
-                zhTc: "由 {0} 判定",
-                ja: "{0} による判定");
-            loc.Register(FatalMoreDetails, "...and {0} more, see the log",
-                zh: "……另有 {0} 条明细，见日志",
-                zhTc: "……另有 {0} 條明細，請見日誌",
-                ja: "……ほか {0} 件、詳細はログを参照");
-            loc.Register(FatalOthers, "{0} more fatal error(s) were reported this run, see the log",
-                zh: "本局还报出了另外 {0} 条致命错误，同样见日志",
-                zhTc: "本次執行還回報了另外 {0} 條致命錯誤，同樣請見日誌",
-                ja: "今回はさらに {0} 件の致命的エラーが報告されました（ログ参照）");
-            loc.Register(FatalDefaultAction, "Turn off the mods involved (see above and the log), then start the game again.",
-                zh: "请关掉涉及的模组（见上方与日志），然后重新启动游戏。",
-                zhTc: "請關閉相關的模組（見上方與日誌），然後重新啟動遊戲。",
-                ja: "関係するMOD（上記およびログ参照）を無効化してから、ゲームを再起動してください。");
-            loc.Register(FatalQuit, "QUIT GAME",
-                zh: "退出游戏",
-                zhTc: "結束遊戲",
-                ja: "ゲームを終了する");
-            loc.Register(FatalHint, $"{KeyHint.Submit} quit",
-                zh: $"{KeyHint.Submit} 退出",
-                zhTc: $"{KeyHint.Submit} 結束",
-                ja: $"{KeyHint.Submit} 終了");
 
             // ---------- 模组环境提示（正文里的 {0} 是问题反馈地址） ----------
             loc.Register(WarningHeading, "MODDED GAME NOTICE",

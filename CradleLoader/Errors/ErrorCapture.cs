@@ -12,18 +12,11 @@ namespace CradleLoader.Errors
         /// <summary>BepInEx 转发 Unity 日志时用的 source 名；须过滤掉，避免与 Unity 日志回调重复收录。</summary>
         const string UnitySourceName = "Unity Log";
 
-        static bool installed;
         static CLLogListener listener;
 
+        /// <summary>由 <c>Plugin.Awake</c> 调用一次。</summary>
         internal static void Install()
         {
-            if (installed)
-            {
-                return;
-            }
-
-            installed = true;
-
             // 每一步单独 try：两条通道互不依赖，一条挂不上不该连累另一条。
             Try(() => AppDomain.CurrentDomain.UnhandledException += OnUnhandled);
             Try(() =>

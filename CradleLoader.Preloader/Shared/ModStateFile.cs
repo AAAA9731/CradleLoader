@@ -217,10 +217,10 @@ namespace CradleLoader.Loader.Packages
     /// <summary>预加载阶段对一个包的处理结果。</summary>
     internal enum ModRecordState
     {
-        /// <summary>名字带 <c>.disabled</c>，没有装。</summary>
+        /// <summary>名字带 <c>.disabled</c>，没有装；清单有误也归这里（原因照记），不算失败。</summary>
         Disabled,
 
-        /// <summary>About.xml 缺失或有误，没有装。</summary>
+        /// <summary>启用的包 About.xml 缺失或有误，没有装。</summary>
         Invalid,
 
         /// <summary>在循环依赖上，或解包、生成插件时出错，没有装。</summary>

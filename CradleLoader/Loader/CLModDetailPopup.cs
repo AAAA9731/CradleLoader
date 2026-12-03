@@ -214,9 +214,9 @@ namespace CradleLoader.Loader
                 text.Append('\n').Append(CLAPI.Localization.Text(ModManagerStrings.DetailDisabled));
             }
 
-            // 没加载上就说明原因（清单有误、缺依赖、不支持当前游戏版本、解包失败等）；禁用的包清单坏了也要显示，玩家启用前就能看到。
-            // 原因是整句英文，按简介的长度截断。
-            if (CLManagementUI.HasProblem(package))
+            // 没加载上就说明原因（清单有误、缺依赖、不支持当前游戏版本、解包失败等）；禁用的包清单坏了也要显示，玩家启用前就能看到
+            // （这种包状态是 Disabled，不算 HasProblem，所以直接看有没有原因）。原因是整句英文，按简介的长度截断。
+            if (package.Problem != null)
             {
                 text.Append('\n')
                     .Append(CLAPI.Localization.Text(ModManagerStrings.DetailProblem))

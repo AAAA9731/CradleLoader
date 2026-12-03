@@ -15,12 +15,33 @@ namespace CradleLoader.API.Patch
     [HarmonyPatch(typeof(SceneGame), nameof(SceneGame.restartGameSceneASync))]
     internal static class Patch_SceneGame_restartGameSceneASync_World
     {
-        /// <summary>在游戏菜单里读档时，旧世界在这里结束（不经过 <c>NelM2DBase.destruct</c>）。</summary>
+        /// <summary>
+        /// 兜底：旧世界通常已在 <see cref="Patch_NelM2DBase_restartGame_World"/> 里结束（<c>WorldEnding</c> 只发一次），
+        /// 这里防的是不经过 <c>restartGame</c> 直接重开的路径。
+        /// </summary>
         [HarmonyPrefix]
         static void Prefix() => GameSessionRuntime.WorldEnding();
 
         [HarmonyPostfix]
         static void Postfix(bool __result) => GameSessionRuntime.WorldStarted(__result);
+    }
+
+    /// <summary>
+    /// 在游戏菜单里读档时，原版（<c>UiGameMenu</c>）先调 <c>restartGame()</c>——里面已经 <c>changeMap(null)</c> 并 <c>COOK.newGame</c> 清掉了旧世界——
+    /// 然后才 <c>restartGameSceneASync</c>，所以旧世界要在这里、原版动手之前结束（不经过 <c>NelM2DBase.destruct</c>）。
+    /// 游戏结束后重试（<c>UiGO</c>）调的是 <c>restartGame(clear_gameover: false)</c>，世界还在，不算结束。
+    /// </summary>
+    [HarmonyPatch(typeof(NelM2DBase), nameof(NelM2DBase.restartGame), new[] { typeof(bool) })]
+    internal static class Patch_NelM2DBase_restartGame_World
+    {
+        [HarmonyPrefix]
+        static void Prefix(bool clear_gameover)
+        {
+            if (clear_gameover)
+            {
+                GameSessionRuntime.WorldEnding();
+            }
+        }
     }
 
     /// <summary>世界卸载（回标题、重建 M2D）。</summary>

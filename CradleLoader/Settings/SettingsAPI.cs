@@ -22,47 +22,46 @@ namespace CradleLoader.Settings
         IReadOnlyList<SettingGroup> sortedGroups;
 
         /// <summary>
-        /// 取得某个模组的设置分组（内部用，由 <see cref="SettingsAttributeScanner"/> 调用）；同一 <paramref name="modId"/> 重复调用返回已有组，不新建。
-        /// 新建的组要经 <see cref="Register"/> 才会登记。
+        /// 由 <see cref="SettingsAttributeScanner"/> 调用：取得某个模组的设置分组（同一 <paramref name="modId"/> 已有就沿用，否则新建），
+        /// 交给 <paramref name="populate"/> 往里加设置项；加进了设置项时登记分组，并立刻绑定存储、把上次存的值灌进字段。
+        /// 返回 <paramref name="populate"/> 加进的设置项数；为 0 时新建的分组不登记。
         /// </summary>
         /// <param name="modId">模组标识，直接用作配置文件名，不能含非法文件名字符</param>
         /// <param name="displayName">分区标题，缺省用 <paramref name="modId"/></param>
         /// <param name="order">分区排序权重，小的在前</param>
         /// <param name="owner">声明分区的类所在的程序集，用于区分加载器自己的分区与第三方模组的分区</param>
-        internal SettingGroup BuildFor(string modId, string displayName = null, int order = 0,
-                                       System.Reflection.Assembly owner = null)
+        internal int Declare(string modId, string displayName, int order, System.Reflection.Assembly owner, Func<SettingGroup, int> populate)
         {
-            if (byModId.TryGetValue(modId, out SettingGroup existing))
+            bool known = byModId.TryGetValue(modId, out SettingGroup group);
+            if (!known)
             {
-                existing.OwnerAssembly ??= owner;
-                if (!string.IsNullOrEmpty(displayName))
+                group = new SettingGroup(modId, displayName)
                 {
-                    existing.DisplayName = displayName;
-                }
-
-                // order 不覆盖，避免后来类的默认权重 0 打乱先声明者设定的排序。
-                return existing;
+                    Order = order,
+                    OwnerAssembly = owner,
+                };
+            }
+            else if (!string.IsNullOrEmpty(displayName))
+            {
+                // order 和 owner 不覆盖：避免后来类的默认权重 0 打乱先声明者设定的排序，分区仍归第一个声明它的程序集。
+                group.DisplayName = displayName;
             }
 
-            return new SettingGroup(modId, displayName)
+            int added = populate(group);
+            if (added == 0)
             {
-                Order = order,
-                OwnerAssembly = owner,
-            };
-        }
+                return 0;
+            }
 
-        /// <summary>由 <see cref="SettingsAttributeScanner"/> 调用：登记 + 立刻绑定存储并回灌上次存的值。</summary>
-        internal SettingGroup Register(SettingGroup group)
-        {
-            if (!byModId.ContainsKey(group.ModId))
+            if (!known)
             {
-                byModId[group.ModId] = group;
+                byModId[modId] = group;
                 groups.Add(group);
                 sortedGroups = null;
             }
 
             SettingsStore.Bind(group);
-            return group;
+            return added;
         }
 
         /// <summary>按注册顺序 + <see cref="SettingGroup.Order"/> 排好的分区列表；结果缓存，只在登记新分组后重排。</summary>
