@@ -71,7 +71,7 @@ CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
 - **对象有效性自己判断**：没有 `IsValid`，也没有失效异常。Unity 对象（`M2Mover` 一族）被销毁后 `== null` 为真；
   角色对象由原版对象池复用，`Map2d` 重新打开时也是同一个对象，所以跨地图持有原版对象时，订阅 `MapChanged` / `MapClosed` / `WorldEnded` 自己清理。
 - **两个游戏版本**：CradleLoader 按游戏版本各编译一份，两份的公开签名完全一致。原版类型的成员在两个版本里可能不同，
-  模组直接引用游戏程序集；同一个 dll 多数情况两个版本都能跑，跑不了就在 `.cmod` 的 `0.29j/`、`0.30i/` 目录各放一份。
+  模组直接引用游戏程序集；一个 `.cmod` 只对应一个游戏版本（About.xml 的 `<GameVersion>`），要支持两个版本就各打一个包。
 
 ## 回调
 

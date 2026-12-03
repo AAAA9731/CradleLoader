@@ -8,11 +8,11 @@ public static class CLMapShaderBundleBuilder
     public static void Build()
     {
         string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-        string repositoryRoot = Path.GetFullPath(Path.Combine(projectRoot, "..", ".."));
-        string sourceShader = Path.Combine(repositoryRoot, "Shaders", "PolarisMapNoCameraFade.shader");
+        string mapRoot = Path.GetFullPath(Path.Combine(projectRoot, "..", "..", "CradleLoader", "Map"));
+        string sourceShader = Path.Combine(mapRoot, "Shaders", "PolarisMapNoCameraFade.shader");
         string projectShader = Path.Combine(Application.dataPath, "PolarisMapNoCameraFade.shader");
         string outputDirectory = Path.Combine(projectRoot, "AssetBundles");
-        string resourceDirectory = Path.Combine(repositoryRoot, "Resources");
+        string resourceDirectory = Path.Combine(mapRoot, "Resources");
 
         File.Copy(sourceShader, projectShader, true);
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
