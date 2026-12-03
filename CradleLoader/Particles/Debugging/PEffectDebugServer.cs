@@ -70,7 +70,7 @@ namespace CradleLoader.Particles.Debugging
                 {
                     if (!_running)
                         break;
-                    CLAPI.Errors.Report(ex, "CradleLoader.Particles debug pipe", typeof(PEffectDebugServer).Assembly);
+                    CLAPI.Errors.Report(ex, "CradleLoader.Particles debug pipe");
                 }
             }
         }

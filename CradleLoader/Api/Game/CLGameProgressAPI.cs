@@ -1,5 +1,4 @@
 using nel;
-using CradleLoader.API;
 using XX;
 
 namespace CradleLoader
@@ -29,14 +28,14 @@ namespace CradleLoader
 
                 /// <summary>读取具名全局旗标；键名未定义时返回 <c>false</c>。</summary>
                 public static bool GetFlag(string key)
-                    => HasFlag(key) && IsReady && GameCall.Read(() => GF.getB(key), false, "Game.Progress.GetFlag");
+                    => HasFlag(key) && IsReady && GF.getB(key);
 
                 /// <summary>
                 /// 写入具名全局旗标并返回是否实际写入。键名未定义时一位都不改并返回 <c>false</c>——
                 /// 底层是位数组，未定义的键会落到不确定的下标上。
                 /// </summary>
                 public static bool SetFlag(string key, bool value)
-                    => HasFlag(key) && IsReady && GameCall.Act(() => GF.setB(key, value), "Game.Progress.SetFlag");
+                    => HasFlag(key) && IsReady && Run(() => GF.setB(key, value));
 
                 // ---- 具名全局计数器（原版 GFC）----
 
@@ -45,11 +44,11 @@ namespace CradleLoader
 
                 /// <summary>读取具名全局计数器；键名未定义时返回 <c>0</c>。计数器在原版是无符号的。</summary>
                 public static uint GetCounter(string key)
-                    => HasCounter(key) && IsReady ? GameCall.Read(() => GF.getC(key), 0u, "Game.Progress.GetCounter") : 0u;
+                    => HasCounter(key) && IsReady ? GF.getC(key) : 0u;
 
                 /// <summary>写入具名全局计数器并返回是否实际写入；键名未定义时不做任何事。</summary>
                 public static bool SetCounter(string key, uint value)
-                    => HasCounter(key) && IsReady && GameCall.Act(() => GF.setC(key, value), "Game.Progress.SetCounter");
+                    => HasCounter(key) && IsReady && Run(() => GF.setC(key, value));
 
                 /// <summary>
                 /// 把具名全局计数器抬高到至少 <paramref name="minimum"/> 并返回最终值；
@@ -73,14 +72,14 @@ namespace CradleLoader
                 /// 剧情标记是字符串键字典，没有"键名必须预先定义"的限制。
                 /// </summary>
                 public static int GetStoryFlag(string key)
-                    => string.IsNullOrEmpty(key) || COOK.Osf == null ? 0 : GameCall.Read(() => COOK.getSF(key), 0, "Game.Progress.GetStoryFlag");
+                    => string.IsNullOrEmpty(key) || COOK.Osf == null ? 0 : COOK.getSF(key);
 
                 /// <summary>
                 /// 写入剧情标记并返回是否实际写入。
                 /// 变化会通过 <c>CLAPI.Game.Callbacks.StoryFlagChanged</c> 事件通知。
                 /// </summary>
                 public static bool SetStoryFlag(string key, int value)
-                    => !string.IsNullOrEmpty(key) && COOK.Osf != null && GameCall.Act(() => COOK.setSF(key, value), "Game.Progress.SetStoryFlag");
+                    => !string.IsNullOrEmpty(key) && COOK.Osf != null && Run(() => COOK.setSF(key, value));
 
                 /// <summary>判断剧情标记是否为非零值。</summary>
                 public static bool HasStoryFlag(string key) => GetStoryFlag(key) != 0;
@@ -89,7 +88,7 @@ namespace CradleLoader
 
                 /// <summary>读取主进度的原版显示文本；取不到时为 <c>null</c>。</summary>
                 public static string MainProgressText
-                    => IsReady ? GameCall.Read(static () => GF.getPVV(), null, "Game.Progress.MainProgressText") : null;
+                    => IsReady ? GF.getPVV() : null;
 
                 /// <summary>
                 /// 推进主进度并返回是否实际写入。
@@ -100,7 +99,14 @@ namespace CradleLoader
                 /// 不提供一个含义不明的开关。
                 /// </remarks>
                 public static bool SetMainProgress(int value)
-                    => value >= 0 && IsReady && GameCall.Act(() => GF.setPVV(value, false), "Game.Progress.SetMainProgress");
+                    => value >= 0 && IsReady && Run(() => GF.setPVV(value, false));
+
+                /// <summary>把一次写入包成表达式：写完返回 <c>true</c>，原版的异常原样抛出。</summary>
+                static bool Run(System.Action write)
+                {
+                    write();
+                    return true;
+                }
             }
         }
     }

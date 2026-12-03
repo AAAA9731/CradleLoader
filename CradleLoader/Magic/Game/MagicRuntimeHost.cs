@@ -54,8 +54,7 @@ namespace CradleLoader.Magic.Game
             {
                 CLAPI.Errors.Report(
                     ex,
-                    "ticking magic " + registration.Definition.Id,
-                    registration.Definition.ProviderAssembly);
+                    "ticking magic " + registration.Definition.Id);
                 alive = false;
             }
 
@@ -124,19 +123,6 @@ namespace CradleLoader.Magic.Game
             Pump.Update(1f);
         }
 
-        /// <summary>组件关闭：取消并释放全部实例，不等 finally 走完。</summary>
-        internal static void Shutdown()
-        {
-            foreach (KeyValuePair<MagicItem, MagicRuntimeInstance> entry in Active)
-            {
-                entry.Value.RequestCancel("the CradleLoader.Magic component is shutting down");
-                entry.Value.Release();
-            }
-
-            Active.Clear();
-            Pump.Clear();
-        }
-
         private static MagicRuntimeInstance Resolve(MagicRegistration registration, MagicItem item)
         {
             if (Active.TryGetValue(item, out MagicRuntimeInstance existing))
@@ -166,8 +152,7 @@ namespace CradleLoader.Magic.Game
             {
                 CLAPI.Errors.Report(
                     ex,
-                    "starting magic " + registration.Definition.Id,
-                    registration.Definition.ProviderAssembly);
+                    "starting magic " + registration.Definition.Id);
                 return null;
             }
 

@@ -4,16 +4,16 @@ using System.Collections.Generic;
 namespace CradleLoader.Enums
 {
     /// <summary>
-    /// 扩展原版写死的枚举，从 <see cref="CLAPI.Enums"/> 取。用法：
+    /// 扩展原版写死的枚举，从 <see cref="CLAPI.Enums"/> 取。用法（ESC 菜单分类就是这样扩的）：
     /// <code>
-    /// EnumExtender&lt;UiCFG.CATEG&gt; tabs = CLAPI.Enums.For&lt;UiCFG.CATEG&gt;();
-    /// UiCFG.CATEG mine = tabs.Add("mymod", owner: myCategory).Value;   // 8、9 …… 原版名字解析也认得 "mymod"
+    /// EnumExtender&lt;nel.gm.CATEG&gt; categories = CLAPI.Enums.For&lt;nel.gm.CATEG&gt;();
+    /// nel.gm.CATEG mine = categories.Add("mymod", owner: myCategory).Value;   // 12、13 …… 原版名字解析也认得 "mymod"
     /// </code>
     /// 值会写进存档的枚举用区间分配并持久化：
     /// <code>
-    /// CLAPI.Enums.For&lt;MGKIND&gt;(EnumAllocation.Range(30000, 40000)).Add("mymod.fire_ball", name: "MYMOD_FIRE_BALL");
+    /// CLAPI.Enums.For&lt;MGKIND&gt;(EnumAllocation.Persistent(30000)).Add("mymod.fire_ball", name: "MYMOD_FIRE_BALL");
     /// </code>
-    /// 原版按 <c>_MAX</c> 写死的数组长度、循环上界用 <see cref="EnumTranspilers"/> 换成 <see cref="EnumExtender{TEnum}.Capacity"/>。
+    /// 原版按枚举值开的数组用 <see cref="EnumExtender{TEnum}.EnsureCapacity{T}"/> 撑大。
     /// </summary>
     public sealed class EnumsAPI
     {

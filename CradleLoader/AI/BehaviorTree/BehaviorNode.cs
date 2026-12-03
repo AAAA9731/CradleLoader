@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using CradleLoader.API;
+using m2d;
 
 namespace CradleLoader.AI;
 
@@ -42,10 +43,10 @@ internal sealed class BehaviorContext
 /// <summary>行为节点共用的距离判定。用平方比较，免去开方；<paramref name="range"/> 由调用方按各自语义夹取。</summary>
 internal static class BehaviorGeometry
 {
-    internal static bool WithinRange(AIActor actor, GameCharacter target, double range)
+    internal static bool WithinRange(AIActor actor, M2Attackable target, double range)
     {
-        double dx = target.X - actor.X;
-        double dy = target.Y - actor.Y;
+        double dx = target.x - actor.X;
+        double dy = target.y - actor.Y;
         return dx * dx + dy * dy <= range * range;
     }
 }
@@ -275,24 +276,24 @@ internal sealed class MoveToTargetNode : BehaviorNode
     { this.speed = speed; this.stopDistance = stopDistance; }
     internal override NodeStatus Tick(BehaviorContext context)
     {
-        GameCharacter? target = context.Actor.Target;
+        M2Attackable? target = context.Actor.Target;
         if (target == null) return NodeStatus.Failure;
-        double dx = target.X - context.Actor.X;
-        double dy = target.Y - context.Actor.Y;
+        double dx = target.x - context.Actor.X;
+        double dy = target.y - context.Actor.Y;
         if (Math.Sqrt(dx * dx + dy * dy) <= Math.Max(0, stopDistance(context)))
         {
-            context.Actor.SetVelocity(new GameVector2(0, context.Actor.VelocityY));
+            context.Actor.SetVelocity(new UnityEngine.Vector2(0, context.Actor.VelocityY));
             return NodeStatus.Success;
         }
         context.Actor.SetFacing(dx >= 0 ? GameFacing.Right : GameFacing.Left);
         float velocity = (float)Math.Max(0, speed(context)) * (dx >= 0 ? 1f : -1f);
-        context.Actor.SetVelocity(new GameVector2(velocity, context.Actor.VelocityY));
+        context.Actor.SetVelocity(new UnityEngine.Vector2(velocity, context.Actor.VelocityY));
         return NodeStatus.Running;
     }
     internal override void Abort(BehaviorContext context, AbortReason reason)
     {
         if (context.Actor.IsValid)
-            context.Actor.SetVelocity(new GameVector2(0, context.Actor.VelocityY));
+            context.Actor.SetVelocity(new UnityEngine.Vector2(0, context.Actor.VelocityY));
     }
 }
 
@@ -307,14 +308,14 @@ internal sealed class AttackTargetNode : BehaviorNode
     { this.range = range; this.damage = damage; this.cooldown = cooldown; }
     internal override NodeStatus Tick(BehaviorContext context)
     {
-        GameCharacter? target = context.Actor.Target;
-        if (target == null || !target.IsAlive) return NodeStatus.Failure;
+        M2Attackable? target = context.Actor.Target;
+        if (target == null || !target.is_alive) return NodeStatus.Failure;
         if (!BehaviorGeometry.WithinRange(context.Actor, target, Math.Max(0, range(context)))) return NodeStatus.Failure;
         if (context.Time < readyAt) return NodeStatus.Running;
         int amount = Math.Max(0, damage(context));
         if (amount == 0) return NodeStatus.Failure;
-        target.DamageHp(amount);
+        target.applyHpDamage(amount, false, null);
         readyAt = context.Time + Math.Max(0, cooldown(context));
-        return target.IsAlive ? NodeStatus.Running : NodeStatus.Success;
+        return target.is_alive ? NodeStatus.Running : NodeStatus.Success;
     }
 }

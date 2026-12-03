@@ -21,9 +21,6 @@ namespace CradleLoader.Settings
         /// <summary>按 <see cref="SettingGroup.Order"/> 排好的 <see cref="groups"/> 快照；为 null 表示需要重排，登记新分组时置空。</summary>
         IReadOnlyList<SettingGroup> sortedGroups;
 
-        /// <summary>原版设置界面是否已经建好。建好之后再注册只能等下一局，这里用来给出明确警告。</summary>
-        internal bool ScreenBuilt { get; set; }
-
         /// <summary>
         /// 取得某个模组的设置分组（内部用，由 <see cref="SettingsAttributeScanner"/> 调用）；同一 <paramref name="modId"/> 重复调用返回已有组，不新建。
         /// 新建的组要经 <see cref="Register"/> 才会登记。
@@ -65,14 +62,6 @@ namespace CradleLoader.Settings
             }
 
             SettingsStore.Bind(group);
-
-            if (ScreenBuilt)
-            {
-                Plugin.Logger.LogWarning(
-                    $"[CradleLoader.Settings] Group {group.ModId} registered after the settings screen was built, so it will not show this session. " +
-                    "Move the registration into the plugin's Awake.");
-            }
-
             return group;
         }
 
@@ -80,8 +69,8 @@ namespace CradleLoader.Settings
         internal IReadOnlyList<SettingGroup> Groups
             => sortedGroups ??= groups.OrderBy(g => g.Order).ToList();
 
-        internal IEnumerable<ValueSettingDefinition> AllValues
-            => groups.SelectMany(g => g.Settings).OfType<ValueSettingDefinition>();
+        internal IEnumerable<SettingDefinition> AllSettings
+            => groups.SelectMany(g => g.Settings);
 
         /// <summary>
         /// 把所有模组设置字段的当前值写进配置文件。玩家在设置界面确认时会自动调用；

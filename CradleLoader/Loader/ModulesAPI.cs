@@ -31,7 +31,10 @@ namespace CradleLoader.Loader
                       .Where(a => a != null)
                       .Distinct();
 
-        /// <summary>本次启动在 <c>Mods/</c> 里扫描到的全部模组包，含禁用和没加载成功的；扫描在 BepInEx 加载完普通插件之后进行，之前为空。</summary>
+        /// <summary>
+        /// 本次启动在 <c>Mods/</c> 里扫描到的模组包，含禁用和没加载成功的（不支持当前游戏版本的、同 Id 里版本较旧的不在其中）。
+        /// 扫描由预加载器在 BepInEx 加载插件之前完成，CradleLoader 的 Awake 之后即可用；BepInEx 加载完全部插件后各包的 <see cref="ModPackage.State"/> 才是最终结果。
+        /// </summary>
         public IReadOnlyList<ModPackage> Packages => ModPackageRegistry.All;
     }
 }

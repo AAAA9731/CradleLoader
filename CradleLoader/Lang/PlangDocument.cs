@@ -7,7 +7,7 @@ namespace CradleLoader.Lang
     /// <summary>一个 <c>.plang</c> 支持的语言：代码、给编辑器看的显示名，以及是否启用。</summary>
     public sealed class PlangLanguage
     {
-        /// <summary>语言代码，建议跟 <c>CLAPI.Game.CurrentLocale</c>（<c>"zh-cn"</c>/<c>"en"</c>/<c>"ko-kr"</c>...）对齐，<see cref="PlangRuntime"/> 按这个匹配当前游戏语言。</summary>
+        /// <summary>语言代码，建议跟 <c>CLAPI.Game.Localization.CurrentLocale</c>（<c>"zh-cn"</c>/<c>"en"</c>/<c>"ko-kr"</c>...）对齐，<see cref="PlangRuntime"/> 按这个匹配当前游戏语言。</summary>
         public string Code { get; set; }
 
         /// <summary>编辑器里展示用的名字（如"简体中文"），不参与运行时匹配。</summary>
@@ -25,7 +25,7 @@ namespace CradleLoader.Lang
     ///     &lt;Language Code="zh-cn" Name="简体中文" Enabled="true" /&gt;
     ///     &lt;Language Code="en" Name="English" Enabled="true" /&gt;
     ///   &lt;/Languages&gt;
-    ///   &lt;Entry Key="mymod.btn_ok" Comment="标题界面继续按钮"&gt;
+    ///   &lt;Entry Key="mymod_btn_ok" Comment="标题界面继续按钮"&gt;
     ///     &lt;Neutral&gt;&lt;![CDATA[确定]]&gt;&lt;/Neutral&gt;
     ///     &lt;Value Lang="zh-cn"&gt;&lt;![CDATA[确定]]&gt;&lt;/Value&gt;
     ///     &lt;Value Lang="en"&gt;&lt;![CDATA[OK]]&gt;&lt;/Value&gt;

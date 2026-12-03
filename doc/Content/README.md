@@ -11,7 +11,7 @@ int count = ContentRegistrarScanner.ScanAndRun<MyAutoRegistrationAttribute, IMyR
 ```
 
 在所有已加载插件的程序集里找标了 `TAttr` 的类。抽象类、接口、没实现 `TRegistrar` 的类跳过，其余逐个实例化（可以是非公开构造函数）后交给回调。
-一个类出错不影响其它类；不传 `onError` 时，错误经 `CLAPI.Errors.Report` 上报并归到这个类所在的程序集。返回成功处理的个数。
+一个类出错不影响其它类；不传 `onError` 时，错误经 `CLAPI.Errors.Report` 上报。返回成功处理的个数。
 
 ## 按键注册：`ContentCatalog<TKey, TValue>`
 

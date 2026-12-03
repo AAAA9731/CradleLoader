@@ -11,6 +11,7 @@ namespace CradleLoader.Event.Game.Debugging
     internal static class PevtDebugSettings
     {
         [CLSetting(PevtDebugStrings.DebugPage, Desc = PevtDebugStrings.DebugPageDesc,
+            Comment = "启用游戏内的 PEVT 调试页（F8 打开）。",
             OnChanged = nameof(OnDebugPageChanged))]
         public static bool DebugPageEnabled = false;
 

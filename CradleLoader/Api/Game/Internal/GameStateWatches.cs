@@ -1,8 +1,8 @@
 using System;
+using System.Collections.Generic;
 using nel;
 using UnityEngine;
 using XX;
-using CradleLoader.EscMenu;
 
 namespace CradleLoader.API
 {
@@ -44,36 +44,40 @@ namespace CradleLoader.API
                 return false;
             }
 
-            if (publish)
-            {
-                if (isNight != lastNight)
-                {
-                    GameCallbackChannels.DayNightChanged.Publish(null, () => new DayNightChangedEventArgs(isNight));
-                }
-
-                if (!Mathf.Approximately(nightLevel, lastNightLevel))
-                {
-                    float previous = lastNightLevel;
-                    GameCallbackChannels.NightLevelChanged.Publish(null, () => new NightLevelChangedEventArgs(previous, nightLevel));
-                }
-
-                if (!Mathf.Approximately(dangerLevel, lastDangerLevel))
-                {
-                    float previous = lastDangerLevel;
-                    GameCallbackChannels.DangerLevelChanged.Publish(null, () => new DangerLevelChangedEventArgs(previous, dangerLevel));
-                }
-
-                if (weatherBits != lastWeatherBits)
-                {
-                    int previous = lastWeatherBits;
-                    GameCallbackChannels.WeatherChanged.Publish(null, () => new WeatherChangedEventArgs(previous, weatherBits));
-                }
-            }
-
+            bool previousNight = lastNight;
+            float previousNightLevel = lastNightLevel;
+            float previousDangerLevel = lastDangerLevel;
+            int previousWeatherBits = lastWeatherBits;
             lastNight = isNight;
             lastNightLevel = nightLevel;
             lastDangerLevel = dangerLevel;
             lastWeatherBits = weatherBits;
+
+            if (!publish)
+            {
+                return true;
+            }
+
+            if (isNight != previousNight)
+            {
+                GameCallbackChannels.DayNightChanged.Publish(() => new DayNightChangedEventArgs(isNight));
+            }
+
+            if (!Mathf.Approximately(nightLevel, previousNightLevel))
+            {
+                GameCallbackChannels.NightLevelChanged.Publish(() => new NightLevelChangedEventArgs(previousNightLevel, nightLevel));
+            }
+
+            if (!Mathf.Approximately(dangerLevel, previousDangerLevel))
+            {
+                GameCallbackChannels.DangerLevelChanged.Publish(() => new DangerLevelChangedEventArgs(previousDangerLevel, dangerLevel));
+            }
+
+            if (weatherBits != previousWeatherBits)
+            {
+                GameCallbackChannels.WeatherChanged.Publish(() => new WeatherChangedEventArgs(previousWeatherBits, weatherBits));
+            }
+
             return true;
         }
     }
@@ -92,11 +96,6 @@ namespace CradleLoader.API
         protected override bool Observe(bool publish)
         {
             string locale = TX.getCurrentFamily()?.key;
-            if (locale == null)
-            {
-                return false;
-            }
-
             if (string.IsNullOrEmpty(locale))
             {
                 // 语言还没选定：那是初始化，不是一次切换。
@@ -112,8 +111,8 @@ namespace CradleLoader.API
 
             Plugin.Logger.LogMessage($"[CradleLoader] Game language changed: {previous} -> {locale}.");
 
-            // 同一次派发里，CradleLoader 自身的先行订阅者（GameCallbackChannel.AddEarly，例如 UI 重建文案）先于公开订阅者调用。
-            GameCallbackChannels.LocaleChanged.Publish(null, () => new LocaleChangedEventArgs(previous, locale));
+            // CradleLoader 自身的先行订阅者（GameCallbackChannel.AddEarly，例如 UI 重建文案）先于公开订阅者调用。
+            GameCallbackChannels.LocaleChanged.Publish(() => new LocaleChangedEventArgs(previous, locale));
             return true;
         }
     }
@@ -143,7 +142,7 @@ namespace CradleLoader.API
 
                 if (publish && amount != previous)
                 {
-                    GameCallbackChannels.MoneyChanged.Publish(null, () => new MoneyChangedEventArgs(currency, previous, amount));
+                    GameCallbackChannels.MoneyChanged.Publish(() => new MoneyChangedEventArgs(currency, previous, amount));
                 }
             }
 
@@ -176,7 +175,7 @@ namespace CradleLoader.API
                 if (publish && current != previous)
                 {
                     var channel = (GameVolumeChannel)i;
-                    GameCallbackChannels.VolumeChanged.Publish(null, () => new VolumeChangedEventArgs(channel, previous, current));
+                    GameCallbackChannels.VolumeChanged.Publish(() => new VolumeChangedEventArgs(channel, previous, current));
                 }
             }
 
@@ -211,21 +210,25 @@ namespace CradleLoader.API
             BGM.getFrontBgm(out string timing, out string cue);
             bool playing = BGM.isFrontPlaying();
 
-            if (publish && (cue != lastCue || timing != lastTiming))
-            {
-                GameBgmTrack previous = string.IsNullOrEmpty(lastCue) ? null : new GameBgmTrack(lastTiming, lastCue);
-                GameBgmTrack current = string.IsNullOrEmpty(cue) ? null : new GameBgmTrack(timing, cue);
-                GameCallbackChannels.BgmChanged.Publish(null, () => new BgmChangedEventArgs(previous, current));
-            }
-
-            if (publish && playing != lastPlaying)
-            {
-                GameCallbackChannels.BgmPlaybackChanged.Publish(null, () => new BgmPlaybackChangedEventArgs(playing));
-            }
-
+            string previousTiming = lastTiming;
+            string previousCue = lastCue;
+            bool previousPlaying = lastPlaying;
             lastTiming = timing;
             lastCue = cue;
             lastPlaying = playing;
+
+            if (publish && (cue != previousCue || timing != previousTiming))
+            {
+                GameBgmTrack previous = string.IsNullOrEmpty(previousCue) ? null : new GameBgmTrack(previousTiming, previousCue);
+                GameBgmTrack current = string.IsNullOrEmpty(cue) ? null : new GameBgmTrack(timing, cue);
+                GameCallbackChannels.BgmChanged.Publish(() => new BgmChangedEventArgs(previous, current));
+            }
+
+            if (publish && playing != previousPlaying)
+            {
+                GameCallbackChannels.BgmPlaybackChanged.Publish(() => new BgmPlaybackChangedEventArgs(playing));
+            }
+
             return true;
         }
     }
@@ -252,33 +255,38 @@ namespace CradleLoader.API
                 return false;
             }
 
-            string key;
+            QuestTracker.QuestProgress head;
             try
             {
-                key = tracker.getHeadQuest()?.Q?.key;
+                head = tracker.getHeadQuest();
             }
             catch (Exception)
             {
                 return false;
             }
 
+            string key = head?.Q?.key;
             string previous = lastKey;
             lastKey = key;
 
             if (publish && key != previous)
             {
-                GameQuest quest = GameQuest.Wrap(key);
-                GameCallbackChannels.FocusedQuestChanged.Publish(null, () => new FocusedQuestChangedEventArgs(quest));
+                GameCallbackChannels.FocusedQuestChanged.Publish(() => new FocusedQuestChangedEventArgs(head));
             }
 
             return true;
         }
     }
 
-    /// <summary>已经建过包装器的插件的获得/启用状态。写入方法见强化品存储与 <c>ENHA</c> 的补丁。</summary>
+    /// <summary>
+    /// 全部插件的获得/启用状态。写入方法见强化品存储与 <c>ENHA</c> 的补丁。
+    /// 没人订阅 <c>EnhancerChanged</c> 时不比（返回"没有基线"，订阅之后的第一次写入前再取基线），存储每次增删物品都不白跑一遍目录。
+    /// </summary>
     internal sealed class EnhancerStateWatch : GameStateWatch
     {
         internal static readonly EnhancerStateWatch Instance = new();
+
+        readonly Dictionary<ENHA.Enhancer, (bool Obtained, bool Active)> last = new();
 
         EnhancerStateWatch() : base("Enhancer state changed")
         {
@@ -286,15 +294,55 @@ namespace CradleLoader.API
 
         protected override bool Observe(bool publish)
         {
-            GameEnhancer.EachLive(enhancer => GameEnhancerRuntime.Observe(enhancer, publish));
+            List<ENHA.Enhancer> catalog = ENHA.AEh;
+            if (catalog == null || !GameCallbackChannels.EnhancerChanged.HasSubscribers)
+            {
+                last.Clear();
+                return false;
+            }
+
+            List<EnhancerChangedEventArgs> changes = null;
+            foreach (ENHA.Enhancer enhancer in catalog)
+            {
+                if (enhancer == null)
+                {
+                    continue;
+                }
+
+                bool obtained = CLAPI.Game.Enhancers.IsObtained(enhancer);
+                bool active = obtained && CLAPI.Game.Enhancers.IsActive(enhancer);
+                bool had = last.TryGetValue(enhancer, out (bool Obtained, bool Active) previous);
+                last[enhancer] = (obtained, active);
+
+                if (publish && had && (previous.Obtained != obtained || previous.Active != active))
+                {
+                    (changes ??= new List<EnhancerChangedEventArgs>()).Add(
+                        new EnhancerChangedEventArgs(enhancer, previous.Obtained, obtained, previous.Active, active));
+                }
+            }
+
+            // 先整张记完基线再发：订阅者在回调里读别的插件，看到的已经是新值。
+            if (changes != null)
+            {
+                foreach (EnhancerChangedEventArgs change in changes)
+                {
+                    GameCallbackChannels.EnhancerChanged.Publish(() => change);
+                }
+            }
+
             return true;
         }
     }
 
-    /// <summary>已经建过包装器的技能的获得/启用/操作方式。写入方法见 <c>PrSkill</c>/<c>SkillManager</c>/技能菜单的补丁。</summary>
+    /// <summary>
+    /// 全部技能的获得/启用/操作方式。写入方法见 <c>PrSkill</c>/<c>SkillManager</c>/技能菜单的补丁。
+    /// 同 <see cref="EnhancerStateWatch"/>，没人订阅 <c>SkillChanged</c> 时不比。
+    /// </summary>
     internal sealed class SkillStateWatch : GameStateWatch
     {
         internal static readonly SkillStateWatch Instance = new();
+
+        readonly Dictionary<PrSkill, (bool Obtained, bool Enabled, byte ManipBits)> last = new();
 
         SkillStateWatch() : base("Skill state changed")
         {
@@ -302,7 +350,44 @@ namespace CradleLoader.API
 
         protected override bool Observe(bool publish)
         {
-            GameSkill.EachLive(skill => GameSkillRuntime.Observe(skill, publish));
+            // var 而非具名类型：目录容器 NDic<> 住在原版自己的命名空间里。
+            var catalog = SkillManager.getSkillDictionary();
+            if (catalog == null || !GameCallbackChannels.SkillChanged.HasSubscribers)
+            {
+                last.Clear();
+                return false;
+            }
+
+            List<SkillChangedEventArgs> changes = null;
+            foreach (KeyValuePair<string, PrSkill> entry in catalog)
+            {
+                PrSkill skill = entry.Value;
+                if (skill == null)
+                {
+                    continue;
+                }
+
+                bool obtained = CLAPI.Game.Skills.IsObtained(skill);
+                bool enabled = skill.enabled;
+                byte bits = skill.manip_bits;
+                bool had = last.TryGetValue(skill, out (bool Obtained, bool Enabled, byte ManipBits) previous);
+                last[skill] = (obtained, enabled, bits);
+
+                if (publish && had && (previous.Obtained != obtained || previous.Enabled != enabled || previous.ManipBits != bits))
+                {
+                    (changes ??= new List<SkillChangedEventArgs>()).Add(new SkillChangedEventArgs(
+                        skill, previous.Obtained, obtained, previous.Enabled, enabled, previous.ManipBits, bits));
+                }
+            }
+
+            if (changes != null)
+            {
+                foreach (SkillChangedEventArgs change in changes)
+                {
+                    GameCallbackChannels.SkillChanged.Publish(() => change);
+                }
+            }
+
             return true;
         }
     }
@@ -317,17 +402,5 @@ namespace CradleLoader.API
         }
 
         protected override bool Observe(bool publish) => InputBinding.Observe(publish);
-    }
-
-    /// <summary>外部暂停（转场停世界、冻结器）。写入方法是 <c>NelM2DBase.transfer_mode</c> 的 setter 与冻结器的启停。</summary>
-    internal sealed class ExternalStopWatch : GameStateWatch
-    {
-        internal static readonly ExternalStopWatch Instance = new();
-
-        ExternalStopWatch() : base("World pause ownership")
-        {
-        }
-
-        protected override bool Observe(bool publish) => GameMenuPauseRuntime.ObserveExternalStop(publish);
     }
 }

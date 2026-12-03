@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace CradleLoader.Content
 {
     /// <summary>内容注册撞了同一个 Key 时的处置方式。</summary>
-    public enum ContentConflictPolicy
+    internal enum ContentConflictPolicy
     {
         /// <summary>发现冲突立刻抛 <see cref="InvalidOperationException"/>，调用方自行处理（通常是单条报告并跳过这一条）。</summary>
         ThrowImmediately,
@@ -17,7 +17,7 @@ namespace CradleLoader.Content
     /// 按 Key 注册的内容目录，处理"两个来源注册了同一个 Key"的冲突。
     /// 同一来源（<c>source</c> 相同）重复注册同一个 Key 是覆盖，不同来源才是冲突。
     /// </summary>
-    public sealed class ContentCatalog<TKey, TValue>
+    internal sealed class ContentCatalog<TKey, TValue>
     {
         readonly Dictionary<TKey, (TValue Value, string Source)> entries;
         readonly ContentConflictPolicy policy;
@@ -87,8 +87,6 @@ namespace CradleLoader.Content
             value = default;
             return false;
         }
-
-        public bool ContainsKey(TKey key) => entries.ContainsKey(key);
 
         /// <summary>清空目录；模块关闭时用来重置静态状态。</summary>
         public void Clear() => entries.Clear();

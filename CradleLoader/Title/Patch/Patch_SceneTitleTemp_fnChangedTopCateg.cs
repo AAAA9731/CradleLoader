@@ -22,17 +22,16 @@ namespace CradleLoader.Title.Patch
             }
 
             aBtn btn = _B.Get(cur_value);
-            if (mainMenu.TryGetCallback(btn.title, out FnBtnBindings callback))
+            if (mainMenu.TryGetCallback(btn.title, out Action callback))
             {
                 // 捕获异常防止一个坏的按钮回调影响主菜单其余按钮的正常响应。
                 try
                 {
-                    callback(btn);
+                    callback();
                 }
                 catch (Exception ex)
                 {
-                    // 责任程序集直接取自回调委托本身，不必走堆栈推断。
-                    CLAPI.Errors.Report(ex, $"the callback of main menu button \"{btn.title}\"", callback.Method?.DeclaringType?.Assembly);
+                    CLAPI.Errors.Report(ex, $"the callback of main menu button \"{btn.title}\"");
                     Plugin.Logger.LogError($"[CradleLoader] The callback of main menu button \"{btn.title}\" threw an exception; ignored.");
                 }
             }

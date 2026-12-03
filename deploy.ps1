@@ -4,10 +4,12 @@
 
 .DESCRIPTION
     部署布局：
-      BepInEx\plugins\CradleLoader\CradleLoader.dll   加载器本体（唯一的 BepInEx 插件）
-      BepInEx\plugins\CradleLoader\libs\               第三方运行时依赖（Roslyn、NVorbis、System.Text.Json 等）
-      BepInEx\plugins\CradleLoader\cl_icon.png         标题画面用的图标
+      BepInEx\plugins\CradleLoader\CradleLoader.dll            加载器本体（唯一的 BepInEx 插件）
+      BepInEx\plugins\CradleLoader\libs\                        第三方运行时依赖（Roslyn、NVorbis、System.Text.Json 等）
+      BepInEx\plugins\CradleLoader\cl_icon.png                  标题画面用的图标
+      BepInEx\patchers\CradleLoader\CradleLoader.Preloader.dll  预加载器：BepInEx 扫描插件之前整理 Mods\ 里的模组包
     libs\ 归 CradleLoader 所有，每次部署先清空再放，旧版本留下的 DLL 不会残留。
+    发布包（-Package）里是 plugins\ 和 patchers\ 两个目录，解压到游戏的 BepInEx\ 下。
 
     游戏目录默认读仓库根目录的 aic_path.txt（与构建用的是同一份）；-AicPath 临时覆盖，用于部署到另一份游戏安装。
 
@@ -32,6 +34,8 @@ if ($Package) { $Configuration = 'Release' }
 $RepoRoot = $PSScriptRoot
 $ProjectDir = Join-Path $RepoRoot 'CradleLoader'
 $Project = Join-Path $ProjectDir 'CradleLoader.csproj'
+$PreloaderDir = Join-Path $RepoRoot 'CradleLoader.Preloader'
+$PreloaderProject = Join-Path $PreloaderDir 'CradleLoader.Preloader.csproj'
 $Icon = Join-Path $ProjectDir 'cl_icon.png'
 
 function Write-Step([string] $Text) { Write-Host "=== $Text ===" -ForegroundColor Cyan }
@@ -53,6 +57,14 @@ function Copy-Build([string] $OutputDir, [string] $Destination, [switch] $Includ
     Copy-Item -LiteralPath $Icon -Destination $Destination -Force
 }
 
+# 把预加载器放进 $Destination（BepInEx\patchers\CradleLoader\）。
+function Copy-Preloader([string] $OutputDir, [string] $Destination, [switch] $IncludeSymbols) {
+    New-Item -ItemType Directory -Path $Destination -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $OutputDir 'CradleLoader.Preloader.dll') -Destination $Destination -Force
+    $pdb = Join-Path $OutputDir 'CradleLoader.Preloader.pdb'
+    if ($IncludeSymbols -and (Test-Path -LiteralPath $pdb)) { Copy-Item -LiteralPath $pdb -Destination $Destination -Force }
+}
+
 try {
     if (-not $AicPath) {
         $aicPathFile = Join-Path $RepoRoot 'aic_path.txt'
@@ -63,31 +75,38 @@ try {
     }
     $AicPath = (Resolve-Path -LiteralPath $AicPath).Path
     $PluginsDir = Join-Path $AicPath 'BepInEx\plugins'
+    $PatchersDir = Join-Path $AicPath 'BepInEx\patchers'
     if (-not $Package -and -not (Test-Path -LiteralPath $PluginsDir -PathType Container)) {
         throw "BepInEx plugins directory not found: $PluginsDir"
     }
 
     $msbuildArgs = @("-p:Configuration=$Configuration", "-p:AicGameDir=$AicPath")
 
-    Write-Step "[1/2] Building CradleLoader ($Configuration)"
+    Write-Step "[1/2] Building CradleLoader and CradleLoader.Preloader ($Configuration)"
     & dotnet build $Project --nologo @msbuildArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+    & dotnet build $PreloaderProject --nologo @msbuildArgs
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
     # 输出目录、游戏版本、版本号都问 MSBuild，不在脚本里重复项目文件的规则。
     $props = (& dotnet msbuild $Project -nologo -getProperty:OutDir -getProperty:AicGameVersion -getProperty:AicGameMinor -getProperty:Version @msbuildArgs | Out-String | ConvertFrom-Json).Properties
     $OutputDir = Join-Path $ProjectDir $props.OutDir
+    # 只问一个属性时 MSBuild 直接输出值本身（不是 JSON）。
+    $preloaderOutDir = (& dotnet msbuild $PreloaderProject -nologo -getProperty:OutDir @msbuildArgs | Out-String).Trim()
+    $PreloaderOutputDir = Join-Path $PreloaderDir $preloaderOutDir
 
     if ($Package) {
         Write-Step "[2/2] Packaging (AliceInCradle $($props.AicGameVersion))"
         $dist = Join-Path $RepoRoot 'dist'
         $stage = Join-Path $dist 'stage'
         if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-        $stageRoot = Join-Path $stage 'CradleLoader'
+        $stageRoot = Join-Path $stage 'plugins\CradleLoader'
         New-Item -ItemType Directory -Path $stageRoot -Force | Out-Null
         Copy-Build -OutputDir $OutputDir -Destination $stageRoot
+        Copy-Preloader -OutputDir $PreloaderOutputDir -Destination (Join-Path $stage 'patchers\CradleLoader')
         $zip = Join-Path $dist "CradleLoader-v$($props.Version)-aic0$($props.AicGameMinor).zip"
         if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-        Compress-Archive -Path $stageRoot -DestinationPath $zip
+        Compress-Archive -Path (Join-Path $stage 'plugins'), (Join-Path $stage 'patchers') -DestinationPath $zip
         Remove-Item -LiteralPath $stage -Recurse -Force
         Write-Host "Packaged: $zip" -ForegroundColor Green
     }
@@ -96,7 +115,10 @@ try {
         $target = Join-Path $PluginsDir 'CradleLoader'
         New-Item -ItemType Directory -Path $target -Force | Out-Null
         Copy-Build -OutputDir $OutputDir -Destination $target -IncludeSymbols
+        $preloaderTarget = Join-Path $PatchersDir 'CradleLoader'
+        Copy-Preloader -OutputDir $PreloaderOutputDir -Destination $preloaderTarget -IncludeSymbols
         Write-Host "Deployed: $target" -ForegroundColor Green
+        Write-Host "Deployed: $preloaderTarget" -ForegroundColor Green
     }
     exit 0
 }

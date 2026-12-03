@@ -17,6 +17,7 @@ internal static class AIModule
         BehaviorRepository.LoadEmbedded(typeof(AIModule).Assembly);
         LoadTrees(Path.Combine(CLAPI.Paths.ConfigDir, "AI", "trees"));
         PnpcRegistry.ScanModules();
+        AIActorRegistry.Initialize();
     }
 
     /// <summary>启动时把目录（含子目录）里的 .pai 各编译一次；目录不存在就建一个空的。</summary>
@@ -32,11 +33,5 @@ internal static class AIModule
     internal static void Update()
     {
         AIActorRegistry.Tick(Time.deltaTime);
-    }
-
-    internal static void Shutdown()
-    {
-        AIActorRegistry.Shutdown();
-        PnpcRegistry.Clear();
     }
 }

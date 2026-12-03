@@ -50,7 +50,7 @@ namespace CradleLoader.Particles.Debugging
             catch (Exception ex)
             {
                 Stop();
-                CLAPI.Errors.Report(ex, "rendering isolated .peffect preview", typeof(PEffectPreviewRenderer).Assembly);
+                CLAPI.Errors.Report(ex, "rendering isolated .peffect preview");
             }
         }
 

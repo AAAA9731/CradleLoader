@@ -5,7 +5,7 @@ using XX;
 namespace CradleLoader.Title
 {
     /// <summary>
-    /// 标题画面底部的确定/取消按钮条与操作提示行，在自定义按钮打开窗口期间按 <see cref="MainMenuAPI"/> 登记的配置驱动原版场景。
+    /// 标题画面底部的确定/取消按钮条与操作提示行，在自定义按钮打开窗口期间按 <see cref="MainMenuWindow"/> 的描述驱动原版场景。
     /// DsBlack 是按钮条的黑底；<c>remakeSumitCancelButton(false, false)</c> 不会真的隐藏两侧，必须直接 <c>DsBlack.hide()</c>。
     /// 提示行文本只在 <c>state &gt;= STATE.TOP</c> 时由原版刷新，我们的负数哨兵状态要手动写。场景为 null 时整体跳过。
     /// </summary>
@@ -14,7 +14,7 @@ namespace CradleLoader.Title
         /// <summary>按钮条一侧的配置；<c>default</c> 表示该侧不显示。</summary>
         internal readonly struct Side
         {
-            internal Side(string label, FnBtnBindings callback, bool visible)
+            internal Side(string label, Action callback, bool visible)
             {
                 Label = label;
                 Callback = callback;
@@ -23,7 +23,7 @@ namespace CradleLoader.Title
 
             internal string Label { get; }
 
-            internal FnBtnBindings Callback { get; }
+            internal Action Callback { get; }
 
             internal bool Visible { get; }
         }
@@ -172,27 +172,20 @@ namespace CradleLoader.Title
             }
 
             button.title = side.Label;
-            FnBtnBindings callback = side.Callback;
+            Action callback = side.Callback;
             string label = side.Label;
 
             // 点击是引擎直接调委托，异常隔离必须包在委托内部，否则会从按钮点击处理里抛出去。
-            button.addClickFn(b =>
+            button.addClickFn(_ =>
             {
-                try
-                {
-                    return callback(b);
-                }
-                catch (Exception ex)
-                {
-                    CLAPI.Errors.Report(ex, $"the callback of submit/cancel button \"{label}\"", callback.Method?.DeclaringType?.Assembly);
-                    return true;
-                }
+                CLAPI.Errors.Guard(callback, $"the callback of submit/cancel button \"{label}\"");
+                return true;
             });
         }
 
         static void ApplyHint(SceneTitleTemp scene, string hint)
         {
-            // 为空时保持原样：ReturnToTop 已通过 changeState(TOP) 恢复默认提示。
+            // 为空时保持原样：MainMenuAPI.ReturnToTop 已通过 changeState(TOP) 恢复默认提示。
             if (string.IsNullOrEmpty(hint))
             {
                 return;

@@ -1,7 +1,7 @@
 #nullable enable
 using HarmonyLib;
 using nel;
-using CradleLoader.API;
+using m2d;
 
 namespace CradleLoader.AI;
 
@@ -10,7 +10,7 @@ namespace CradleLoader.AI;
 internal static class Patch_NAI_Consider
 {
     static bool Prefix(NAI __instance)
-        => !AIActorRegistry.Controls(GameCharacter.Wrap(__instance.En));
+        => !AIActorRegistry.Controls(__instance.En as M2Attackable);
 }
 
 [HarmonyPatch(typeof(CityCasterAITD), nameof(CityCasterAITD.consider))]
@@ -18,7 +18,7 @@ internal static class Patch_CityCasterAITD_Consider
 {
     static bool Prefix(CityCasterAITD __instance, ref string? __result)
     {
-        if (!AIActorRegistry.Controls(GameCharacter.Wrap(__instance.Mv))) return true;
+        if (!AIActorRegistry.Controls(__instance.Mv as M2Attackable)) return true;
         __result = null;
         return false;
     }

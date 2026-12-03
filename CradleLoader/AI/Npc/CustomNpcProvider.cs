@@ -1,6 +1,5 @@
 #nullable enable
 using m2d;
-using CradleLoader.API;
 using UnityEngine;
 
 namespace CradleLoader.AI;
@@ -9,15 +8,15 @@ internal sealed class CustomNpcProvider : INpcBodyProvider
 {
     public bool CanSpawn(string definitionId) => definitionId == BuiltInNpcIds.CustomBasic;
 
-    public NpcSpawnResult? Spawn(NpcSpawnRequest request, GameVector2 position)
+    public NpcSpawnResult? Spawn(NpcSpawnRequest request, Vector2 position)
     {
         Map2d? map = M2DBase.Instance?.curMap;
         if (map == null) return null;
-        string nativeKey = request.InstanceKey ?? $"cl_npc_{position.X:0.##}_{position.Y:0.##}";
-        CLNpcBody body = map.createMover<CLNpcBody>(nativeKey, position.X, position.Y);
+        string nativeKey = request.InstanceKey ?? $"cl_npc_{position.x:0.##}_{position.y:0.##}";
+        CLNpcBody body = map.createMover<CLNpcBody>(nativeKey, position.x, position.y);
         body.appear(map);
         map.assignMover(body);
-        GameCharacter character = GameCharacter.Wrap(body);
+        M2Attackable character = body;
         return new NpcSpawnResult(character, body.destruct,
             visible => NpcBodyVisibility.Set(body, visible), defaultFaction: "neutral");
     }

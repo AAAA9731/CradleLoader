@@ -188,19 +188,6 @@ namespace CradleLoader.Event.Game
             _session.Camera.Update();
         }
 
-        /// <summary>插件卸载：停掉全部事件、清理会话并退出事件模式。</summary>
-        public IReadOnlyList<Exception> Shutdown()
-        {
-            var failures = new List<Exception>(Host.Shutdown());
-
-            // 同 Stop：先把原版栈上的 reader 收掉，再让 ExitEventMode 判断要不要恢复游戏主循环。
-            failures.AddRange(RawCommands.ReleaseAll());
-            failures.AddRange(_rawCommandBridge.CloseScope());
-
-            failures.AddRange(FinishSession());
-            return failures;
-        }
-
         // ---- 内部 ----
 
         private PevtServices CreateServices(string eventId)
@@ -219,8 +206,8 @@ namespace CradleLoader.Event.Game
         }
 
         /// <summary>
-        /// 会话收尾。幂等：正常结束会从 <see cref="Update"/> 走到，异常终止和卸载会从
-        /// <see cref="Stop"/> / <see cref="Shutdown"/> 走到，两边可能都触发。
+        /// 会话收尾。幂等：正常结束会从 <see cref="Update"/> 走到，异常终止会从
+        /// <see cref="Stop"/> 走到，两边可能都触发。
         /// </summary>
         private IReadOnlyList<Exception> FinishSession()
         {

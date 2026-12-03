@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="CradleLoader/CradleLoader.csproj" />
+  <Project Path="CradleLoader.Preloader/CradleLoader.Preloader.csproj" />
   <Folder Name="/tests/">
     <Project Path="tests/InGameTests/InGameTests.csproj" />
   </Folder>

@@ -90,7 +90,7 @@ namespace CradleLoader.Save
                 }
                 catch (Exception ex)
                 {
-                    CLAPI.Errors.Report(ex, $"SaveHandle({Id}).Replaced", handler.Method?.DeclaringType?.Assembly);
+                    CLAPI.Errors.Report(ex, $"SaveHandle({Id}).Replaced");
                 }
             }
         }

@@ -4,38 +4,29 @@
 namespace CradleLoader.Localization
 {
     /// <summary>
-    /// "显示用字符串"本地化键约定的唯一判定实现：<c>&amp;</c> 开头表示本地化键，<c>&amp;&amp;</c> 开头表示转义的字面 <c>&amp;</c>，只看第 0 个字符。
+    /// "显示用字符串"本地化键约定的唯一判定实现，与原版一致：<c>&amp;&amp;</c> 开头表示本地化键，其余（包括单个 <c>&amp;</c>）都是字面文字。
+    /// 与原版内联写法（<c>TX.ReplaceTX</c>）不同的是，这里把 <c>&amp;&amp;</c> 之后的整段都当作 key，不按字母、数字、下划线截断；
+    /// 但要让同一个 key 在原版控件里也能用，key 只应由字母、数字和下划线组成（如 <c>mymod_ok</c>）。
     /// 被多个模块（设置项文案、.pui 编译期展开、编辑器预览）共用；因链接进 net472 VSIX 编译，不得引用 UnityEngine / XX / BepInEx 或 CradleLoader 其它类型。
     /// </summary>
     public static class LocalizedString
     {
-        /// <summary>本地化键的前缀字符。</summary>
-        public const char Sigil = '&';
+        /// <summary>本地化键的前缀。</summary>
+        public const string Prefix = "&&";
 
-        /// <summary><paramref name="raw"/> 是本地化键（<c>&amp;</c> 开头，非转义，非空键）时返回 true，<paramref name="key"/> 为去掉前缀后的内容。</summary>
+        /// <summary><paramref name="raw"/> 是本地化键（<c>&amp;&amp;</c> 开头，键非空）时返回 true，<paramref name="key"/> 为去掉前缀后的整段内容。</summary>
         public static bool TryGetKey(string raw, out string key)
         {
             key = null;
 
-            // 长度 < 2 排除 null/空串及单独一个 "&"。
-            if (raw == null || raw.Length < 2 || raw[0] != Sigil || raw[1] == Sigil)
+            // 长度 <= 2 排除 null/空串及单独一个 "&&"。
+            if (raw == null || raw.Length <= Prefix.Length || !raw.StartsWith(Prefix, System.StringComparison.Ordinal))
             {
                 return false;
             }
 
-            key = raw.Substring(1);
+            key = raw.Substring(Prefix.Length);
             return true;
-        }
-
-        /// <summary>对非键字符串脱转义：开头 <c>&amp;&amp;</c> 去掉一个 <c>&amp;</c>，其余原样返回。与 <see cref="TryGetKey"/> 配对使用。</summary>
-        public static string Unescape(string raw)
-        {
-            if (raw == null || raw.Length < 2 || raw[0] != Sigil || raw[1] != Sigil)
-            {
-                return raw;
-            }
-
-            return raw.Substring(1);
         }
     }
 }

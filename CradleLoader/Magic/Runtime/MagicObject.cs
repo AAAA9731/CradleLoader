@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using CradleLoader.API;
 using CradleLoader.Drawing;
 using CradleLoader.Res;
 using UnityEngine;
@@ -22,7 +21,7 @@ namespace CradleLoader.Magic.Runtime
         private readonly string debugName;
 
         private DrawingSurface surface;
-        private GameVector2 position;
+        private Vector2 position;
         private float rotation;
         private float scale = 1f;
         private bool active = true;
@@ -37,7 +36,7 @@ namespace CradleLoader.Magic.Runtime
         public bool IsDisposed => disposed;
 
         /// <summary>地图坐标。</summary>
-        public GameVector2 Position
+        public Vector2 Position
         {
             get => position;
             set
@@ -45,7 +44,7 @@ namespace CradleLoader.Magic.Runtime
                 position = value;
                 if (surface != null)
                 {
-                    surface.Position = new DrawPoint(value.X, value.Y);
+                    surface.Position = new DrawPoint(value.x, value.y);
                 }
             }
         }
@@ -54,7 +53,7 @@ namespace CradleLoader.Magic.Runtime
         /// 每帧位移。中间层不会自动应用它——原版魔法的运动曲线千差万别，自动积分只会碍事。
         /// 想要最普通的匀速直线运动时调 <see cref="Advance"/>。
         /// </summary>
-        public GameVector2 Velocity { get; set; }
+        public Vector2 Velocity { get; set; }
 
         /// <summary>弧度。</summary>
         public float Rotation
@@ -174,7 +173,7 @@ namespace CradleLoader.Magic.Runtime
                 return false;
             }
 
-            position = new DrawPoint(this.position.X, this.position.Y);
+            position = new DrawPoint(this.position.x, this.position.y);
             return true;
         }
 
@@ -224,7 +223,7 @@ namespace CradleLoader.Magic.Runtime
                 Lifetime = DrawLifetime.Map,
                 DebugName = debugName,
             });
-            surface.Position = new DrawPoint(position.X, position.Y);
+            surface.Position = new DrawPoint(position.x, position.y);
             surface.Visible = active;
             return surface;
         }

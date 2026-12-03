@@ -27,7 +27,6 @@ namespace CradleLoader.Map.Internal
 
         internal static void Initialize()
         {
-            CLAPI.Game.Callbacks.MapOpened += OnMapOpened;
             CLAPI.Game.Callbacks.MapChanged += OnMapChanged;
         }
 
@@ -100,8 +99,25 @@ namespace CradleLoader.Map.Internal
             if (request.WarmupLeft == 0) request.ReadyToRender = true;
         }
 
-        /// <summary>游戏打开了一张地图（回调派发时 <c>changeMap</c> 已跑完）：目标成了当前地图就开始预热。</summary>
-        static void OnMapOpened(object sender, MapOpenedEventArgs data)
+        /// <summary>
+        /// 当前地图变了。<c>MapChanged</c> 是在原版切图流程中间同步发的，这里排到 CradleLoader 的下一次每帧派发再看
+        /// （那时 <c>changeMap</c> 已跑完）：先判已经在预热的导出是否失效，打开了新图时再看目标是否成了当前地图。
+        /// </summary>
+        static void OnMapChanged(object sender, MapChangedEventArgs data)
+        {
+            bool opened = data.Current != null;
+            CradleLoader.Infra.CallbackRuntime.Enqueue(() =>
+            {
+                CheckMapChanged();
+                if (opened)
+                {
+                    CheckMapOpened();
+                }
+            });
+        }
+
+        /// <summary>游戏打开了一张地图：目标成了当前地图就开始预热。</summary>
+        static void CheckMapOpened()
         {
             Request request = active;
             if (request == null || request.Handle.IsFinished || request.Handle.Status != MapPngExportStatus.LoadingMap) return;
@@ -109,7 +125,7 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>当前地图换了：已经在目标图上预热、还没拍的导出就此失败。</summary>
-        static void OnMapChanged(object sender, MapChangedEventArgs data)
+        static void CheckMapChanged()
         {
             Request request = active;
             if (request == null || request.Handle.IsFinished || request.Handle.Status == MapPngExportStatus.LoadingMap) return;
@@ -183,21 +199,11 @@ namespace CradleLoader.Map.Internal
             }
         }
 
-        internal static void Shutdown()
-        {
-            CLAPI.Game.Callbacks.MapOpened -= OnMapOpened;
-            CLAPI.Game.Callbacks.MapChanged -= OnMapChanged;
-            Request request = active;
-            active = null;
-            request?.Handle.Fail(new InvalidOperationException(
-                "CradleLoader.Map shut down before the PNG export completed."));
-        }
-
         static void Fail(Request request, Exception error)
         {
             if (ReferenceEquals(active, request)) active = null;
             request.Handle.Fail(error);
-            CLAPI.Errors.Report(error, "CradleLoader.Map full-scene PNG export", typeof(MapPngExportRuntime).Assembly);
+            CLAPI.Errors.Report(error, "CradleLoader.Map full-scene PNG export");
         }
     }
 }

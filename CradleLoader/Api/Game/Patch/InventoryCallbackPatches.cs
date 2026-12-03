@@ -24,7 +24,7 @@ namespace CradleLoader.API.Patch
                 return;
             }
 
-            GameCallbackPublishers.ItemAdded(__instance, Itm, __result, grade);
+            GameCallbackChannels.ItemAdded.Publish(() => new InventoryChangedEventArgs(__instance, Itm, __result, grade));
         }
     }
 
@@ -55,7 +55,7 @@ namespace CradleLoader.API.Patch
                 return;
             }
 
-            GameCallbackPublishers.ItemRemoved(__instance, Itm, removed, grade);
+            GameCallbackChannels.ItemRemoved.Publish(() => new InventoryChangedEventArgs(__instance, Itm, removed, grade));
         }
     }
 
@@ -71,19 +71,21 @@ namespace CradleLoader.API.Patch
                 return;
             }
 
-            GameCallbackPublishers.ItemsTransferred(__instance, Dest);
+            GameCallbackChannels.ItemsTransferred.Publish(() => new ItemsTransferredEventArgs(__instance, Dest));
         }
     }
 
     /// <summary>
-    /// 清空存储的唯一入口 <c>ItemStorage.clearAllItems(int)</c>：模组的 <c>GameStorage.Clear</c> 与游戏自己的清空调用都走这里，
-    /// 所以 <c>Storage.Cleared</c> 在这一处统一发布。Prefix 记下清空前是否非空，Postfix 据此决定发不发。
+    /// 清空存储的唯一入口 <c>ItemStorage.clearAllItems(int)</c>：谁清空都走这里，
+    /// 所以 <c>StorageCleared</c> 在这一处统一发布。Prefix 记下清空前是否非空，Postfix 据此决定发不发。
     /// </summary>
     [HarmonyPatch(typeof(ItemStorage), nameof(ItemStorage.clearAllItems), new[] { typeof(int) })]
     internal static class Patch_ItemStorage_clearAllItems_Callbacks
     {
         [HarmonyPrefix]
-        static void Prefix(ItemStorage __instance, out bool __state) => __state = GameStorage.IsNonEmpty(__instance);
+        // 行数为 0 或行列表里没有东西都算空；读物品行列表本身而非 UI 按钮数量，后者不在界面显示时不存在。
+        static void Prefix(ItemStorage __instance, out bool __state)
+            => __state = __instance.row_max > 0 && __instance.ARow != null && __instance.ARow.Count > 0;
 
         [HarmonyPostfix]
         static void Postfix(ItemStorage __instance, int _max, bool __state)
@@ -94,7 +96,7 @@ namespace CradleLoader.API.Patch
                 return;
             }
 
-            GameStorage.PublishCleared(__instance, __instance.row_max);
+            GameCallbackChannels.StorageCleared.Publish(() => new StorageClearedEventArgs(__instance, __instance.row_max));
         }
     }
 
@@ -129,7 +131,7 @@ namespace CradleLoader.API.Patch
         {
             if (__result != 0)
             {
-                GameCallbackPublishers.ItemObtained(Itm, __result, grade);
+                GameCallbackChannels.ItemObtained.Publish(() => new ItemObtainedEventArgs(Itm, __result, grade));
             }
         }
     }
@@ -139,14 +141,15 @@ namespace CradleLoader.API.Patch
     internal static class Patch_NelItemManager_dropManual_Callbacks
     {
         [HarmonyPostfix]
-        static void Postfix(NelItem Itm, int count, int grade, float mapx, float mapy, object __result)
+        static void Postfix(NelItem Itm, int count, int grade, float mapx, float mapy, NelItemManager.NelItemDrop __result)
         {
             if (__result == null)
             {
                 return;
             }
 
-            GameCallbackPublishers.DropCreated(Itm, count, grade, mapx, mapy);
+            GameCallbackChannels.DropCreated.Publish(
+                () => new DropCreatedEventArgs(__result, Itm, count, grade, new UnityEngine.Vector2(mapx, mapy)));
         }
     }
 
@@ -159,7 +162,7 @@ namespace CradleLoader.API.Patch
         {
             if (__result != 0)
             {
-                GameCallbackPublishers.ItemUsed(__instance, grade, __result);
+                GameCallbackChannels.ItemUsed.Publish(() => new ItemUsedEventArgs(__instance, grade, __result));
             }
         }
     }

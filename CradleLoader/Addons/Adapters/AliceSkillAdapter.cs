@@ -23,6 +23,9 @@ namespace CradleLoader.Addons.Adapters
         private readonly Dictionary<string, SkillBinding> skills =
             new Dictionary<string, SkillBinding>(StringComparer.Ordinal);
 
+        /// <summary>正在收回调的绑定数；降到 0 时退订 <c>SkillChanged</c>。</summary>
+        private int watchedCount;
+
         private readonly Dictionary<string, string> skillIdsByBookKey =
             new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -178,29 +181,52 @@ namespace CradleLoader.Addons.Adapters
         /// </summary>
         private void Watch(SkillBinding binding)
         {
-            GameSkill skill = binding.Watched;
-            if (skill == null)
+            if (binding.Watched)
             {
                 return;
             }
 
-            skill.ObtainedChanged += OnSkillChanged;
-            skill.EnabledChanged += OnSkillChanged;
+            binding.Watched = true;
+            if (watchedCount++ == 0)
+            {
+                CLAPI.Game.Callbacks.SkillChanged += OnSkillChanged;
+            }
         }
 
         private void Unwatch(SkillBinding binding)
         {
-            GameSkill skill = binding.Watched;
-            if (skill == null)
+            if (!binding.Watched)
             {
                 return;
             }
 
-            skill.ObtainedChanged -= OnSkillChanged;
-            skill.EnabledChanged -= OnSkillChanged;
+            binding.Watched = false;
+            if (--watchedCount == 0)
+            {
+                CLAPI.Game.Callbacks.SkillChanged -= OnSkillChanged;
+            }
         }
 
-        private void OnSkillChanged(object sender, GameEventArgs data) => ObserveSkills(true);
+        /// <summary>
+        /// <c>SkillChanged</c> 是全部技能共用的静态事件：只认自己绑定的技能的获得/启用变化（操作方式变化不算）。
+        /// 事件在原版写技能的调用栈里同步发，记存档的活排到 CradleLoader 的下一次每帧派发再做。
+        /// </summary>
+        private void OnSkillChanged(object sender, SkillChangedEventArgs data)
+        {
+            if (data.WasObtained == data.IsObtained && data.WasEnabled == data.IsEnabled)
+            {
+                return;
+            }
+
+            foreach (SkillBinding binding in skills.Values)
+            {
+                if (binding.Watched && ReferenceEquals(binding.Skill, data.Skill))
+                {
+                    Infra.CallbackRuntime.Enqueue(() => ObserveSkills(true));
+                    return;
+                }
+            }
+        }
 
         /// <summary>原版重跑 initScript 后旧对象作废；重新安装前先丢掉指向它们的绑定。</summary>
         private void DropStaleBindings(IReadOnlyDictionary<string, PrSkill> dictionary)
@@ -346,7 +372,6 @@ namespace CradleLoader.Addons.Adapters
                 Definition = definition;
                 Skill = skill;
                 Book = book;
-                Watched = GameSkill.Wrap(skill);
             }
 
             internal SkillDefinition Definition { get; }
@@ -355,8 +380,8 @@ namespace CradleLoader.Addons.Adapters
 
             internal NelItem Book { get; }
 
-            /// <summary>同一个原版技能对象的公开包装器，用来收它的状态回调。</summary>
-            internal GameSkill Watched { get; }
+            /// <summary>是否在收这个技能的 <c>SkillChanged</c> 回调。</summary>
+            internal bool Watched { get; set; }
         }
     }
 

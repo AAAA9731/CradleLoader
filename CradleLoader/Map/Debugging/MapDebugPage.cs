@@ -69,13 +69,6 @@ namespace CradleLoader.Map.Debugging
             HoldInput(false);
         }
 
-        internal static void Shutdown()
-        {
-            hideCameraBorderShadow = false;
-            ApplyCameraBorderShadowSwitch();
-            Close();
-        }
-
         internal static void Draw()
         {
             ApplyCameraBorderShadowSwitch();

@@ -210,20 +210,6 @@ namespace CradleLoader.Event.Game.Debugging
             _autoplayPulseConsumed = false;
         }
 
-        /// <summary>插件卸载：收起页面、放开输入标记并销毁宿主对象。</summary>
-        internal static void Shutdown()
-        {
-            _hotkey?.Dispose();
-            _hotkey = null;
-            Close();
-
-            if (_host == null)
-                return;
-
-            UnityEngine.Object.Destroy(_host);
-            _host = null;
-        }
-
         /// <summary>
         /// 页面开着期间占住原版的 UI 使用标记，玩家的移动与攻击键就不会穿过窗口打到角色身上。
         /// 与事件模式用的是两个不同的名字，因此调试页开关不会把正在跑的事件从事件模式里踢出去。

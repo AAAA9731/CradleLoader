@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
-using CradleLoader.API;
 using CradleLoader.Pevt.Runtime;
+using m2d;
 
 namespace CradleLoader.Event
 {
-    /// <summary>一个按字符串 ID 注册的安全实体动作。动作不得把原版 MoveScript 文本交给游戏解释器。</summary>
-    public delegate PevtWait<bool> PevtGameEntityAction(GameCharacter entity);
+    /// <summary>
+    /// 一个按字符串 ID 注册的安全实体动作。<paramref name="entity"/> 是当前地图上的原版角色对象（玩家是 <c>PR</c>）。
+    /// 动作不得把原版 MoveScript 文本交给游戏解释器。
+    /// </summary>
+    public delegate PevtWait<bool> PevtGameEntityAction(M2Attackable entity);
 
     public static partial class EventAPI
     {

@@ -9,7 +9,7 @@
 dotnet build tests\InGameTests -t:DeployTests  # 再放测试包
 ```
 
-`DeployTests` 把 `CLTest.Main.cmod` 和 `Fixtures\` 里的夹具包复制到游戏的 `Mods\`。夹具包是一组故意写错的包（Id 重复、缺依赖、版本号不对等），用来检查加载器给出的状态和原因。
+`DeployTests` 把 `CLTest.Main.cmod` 和 `Fixtures\` 里的夹具包复制到游戏的 `Mods\`。夹具包是一组故意写错的包（Id 重复、缺依赖、循环依赖、版本号不对等），用来检查预加载器和加载器给出的状态和原因。CradleLoader 本体（含预加载器）要先用 deploy.ps1 部署，测试包由预加载器在下次启动时装好。
 
 ## 运行
 
@@ -20,7 +20,7 @@ dotnet build tests\InGameTests -t:DeployTests  # 再放测试包
 
 结果同时写进 `BepInEx\LogOutput.log`（以 `[CLTest]` 开头）和 `BepInEx\CLTest-report.txt`。
 
-部分测试会故意制造错误（错误归因、处理函数异常隔离），上下文都带 `[CLTest 预期错误]`；夹具包缺依赖时 BepInEx 也会记错误。所以标题画面出现错误告知页、模组管理页里出现一批“未加载”的 CLTest 包，都是正常的。
+部分测试会故意制造错误（错误上报、处理函数异常隔离），上下文都带 `[CLTest 预期错误]`；夹具包缺依赖时 BepInEx 也会记错误。所以标题画面出现“以下模组加载失败”告知页和错误告知页、模组管理页里出现一批“未加载”的 CLTest 包，都是正常的。
 
 ## 清理
 

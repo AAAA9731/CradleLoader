@@ -1,11 +1,10 @@
 using System;
-using CradleLoader.API;
 
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 与具体实体无关的世界查询。全部走 CradleLoader 的能力层，不直连原版静态类——原版那些静态
-    /// 在标题画面/地图切换期可能还没就绪，能力层已经处理过这些空窗。
+    /// 与具体实体无关的世界查询。日夜与危险度走 CradleLoader 的能力层——原版的日夜控制器
+    /// 在标题画面/地图切换期可能还没建好，能力层已经处理过这些空窗。
     /// </summary>
     public sealed class MagicWorldServices
     {
@@ -17,7 +16,7 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>原版全局帧计数。</summary>
-        public int FrameCount => CLAPI.Game.Loop.FrameCount;
+        public int FrameCount => XX.IN.totalframe;
 
         /// <summary>当前是否夜晚。</summary>
         public bool IsNight => CLAPI.Game.World.IsNight;
@@ -36,10 +35,10 @@ namespace CradleLoader.Magic.Runtime
         public int NextInt(int minInclusive, int maxExclusive) => random.Next(minInclusive, maxExclusive);
 
         /// <summary>该矩形是否在摄像机内。用于"飞出画面就结束"这类判定。</summary>
-        public bool IsInCamera(GameVector2 center, float width, float height, float marginPixels = 0f)
+        public bool IsInCamera(UnityEngine.Vector2 center, float width, float height, float marginPixels = 0f)
         {
-            GameMap map = CLAPI.Game.World.CurrentMap;
-            return map != null && map.IsInCamera(center.X, center.Y, width, height, marginPixels);
+            m2d.Map2d map = CLAPI.Game.World.CurrentMap;
+            return map != null && map.isinCamera(center.x, center.y, width, height, marginPixels);
         }
     }
 }

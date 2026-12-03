@@ -31,7 +31,7 @@ namespace CradleLoader.Pevt.Commands
         private static ParameterDomain Layer => ParameterDomain.LayerId;
         private static ParameterDomain Asset => ParameterDomain.AssetId;
 
-        /// <summary>直接显示给玩家看的文案。带这个域的实参在进入处理器前会过一遍本地化解析（`&` 开头 = 本地化键）。</summary>
+        /// <summary>直接显示给玩家看的文案。带这个域的实参在进入处理器前会过一遍本地化解析（`&&` 开头 = 本地化键）。</summary>
         private static ParameterDomain Text => ParameterDomain.Text;
         private static ParameterDomain QueryKey => ParameterDomain.GameQueryKey;
         private static ParameterDomain CameraTarget => ParameterDomain.CameraTarget;

@@ -94,7 +94,7 @@ namespace CradleLoader.API
                 {
                     if (publish)
                     {
-                        GameCallbackChannels.ActionPressed.Publish(null, () => new ActionPressedEventArgs(action));
+                        GameCallbackChannels.ActionPressed.Publish(() => new ActionPressedEventArgs(action));
                     }
                 }
                 else
@@ -104,7 +104,7 @@ namespace CradleLoader.API
                     currentHeld[i] = 0;
                     if (publish)
                     {
-                        GameCallbackChannels.ActionReleased.Publish(null, () => new ActionReleasedEventArgs(action, held));
+                        GameCallbackChannels.ActionReleased.Publish(() => new ActionReleasedEventArgs(action, held));
                     }
                 }
             }

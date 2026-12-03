@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Better;
 using nel;
+using CradleLoader.Localization;
 using CradleLoader.Magic.Runtime;
 
 namespace CradleLoader.Magic.Game
@@ -104,26 +105,26 @@ namespace CradleLoader.Magic.Game
         /// <summary>
         /// 菜单名与说明：原版按 <c>Mag_title_&lt;数字&gt;</c> / <c>Mag_desc_&lt;数字&gt;</c> 查表，但
         /// <c>MKind.localized_title_</c> 字段会被 <c>refineAllLanguageCache</c> 和
-        /// <c>MagicSelector.newGame</c> 清掉，直接填字段留不住。因此走 CradleLoader 的本地化 resolver
-        /// （挂在 <c>TX.getTX</c> 上，语言刷新后仍在），这样模组用 <c>CLAPI.Localization.Register</c>
-        /// 登记的正式译名能优先于内置表。
+        /// <c>MagicSelector.newGame</c> 清掉，直接填字段留不住。因此把这两个 key 登记进 CradleLoader 的文案表
+        /// （<c>TX.getTX</c> 补丁在原版表查不到时会查它，语言刷新后仍在）：菜单名用魔法定义的 Id，说明为空。
+        /// 原版表重载后会再次注入，已登记过的 key 不重复登记。
         /// </summary>
         private static void RegisterMenuText(MagicRegistration registration)
         {
             string number = ((int)registration.Kind).ToString(CultureInfo.InvariantCulture);
             string titleKey = "Mag_title_" + number;
             string descKey = "Mag_desc_" + number;
-            string fallbackTitle = registration.Definition.Id;
 
-            CLAPI.Localization.RegisterResolver(key =>
+            LocalizationAPI localization = CLAPI.Localization;
+            if (!localization.Contains(titleKey))
             {
-                if (string.Equals(key, titleKey, StringComparison.Ordinal))
-                {
-                    return fallbackTitle;
-                }
+                localization.Register(titleKey, new LocalizedText(registration.Definition.Id), "[CradleLoader.Magic]");
+            }
 
-                return string.Equals(key, descKey, StringComparison.Ordinal) ? string.Empty : null;
-            });
+            if (!localization.Contains(descKey))
+            {
+                localization.Register(descKey, new LocalizedText(string.Empty), "[CradleLoader.Magic]");
+            }
         }
     }
 }

@@ -6,14 +6,15 @@ namespace CradleLoader.Settings
     /// 标在静态字段上，把它变成一个设置项；字段本身就是值，须配合类上的 <see cref="CLSettingGroupAttribute"/> 使用。
     /// 代码里直接读写字段即可，设置界面显示的就是字段的当前值；改完想立刻保存调 <c>CLAPI.Settings.Save()</c>，否则等玩家下次在设置界面确认时一起保存。
     /// 控件类型由字段类型推断（<c>bool</c>→开关，<c>float</c>/<c>double</c>→滑条，<c>int</c>→整数滑条或多选一，<c>enum</c>→选择器，<c>string</c>→文本输入），
-    /// <see cref="Label"/>/<see cref="Desc"/>/<see cref="Choices"/> 遵守 <c>&amp;</c> 本地化键约定（见 <see cref="Localization.LocalizedString"/>）。
+    /// <see cref="Label"/>/<see cref="Desc"/>/<see cref="Choices"/> 遵守 <c>&amp;&amp;key</c> 本地化键约定（见 <see cref="Localization.LocalizedString"/>），
+    /// 译文写在模组的 <c>.plang</c> 里；key 只用字母、数字和下划线，并带上模组名前缀。
     /// </summary>
     /// <example>
     /// <code>
-    /// [CLSettingGroup("mymod", "&amp;mymod.settings.group", OnLoaded = nameof(Apply))]
+    /// [CLSettingGroup("mymod", "&amp;&amp;mymod_settings_group", OnLoaded = nameof(Apply))]
     /// static class MyConfig
     /// {
-    ///     [CLSetting("&amp;mymod.settings.show_hud", Desc = "&amp;mymod.settings.show_hud.desc",
+    ///     [CLSetting("&amp;&amp;mymod_settings_show_hud", Desc = "&amp;&amp;mymod_settings_show_hud_desc",
     ///         OnChanged = nameof(Apply))]
     ///     public static bool ShowHud = true;
     ///
@@ -31,14 +32,17 @@ namespace CradleLoader.Settings
     {
         public CLSettingAttribute(string label) => Label = label;
 
-        /// <summary>界面上显示的名字；<c>&amp;</c> 开头视为本地化键。</summary>
+        /// <summary>界面上显示的名字；<c>&amp;&amp;</c> 开头视为本地化键。</summary>
         public string Label { get; }
 
         /// <summary>持久化用的键；缺省取字段名。一旦发布就别改，改了等于重置玩家的设置。</summary>
         public string Id { get; set; }
 
-        /// <summary>悬停时右侧说明框的文字；<c>&amp;</c> 开头视为本地化键。</summary>
+        /// <summary>悬停时右侧说明框的文字；<c>&amp;&amp;</c> 开头视为本地化键。</summary>
         public string Desc { get; set; }
+
+        /// <summary>写进配置文件（<c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>）这一项上方的注释，原样写入，不做本地化；不填就没有注释。</summary>
+        public string Comment { get; set; }
 
         /// <summary>数值型的下界，缺省 0。</summary>
         public double Min { get; set; }
@@ -82,7 +86,7 @@ namespace CradleLoader.Settings
         /// <summary>模组标识，直接用作配置文件名。</summary>
         public string ModId { get; }
 
-        /// <summary>分区标题；<c>&amp;</c> 开头视为本地化键，缺省用 <see cref="ModId"/>。</summary>
+        /// <summary>分区标题；<c>&amp;&amp;</c> 开头视为本地化键，缺省用 <see cref="ModId"/>。</summary>
         public string DisplayName { get; }
 
         /// <summary>分区排序权重，小的在前。</summary>

@@ -55,8 +55,6 @@ namespace CradleLoader.UI
         /// <summary>把搜索栏画进 <paramref name="box"/>（须已 <c>init()</c> 过）；重建界面时重画即可，<see cref="Query"/> 会带入新输入框。</summary>
         internal void Build(Designer box)
         {
-            SearchStrings.Register();
-
             // 上一次的控件已跟着旧 designer 没了，先松手再画，避免中途异常留下悬空引用。
             field = null;
             status = null;
@@ -66,7 +64,7 @@ namespace CradleLoader.UI
             // 须在放下第一个块之前取：一旦当前行有内容，use_w 返回的是剩余宽度而非框内总宽。
             float inner = box.use_w;
 
-            box.addP(new DsnDataP(SearchStrings.Text(SearchStrings.Label), false)
+            box.addP(new DsnDataP(CLAPI.Localization.Text(SearchStrings.Label), false)
             {
                 name = name + ":label",
                 size = LabelSize,
@@ -157,15 +155,15 @@ namespace CradleLoader.UI
         {
             if (Query.Length == 0)
             {
-                return SearchStrings.Text(hintKey);
+                return CLAPI.Localization.Text(hintKey);
             }
 
             if (matchCount == 0)
             {
-                return SearchStrings.Text(SearchStrings.NoResult);
+                return CLAPI.Localization.Text(SearchStrings.NoResult);
             }
 
-            return string.Format(SearchStrings.Text(SearchStrings.Result), matchCount);
+            return string.Format(CLAPI.Localization.Text(SearchStrings.Result), matchCount);
         }
 
         /// <summary>拨一个块的显隐（搜索过滤收起一行的统一做法）；按钮还需额外 hide()/bind()，否则方向键导航仍会走进看不见的行。</summary>

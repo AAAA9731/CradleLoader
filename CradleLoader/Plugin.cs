@@ -4,7 +4,6 @@ using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.Mono;
 using HarmonyLib;
-using CradleLoader.Title;
 
 namespace CradleLoader
 {
@@ -45,12 +44,11 @@ namespace CradleLoader
                 CLAPI.Paths.EnsureDirectories,
                 "creating the CradleLoader directory structure");
 
-            // 模组包等 BepInEx 加载完普通插件之后再加载（Finished 事件），这样包可以依赖普通插件。
+            // 模组包已由预加载器装进 plugins，BepInEx 会在本插件之后加载它们；这里先读状态文件建包列表，模组的 Awake 里就能查到自己的包。
             CLAPI.Errors.Guard(Loader.Packages.ModPackageLoader.Install, "installing the mod package loader");
 
-            // 内置文案表必须早于 Start 阶段的设置项扫描，绑定配置时要用说明文字查表。
-            Localization.CLStrings.Register();
-            NoticeStrings.Register();
+            // 内置文案（核心与各模块的全部文案表）在 Awake 一次登记完，早于一切 .plang，之后任何时候查都查得到。
+            Localization.BuiltinTexts.RegisterAll();
 
             harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
             PatchAllIndividually();
@@ -75,7 +73,7 @@ namespace CradleLoader
                 }
                 catch (Exception ex)
                 {
-                    CLAPI.Errors.Report(ex, $"applying patch {type.Name}", type.Assembly);
+                    CLAPI.Errors.Report(ex, $"applying patch {type.Name}");
                     Logger.LogError($"[CradleLoader] The feature owned by patch {type.Name} is unavailable this session.");
                 }
             }
@@ -84,9 +82,9 @@ namespace CradleLoader
         }
 
         /// <summary>
-        /// 各模块在这里初始化：此时所有插件已完成 Awake，扫描模组内容不会漏。每个 Initialize 都可以重复调用，
-        /// 模块之间要用到对方时直接调对方的 Initialize。下面的顺序本身就是依赖关系：
-        /// Magic 的图片走 Res；.plang 的文本查询要在各模块注册说明文字之前接上；设置项扫描排最后，绑定配置时要用这些说明文字。
+        /// 各模块在这里初始化：此时所有插件已完成 Awake，扫描模组内容不会漏。各模块只在这里初始化一次，下面的顺序本身就是依赖关系：
+        /// Magic 的图片走 Res；设置项扫描排在最后（它本身不依赖前面的模块：
+        /// .cfg 注释直接取 <see cref="Settings.CLSettingAttribute.Comment"/>，不查说明文字），
         /// 因此各模块 Initialize 期间 <c>[CLSetting]</c> 字段还是默认值，要在值载入后做事请用 <see cref="Settings.CLSettingGroupAttribute.OnLoaded"/>。
         /// </summary>
         private void Start()
@@ -111,17 +109,18 @@ namespace CradleLoader
         private void Update()
         {
             Step(API.GameSessionRuntime.Pump, "GameSessionRuntime.Pump");
-            Step(Drawing.Internal.DrawingRuntime.Update, "DrawingRuntime.Update");
             Step(Magic.MagicModule.Update, "Magic.Update");
             Step(Map.MapModule.Update, "Map.Update");
             Step(Event.EventModule.Update, "Event.Update");
             Step(AI.AIModule.Update, "AI.Update");
+            Step(UI.PUISolutionCancelKeys.Poll, "PUI cancel key");
         }
 
         /// <summary>所有 Update 跑完之后再泵一次，此时读相机位置、角色坐标等"别人算完的结果"才准。</summary>
         private void LateUpdate()
         {
             Step(API.GameSessionRuntime.PumpLate, "GameSessionRuntime.PumpLate");
+            Step(Drawing.Internal.DrawingSurfaceRegistry.LateUpdate, "Drawing follow");
             Step(Map.MapModule.LateUpdate, "Map.LateUpdate");
             Step(Event.EventModule.LateUpdate, "Event.LateUpdate");
         }
@@ -138,27 +137,8 @@ namespace CradleLoader
             }
             catch (Exception ex)
             {
-                CLAPI.Errors.Report(ex, what, typeof(Plugin).Assembly);
+                CLAPI.Errors.Report(ex, what);
             }
-        }
-
-        /// <summary>进程退出前的收尾。</summary>
-        private void OnApplicationQuit()
-        {
-            if (Infra.GameVersionGuard.Blocked) return;
-
-            // 只清零本地标志，不主动恢复世界：进程都要退出了没必要。
-            EscMenu.GameMenuPauseRuntime.Reset();
-            Drawing.Internal.DrawingRuntime.Shutdown();
-
-            // 与初始化相反的顺序收尾。
-            Step(AI.AIModule.Shutdown, "AI.Shutdown");
-            Step(Particles.ParticlesModule.Shutdown, "Particles.Shutdown");
-            Step(Event.EventModule.Shutdown, "Event.Shutdown");
-            Step(Map.MapModule.Shutdown, "Map.Shutdown");
-            Step(Magic.MagicModule.Shutdown, "Magic.Shutdown");
-            Step(Addons.AddonsModule.Shutdown, "Addons.Shutdown");
-            Errors.ErrorCapture.Uninstall();
         }
 
         private const string Logo = """

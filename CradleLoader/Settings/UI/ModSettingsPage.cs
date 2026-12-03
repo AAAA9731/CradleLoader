@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using CradleLoader.Errors;
+using System.Reflection;
 using CradleLoader.Localization;
 using CradleLoader.UI;
 using nel;
@@ -137,11 +137,6 @@ namespace CradleLoader.Settings.UI
         /// <param name="key">该页的页签 key（0.30 为 <c>general</c>，0.29 为 null）。</param>
         internal static void AddOpenButton(UiCFG cfg, Designer tab, string key)
         {
-            if (CLAPI.Settings.Groups.Count == 0)
-            {
-                return;
-            }
-
             UiBoxDesigner box = cfg.BxOut;
             string text = CLAPI.Localization.Text(CLStrings.ModsPage);
             aBtn button = box.Br().addButton(new DsnDataButton
@@ -266,6 +261,7 @@ namespace CradleLoader.Settings.UI
             }
         }
 
+        /// <summary>列表里显示的模组名：模组包用包名，普通插件用插件名，都对不上时用分区标题。</summary>
         static string NameOf(SettingGroup group)
         {
             if (group.IsLoaderGroup)
@@ -273,7 +269,20 @@ namespace CradleLoader.Settings.UI
                 return CLStrings.ProductName;
             }
 
-            string name = Culprits.NameOf(group.OwnerAssembly);
+            Assembly assembly = group.OwnerAssembly;
+            string name = Loader.Packages.ModPackageRegistry.Of(assembly)?.Name;
+            if (string.IsNullOrEmpty(name) && assembly != null)
+            {
+                foreach (BepInEx.PluginInfo plugin in CLAPI.Modules.Plugins)
+                {
+                    if (plugin.Instance != null && plugin.Instance.GetType().Assembly == assembly)
+                    {
+                        name = plugin.Metadata?.Name;
+                        break;
+                    }
+                }
+            }
+
             return string.IsNullOrEmpty(name) ? group.DisplayTitle : name;
         }
 

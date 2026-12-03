@@ -21,7 +21,8 @@ namespace CradleLoader.API.Patch
             int after = COOK.getSF(key);
             if (after != __state)
             {
-                GameCallbackPublishers.StoryFlagChanged(key, __state, after);
+                int before = __state;
+                GameCallbackChannels.StoryFlagChanged.Publish(() => new StoryFlagChangedEventArgs(key, before, after));
             }
         }
     }
@@ -49,7 +50,8 @@ namespace CradleLoader.API.Patch
             QuestTracker.QuestProgress progress = FindProgress(__instance, k);
             if (progress != null)
             {
-                GameCallbackPublishers.QuestStarted(k, progress.phase);
+                int phase = progress.phase;
+                GameCallbackChannels.QuestStarted.Publish(() => new QuestChangedEventArgs(k, progress, -1, phase));
             }
         }
 
@@ -142,9 +144,15 @@ namespace CradleLoader.API.Patch
 
             try
             {
+                string key = progress.Q.key;
+                GameCallbackChannels.QuestUpdated.Publish(() => new QuestChangedEventArgs(key, progress, previous, value));
+
                 // 与原版 QuestProgress.finished 同一判定：phase >= Q.end_phase。
                 int end = progress.Q.end_phase;
-                GameCallbackPublishers.QuestUpdated(progress.Q.key, previous, value, previous < end && value >= end);
+                if (previous < end && value >= end)
+                {
+                    GameCallbackChannels.QuestCompleted.Publish(() => new QuestChangedEventArgs(key, progress, previous, value));
+                }
             }
             catch (Exception ex)
             {
@@ -153,11 +161,44 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary>任务从追踪列表移除。</summary>
+    /// <summary>
+    /// 任务被移除。原版 <c>remove(k, consider_finished)</c> 总是从进行中列表删，第二个参数为真时<b>连已完成列表也删</b>；
+    /// 什么都没删到（任务不在被查的列表里）时不发。前缀记下删之前查得到的那一行进度，后缀确认它确实不在了再发。
+    /// </summary>
     [HarmonyPatch(typeof(QuestTracker), nameof(QuestTracker.remove), new[] { typeof(string), typeof(bool) })]
     internal static class Patch_QuestTracker_remove_Callbacks
     {
+        [HarmonyPrefix]
+        static void Prefix(QuestTracker __instance, string k, bool consider_finished, out QuestTracker.QuestProgress __state)
+            => __state = Find(__instance.AProg, k) ?? (consider_finished ? Find(__instance.AProgFinished, k) : null);
+
         [HarmonyPostfix]
-        static void Postfix(string k, bool consider_finished) => GameCallbackPublishers.QuestRemoved(k, consider_finished);
+        static void Postfix(QuestTracker __instance, string k, QuestTracker.QuestProgress __state)
+        {
+            if (__state == null || __instance.AProg.Contains(__state) || __instance.AProgFinished.Contains(__state))
+            {
+                return;
+            }
+
+            GameCallbackChannels.QuestRemoved.Publish(() => new QuestRemovedEventArgs(k, __state));
+        }
+
+        static QuestTracker.QuestProgress Find(List<QuestTracker.QuestProgress> list, string k)
+        {
+            if (list == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Q?.key == k)
+                {
+                    return list[i];
+                }
+            }
+
+            return null;
+        }
     }
 }

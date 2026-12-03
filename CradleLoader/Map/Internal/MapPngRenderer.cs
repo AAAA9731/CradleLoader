@@ -681,7 +681,7 @@ namespace CradleLoader.Map.Internal
                 catch (Exception ex)
                 {
                     camera.need_initialize_draw = oldNeedInitializeDraw || applied;
-                    CLAPI.Errors.Report(ex, "restoring the game camera after full-map PNG export", typeof(MapPngRenderer).Assembly);
+                    CLAPI.Errors.Report(ex, "restoring the game camera after full-map PNG export");
                 }
 
                 foreach (RenderTexture replacement in replacements.Values)

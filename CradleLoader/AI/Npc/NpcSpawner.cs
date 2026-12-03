@@ -2,13 +2,14 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using CradleLoader.API;
+using m2d;
+using UnityEngine;
 
 namespace CradleLoader.AI;
 
 internal sealed class NpcSpawnResult
 {
-    internal NpcSpawnResult(GameCharacter character, Action despawn, Action<bool>? setVisible = null,
+    internal NpcSpawnResult(M2Attackable character, Action despawn, Action<bool>? setVisible = null,
         string? defaultBehavior = null, string? defaultFaction = null)
     {
         Character = character;
@@ -17,7 +18,7 @@ internal sealed class NpcSpawnResult
         DefaultBehavior = defaultBehavior;
         DefaultFaction = defaultFaction;
     }
-    internal GameCharacter Character { get; }
+    internal M2Attackable Character { get; }
     internal Action Despawn { get; }
     internal Action<bool>? SetVisible { get; }
     internal string? DefaultBehavior { get; }
@@ -27,7 +28,7 @@ internal sealed class NpcSpawnResult
 internal interface INpcBodyProvider
 {
     bool CanSpawn(string definitionId);
-    NpcSpawnResult? Spawn(NpcSpawnRequest request, GameVector2 position);
+    NpcSpawnResult? Spawn(NpcSpawnRequest request, Vector2 position);
 }
 
 internal static class NpcSpawner
@@ -44,11 +45,11 @@ internal static class NpcSpawner
     internal static AINpc? Spawn(NpcSpawnRequest request)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
-        if (!request.Map.IsValid || !ReferenceEquals(request.Map, CLAPI.Game.World.CurrentMap))
+        if (request.Map.closed || !ReferenceEquals(request.Map, CLAPI.Game.World.CurrentMap))
             return Fail("The target map is not the current writable map.");
         if (request.Placement == NpcPlacementMode.SnapToGround)
             return Fail("SnapToGround is not enabled until the collision query has passed runtime validation.");
-        if (request.AnchorKey != null && !request.Map.HasAnchor(request.AnchorKey))
+        if (request.AnchorKey != null && request.Map.getLabelPoint(request.AnchorKey) == null)
             return Fail($"Map anchor '{request.AnchorKey}' does not exist.");
 
         string key = request.InstanceKey ?? $"{request.DefinitionId}#{Interlocked.Increment(ref nextKey)}";
@@ -59,8 +60,8 @@ internal static class NpcSpawner
 
         try
         {
-            NpcSpawnResult? result = provider.Spawn(request, request.Position ?? GameVector2.Zero);
-            if (result?.Character?.IsValid != true) return Fail($"NPC definition '{request.DefinitionId}' could not be created.");
+            NpcSpawnResult? result = provider.Spawn(request, request.Position ?? Vector2.zero);
+            if (result == null || result.Character == null) return Fail($"NPC definition '{request.DefinitionId}' could not be created.");
             var npc = new AINpc(result.Character, request.Map, key, request.Faction ?? result.DefaultFaction,
                 result.Despawn, result.SetVisible);
             if (!AIActorRegistry.AddNpc(npc)) { result.Despawn(); return Fail($"NPC instance key '{key}' is already in use."); }

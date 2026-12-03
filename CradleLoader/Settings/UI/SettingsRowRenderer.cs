@@ -21,6 +21,9 @@ namespace CradleLoader.Settings.UI
         const float SetterWidthChoices = 154f;
         const float SetterWidthNumeric = 114f;
 
+        /// <summary>文本输入框的宽度，面板窄时再缩到放得下。</summary>
+        const float TextFieldWidth = 220f;
+
         /// <summary>超过这个选项数就从 checkbox 形态换成左右箭头形态（原版"窗口大小"就是后者）。</summary>
         const int CheckboxMaxChoices = 2;
 
@@ -175,7 +178,7 @@ namespace CradleLoader.Settings.UI
                 name = s.RowKey,
                 label = "",
                 def = s.Value ?? "",
-                w = maxWidth > 0f ? Math.Min(s.Width, maxWidth) : s.Width,
+                w = maxWidth > 0f ? Math.Min(TextFieldWidth, maxWidth) : TextFieldWidth,
                 max_len = s.MaxLength,
                 fnChangedDelay = fld =>
                 {

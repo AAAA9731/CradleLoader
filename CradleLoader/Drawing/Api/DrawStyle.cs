@@ -69,7 +69,7 @@ namespace CradleLoader.Drawing
     /// Drawing 不负责加载或缓存贴图本体，只在绘制时读取其像素尺寸与内容。
     /// </summary>
     /// <remarks>
-    /// Screen 节点每张图片各自一个 <c>MeshDrawer</c>/材质；Map 节点每张图片各自一份缓存网格，
+    /// Screen 节点每张图片各自一个 <c>MeshDrawer</c>（同一张贴图共用一个材质）；Map 节点每张图片各自一份缓存网格，
     /// 每帧通过 <c>RotaTempMeshDrawer</c> 复制到 Effect Mesh，和文本走同一套已验证的路径。
     /// </remarks>
     public sealed class DrawImage

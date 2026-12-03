@@ -167,28 +167,6 @@ namespace CradleLoader.Addons
                 ? new ValueTask<SkillExecutionResult>(SkillExecutionResult.Rejected)
                 : facets.ExecuteSkillAsync(id, token);
 
-        internal static void Shutdown()
-        {
-            CLAPI.Game.Callbacks.MapChanged -= OnMapChanged;
-            CLAPI.Game.Callbacks.ItemObtained -= OnItemObtained;
-            if (save != null)
-            {
-                save.Replaced -= OnSaveReplaced;
-            }
-            pluginAdapter?.Dispose();
-            skillAdapter?.Dispose();
-            items?.Dispose();
-            facets?.Dispose();
-            pluginAdapter = null;
-            skillAdapter = null;
-            items = null;
-            facets = null;
-            state = null;
-            modifiers = null;
-            Catalog = null;
-            IsGameAdapterInstalled = false;
-        }
-
         /// <summary>存档换档或物品解锁后，把两侧投影重新对齐到存档状态。</summary>
         private static void ApplySavedState()
         {
@@ -206,14 +184,20 @@ namespace CradleLoader.Addons
         /// <summary>新游戏、读档或丢弃分区换掉了存档数据：把这一局的状态套回原版对象。</summary>
         private static void OnSaveReplaced(object sender, EventArgs e) => ApplySavedState();
 
-        private static void OnMapChanged(object sender, MapChangedEventArgs data) => facets?.CancelExecutions();
+        // 两条游戏回调都在原版调用栈里同步发；这里的活会回写原版状态，排到 CradleLoader 的下一次每帧派发再做。
+
+        private static void OnMapChanged(object sender, MapChangedEventArgs data)
+            => Infra.CallbackRuntime.Enqueue(() => facets?.CancelExecutions());
 
         private static void OnItemObtained(object sender, ItemObtainedEventArgs data)
         {
-            if (data?.Item != null && items != null && items.TryResolveCustomId(data.Item.Key, out string itemId))
+            if (data?.Item != null && items != null && items.TryResolveCustomId(data.Item.key, out string itemId))
             {
-                facets?.UnlockOwnedFacets(itemId, false);
-                ApplySavedState();
+                Infra.CallbackRuntime.Enqueue(() =>
+                {
+                    facets?.UnlockOwnedFacets(itemId, false);
+                    ApplySavedState();
+                });
             }
         }
     }

@@ -2,5 +2,5 @@
 <Mod Id="cltest.oldgame" Version="1.0.0">
   <Author>CradleLoader</Author>
   <Description>CradleLoader 自动测试用的夹具包。</Description>
-  <GameVersions>0.28a</GameVersions>
+  <GameVersion>0.28a</GameVersion>
 </Mod>

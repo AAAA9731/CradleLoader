@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 using System.Text.Json;
-using CradleLoader.API;
+using UnityEngine;
 
 namespace CradleLoader.AI;
 
@@ -10,7 +10,7 @@ internal static class BehaviorValues
     internal static bool IsSupported(object? value)
         => value == null || value is string || value is bool || value is byte || value is sbyte ||
            value is short || value is ushort || value is int || value is uint || value is long || value is ulong ||
-           value is float || value is double || value is decimal || value is Enum || value is GameVector2;
+           value is float || value is double || value is decimal || value is Enum || value is Vector2;
 
     internal static object? FromJson(JsonElement value)
         => value.ValueKind switch

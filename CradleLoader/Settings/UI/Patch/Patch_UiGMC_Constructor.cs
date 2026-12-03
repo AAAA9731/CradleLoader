@@ -25,12 +25,6 @@ namespace CradleLoader.Settings.UI.Patch
                 return;
             }
 
-            // 没有可搜的东西时不占玩家的地方。
-            if (!SettingsSearchBox.HasAnythingToSearch)
-            {
-                return;
-            }
-
             // 原版传的是 0,0,0,0；如果已有别的模组动过这两个值，让给它，不覆盖。
             if (_subarea_btm_clms != 0 || _subarea_btm_rows != 0)
             {

@@ -18,7 +18,7 @@ namespace CradleLoader.API.Patch
                 return;
             }
 
-            GameCallbackPublishers.HpDamage(__instance, __result, __instance.hp);
+            GameCallbackChannels.HpDamageApplied.Publish(() => new HpDamageAppliedEventArgs(__instance, __result, __instance.hp));
         }
     }
 
@@ -37,7 +37,7 @@ namespace CradleLoader.API.Patch
                 return;
             }
 
-            GameCallbackPublishers.MpDamage(__instance, __result, __instance.mp);
+            GameCallbackChannels.MpDamageApplied.Publish(() => new MpDamageAppliedEventArgs(__instance, __result, __instance.mp));
         }
     }
 
@@ -55,7 +55,7 @@ namespace CradleLoader.API.Patch
             int delta = __instance.hp - __state;
             if (delta > 0)
             {
-                GameCallbackPublishers.Recovery(__instance, delta, 0);
+                GameCallbackChannels.RecoveryApplied.Publish(() => new RecoveryAppliedEventArgs(__instance, delta, 0));
             }
         }
     }
@@ -73,7 +73,7 @@ namespace CradleLoader.API.Patch
             int delta = __instance.mp - __state;
             if (delta > 0)
             {
-                GameCallbackPublishers.Recovery(__instance, 0, delta);
+                GameCallbackChannels.RecoveryApplied.Publish(() => new RecoveryAppliedEventArgs(__instance, 0, delta));
             }
         }
     }
@@ -95,11 +95,11 @@ namespace CradleLoader.API.Patch
 
             if (__state)
             {
-                GameCallbackPublishers.StatusRefreshed(target, (int)ser);
+                GameCallbackChannels.StatusRefreshed.Publish(() => new StatusChangedEventArgs(target, ser));
             }
             else
             {
-                GameCallbackPublishers.StatusAdded(target, (int)ser);
+                GameCallbackChannels.StatusAdded.Publish(() => new StatusChangedEventArgs(target, ser));
             }
         }
     }
@@ -120,7 +120,7 @@ namespace CradleLoader.API.Patch
                 return;
             }
 
-            GameCallbackPublishers.StatusRemoved(target, (int)ser);
+            GameCallbackChannels.StatusRemoved.Publish(() => new StatusChangedEventArgs(target, ser));
         }
     }
 
@@ -130,7 +130,8 @@ namespace CradleLoader.API.Patch
     internal static class Patch_NelEnemy_addKnockbackVelocity_Callbacks
     {
         [HarmonyPostfix]
-        static void Postfix(NelEnemy __instance, float v0) => GameCallbackPublishers.Knockback(__instance, v0);
+        static void Postfix(NelEnemy __instance, float v0)
+            => GameCallbackChannels.KnockbackApplied.Publish(() => new KnockbackAppliedEventArgs(__instance, v0));
     }
 
     /// <summary>玩家侧的击退入口。</summary>
@@ -139,7 +140,8 @@ namespace CradleLoader.API.Patch
     internal static class Patch_PR_addKnockbackVelocity_Callbacks
     {
         [HarmonyPostfix]
-        static void Postfix(PR __instance, float v0) => GameCallbackPublishers.Knockback(__instance, v0);
+        static void Postfix(PR __instance, float v0)
+            => GameCallbackChannels.KnockbackApplied.Publish(() => new KnockbackAppliedEventArgs(__instance, v0));
     }
 
     /// <summary>玩家攻击的顶层入口；用 hp/mp 前后差算实际伤害而非信任 <c>__result</c>。目标方法带 <c>ref</c> 参数，用 <c>TargetMethod</c> 在运行时解析。</summary>
@@ -160,7 +162,7 @@ namespace CradleLoader.API.Patch
             int mp = __state.mp - __instance.mp;
             if (hp != 0 || mp != 0)
             {
-                GameCallbackPublishers.DamageApplied(__instance, hp, mp);
+                GameCallbackChannels.DamageApplied.Publish(() => new DamageAppliedEventArgs(__instance, hp, mp));
             }
         }
     }
@@ -183,7 +185,7 @@ namespace CradleLoader.API.Patch
             int mp = __state.mp - __instance.mp;
             if (hp != 0 || mp != 0)
             {
-                GameCallbackPublishers.DamageApplied(__instance, hp, mp);
+                GameCallbackChannels.DamageApplied.Publish(() => new DamageAppliedEventArgs(__instance, hp, mp));
             }
         }
     }

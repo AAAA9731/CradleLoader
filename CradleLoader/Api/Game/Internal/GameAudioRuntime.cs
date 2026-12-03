@@ -1,29 +1,39 @@
-using System;
 using System.Collections.Generic;
 using XX;
 
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 音效播放实例的所有权中心：创建/回收 CRI 播放器并发布 <see cref="CLAPI.Game.Callbacks.SoundPlayed"/>。
+    /// <see cref="CLAPI.Game.Audio.Play"/> 建出来的原版播放器的所有权中心：创建、发布 <see cref="CLAPI.Game.Callbacks.SoundPlayed"/>，
+    /// 播完后回收（<c>Dispose</c>）。CRI 播放器播完没有托管层回调，只能逐帧问它还响不响。
     /// </summary>
     internal static class GameAudioRuntime
     {
         /// <summary>同时在播的音效上限；到顶后新请求被拒绝而不是挤掉正在响的。</summary>
         const int MaxConcurrentSounds = 32;
 
-        static readonly List<GameAudioPlayback> live = new(8);
-        static readonly List<GameAudioPlayback> finished = new(8);
+        /// <summary>刚开播的这几帧不做回收：CRI 播放器不是 <c>play()</c> 一返回就立刻报 "playing"，缺这个宽限期会被误判为已播完。</summary>
+        const int CollectGraceFrames = 10;
+
+        readonly struct LivePlayer
+        {
+            internal LivePlayer(SndPlayer player, int bornFrame)
+            {
+                Player = player;
+                BornFrame = bornFrame;
+            }
+
+            internal SndPlayer Player { get; }
+
+            internal int BornFrame { get; }
+        }
+
+        static readonly List<LivePlayer> live = new(8);
 
         static long nextPlayerId = 1;
 
-        internal static GameAudioPlayback Play(string cue, bool loop)
+        internal static SndPlayer Play(string cue, bool loop)
         {
-            if (string.IsNullOrEmpty(cue))
-            {
-                return null;
-            }
-
             Collect();
 
             if (live.Count >= MaxConcurrentSounds)
@@ -33,53 +43,44 @@ namespace CradleLoader.API
                 return null;
             }
 
-            try
+            var player = new SndPlayer($"cl_snd_{nextPlayerId++}");
+
+            // 游戏默认同帧内对同一 cue 去重；循环播放需绕过，否则会被吃掉一次。
+            if (!player.play(cue, loop))
             {
-                var player = new SndPlayer($"cl_snd_{nextPlayerId++}");
-
-                // 游戏默认同帧内对同一 cue 去重；循环播放需绕过，否则会被吃掉一次。
-                if (!player.play(cue, loop))
-                {
-                    player.Dispose();
-                    return null;
-                }
-
-                if (loop)
-                {
-                    player.is_loop = 1;
-                }
-
-                var playback = new GameAudioPlayback(player, cue);
-                live.Add(playback);
-
-                GameCallbackChannels.SoundPlayed.Publish(null, () => new SoundPlayedEventArgs(cue, playback));
-
-                return playback;
-            }
-            catch (Exception ex)
-            {
-                GameCall.Fail(ex, "Game.Audio.Play");
+                player.Dispose();
                 return null;
             }
-        }
 
-        /// <summary>由每帧的泵调用。</summary>
-        internal static void Pump() => Collect();
-
-        /// <summary>世界卸载时把还在手上的播放实例全部释放掉。</summary>
-        internal static void ReleaseAll()
-        {
-            if (live.Count == 0)
+            if (loop)
             {
-                return;
+                player.is_loop = 1;
             }
 
-            var all = new List<GameAudioPlayback>(live);
-            live.Clear();
+            live.Add(new LivePlayer(player, UnityEngine.Time.frameCount));
+            GameCallbackChannels.SoundPlayed.Publish(() => new SoundPlayedEventArgs(cue, player));
+            return player;
+        }
 
-            foreach (GameAudioPlayback playback in all)
+        /// <summary>由每帧的泵调用：回收已经播完的播放器。</summary>
+        internal static void Pump() => Collect();
+
+        /// <summary>世界卸载时把还在手上的播放器全部停掉并回收（循环音效不会自己停）。</summary>
+        internal static void ReleaseAll()
+        {
+            for (int i = live.Count - 1; i >= 0; i--)
             {
-                playback.Release();
+                SndPlayer player = live[i].Player;
+                live.RemoveAt(i);
+                try
+                {
+                    player.Stop();
+                    player.Dispose();
+                }
+                catch (System.Exception ex)
+                {
+                    CLAPI.Errors.Report(ex, "Releasing a sound player");
+                }
             }
         }
 
@@ -90,31 +91,43 @@ namespace CradleLoader.API
                 return;
             }
 
-            finished.Clear();
-
-            for (int i = 0; i < live.Count; i++)
+            int frame = UnityEngine.Time.frameCount;
+            for (int i = live.Count - 1; i >= 0; i--)
             {
-                GameAudioPlayback playback = live[i];
+                LivePlayer entry = live[i];
 
                 // 开播宽限期内不判死活：play() 返回后 CRI 播放器不会立刻报 "playing"。
-                if (!playback.PastGracePeriod)
+                if (frame - entry.BornFrame < CollectGraceFrames)
                 {
                     continue;
                 }
 
-                if (!playback.StillSounding())
+                bool sounding;
+                try
                 {
-                    finished.Add(playback);
+                    sounding = entry.Player.isPlaying();
+                }
+                catch (System.Exception)
+                {
+                    // 问不出状态一律当作已结束。
+                    sounding = false;
+                }
+
+                if (sounding)
+                {
+                    continue;
+                }
+
+                live.RemoveAt(i);
+                try
+                {
+                    entry.Player.Dispose();
+                }
+                catch (System.Exception ex)
+                {
+                    CLAPI.Errors.Report(ex, "Releasing a finished sound player");
                 }
             }
-
-            foreach (GameAudioPlayback playback in finished)
-            {
-                live.Remove(playback);
-                playback.Release();
-            }
-
-            finished.Clear();
         }
     }
 }

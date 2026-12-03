@@ -1,54 +1,36 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 游戏层的会话级服务：就绪门控，以及由 <see cref="Plugin"/> 驱动的回调派发点。
-    /// 服务的是 CradleLoader 自身子系统（资源、本地化、PUI），不属于下游模组的公开 API。
+    /// 游戏层的会话级服务：资源就绪门控、世界的开始/结束，以及由 <see cref="Plugin"/> 驱动的每帧泵。
     /// </summary>
     internal static class GameSessionRuntime
     {
-        /// <summary><c>MTRX.loaded</c> 等于 7 才算全部就绪：图标、Shader、私有初始化与音频 sheet 都完成。</summary>
-        const int ReadyStage = 7;
-
         static readonly List<Action> pendingReady = new(4);
 
         static bool readyAnnounced;
 
-        /// <summary>游戏资源是否已完全就绪；此之前碰 <c>MTRX.OMI</c>/<c>OMeshImages</c> 会 NullReferenceException。</summary>
-        internal static bool IsReady => CLAPI.Game.Assets.LoadStage == ReadyStage;
+        /// <summary>当前是否有一个已经开始、还没结束的世界；保证 <c>WorldStarted</c>/<c>WorldEnded</c> 成对出现。</summary>
+        static bool worldActive;
 
-        /// <summary>注册一个"等就绪后执行"的回调；已就绪则立即执行，否则排队等资源就绪的那一刻统一执行。</summary>
-        internal static void WhenReady(Action action)
-        {
-            if (action == null)
-            {
-                return;
-            }
-
-            // 刚就绪、排着的那批还没跑完时，新来的也排在它们后面，保持注册顺序。
-            if (SafeIsReady && pendingReady.Count == 0)
-            {
-                action();
-                return;
-            }
-
-            pendingReady.Add(action);
-        }
-
-        /// <summary>防御性读取：极早期访问游戏内部状态若抛异常，当作"还没好"处理，避免拖垮整条初始化链路。</summary>
-        static bool SafeIsReady
+        /// <summary>
+        /// 游戏资源是否已完全就绪；此之前碰 <c>MTRX.OMI</c>/<c>OMeshImages</c> 会 NullReferenceException。
+        /// 刻意读 <c>MTRX.loaded</c> 字段而不是 <c>MTRX.prepared</c> 属性：那个 getter 有副作用，会推进加载阶段。
+        /// </summary>
+        internal static bool IsReady
         {
             get
             {
                 try
                 {
-                    return IsReady;
+                    // MTRX.loaded 等于 7 才算全部就绪：图标、Shader、私有初始化与音频 sheet 都完成。
+                    return XX.MTRX.loaded == 7;
                 }
                 catch (Exception ex)
                 {
+                    // 极早期访问游戏内部状态若抛异常，当作"还没好"处理，避免拖垮整条初始化链路。
                     Plugin.Logger.LogWarning(
                         $"[CradleLoader] Exception while probing asset readiness; treating it as not ready: {ex.Message}");
                     return false;
@@ -56,11 +38,17 @@ namespace CradleLoader.API
             }
         }
 
-        /// <summary>由 <see cref="Plugin.Update"/> 每帧调用：派发到此为止发生的事件。</summary>
-        internal static void Pump()
+        /// <summary>注册一个"等就绪后执行"的回调；已就绪则立即执行，否则排队等资源就绪后统一执行。</summary>
+        internal static void WhenReady(Action action)
         {
-            GameRuntime.Pump();
-            Infra.CallbackRuntime.Drain();
+            // 刚就绪、排着的那批还没跑完时，新来的也排在它们后面，保持注册顺序。
+            if (IsReady && pendingReady.Count == 0)
+            {
+                action();
+                return;
+            }
+
+            pendingReady.Add(action);
         }
 
         /// <summary>
@@ -80,18 +68,36 @@ namespace CradleLoader.API
             Infra.CallbackRuntime.Enqueue(DrainReady);
         }
 
-        /// <summary>由 <see cref="Plugin.LateUpdate"/> 每帧调用。</summary>
-        internal static void PumpLate()
+        /// <summary>由 <see cref="Plugin.Update"/> 每帧调用：回收播完的音效，派发排队的内部回调。</summary>
+        internal static void Pump()
         {
-            // 兜底 Update 之后、LateUpdate 之前发生的任何入队。
+            GameAudioRuntime.Pump();
             Infra.CallbackRuntime.Drain();
-
-            // 这一帧的回调都发完了，此刻清理失效的包装器表条目才安全。
-            GameRuntime.Sweep();
         }
 
-        /// <summary>世界卸载/回到标题：让全部游戏实例作废。</summary>
-        internal static void ResetWorld() => GameRuntime.ResetWorld();
+        /// <summary>由 <see cref="Plugin.LateUpdate"/> 每帧调用：兜底 Update 之后、LateUpdate 之前发生的任何入队。</summary>
+        internal static void PumpLate() => Infra.CallbackRuntime.Drain();
+
+        /// <summary>世界（新游戏或读档）建好了。</summary>
+        internal static void WorldStarted(bool fromSave)
+        {
+            worldActive = true;
+            Plugin.Logger.LogMessage($"[CradleLoader] World started ({(fromSave ? "from save" : "new game")}).");
+            GameCallbackChannels.WorldStarted.Publish(() => new WorldStartedEventArgs(fromSave));
+        }
+
+        /// <summary>世界要卸载了（回标题，或在游戏里读档前丢掉当前世界）；没有开始过的世界不发。</summary>
+        internal static void WorldEnding()
+        {
+            if (!worldActive)
+            {
+                return;
+            }
+
+            worldActive = false;
+            GameCallbackChannels.WorldEnded.Publish(() => new WorldEndedEventArgs());
+            GameAudioRuntime.ReleaseAll();
+        }
 
         static void DrainReady()
         {
@@ -112,7 +118,7 @@ namespace CradleLoader.API
                 }
                 catch (Exception ex)
                 {
-                    CLAPI.Errors.Report(ex, "WhenReady callback", action.Method?.DeclaringType?.Assembly);
+                    CLAPI.Errors.Report(ex, "WhenReady callback");
                 }
             }
         }

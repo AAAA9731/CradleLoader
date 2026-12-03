@@ -32,8 +32,7 @@ namespace CradleLoader.Magic.Game.Patch
             {
                 CLAPI.Errors.Report(
                     ex,
-                    "initializing magic " + registration.Definition.Id,
-                    registration.Definition.ProviderAssembly);
+                    "initializing magic " + registration.Definition.Id);
 
                 // 初始化没走完的实体不能留在场上：立刻结束它，而不是让一个半初始化的魔法运行。
                 Mg.hittype |= MGHIT.IMMEDIATE;

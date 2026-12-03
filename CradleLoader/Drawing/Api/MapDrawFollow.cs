@@ -1,11 +1,11 @@
 using System;
-using CradleLoader.Drawing.Internal;
+using m2d;
 
 namespace CradleLoader.Drawing
 {
     /// <summary>
-    /// 可被地图 Drawing Surface 跟随的稳定目标协议。实现不得向调用方暴露
-    /// <c>PR</c>、<c>M2Mover</c>、Unity Transform 或其他版本相关类型。
+    /// 有地图坐标的目标，供特效、魔法等按目标定位。CradleLoader 自己的魔法对象/魔法实体实现了它；
+    /// 原版角色（<c>M2Mover</c>，含 <c>PR</c>、<c>NelEnemy</c>）用 <see cref="MapDrawTargets.Of"/> 取得。
     /// </summary>
     public interface IMapDrawTarget
     {
@@ -16,89 +16,44 @@ namespace CradleLoader.Drawing
         bool TryGetMapPosition(out DrawPoint position);
     }
 
-    /// <summary>跟随目标不可用时的 Surface 行为。</summary>
-    public enum MapTargetLostBehavior
+    /// <summary>把原版对象接成 <see cref="IMapDrawTarget"/>。</summary>
+    public static class MapDrawTargets
     {
-        Hide,
-        Freeze,
-        Dispose,
-    }
+        /// <summary>
+        /// 跟随一个原版地图角色。每次现读它的坐标；角色被销毁、或它所在的地图已经不是当前地图（切图、回标题）时返回 <c>false</c>。
+        /// </summary>
+        /// <exception cref="ArgumentNullException"><paramref name="mover"/> 为 <c>null</c>。</exception>
+        public static IMapDrawTarget Of(M2Mover mover)
+            => new MoverTarget(mover ?? throw new ArgumentNullException(nameof(mover)));
 
-    /// <summary>地图 Surface 跟随参数。创建跟随关系时会复制其当前值。</summary>
-    public sealed class MapFollowOptions
-    {
-        float speed = float.PositiveInfinity;
-
-        /// <summary>地图单位/秒。正无穷表示每帧立即贴合，0 表示保持当前位置。</summary>
-        public float Speed
+        /// <summary>
+        /// 记下取得时角色所在的地图：角色对象由原版对象池复用，只看对象本身会把别的地图上复用的同一个对象认成原来的目标。
+        /// 原版地图对象再次打开时也是同一个对象，同一张图离开再回来的极端情况认不出来。
+        /// </summary>
+        sealed class MoverTarget : IMapDrawTarget
         {
-            get => speed;
-            set
+            readonly M2Mover mover;
+            readonly Map2d map;
+
+            internal MoverTarget(M2Mover mover)
             {
-                if (float.IsNaN(value) || value < 0f || float.IsNegativeInfinity(value))
+                this.mover = mover;
+                map = mover.Mp;
+            }
+
+            public bool TryGetMapPosition(out DrawPoint position)
+            {
+                // mover/map 用 Unity 的相等语义：对象被销毁后 == null 为真。
+                if (mover == null || map == null || map.closed || !ReferenceEquals(mover.Mp, map)
+                    || !ReferenceEquals(M2DBase.Instance?.curMap, map))
                 {
-                    throw new ArgumentOutOfRangeException(nameof(value), value, "Follow speed must be non-negative or positive infinity.");
+                    position = default;
+                    return false;
                 }
-                speed = value;
+
+                position = new DrawPoint(mover.x, mover.y);
+                return true;
             }
-        }
-
-        /// <summary>相对目标的地图坐标偏移。</summary>
-        public DrawPoint Offset { get; set; }
-
-        /// <summary>目标不可用时的处理策略。</summary>
-        public MapTargetLostBehavior TargetLostBehavior { get; set; } = MapTargetLostBehavior.Hide;
-    }
-
-    /// <summary>
-    /// <see cref="DrawingSurface.Follow"/> 返回的可变句柄。修改 <see cref="Speed"/>/<see cref="Offset"/>/
-    /// <see cref="TargetLostBehavior"/> 立即生效，不重建 Surface、Binder 或几何。
-    /// </summary>
-    public sealed class MapFollowHandle : IDisposable
-    {
-        readonly DrawingSurfaceRuntime owner;
-        readonly MapFollowRuntime runtime;
-        bool disposed;
-
-        internal MapFollowHandle(DrawingSurfaceRuntime owner, MapFollowRuntime runtime)
-        {
-            this.owner = owner;
-            this.runtime = runtime;
-        }
-
-        /// <summary>地图单位/秒；正无穷表示每帧立即贴合，0 表示保持当前位置。</summary>
-        public float Speed
-        {
-            get => runtime.Speed;
-            set => runtime.Speed = value;
-        }
-
-        public DrawPoint Offset
-        {
-            get => runtime.Offset;
-            set => runtime.Offset = value;
-        }
-
-        public MapTargetLostBehavior TargetLostBehavior
-        {
-            get => runtime.TargetLostBehavior;
-            set => runtime.TargetLostBehavior = value;
-        }
-
-        public bool IsTargetAvailable => runtime.IsTargetAvailable;
-
-        public bool IsDisposed => disposed || runtime.IsDisposed;
-
-        /// <summary>停止跟随；不会连带释放 Surface 或它的节点，Surface 之后保持在最后一次跟随到的位置。</summary>
-        public void Dispose()
-        {
-            if (disposed)
-            {
-                return;
-            }
-            disposed = true;
-            runtime.Dispose();
-            owner.OnFollowDisposed(runtime);
         }
     }
 }

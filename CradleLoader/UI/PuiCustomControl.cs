@@ -8,8 +8,8 @@ namespace CradleLoader.UI
     /// <summary>
     /// 把一个 <see cref="IPuiCustomControl"/> 挂到占位控件上：占位控件是一个不赋图的 <see cref="DsnDataImg"/>，
     /// 只用来在 .pui 的自动排布里占一块 Width×Height 的地方，真正的内容由一个屏幕空间
-    /// <see cref="DrawingSurface"/> 绘制并每帧跟随其位置。首次构建、以及每次 <see cref="DrawNode.Invalidate"/>
-    /// 时都会回调 <paramref name="control"/> 的 Draw。
+    /// <see cref="DrawingSurface"/> 绘制，用 <see cref="DrawingSurface.Follow(Transform, DrawPoint)"/> 跟随占位控件的位置与深度（画在它前面）。
+    /// 首次构建、以及每次 <see cref="DrawNode.Invalidate"/> 时都会回调 <paramref name="control"/> 的 Draw。
     /// </summary>
     public static class PuiCustomControl
     {
@@ -46,38 +46,10 @@ namespace CradleLoader.UI
             var bounds = new PuiCustomControlBounds(width, height);
             DrawNode node = surface.Add(ctx => control.Draw(ctx, bounds));
 
-            var follower = anchorBlock.getGob().AddComponent<PuiCustomControlFollower>();
-            follower.Init(surface, anchorBlock.getTransform());
+            // 跟着占位控件走：位置、深度对齐它，窗口隐藏时跟着隐藏，占位控件销毁（关窗）时 Surface 随之释放。
+            surface.Follow(anchorBlock.getTransform());
 
             return node;
-        }
-
-        /// <summary>
-        /// 挂在占位控件 GameObject 上的纯同步组件：每帧把 Surface 的锚点对齐到占位控件的世界坐标
-        /// （Unity 单位，按原版 64 像素 = 1 单位换回 Drawing 用的像素），占位控件所在的
-        /// GameObject 销毁时（关窗/Teardown）随之 OnDestroy，顺带释放 Surface——Lifetime.Manual 不会自动收。
-        /// </summary>
-        sealed class PuiCustomControlFollower : MonoBehaviour
-        {
-            DrawingSurface surface;
-            Transform anchor;
-
-            internal void Init(DrawingSurface surface, Transform anchor)
-            {
-                this.surface = surface;
-                this.anchor = anchor;
-            }
-
-            void LateUpdate()
-            {
-                if (anchor != null)
-                {
-                    Vector3 pos = anchor.position;
-                    surface.Position = new DrawPoint(pos.x * IN.ppu, pos.y * IN.ppu);
-                }
-            }
-
-            void OnDestroy() => surface?.Dispose();
         }
     }
 }

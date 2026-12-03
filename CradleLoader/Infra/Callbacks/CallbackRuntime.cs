@@ -57,7 +57,7 @@ namespace CradleLoader.Infra
                     catch (Exception ex)
                     {
                         // 兜底派发本身的 bug；订阅者异常已在 Invoke 里单独隔离。
-                        CLAPI.Errors.Report(ex, "Callback dispatch", typeof(CallbackRuntime).Assembly);
+                        CLAPI.Errors.Report(ex, "Callback dispatch");
                     }
                 }
             }
@@ -69,7 +69,7 @@ namespace CradleLoader.Infra
         }
 
         /// <summary>执行单个订阅者：异常记在该订阅者所在的模组头上，不影响其它订阅者。</summary>
-        /// <param name="label">错误记录里显示的名字，由调用方预先拼好（例如 <c>Callback: MapOpened</c>）。</param>
+        /// <param name="label">错误记录里显示的名字，由调用方预先拼好（例如 <c>Callback: MapChanged</c>）。</param>
         internal static void Invoke<TData>(EventHandler<TData> handler, object sender, TData data, string label)
         {
             try
@@ -78,7 +78,7 @@ namespace CradleLoader.Infra
             }
             catch (Exception ex)
             {
-                CLAPI.Errors.Report(ex, label, handler.Method?.DeclaringType?.Assembly);
+                CLAPI.Errors.Report(ex, label);
             }
         }
 

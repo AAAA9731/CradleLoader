@@ -32,8 +32,7 @@ namespace CradleLoader.Event.Game
             {
                 CLAPI.Errors.Guard(
                     () => ((Action)handler)(),
-                    "CradleLoader.Event mover removal",
-                    typeof(PevtMoverWatch).Assembly);
+                    "CradleLoader.Event mover removal");
             }
         }
     }

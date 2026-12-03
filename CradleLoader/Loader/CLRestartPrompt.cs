@@ -106,7 +106,7 @@ namespace CradleLoader.Loader
             designer.addButtonT<aBtnNel>(new DsnDataButton
             {
                 name = "restart_confirm",
-                title = ModManagerStrings.Text(ModManagerStrings.PromptConfirm),
+                title = CLAPI.Localization.Text(ModManagerStrings.PromptConfirm),
                 w = ButtonW,
                 h = ButtonH,
                 fnClick = _ =>
@@ -121,7 +121,7 @@ namespace CradleLoader.Loader
             designer.addButtonT<aBtnNel>(new DsnDataButton
             {
                 name = "restart_cancel",
-                title = ModManagerStrings.Text(ModManagerStrings.PromptCancel),
+                title = CLAPI.Localization.Text(ModManagerStrings.PromptCancel),
                 w = ButtonW,
                 h = ButtonH,
                 fnClick = _ =>

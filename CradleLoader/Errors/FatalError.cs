@@ -1,11 +1,10 @@
 using System.Collections.Generic;
-using System.Reflection;
 using CradleLoader.Localization;
 
 namespace CradleLoader.Errors
 {
     /// <summary>
-    /// 致命错误：模组环境本身已坏、不该继续这一局，由发现它的模块点名责任方并拦住标题画面。
+    /// 致命错误：模组环境本身已坏、不该继续这一局，由发现它的模块报出并拦住标题画面。
     /// 判据是"继续会得到错误结果"，单个功能坏掉应走 <see cref="ErrorsAPI.Report(System.Exception, string)"/>。
     /// </summary>
     public sealed class FatalError
@@ -29,8 +28,5 @@ namespace CradleLoader.Errors
 
         /// <summary>逐条明细，按重要程度排序，内容保持语言中性（key 名、dll 名、数值）以免跨语言失真。</summary>
         public List<string> Details { get; } = new();
-
-        /// <summary>责任方所在的程序集，可以有多个；日志里据此列出模组名。</summary>
-        public List<Assembly> Culprits { get; } = new();
     }
 }

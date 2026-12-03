@@ -25,10 +25,10 @@ namespace CradleLoader.Magic.Game
 
         /// <summary>
         /// <c>MGKIND</c> 的扩展登记表。玩家存档里存的是数字 <c>ushort</c>（<c>MagicSelector.writeBinaryTo</c>），重新编号会让
-        /// 存档里的魔法错位或被丢弃，所以在 30000–39999 区间分配并持久化（<c>BepInEx/CradleLoader/enums/nel.MGKIND.txt</c>），只增不改。
+        /// 存档里的魔法错位或被丢弃，所以从 30000 起往上分配并持久化（<c>BepInEx/CradleLoader/enums/nel.MGKIND.txt</c>），只增不改。
         /// 该区间落在原版枚举的空档内且不超过存档要求的 65535；除原版枚举外还要避开原版或其它模组已放进 <c>MKind</c> 表的值。
         /// </summary>
-        private static readonly EnumAllocation KindRange = EnumAllocation.Range(30000, 40000, IsTakenByGame);
+        private static readonly EnumAllocation KindRange = EnumAllocation.Persistent(30000, max: ushort.MaxValue, isTaken: IsTakenByGame);
 
         private static EnumExtender<MGKIND> Kinds => CLAPI.Enums.For<MGKIND>(KindRange);
 
@@ -81,7 +81,7 @@ namespace CradleLoader.Magic.Game
                     }
                     catch (Exception ex)
                     {
-                        CLAPI.Errors.Report(ex, "registering the magic provider " + type.FullName, assembly);
+                        CLAPI.Errors.Report(ex, "registering the magic provider " + type.FullName);
                         MagicLog.Error(
                             "The magic declared by " + type.FullName + " is unavailable this session: " + ex.Message);
                     }

@@ -13,7 +13,7 @@ namespace CradleLoader.Settings
     {
         static bool scanned;
 
-        /// <summary>由 <c>Plugin.Start</c> 在各模块初始化之后调用一次（此时所有插件已 Awake，各模块的文案 resolver 也已注册）。</summary>
+        /// <summary>由 <c>Plugin.Start</c> 在各模块初始化之后调用一次（此时所有插件已 Awake，各模块都已初始化）。</summary>
         internal static void ScanAll()
         {
             if (scanned)
@@ -82,7 +82,7 @@ namespace CradleLoader.Settings
                     continue;
                 }
 
-                ValueSettingDefinition setting;
+                SettingDefinition setting;
                 try
                 {
                     setting = AddField(group, field, attr);
@@ -217,7 +217,7 @@ namespace CradleLoader.Settings
             catch (Exception e)
             {
                 Exception inner = e is TargetInvocationException { InnerException: not null } wrapped ? wrapped.InnerException : e;
-                CLAPI.Errors.Report(inner, $"calling {method.DeclaringType?.FullName}.{method.Name}", method.DeclaringType?.Assembly);
+                CLAPI.Errors.Report(inner, $"calling {method.DeclaringType?.FullName}.{method.Name}");
                 Plugin.Logger.LogError(
                     $"[CradleLoader.Settings] {method.DeclaringType?.FullName}.{method.Name} threw an exception; ignored.");
             }
@@ -227,7 +227,7 @@ namespace CradleLoader.Settings
         /// 按字段类型构造设置项并挂进分组；字段类型不受支持时记警告并返回 null。
         /// 取值范围与默认值的裁剪也在这里完成。
         /// </summary>
-        static ValueSettingDefinition AddField(SettingGroup group, FieldInfo field, CLSettingAttribute attr)
+        static SettingDefinition AddField(SettingGroup group, FieldInfo field, CLSettingAttribute attr)
         {
             string id = string.IsNullOrEmpty(attr.Id) ? field.Name : attr.Id;
             string label = string.IsNullOrEmpty(attr.Label) ? field.Name : attr.Label;
@@ -242,12 +242,12 @@ namespace CradleLoader.Settings
                     toggle.StateLabels = attr.Choices;
                 }
 
-                return Add(group, toggle, attr.Desc);
+                return Add(group, toggle, attr);
             }
 
             if (t.IsEnum)
             {
-                return Add(group, NewEnum(group, t, id, label, current, attr.Choices), attr.Desc);
+                return Add(group, NewEnum(group, t, id, label, current, attr.Choices), attr);
             }
 
             if (t == typeof(int))
@@ -255,7 +255,7 @@ namespace CradleLoader.Settings
                 if (attr.Choices is { Length: > 0 })
                 {
                     int index = Math.Min(Math.Max((int)current, 0), attr.Choices.Length - 1);
-                    return Add(group, new ChoiceSetting(id, label, attr.Choices, index), attr.Desc);
+                    return Add(group, new ChoiceSetting(id, label, attr.Choices, index), attr);
                 }
 
                 int min = (int)attr.Min;
@@ -267,7 +267,7 @@ namespace CradleLoader.Settings
                     Min = min,
                     Max = max,
                     Step = step <= 0 ? 1 : step,
-                }, attr.Desc);
+                }, attr);
             }
 
             if (t == typeof(float) || t == typeof(double))
@@ -281,7 +281,7 @@ namespace CradleLoader.Settings
                     Min = min,
                     Max = max,
                     Step = step <= 0f ? 0.1f : step,
-                }, attr.Desc);
+                }, attr);
             }
 
             if (t == typeof(string))
@@ -294,7 +294,7 @@ namespace CradleLoader.Settings
                         "the game's input-box control does not support hover descriptions, so Desc will not be shown.");
                 }
 
-                return Add(group, new TextSetting(id, label, (string)current) { MaxLength = attr.MaxLength }, attr.Desc);
+                return Add(group, new TextSetting(id, label, (string)current) { MaxLength = attr.MaxLength }, attr);
             }
 
             Plugin.Logger.LogWarning(
@@ -303,10 +303,11 @@ namespace CradleLoader.Settings
             return null;
         }
 
-        /// <summary>写入说明并挂进分组。</summary>
-        static T Add<T>(SettingGroup group, T setting, string desc) where T : ValueSettingDefinition
+        /// <summary>写入说明与配置注释并挂进分组。</summary>
+        static T Add<T>(SettingGroup group, T setting, CLSettingAttribute attr) where T : SettingDefinition
         {
-            setting.Description = desc;
+            setting.Description = attr.Desc;
+            setting.Comment = string.IsNullOrEmpty(attr.Comment) ? null : attr.Comment;
             group.Add(setting);
             return setting;
         }
@@ -315,7 +316,7 @@ namespace CradleLoader.Settings
         /// 构造 <c>EnumSetting&lt;TEnum&gt;</c>。扫描器只拿到 <see cref="Type"/>，没有编译期的类型实参，故用 <see cref="Activator"/> 按运行时类型建。
         /// 选项文案与枚举成员数不一致时回退到枚举名。
         /// </summary>
-        static ValueSettingDefinition NewEnum(SettingGroup group, Type enumType, string id, string label, object current, string[] choices)
+        static SettingDefinition NewEnum(SettingGroup group, Type enumType, string id, string label, object current, string[] choices)
         {
             int memberCount = Enum.GetValues(enumType).Length;
 
@@ -333,7 +334,7 @@ namespace CradleLoader.Settings
                 choices = null;
             }
 
-            return (ValueSettingDefinition)Activator.CreateInstance(
+            return (SettingDefinition)Activator.CreateInstance(
                 typeof(EnumSetting<>).MakeGenericType(enumType),
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [id, label, current, choices], null);
         }

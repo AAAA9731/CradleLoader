@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using HarmonyLib;
 using m2d;
 using nel;
-using CradleLoader.API;
 using UnityEngine;
 
 namespace CradleLoader.AI;
@@ -14,7 +13,7 @@ internal sealed class ShadowNoelNpcProvider : INpcBodyProvider
 {
     public bool CanSpawn(string definitionId) => definitionId == BuiltInNpcIds.ShadowNoel;
 
-    public NpcSpawnResult? Spawn(NpcSpawnRequest request, GameVector2 position)
+    public NpcSpawnResult? Spawn(NpcSpawnRequest request, Vector2 position)
     {
         if (!ShadowNoelCompatibility.IsSupported()) return null;
         NelM2DBase? game = M2DBase.Instance as NelM2DBase;
@@ -24,7 +23,7 @@ internal sealed class ShadowNoelNpcProvider : INpcBodyProvider
         M2MoverPr? centerBefore = map.Pr;
         PRNoel? playerBefore = game.PlayerNoel;
         string key = request.InstanceKey ?? "cl_shadow_noel";
-        CLShadowNoel body = map.createMover<CLShadowNoel>(key, position.X, position.Y);
+        CLShadowNoel body = map.createMover<CLShadowNoel>(key, position.x, position.y);
         body.InitializeAsNpc(key);
         if (body.gameObject.GetComponent<Rigidbody2D>() == null) body.gameObject.AddComponent<Rigidbody2D>();
         body.gameObject.name = key;
@@ -36,7 +35,7 @@ internal sealed class ShadowNoelNpcProvider : INpcBodyProvider
             throw new InvalidOperationException("Background Noel attempted to replace the center player; creation was rolled back.");
         }
 
-        GameCharacter character = GameCharacter.Wrap(body);
+        M2Attackable character = body;
         return new NpcSpawnResult(character, body.destruct,
             visible => NpcBodyVisibility.Set(body, visible), defaultFaction: "player");
     }

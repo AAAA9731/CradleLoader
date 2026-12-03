@@ -1,11 +1,11 @@
-using CradleLoader.API;
 using CradleLoader.Pevt.Runtime;
+using nel;
 
 namespace CradleLoader.Event.Game
 {
     /// <summary>
     /// 任务进度的游戏侧适配器，走 <see cref="CLAPI.Game.Quests"/>。
-    /// 原版把"完成"和"放弃"都表示为从追踪列表移除，只差一个 <c>considerFinished</c>，因此这里分成两个方法而不是一个带布尔的入口。
+    /// 两种移除只差原版 <c>QuestTracker.remove</c> 的第二个参数，因此这里分成两个方法而不是一个带布尔的入口。
     /// </summary>
     internal sealed class PevtGameQuest : IPevtQuest
     {
@@ -23,28 +23,49 @@ namespace CradleLoader.Event.Game
         /// </summary>
         public int GetStatus(string questId)
         {
-            GameQuestProgress progress = RequireQuest(questId).GetProgress();
+            RequireQuest(questId);
+            QuestTracker.QuestProgress progress = CLAPI.Game.Quests.GetProgress(questId);
             if (progress == null)
                 return StatusNotStarted;
 
-            return progress.IsFinished ? StatusFinished : progress.Phase;
+            // 只在已完成列表里（进行中列表查不到）才算已完成。
+            bool finished = CLAPI.Game.Quests.Tracker.getProgress(questId, false) < 0;
+            return finished ? StatusFinished : progress.phase;
         }
 
         /// <summary>设置任务阶段。走原版正常更新通道，因此该弹的任务变化提示照旧弹。</summary>
-        public void SetStep(string questId, int step) =>
-            RequireQuest(questId).Update(step);
-
-        /// <summary>按"已完成"移除，进已完成列表。</summary>
-        public void Finish(string questId) =>
-            RequireQuest(questId).Remove(considerFinished: true);
-
-        /// <summary>直接移除，不计入已完成——放弃或撤销误接的任务用这个。</summary>
-        public void Remove(string questId) =>
-            RequireQuest(questId).Remove(considerFinished: false);
-
-        private static GameQuest RequireQuest(string questId)
+        public void SetStep(string questId, int step)
         {
-            GameQuest quest = CLAPI.Game.Quests.Find(questId);
+            RequireQuest(questId);
+            CLAPI.Game.Quests.Tracker.updateQuest(questId, step, false, false, false, true, true);
+        }
+
+        /// <summary>
+        /// 完成任务：把阶段推到终点（<c>end_phase</c>），原版会把它移进已完成列表并照常弹完成提示。
+        /// 还没接取的任务先静默接取再推到终点，否则原版不会为它建进度行。
+        /// </summary>
+        public void Finish(string questId)
+        {
+            QuestTracker.Quest quest = RequireQuest(questId);
+            QuestTracker tracker = CLAPI.Game.Quests.Tracker;
+            if (CLAPI.Game.Quests.GetProgress(questId) == null)
+            {
+                tracker.updateQuest(questId, 0, hidden: true);
+            }
+
+            tracker.updateQuest(questId, quest.end_phase);
+        }
+
+        /// <summary>原版 <c>QuestTracker.remove(key, false)</c>：只从进行中列表删，已完成列表不动——放弃或撤销误接的任务用这个。</summary>
+        public void Remove(string questId)
+        {
+            RequireQuest(questId);
+            CLAPI.Game.Quests.Remove(questId, alsoFinished: false);
+        }
+
+        private static QuestTracker.Quest RequireQuest(string questId)
+        {
+            QuestTracker.Quest quest = CLAPI.Game.Quests.Find(questId);
             if (quest == null)
             {
                 throw new PevtRoutineFailureException("PEVTR4001",

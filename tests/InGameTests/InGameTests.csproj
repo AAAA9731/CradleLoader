@@ -26,12 +26,17 @@
     <AicGameDirRaw Condition="'$(AicGameDir)' == '' And '$(AicPathFile)' != ''">$([System.IO.File]::ReadAllText($(AicPathFile)))</AicGameDirRaw>
     <AicGameDir Condition="'$(AicGameDir)' == '' And '$(AicGameDirRaw)' != ''">$(AicGameDirRaw.Trim().Trim('"'))</AicGameDir>
     <AicModsDir>$(AicGameDir)\Mods</AicModsDir>
+    <AicManagedDir Condition="'$(AicGameDir)' != ''">$(AicGameDir)\AliceInCradle_Data\Managed</AicManagedDir>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\CradleLoader\CradleLoader.csproj" Private="false" />
     <PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="all" />
     <Publicize Include="CradleLoader" />
+    <!-- CLAPI.Game 直接给原版对象（PR、Map2d、ItemStorage……），测试要能引用原版类型。只编译期引用，不拷贝。 -->
+    <Reference Include="Assembly-CSharp" HintPath="$(AicManagedDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="unsafeAssem" HintPath="$(AicManagedDir)\unsafeAssem.dll" Private="false" />
+    <Reference Include="better" HintPath="$(AicManagedDir)\better.dll" Private="false" />
     <!-- 要重写的 protected 成员保持原样，否则重写时访问修饰符对不上。 -->
     <DoNotPublicize Include="CradleLoader:CradleLoader.Loader.CLMod.OnDataLoaded" />
   </ItemGroup>

@@ -183,35 +183,35 @@ namespace CradleLoader.Loader
             if (package.Author != null)
             {
                 text.Append('\n')
-                    .Append(ModManagerStrings.Text(ModManagerStrings.DetailAuthor))
+                    .Append(CLAPI.Localization.Text(ModManagerStrings.DetailAuthor))
                     .Append(Clip(package.Author, FieldMax));
             }
 
             if (package.Description != null)
             {
                 text.Append('\n')
-                    .Append(ModManagerStrings.Text(ModManagerStrings.DetailDescription))
+                    .Append(CLAPI.Localization.Text(ModManagerStrings.DetailDescription))
                     .Append(Clip(package.Description, DescriptionMax));
             }
 
             if (package.Url != null)
             {
                 text.Append('\n')
-                    .Append(ModManagerStrings.Text(ModManagerStrings.DetailUrl))
+                    .Append(CLAPI.Localization.Text(ModManagerStrings.DetailUrl))
                     .Append(Clip(package.Url, FieldMax));
             }
 
             if (targetEnabled != package.Enabled)
             {
                 // 已改动但未落盘：需说清现状与重启后的结果，避免玩家以为点一下就生效。
-                text.Append('\n').Append(ModManagerStrings.Text(package.Enabled
+                text.Append('\n').Append(CLAPI.Localization.Text(package.Enabled
                     ? ModManagerStrings.DetailPendingDisable
                     : ModManagerStrings.DetailPendingEnable));
             }
             else if (!package.Enabled)
             {
                 // 无待应用改动，磁盘现状就是本次启动状态，不必再提"重启后生效"。
-                text.Append('\n').Append(ModManagerStrings.Text(ModManagerStrings.DetailDisabled));
+                text.Append('\n').Append(CLAPI.Localization.Text(ModManagerStrings.DetailDisabled));
             }
 
             // 没加载上就说明原因（清单有误、缺依赖、不支持当前游戏版本、解包失败等）；禁用的包清单坏了也要显示，玩家启用前就能看到。
@@ -219,7 +219,7 @@ namespace CradleLoader.Loader
             if (CLManagementUI.HasProblem(package))
             {
                 text.Append('\n')
-                    .Append(ModManagerStrings.Text(ModManagerStrings.DetailProblem))
+                    .Append(CLAPI.Localization.Text(ModManagerStrings.DetailProblem))
                     .Append(Clip(package.Problem, DescriptionMax));
             }
 
@@ -228,7 +228,7 @@ namespace CradleLoader.Loader
             if (error != null)
             {
                 text.Append('\n')
-                    .Append(ModManagerStrings.Text(ModManagerStrings.DetailFailed))
+                    .Append(CLAPI.Localization.Text(ModManagerStrings.DetailFailed))
                     .Append(Clip(error, FieldMax));
             }
 

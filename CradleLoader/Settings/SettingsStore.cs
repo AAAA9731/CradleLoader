@@ -18,7 +18,7 @@ namespace CradleLoader.Settings
         static readonly Dictionary<string, ConfigFile> files = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>打开设置界面那一刻的值，用于"取消"回滚。</summary>
-        static readonly Dictionary<ValueSettingDefinition, object> snapshot = [];
+        static readonly Dictionary<SettingDefinition, object> snapshot = [];
 
         /// <summary>把一组设置项绑到它的配置文件上，并把文件里存的值灌进模组的静态字段。</summary>
         internal static void Bind(SettingGroup group)
@@ -37,15 +37,15 @@ namespace CradleLoader.Settings
             foreach (SettingDefinition setting in group.Settings)
             {
                 // 已绑过的跳过：同一 modId 允许分多次注册。
-                if (setting is not ValueSettingDefinition value || value.Entry != null)
+                if (setting.Entry != null)
                 {
                     continue;
                 }
 
                 try
                 {
-                    value.Entry = value.BindTo(file, Section);
-                    value.LoadFromConfig();
+                    setting.Entry = setting.BindTo(file, Section);
+                    setting.LoadFromConfig();
                 }
                 catch (Exception e)
                 {
@@ -68,7 +68,7 @@ namespace CradleLoader.Settings
         internal static void Snapshot()
         {
             snapshot.Clear();
-            foreach (ValueSettingDefinition v in CLAPI.Settings.AllValues)
+            foreach (SettingDefinition v in CLAPI.Settings.AllSettings)
             {
                 snapshot[v] = v.BoxedValue;
             }
@@ -77,7 +77,7 @@ namespace CradleLoader.Settings
         /// <summary>字段写回配置条目并落盘。对应原版 <c>UiCFG.submitData</c> 里的 <c>CFG.saveSdFile()</c>。</summary>
         internal static void Commit()
         {
-            foreach (ValueSettingDefinition v in CLAPI.Settings.AllValues)
+            foreach (SettingDefinition v in CLAPI.Settings.AllSettings)
             {
                 try
                 {
@@ -108,7 +108,7 @@ namespace CradleLoader.Settings
         /// <summary>字段回滚到快照。对应原版 <c>UiCFG.revertData</c>；不落盘，磁盘上还是上次提交的内容。</summary>
         internal static void Revert()
         {
-            foreach (KeyValuePair<ValueSettingDefinition, object> kv in snapshot)
+            foreach (KeyValuePair<SettingDefinition, object> kv in snapshot)
             {
                 // 只回写真正变了的项，避免"进来就取消"触发所有 OnChanged。
                 if (!Equals(kv.Key.BoxedValue, kv.Value))

@@ -18,13 +18,29 @@ namespace CradleLoader.Drawing
     /// Map 只能用 <see cref="WorldBehindActors"/>/<see cref="WorldActors"/>/<see cref="WorldForeground"/>。
     /// 非法组合在 <c>DrawingAPI.CreateSurface</c> 时立即抛 <see cref="NotSupportedException"/>。
     /// </summary>
+    /// <remarks>
+    /// Screen 三个平面从后往前依次是 <see cref="Background"/>、<see cref="Hud"/>、<see cref="Overlay"/>；
+    /// CradleLoader 自己的窗口（模组管理页、PUI 窗口）在 <see cref="Hud"/> 之前、<see cref="Overlay"/> 之后。
+    /// 同一平面上的多个 Surface 各占一段深度、互不穿插，先后见 <c>DrawingSurfaceOptions.ScreenOrder</c>。
+    /// </remarks>
     public enum DrawPlane
     {
+        /// <summary>Screen：最靠后。</summary>
         Background,
+
+        /// <summary>Map：挂在原版 <c>Map2d.setEDC</c> 上。</summary>
         WorldBehindActors,
+
+        /// <summary>Map：挂在原版 <c>Map2d.setED</c> 上。</summary>
         WorldActors,
+
+        /// <summary>Map：挂在原版 <c>Map2d.setEDT</c> 上。</summary>
         WorldForeground,
+
+        /// <summary>Screen：在 <see cref="Background"/> 之前、CradleLoader 窗口之后。</summary>
         Hud,
+
+        /// <summary>Screen：最靠前，盖住 CradleLoader 窗口。</summary>
         Overlay,
     }
 

@@ -13,7 +13,7 @@ namespace CradleLoader.EscMenu.Patch
         [HarmonyPostfix]
         static void Postfix(UiGameMenu __instance)
         {
-            GameMenuAPI.CategoryValues.EnsureCapacity(ref __instance.AGmcCache);
+            GameMenuCategories.CategoryValues.EnsureCapacity(ref __instance.AGmcCache);
         }
     }
 }

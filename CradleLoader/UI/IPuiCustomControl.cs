@@ -4,7 +4,7 @@ namespace CradleLoader.UI
 {
     /// <summary>
     /// "自定义控件"（.pui 里的 Custom 元素）的绘制契约：由模组自己的后端 C# 类实现，直接用
-    /// <see cref="CradleLoader.Drawing"/> 的 DrawContext 画出控件内容，不走 DsnData* 声明式数据。
+    /// <see cref="CradleLoader.Drawing"/> 的 DrawContext 画出控件内容（路径、图片、文本），不走 DsnData* 声明式数据。
     /// 类型必须有公共无参构造函数：运行时按 .pui 里填的类型名用反射 <c>new()</c> 出实例。
     /// </summary>
     public interface IPuiCustomControl

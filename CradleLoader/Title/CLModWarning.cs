@@ -10,7 +10,7 @@ namespace CradleLoader.Title
 {
     /// <summary>
     /// 一次性的模组环境提示页：模组环境的注意事项与官方关系界定（含官方规则页地址）。
-    /// 起始语言跟随游戏，可用方向键或右下角按钮在英、中、日之间切换（只切这一页，不落盘）。
+    /// 起始语言跟随游戏，可用方向键或右下角按钮在英、简中、繁中、日之间切换（只切这一页，不落盘）。
     /// 确认状态落在 <c>_cl_notice.cfg</c>，确认后不再弹。
     /// </summary>
     internal sealed class CLModWarning : TitleNotice
@@ -24,6 +24,7 @@ namespace CradleLoader.Title
         [
             ("en", 15f),
             ("zh-cn", 16f),
+            ("zh-tc", 16f),
             (Locales.DefaultFamily, 15.5f),
         ];
 
@@ -159,16 +160,21 @@ namespace CradleLoader.Title
 
         static int Wrap(int index) => (index + Languages.Length) % Languages.Length;
 
-        /// <summary>按游戏当前语言选起始语言：中文、日文各自对应，其余用英文。</summary>
+        /// <summary>按游戏当前语言选起始语言：繁中、其它中文（简中）、日文各自对应，其余用英文。</summary>
         static int InitialLanguage()
         {
             string current = Locales.Current;
+            if (string.Equals(current, "zh-tc", StringComparison.OrdinalIgnoreCase))
+            {
+                return 2;
+            }
+
             if (current != null && current.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
             {
                 return 1;
             }
 
-            return current == Locales.DefaultFamily || current?.StartsWith("ja", StringComparison.OrdinalIgnoreCase) == true ? 2 : 0;
+            return current == Locales.DefaultFamily || current?.StartsWith("ja", StringComparison.OrdinalIgnoreCase) == true ? 3 : 0;
         }
 
         /// <summary>按语言取字体：显示的语言可能不是游戏当前语言，当前语言的字体未必有对应字形。</summary>

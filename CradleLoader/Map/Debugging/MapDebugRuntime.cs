@@ -32,21 +32,7 @@ namespace CradleLoader.Map.Debugging
             {
                 if (KEY.getModifier() == MODIF.NONE)
                     MapDebugPage.Toggle();
-            }, "CradleLoader.Map F11 debug hotkey", typeof(MapDebugRuntime).Assembly);
-        }
-
-        internal static void Shutdown()
-        {
-            if (!IsEnabled) return;
-            hotkey?.Dispose();
-            hotkey = null;
-            MapDebugPage.Shutdown();
-            if (root != null)
-            {
-                UnityEngine.Object.Destroy(root);
-                root = null;
-            }
-            IsEnabled = false;
+            }, "CradleLoader.Map F11 debug hotkey");
         }
     }
 }

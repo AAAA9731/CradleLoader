@@ -6,9 +6,9 @@ namespace CradleLoader.EscMenu
     /// <summary>把 <see cref="UiGMC"/> 子类化的细节封在内部，让 mod 侧只需提供一个 <c>Action&lt;UiBoxDesigner&gt;</c> 即可注册分类。</summary>
     internal sealed class GameMenuCategoryController : UiGMC
     {
-        readonly GameMenuAPI.CategoryRegistration reg;
+        readonly GameMenuCategories.CategoryRegistration reg;
 
-        public GameMenuCategoryController(UiGameMenu gm, CATEG categ, GameMenuAPI.CategoryRegistration reg)
+        public GameMenuCategoryController(UiGameMenu gm, CATEG categ, GameMenuCategories.CategoryRegistration reg)
             : base(gm, categ)
         {
             this.reg = reg;
@@ -28,7 +28,7 @@ namespace CradleLoader.EscMenu
             catch (Exception ex)
             {
                 // 直接用回调所在程序集作为责任人，不必走堆栈推断。
-                CLAPI.Errors.Report(ex, $"building the content of custom category \"{reg.DisplayName}\"", reg.BuildContent.Method?.DeclaringType?.Assembly);
+                CLAPI.Errors.Report(ex, $"building the content of custom category \"{reg.DisplayName}\"");
                 Plugin.Logger.LogError($"[CradleLoader] Building the content of custom category \"{reg.DisplayName}\" threw an exception; ignored.");
             }
 

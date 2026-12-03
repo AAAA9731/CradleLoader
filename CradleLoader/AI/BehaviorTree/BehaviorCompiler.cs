@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using CradleLoader.AI.Authoring;
 using CradleLoader.API;
+using m2d;
 
 namespace CradleLoader.AI;
 
@@ -108,16 +109,16 @@ internal static class BehaviorCompiler
 
     static NodeStatus TargetInRange(BehaviorContext context, double range)
     {
-        GameCharacter? target = context.Actor.Target;
+        M2Attackable? target = context.Actor.Target;
         if (target == null) return NodeStatus.Failure;
         return BehaviorGeometry.WithinRange(context.Actor, target, range) ? NodeStatus.Success : NodeStatus.Failure;
     }
 
     static NodeStatus FaceTarget(BehaviorContext context)
     {
-        GameCharacter? target = context.Actor.Target;
+        M2Attackable? target = context.Actor.Target;
         if (target == null) return NodeStatus.Failure;
-        context.Actor.SetFacing(target.X >= context.Actor.X ? GameFacing.Right : GameFacing.Left);
+        context.Actor.SetFacing(target.x >= context.Actor.X ? GameFacing.Right : GameFacing.Left);
         return NodeStatus.Success;
     }
 }

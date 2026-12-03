@@ -320,7 +320,7 @@ namespace CradleLoader.Pevt.Runtime
     }
 
     /// <summary>
-    /// 把"显示用字符串"解析成最终文案。Core 不认识 <c>&amp;</c> 这个约定，也不该认识：本地化键的判定、查表顺序与兜底策略全部属于宿主。
+    /// 把"显示用字符串"解析成最终文案。Core 不认识 <c>&amp;&amp;key</c> 这个约定，也不该认识：本地化键的判定、查表顺序与兜底策略全部属于宿主。
     /// Core 只负责一件事——凡是带 <see cref="Binding.ParameterDomain.Text"/> 的实参，在交给处理器之前都要经过这里，因此"哪些参数是给玩家看的文案"只在描述目录里声明一次。
     /// </summary>
     public interface IPevtLocalization
@@ -424,7 +424,7 @@ namespace CradleLoader.Pevt.Runtime
 
         /// <summary>
         /// 显示用文案的解析器。宿主没有接时为 null，此时带 <see cref="Binding.ParameterDomain.Text"/> 的
-        /// 实参原样进处理器——脱离游戏跑的可移植场景里没有语言表可查，把 <c>&amp;key</c> 显示出来
+        /// 实参原样进处理器——脱离游戏跑的可移植场景里没有语言表可查，把 <c>&amp;&amp;key</c> 显示出来
         /// 恰好也是最有用的行为。
         /// </summary>
         public IPevtLocalization Localization { get; }

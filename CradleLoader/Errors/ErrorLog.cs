@@ -6,7 +6,7 @@ using System.Reflection;
 namespace CradleLoader.Errors
 {
     /// <summary>
-    /// 本局的错误记录：每类错误（来源模组 + 异常类型 + 上下文 + 抛出位置）一条，重复发生只计数，日志里只在第 1、10、100……次各写一笔。
+    /// 本局的错误记录：每类错误（异常类型 + 上下文 + 抛出位置）一条，重复发生只计数，日志里只在第 1、10、100……次各写一笔。
     /// 致命错误另外登记，一条都不合并。标题画面的错误告知页与致命错误页从这里取数据。线程安全。
     /// </summary>
     internal static class ErrorLog
@@ -14,18 +14,14 @@ namespace CradleLoader.Errors
         /// <summary>一类错误。</summary>
         internal sealed class Entry
         {
-            internal Entry(string type, string culprit, string context)
+            internal Entry(string type, string context)
             {
                 Type = type;
-                Culprit = culprit;
                 Context = context;
             }
 
             /// <summary>异常类型短名，如 <c>NullReferenceException</c>。</summary>
             internal string Type { get; }
-
-            /// <summary>来源模组的显示名；判不出来为 null。</summary>
-            internal string Culprit { get; }
 
             /// <summary>上报时给的上下文；全局兜底抓到的没有，为 null。</summary>
             internal string Context { get; }
@@ -87,10 +83,9 @@ namespace CradleLoader.Errors
         }
 
         /// <summary>
-        /// 记一次异常。<paramref name="culprit"/> 为 null 时按堆栈找来源。
-        /// <paramref name="alreadyLogged"/> 为真表示别的插件已经把它写进了日志，这里只记不写。
+        /// 记一次异常。<paramref name="alreadyLogged"/> 为真表示别的插件已经把它写进了日志，这里只记不写。
         /// </summary>
-        internal static void Report(Exception exception, string context, Assembly culprit, bool alreadyLogged = false)
+        internal static void Report(Exception exception, string context, bool alreadyLogged = false)
         {
             if (exception == null || inside)
             {
@@ -100,8 +95,7 @@ namespace CradleLoader.Errors
             inside = true;
             try
             {
-                string owner = Culprits.NameOf(culprit ?? Culprits.FromStack(exception));
-                int count = Record(exception.GetType().Name, owner, context, ThrowSite(exception));
+                int count = Record(exception.GetType().Name, context, ThrowSite(exception));
                 if (alreadyLogged)
                 {
                     return;
@@ -109,53 +103,17 @@ namespace CradleLoader.Errors
 
                 if (count == 1)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader] {Describe(owner, context)}\n{exception}");
+                    Plugin.Logger.LogError($"[CradleLoader] {Describe(context)}\n{exception}");
                 }
                 else if (IsMilestone(count))
                 {
                     Plugin.Logger.LogError(
-                        $"[CradleLoader] {Describe(owner, context)}: repeated {count} times ({exception.GetType().Name}: {exception.Message})");
+                        $"[CradleLoader] {Describe(context)}: repeated {count} times ({exception.GetType().Name}: {exception.Message})");
                 }
             }
             catch (Exception)
             {
                 // 记录本身出错只能放弃，不能再往外抛。
-            }
-            finally
-            {
-                inside = false;
-            }
-        }
-
-        /// <summary>
-        /// Unity 日志通道抓到的异常，只有文本。异常正文 Unity 已经写进日志，这里只在堆栈里认得出插件代码时记一类、补一行来源；
-        /// 认不出的是原版自己的错误，不记。
-        /// </summary>
-        internal static void ReportUnityException(string condition, string stackTrace)
-        {
-            if (inside || string.IsNullOrEmpty(condition))
-            {
-                return;
-            }
-
-            inside = true;
-            try
-            {
-                Assembly assembly = Culprits.FromStackText(stackTrace);
-                if (assembly == null)
-                {
-                    return;
-                }
-
-                string owner = Culprits.NameOf(assembly);
-                int count = Record(TypeOf(condition), owner, null, FirstLine(stackTrace));
-                if (count == 1)
-                {
-                    Plugin.Logger.LogError($"[CradleLoader] The exception above came from {owner}.");
-                }
-            }
-            catch (Exception)
-            {
             }
             finally
             {
@@ -189,11 +147,6 @@ namespace CradleLoader.Errors
                     Plugin.Logger.LogError($"[CradleLoader]   * {detail}");
                 }
 
-                foreach (Assembly assembly in fatal.Culprits)
-                {
-                    Plugin.Logger.LogError($"[CradleLoader]   responsible: {Culprits.NameOf(assembly) ?? assembly?.GetName().Name}");
-                }
-
                 Plugin.Logger.LogError("[CradleLoader] This session cannot continue: the title screen will block the menu and ask the player to quit.");
             }
             catch (Exception)
@@ -207,9 +160,9 @@ namespace CradleLoader.Errors
         }
 
         /// <summary>同类就加一次计数并返回累计次数；新类别建一条，返回 1。</summary>
-        static int Record(string type, string culprit, string context, string site)
+        static int Record(string type, string context, string site)
         {
-            string key = culprit + "|" + type + "|" + context + "|" + site;
+            string key = type + "|" + context + "|" + site;
             lock (gate)
             {
                 if (byKey.TryGetValue(key, out Entry entry))
@@ -222,18 +175,15 @@ namespace CradleLoader.Errors
                     return 1;
                 }
 
-                entry = new Entry(type, culprit, context) { Count = 1 };
+                entry = new Entry(type, context) { Count = 1 };
                 byKey.Add(key, entry);
                 entries.Add(entry);
                 return 1;
             }
         }
 
-        static string Describe(string owner, string context)
-        {
-            string from = owner != null ? $"Error from {owner}" : "Error from an unknown source";
-            return context != null ? $"{from} while {context}" : from;
-        }
+        static string Describe(string context)
+            => context != null ? $"Error while {context}" : "Error";
 
         static bool IsMilestone(int count)
         {
@@ -253,26 +203,6 @@ namespace CradleLoader.Errors
         {
             MethodBase method = new StackTrace(exception.GetBaseException(), false).GetFrame(0)?.GetMethod();
             return method == null ? null : method.DeclaringType?.FullName + "." + method.Name;
-        }
-
-        /// <summary>Unity 异常日志的第一行形如 <c>NullReferenceException: Object reference not set ...</c>，取冒号前的类型名。</summary>
-        static string TypeOf(string condition)
-        {
-            int colon = condition.IndexOf(':');
-            string type = colon > 0 ? condition.Substring(0, colon).Trim() : condition.Trim();
-            int dot = type.LastIndexOf('.');
-            return dot >= 0 ? type.Substring(dot + 1) : type;
-        }
-
-        static string FirstLine(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-            {
-                return null;
-            }
-
-            int newline = text.IndexOf('\n');
-            return (newline >= 0 ? text.Substring(0, newline) : text).Trim();
         }
     }
 }

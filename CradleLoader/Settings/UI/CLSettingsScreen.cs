@@ -44,12 +44,32 @@ namespace CradleLoader.Settings.UI
         /// <summary>当前这个 UiCFG 实例上都画了哪些设置项，供 <see cref="Sync"/> 回拨界面。</summary>
         static readonly List<SettingDefinition> rendered = [];
 
-        /// <summary>新的设置界面开始构造：清空上一个界面的渲染记录与搜索登记表。由 <c>UiCFG</c> 构造函数的前置补丁调用。</summary>
-        internal static void BeginScreen()
+        /// <summary>
+        /// CradleLoader 这套设置界面状态（渲染记录、搜索登记、模组设置页、页签）当前属于哪个 <c>UiCFG</c>。
+        /// 原版有三处建设置界面：标题画面、ESC 菜单、FATAL 场景；状态只有一份，跟着最近新建的那个走。
+        /// 标题画面与 FATAL 场景每次打开都新建、关掉就拆，ESC 菜单的实例会被复用，见 <c>Patch_UiGMCCfg_initAppearMain</c>。
+        /// </summary>
+        internal static UiCFG Owner { get; private set; }
+
+        /// <summary>新的设置界面开始构造：状态改归它，清空上一个界面的渲染记录与搜索登记表。由 <c>UiCFG</c> 构造函数的前置补丁调用。</summary>
+        internal static void BeginScreen(UiCFG cfg)
         {
+            Owner = cfg;
             rendered.Clear();
             SettingsSearchFilter.Clear();
-            CLAPI.Settings.ScreenBuilt = true;
+        }
+
+        /// <summary>界面被拆掉：是当前状态的主人就清掉主人并返回 true，由调用方一并清理；不是就什么都不动。</summary>
+        internal static bool EndScreen(UiCFG cfg)
+        {
+            if (cfg == null || !ReferenceEquals(Owner, cfg))
+            {
+                return false;
+            }
+
+            Owner = null;
+            rendered.Clear();
+            return true;
         }
 
         /// <summary>

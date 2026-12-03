@@ -41,7 +41,7 @@ namespace CradleLoader.Map.Internal
         internal static void Initialize()
         {
             mainThreadId = Thread.CurrentThread.ManagedThreadId;
-            CLAPI.Game.Callbacks.MapOpened += OnMapOpened;
+            CLAPI.Game.Callbacks.MapChanged += OnMapChanged;
             MapPngExportRuntime.Initialize();
         }
 
@@ -178,7 +178,19 @@ namespace CradleLoader.Map.Internal
         /// 游戏打开了一张地图（回调派发时 <c>changeMap</c> 已整个跑完，玩家已经搬到新图上）：
         /// 目标地图成了当前地图的转场就此完成。
         /// </summary>
-        static void OnMapOpened(object sender, CradleLoader.API.MapOpenedEventArgs data)
+        /// <summary>
+        /// 打开了一张地图。<c>MapChanged</c> 是在原版切图流程中间同步发的，玩家还没落位；
+        /// 收尾排到 CradleLoader 的下一次每帧派发，那时 <c>changeMap</c> 已经跑完。
+        /// </summary>
+        static void OnMapChanged(object sender, CradleLoader.API.MapChangedEventArgs data)
+        {
+            if (data.Current != null)
+            {
+                CradleLoader.Infra.CallbackRuntime.Enqueue(CompletePendingTransitions);
+            }
+        }
+
+        static void CompletePendingTransitions()
         {
             for (int i = Pending.Count - 1; i >= 0; i--)
             {
@@ -235,23 +247,6 @@ namespace CradleLoader.Map.Internal
                     Fail(i, new InvalidOperationException("The game world was unloaded during the map transition."));
                 }
             }
-        }
-
-        internal static void Shutdown()
-        {
-            CLAPI.Game.Callbacks.MapOpened -= OnMapOpened;
-            var error = new InvalidOperationException("CradleLoader.Map shut down before the map transition completed.");
-            foreach (PendingTransition item in Pending)
-            {
-                item.Transition.Fail(error);
-            }
-            Pending.Clear();
-            Owned.Clear();
-            lastActivity = "CradleLoader.Map is shut down.";
-            MapPreviewQueue.CancelAll("CradleLoader.Map shut down before the preview request was processed.");
-            try { MapPreviewExtractor.Clear(); }
-            catch (Exception ex) { CLAPI.Errors.Report(ex, "CradleLoader.Map preview cleanup"); }
-            mainThreadId = 0;
         }
 
         internal static void EnsureMainThread()

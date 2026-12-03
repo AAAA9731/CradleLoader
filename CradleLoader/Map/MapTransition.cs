@@ -62,8 +62,7 @@ namespace CradleLoader.Map
             {
                 CLAPI.Errors.Guard(
                     () => handler(this),
-                    "CradleLoader.Map transition callback",
-                    handler.Method?.DeclaringType?.Assembly);
+                    "CradleLoader.Map transition callback");
             }
         }
     }

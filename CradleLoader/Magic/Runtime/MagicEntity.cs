@@ -1,6 +1,6 @@
 using nel;
-using CradleLoader.API;
 using CradleLoader.Drawing;
+using UnityEngine;
 
 namespace CradleLoader.Magic.Runtime
 {
@@ -15,28 +15,28 @@ namespace CradleLoader.Magic.Runtime
         private readonly MagicItem item;
         private readonly int itemId;
 
-        private GameVector2 lastPosition;
-        private GameVector2 lastVelocity;
+        private Vector2 lastPosition;
+        private Vector2 lastVelocity;
 
         internal MagicEntity(MagicItem item)
         {
             this.item = item;
             itemId = item.id;
-            lastPosition = new GameVector2(item.sx, item.sy);
-            lastVelocity = new GameVector2(item.dx, item.dy);
+            lastPosition = new Vector2(item.sx, item.sy);
+            lastVelocity = new Vector2(item.dx, item.dy);
         }
 
         /// <summary>原版实体是否还是"我这次施法"的那一个。回池、换代或已 kill 后为 false。</summary>
         public bool IsAlive => item != null && item.id == itemId && !item.killed;
 
         /// <summary>地图坐标。</summary>
-        public GameVector2 Position
+        public Vector2 Position
         {
             get
             {
                 if (IsAlive)
                 {
-                    lastPosition = new GameVector2(item.sx, item.sy);
+                    lastPosition = new Vector2(item.sx, item.sy);
                 }
 
                 return lastPosition;
@@ -46,20 +46,20 @@ namespace CradleLoader.Magic.Runtime
                 lastPosition = value;
                 if (IsAlive)
                 {
-                    item.sx = value.X;
-                    item.sy = value.Y;
+                    item.sx = value.x;
+                    item.sy = value.y;
                 }
             }
         }
 
         /// <summary>每帧位移，单位与 <see cref="MagicClock.DeltaFrames"/> 配套。</summary>
-        public GameVector2 Velocity
+        public Vector2 Velocity
         {
             get
             {
                 if (IsAlive)
                 {
-                    lastVelocity = new GameVector2(item.dx, item.dy);
+                    lastVelocity = new Vector2(item.dx, item.dy);
                 }
 
                 return lastVelocity;
@@ -69,8 +69,8 @@ namespace CradleLoader.Magic.Runtime
                 lastVelocity = value;
                 if (IsAlive)
                 {
-                    item.dx = value.X;
-                    item.dy = value.Y;
+                    item.dx = value.x;
+                    item.dy = value.y;
                 }
             }
         }
@@ -79,7 +79,7 @@ namespace CradleLoader.Magic.Runtime
         public bool IsFacingRight => IsAlive && item.is_right;
 
         /// <summary>原版为这次施法算出的瞄准点（地图坐标）。</summary>
-        public GameVector2 AimPosition => IsAlive ? (GameVector2)item.PosA : lastPosition;
+        public Vector2 AimPosition => IsAlive ? (Vector2)item.PosA : lastPosition;
 
         // ── Drawing 跟随协议 ────────────────
 

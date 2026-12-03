@@ -35,7 +35,7 @@ namespace CradleLoader.Settings
 
         public string ModId { get; }
 
-        /// <summary>分区标题的原始串，可能是 <c>&amp;</c> 开头的本地化键。</summary>
+        /// <summary>分区标题的原始串，可能是 <c>&amp;&amp;</c> 开头的本地化键。</summary>
         public string DisplayName { get; internal set; }
 
         /// <summary>按当前语言求值之后的分区标题；求值推迟到此处，理由同 <see cref="SettingDefinition"/> 的 <c>Display*</c>。</summary>

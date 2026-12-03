@@ -1,6 +1,6 @@
 #nullable enable
 using System;
-using CradleLoader.API;
+using m2d;
 
 namespace CradleLoader.AI;
 
@@ -11,7 +11,7 @@ public sealed class AINpc : AIActor
     string? faction;
     bool visible = true;
 
-    internal AINpc(GameCharacter character, GameMap map, string instanceKey, string? faction,
+    internal AINpc(M2Attackable character, Map2d map, string instanceKey, string? faction,
         Action? despawn, Action<bool>? setVisible)
         : base(character, map)
     {
@@ -43,7 +43,7 @@ public sealed class AINpc : AIActor
     public bool Despawn()
     {
         EnsureUsable();
-        GameCharacter character = Character!;
+        M2Attackable character = Character!;
         try
         {
             despawn?.Invoke();

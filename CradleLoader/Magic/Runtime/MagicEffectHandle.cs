@@ -1,5 +1,4 @@
 using System;
-using CradleLoader.API;
 using CradleLoader.Drawing;
 using CradleLoader.Res;
 using UnityEngine;
@@ -40,7 +39,7 @@ namespace CradleLoader.Magic.Runtime
 
             Loop = spec.Loop;
             TintArgb = spec.TintArgb;
-            Offset = new GameVector2(spec.OffsetX, spec.OffsetY);
+            Offset = new Vector2(spec.OffsetX, spec.OffsetY);
         }
 
         /// <summary>是否继续推进帧。暂停时停在当前帧上，不隐藏。</summary>

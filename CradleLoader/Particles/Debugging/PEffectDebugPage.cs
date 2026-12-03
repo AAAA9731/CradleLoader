@@ -71,17 +71,6 @@ namespace CradleLoader.Particles.Debugging
             HoldInput(false);
         }
 
-        internal static void Shutdown()
-        {
-            StopPreview();
-            Close();
-            if (_host != null)
-            {
-                UnityEngine.Object.Destroy(_host);
-                _host = null;
-            }
-        }
-
         internal static void OnSnapshotApplied(PEffectDebugSnapshot snapshot)
         {
             _selectedFile = ClampIndex(_selectedFile, snapshot.Documents.Count);
@@ -99,8 +88,7 @@ namespace CradleLoader.Particles.Debugging
             _replayAt = -1f;
             CLAPI.Errors.Guard(
                 () => PEffectPreviewRenderer.Instance?.Stop(),
-                "stopping .peffect debug preview",
-                typeof(PEffectDebugPage).Assembly);
+                "stopping .peffect debug preview");
         }
 
         /// <summary>开启 Loop 时，等效果自然结束再延迟重播一次。</summary>

@@ -241,7 +241,7 @@ namespace CradleLoader.API.Patch
     /// <summary>
     /// "获得"取决于强化品存储里有没有这件物品，"启用"取决于它的 grade：
     /// 存储增删物品的方法、<c>ObtainInfo.changeGradeForPrecious</c>（<c>ENHA</c> 开关插件、超槽位时关掉都走它），
-    /// 以及 <c>ENHA</c> 自己的入口。所有存储都走这些方法，比对只看已经建过包装器的插件，开销与存储无关。
+    /// 以及 <c>ENHA</c> 自己的入口。所有存储都走这些方法；没人订阅 <c>EnhancerChanged</c> 时比对直接跳过。
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_Enhancer_Writes_StateWatch
@@ -349,35 +349,6 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => InputWatch.Instance.Exit();
     }
 
-    // ── 外部暂停 ────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// 转场停世界存在 <c>transfer_mode</c> 里，唯一的存储点是它的 setter（<c>NelM2DBase</c> 覆写了 setter 并调 base）；
-    /// 冻结器暂停只在 <c>M2FreezeCamera.activate</c> 开始、在 <c>deactivate</c> 结束（0.30 另有 <c>eventAbort</c> 也走 deactivate）。
-    /// </summary>
-    [HarmonyPatch]
-    internal static class Patch_ExternalStop_Writes_StateWatch
-    {
-        static IEnumerable<MethodBase> TargetMethods()
-        {
-            foreach (MethodBase method in WriteTargets.Setters(typeof(NelM2DBase), "transfer_mode"))
-            {
-                yield return method;
-            }
-
-            foreach (MethodBase method in WriteTargets.Declared(typeof(M2FreezeCamera), "activate", "deactivate", "eventAbort"))
-            {
-                yield return method;
-            }
-        }
-
-        [HarmonyPrefix]
-        static void Prefix() => ExternalStopWatch.Instance.Enter();
-
-        [HarmonyFinalizer]
-        static void Finalizer() => ExternalStopWatch.Instance.Exit();
-    }
-
     // ── 角色状态与生死 ───────────────────────────────────────────────────────
 
     /// <summary>
@@ -389,7 +360,7 @@ namespace CradleLoader.API.Patch
     /// 调试改血，以及 <c>PRNoel</c> 的新游戏与读档。</item>
     /// <item>敌人：回血、吸收、解除狂暴、死亡演出（<c>initDeathEffect</c> 把血清零）。</item>
     /// </list>
-    /// 只比对已经建过包装器的实例。
+    /// 括号按角色对象各开各的（见 <see cref="ActorStateWatch"/>），没人订阅相关事件时不开。
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_Actor_Writes_StateWatch
@@ -419,26 +390,10 @@ namespace CradleLoader.API.Patch
             }
         }
 
-        [HarmonyPostfix]
-        static void Postfix(object __instance)
-        {
-            try
-            {
-                bool publish = !GameStateWatch.Rebuilding;
-                switch (__instance)
-                {
-                    case PR pr:
-                        GamePlayer.Peek(pr)?.ObserveState(publish);
-                        break;
-                    case NelEnemy enemy:
-                        GameEnemy.Peek(enemy)?.ObserveState(publish);
-                        break;
-                }
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "Actor state changed");
-            }
-        }
+        [HarmonyPrefix]
+        static void Prefix(object __instance) => ActorStateWatch.Enter(__instance);
+
+        [HarmonyFinalizer]
+        static void Finalizer(object __instance) => ActorStateWatch.Exit(__instance);
     }
 }

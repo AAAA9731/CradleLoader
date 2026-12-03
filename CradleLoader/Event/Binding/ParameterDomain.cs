@@ -94,7 +94,7 @@ namespace CradleLoader.Pevt.Binding
         public static ParameterDomain AssetId { get; } = new ParameterDomain("asset-id", PevtType.String, false);
 
         /// <summary>
-        /// 直接显示给玩家看的文本，在进入处理器前经 <see cref="Runtime.IPevtLocalization"/> 解析：<c>&amp;</c> 开头按本地化键查表，<c>&amp;&amp;</c> 开头脱转义，其余原样。
+        /// 直接显示给玩家看的文本，在进入处理器前经 <see cref="Runtime.IPevtLocalization"/> 解析：<c>&amp;&amp;</c> 开头按本地化键查表，其余（包括单个 <c>&amp;</c>）原样。
         /// 取值不可能"未知"，因此永远不产生静态诊断。
         /// </summary>
         public static ParameterDomain Text { get; } = new ParameterDomain("text", PevtType.String, false);

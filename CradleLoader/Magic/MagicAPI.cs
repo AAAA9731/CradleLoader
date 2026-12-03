@@ -1,5 +1,4 @@
 using nel;
-using CradleLoader.API;
 using CradleLoader.Magic.Definitions;
 using CradleLoader.Magic.Game;
 using CradleLoader.Magic.Runtime;
@@ -92,7 +91,7 @@ namespace CradleLoader.Magic
 
         private static MagicSelector ResolveSelector()
         {
-            PR player = GameBinding.Player;
+            PR player = CLAPI.Game.World.CurrentPlayer;
             return player?.Skill?.MagicSel;
         }
     }

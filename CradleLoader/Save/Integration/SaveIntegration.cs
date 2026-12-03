@@ -52,7 +52,7 @@ namespace CradleLoader.Save.Integration
             Logger.LogError($"[CradleLoader.Save] {context}：{exception}");
             try
             {
-                CLAPI.Errors.Report(exception, context, Self);
+                CLAPI.Errors.Report(exception, context);
             }
             catch (Exception ex)
             {

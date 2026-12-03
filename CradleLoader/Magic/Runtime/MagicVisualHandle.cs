@@ -1,6 +1,6 @@
 using System;
-using CradleLoader.API;
 using CradleLoader.Drawing;
+using UnityEngine;
 
 namespace CradleLoader.Magic.Runtime
 {
@@ -13,7 +13,7 @@ namespace CradleLoader.Magic.Runtime
     {
         private MagicObject owner;
         private DrawNode node;
-        private GameVector2 offset;
+        private Vector2 offset;
         private float opacity = 1f;
         private bool visible = true;
         private int order;
@@ -26,7 +26,7 @@ namespace CradleLoader.Magic.Runtime
         public bool IsDisposed => owner == null;
 
         /// <summary>相对所属对象原点的偏移（像素，Y 向上）。</summary>
-        public GameVector2 Offset
+        public Vector2 Offset
         {
             get => offset;
             set
@@ -99,7 +99,7 @@ namespace CradleLoader.Magic.Runtime
             }
 
             node.Transform = new DrawTransform(
-                new DrawPoint(offset.X, offset.Y),
+                new DrawPoint(offset.x, offset.y),
                 owner.Rotation,
                 owner.Scale * LocalScaleX,
                 owner.Scale);

@@ -26,7 +26,7 @@ namespace CradleLoader.Settings.UI.Patch
                            ref UiCFG.FnCfgTabCreateAfter _FnDesignerCreateAfter)
         {
             UiCFG.FnCfgTabCreateAfter original = _FnDesignerCreateAfter;
-            CLSettingsScreen.BeginScreen();
+            CLSettingsScreen.BeginScreen(__instance);
             ModSettingsPage.Forget(null);
 
 #if AIC_030_OR_GREATER

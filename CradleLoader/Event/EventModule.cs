@@ -21,9 +21,6 @@ namespace CradleLoader.Event
         {
             if (_runtime != null) return;
 
-            // 设置项文案须早于设置项扫描注册（Plugin.Start 里排在本方法之后），绑定配置时要用说明文字查表。
-            PevtDebugStrings.Register();
-
             _runtime = new PevtGameRuntime();
 
             // 只扫模组程序集，不扫整个 AppDomain：registrar 只可能出现在这里，没必要连游戏本体和 Unity 一起反射。
@@ -50,13 +47,6 @@ namespace CradleLoader.Event
         internal static void LateUpdate()
         {
             _runtime?.LateUpdate();
-        }
-
-        internal static void Shutdown()
-        {
-            PevtDebugPage.Shutdown();
-            _runtime?.Shutdown();
-            _runtime = null;
         }
 
         // ---- 公开入口 ----

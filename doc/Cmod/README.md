@@ -1,6 +1,6 @@
 # 模组包（.cmod）
 
-模组包是一个 zip 文件（扩展名改为 `.cmod`），把一个模组的清单、代码、数据和素材打在一起。CradleLoader 按清单加载它。
+模组包是一个 zip 文件（扩展名改为 `.cmod`），把一个模组的清单、代码、数据和素材打在一起。CradleLoader 按清单把它装好，交给 BepInEx 加载。
 
 ## 放在哪里，怎么启停
 
@@ -17,13 +17,14 @@
 Hat.cmod
 ├─ About/About.xml     必需
 ├─ About/Preview.png   可选，暂未使用
-├─ Assemblies/         代码 dll，可选
-├─ Data/               数据文件，可选；各内容模块逐步接入，目前内容仍按原方式登记
-├─ Res/                素材，可选
-└─ 0.29j/  0.30i/      可选的游戏版本目录
+├─ Assemblies/         代码 dll，可选；只认这一层，子文件夹会被忽略
+├─ Data/<模块名>/      交给某个内容模块的数据，可选；直接放在 Data/ 下的文件会被忽略
+└─ Res/                素材，可选
 ```
 
-游戏版本目录按完整版本号命名（目前支持 `0.29j` 和 `0.30i`），里面同样放 `Assemblies/`、`Data/`、`Res/`。当前游戏版本那个目录里的文件覆盖根目录同路径的文件；其他版本的目录被忽略。
+`Data/` 下按模块分文件夹，例如 `Data/Lang/`、`Data/Event/`。各内容模块逐步接入，目前只有素材（`Res/`）从装好的目录读取，其余模块的内容仍按原方式登记。`Data/Res/` 不允许，素材放 `Res/`。
+
+一个包只对应一个游戏版本。同一个模组要支持 0.29j 和 0.30i，就做两个包，各自在 `GameVersion` 里写上对应的版本；玩家装哪个版本的游戏就放哪个包。
 
 ## About/About.xml
 
@@ -33,7 +34,7 @@ Hat.cmod
   <Author>某某</Author>
   <Description>给诺艾儿戴一顶帽子。</Description>
   <Url>https://example.com/hatmod</Url>
-  <GameVersions>0.29j 0.30i</GameVersions>
+  <GameVersion>0.30i</GameVersion>
   <Dependencies>
     <Mod Id="other.lib" MinVersion="1.0.0" />
   </Dependencies>
@@ -42,14 +43,14 @@ Hat.cmod
 
 | 项 | 必填 | 说明 |
 | --- | --- | --- |
-| `Mod` 的 `Id` | 是 | 字母、数字、`.`、`_`、`-`。建议 `作者.模组名`，全小写。`CradleLoader` 和 `aic` 保留，不能用。所有包之间不能重复（不区分大小写），也不能和已安装的 BepInEx 插件 GUID 重复。同时是这个包的 BepInEx 插件 GUID。 |
+| `Mod` 的 `Id` | 是 | 字母、数字、`.`、`_`、`-`。建议 `作者.模组名`，全小写。`CradleLoader` 和 `aic` 保留，不能用。不能和已安装的 BepInEx 插件 GUID 重复。同时是这个包的 BepInEx 插件 GUID，以及装好后各目录的名字。`Mods\` 里有几个包 Id 相同（不区分大小写，禁用的也算）时只认 `Version` 最大的那个，其余的当作不存在，日志里记一条警告。 |
 | `Mod` 的 `Version` | 是 | 语义化版本 `主.次.修订`，如 `1.2.0`，可带预发布后缀，如 `1.2.0-beta`。 |
 | `Name` | 否 | 显示名。没写就显示 Id。 |
 | `Author` | 否 | 作者。显示在模组管理页。 |
 | `Description` | 否 | 简介。显示在模组管理页。 |
 | `Url` | 否 | 主页或发布页。显示在模组管理页。 |
-| `GameVersions` | 否 | 支持的游戏版本，写完整版本号（如 `0.30i`，字母不能省），空格或逗号分隔。不写表示不限。当前游戏版本不在列表里时不加载。 |
-| `Dependencies` 里的 `Mod` | 否 | 每项一个依赖。`Id` 可以是另一个包，也可以是普通 BepInEx 插件的 GUID。`MinVersion` 可选，表示最低版本。对 CradleLoader 的依赖自动加上，不用写。 |
+| `GameVersion` | 否 | 这个包是给哪个游戏版本做的，写一个完整版本号（如 `0.30i`，字母不能省）。不写表示不限。不是当前游戏版本的包直接当作不存在：不加载、不报错，也不出现在模组管理页。 |
+| `Dependencies` 里的 `Mod` | 否 | 每项一个依赖。`Id` 可以是另一个包，也可以是普通 BepInEx 插件的 GUID。`MinVersion` 可选，表示最低版本。对 CradleLoader 的依赖自动加上，不用写。包之间不能循环依赖（A 依赖 B、B 又依赖 A，或者绕一圈回来），环上的包都不加载。 |
 
 不认识的元素和属性会被忽略。
 
@@ -83,33 +84,56 @@ public class HatMod : CLMod
 }
 ```
 
-- `CLMod.Package` 返回这个包的 `ModPackage`（`Id`、`Version`、`RootDirectory`、`ResDirectory`、`DataDirectory` 等），`Awake` 里就能用。
+- `CLMod.Package` 返回这个包的 `ModPackage`（`Id`、`Version`、`PluginDirectory`、`ResDirectory`、`DataDirectoryOf(模块名)` 等），`Awake` 里就能用。
 - `protected virtual void OnDataLoaded()`：CradleLoader 各模块初始化完、所有模组的内容都登记好之后调用一次。
-- 原理：加载时 CradleLoader 为每个包生成一个 BepInEx 插件 dll。插件类继承入口类，并带上 About.xml 的信息。没有入口类或包里没有代码的，生成空插件，包照样算"已加载"。
+- 原理：预加载器为每个包生成一个 BepInEx 插件 dll。插件类继承入口类，并带上 About.xml 的信息。没有入口类或包里没有代码的，生成空插件，包照样算"已加载"。入口类是读 dll 的元数据找出来的，包里的 dll 不会提前加载进游戏。
 - `CLAPI.Modules.Packages` 列出本次启动扫描到的全部包，包括禁用的和没加载成功的，带状态和原因。
-- `CLAPI.Modules.PluginAssemblies` 包含已加载包 `Assemblies/` 里的全部程序集。现有的内容登记方式（各模块的注册类、嵌入资源等）在包里照样生效。
-- 包可以引用别的包里的 dll，写成依赖即可。运行时 CradleLoader 从各包的 `Assemblies/` 里解析。
+- `CLAPI.Modules.PluginAssemblies` 包含已加载包 `Assemblies/` 里的全部程序集。现有的内容登记方式（各模块的注册类、嵌入资源等）在包里照样生效。没加载成功的包，它的 dll 不会被加载，也不参与扫描。
+- 包可以引用别的包里的 dll，写成依赖即可。几个包带了同名的 dll（比如同一个第三方库）时只装一份：先装的包（被依赖的先装）那份生效，其余包用它的，日志里记一条警告；游戏、BepInEx 或其它插件已经有的同名 dll 也不再装。入口类所在的 dll 不能和别处重名，否则这个包加载失败。
 
 ## 素材（Res/）
 
-包里的 `Res/` 是素材目录，路径相对 `Res/` 写。
+包里的 `Res/` 是素材目录，路径相对 `Res/` 写。装好后在 `BepInEx\CradleLoader\content\Res\<Id>\`，`Package.ResDirectory` 就是这个目录。
 
 - 标了 `[CLResourceFolder("pics")]` 的静态类会自动绑定，`pics` 指 `Res/pics`。
-- 需要手动取用时，用 `ResAPI.For(...)` 取得 `ModResources`，在模组自己的代码里直接调用 `MountDefault()`，挂载的就是包的 `Res/`。这个调用不能包一层转发，否则拿到的不是模组自己的目录。
+- 需要手动取用时，用 `ResAPI.For(...)` 取得 `ModResources`，在模组自己的代码里直接调用 `MountDefault()`，挂载的就是包的素材目录。这个调用不能包一层转发，否则拿到的不是模组自己的目录。
 
 普通 BepInEx 插件（不在包里的）仍是：dll 所在目录下，与 dll 同名的文件夹。
 
-## 加载顺序
+## 加载流程
 
-- BepInEx 先加载 `plugins` 目录里的普通插件。全部完成后，CradleLoader 再加载 `Mods` 里的包。
-- 包之间按依赖排序。
-- 包可以依赖普通插件；普通插件不能依赖包。
+CradleLoader 由两部分组成：BepInEx 插件 `plugins\CradleLoader\CradleLoader.dll`，和预加载器 `patchers\CradleLoader\CradleLoader.Preloader.dll`。每次启动：
 
-## 缓存
+1. **预加载器**（BepInEx 扫描插件之前）整理 `Mods\`：
+   - 读各包的 About.xml。清单有误的包、禁用的包不装；不是当前游戏版本的包、同 Id 里版本较旧的包当作不存在。
+   - 包之间的依赖成环的，环上的包都判为"无法加载"，不装。
+   - 算每个包的 MD5（`.cmod` 是文件本身；文件夹包按"相对路径 + 内容"整体算），和上次记下的比。没变、上次的产物也都还在的，什么都不做。新的或变了的，走完整流程：
+     - 包里 `Assemblies/` 的 dll 和生成的插件 dll（`cmod.<Id>.dll`）放进 `BepInEx\plugins\CradleLoader.Mods\<Id>\`；
+     - `Res/` 放进 `BepInEx\CradleLoader\content\Res\<Id>\`；
+     - `Data/<模块名>/` 放进 `BepInEx\CradleLoader\content\<模块名>\<Id>\`。
+   - 上次装过、这次不装的包（删了、禁用了、换成别的游戏版本的、这次失败的），把它的这些目录删掉。
+   - 结果写进 `BepInEx\CradleLoader\mods-state.xml`。
+2. **BepInEx** 像加载普通插件一样加载生成的插件：按依赖排序，缺依赖、依赖版本不够的不加载。生成的插件都依赖 CradleLoader，所以 CradleLoader 总是先加载；它在 `Awake` 里读状态文件，模组自己的 `Awake` 里就能拿到 `Package`。
+3. 全部加载完后，CradleLoader 对照"装了哪些"和"BepInEx 实际加载了哪些"，没加载上的标上原因。
 
-包会解到 `BepInEx\CradleLoader\cmod\<Id>\`，已叠好当前游戏版本的目录。包没变时，下次启动直接复用。删掉 `cmod` 目录也没关系，下次启动会重新解出。
+因此：
 
-文件夹形式的包也会复制到这里。所以游戏运行时可以照常重新编译开发目录里的 dll，重启游戏后生效。
+- 包可以依赖普通插件，普通插件也可以依赖包（写包的 Id）。
+- 启用、禁用、换版本、删除，都在下次启动时由预加载器处理，不用手动清理。
+- 游戏版本和 CradleLoader 对不上时，预加载器不装任何包，并撤掉上次装的。
+
+## 装好的文件
+
+| 位置 | 内容 |
+| --- | --- |
+| `BepInEx\plugins\CradleLoader.Mods\<Id>\` | 包里的 dll 和生成的插件 dll |
+| `BepInEx\CradleLoader\content\Res\<Id>\` | 包里的 `Res/` |
+| `BepInEx\CradleLoader\content\<模块名>\<Id>\` | 包里的 `Data/<模块名>/`，由该模块自己读取 |
+| `BepInEx\CradleLoader\mods-state.xml` | 本次每个包的状态、原因、MD5 和产物清单 |
+
+这些都由预加载器管理：`CradleLoader.Mods` 和 `content` 下不属于已装模组的东西会被删掉，不要往里放别的文件。整个删掉也没关系，下次启动会重新装出来。手动删了某个包的部分文件，下次启动也会把这个包重装一遍。
+
+文件夹形式的包同样复制过去。开发时改了文件夹里的 dll 或素材，重启游戏即生效（内容变了，MD5 也就变了）。
 
 ## 打包与开发
 
@@ -138,6 +162,18 @@ mklink /J "游戏目录\Mods\HatMod" "D:\dev\HatMod\pkg"
 
 ## 出问题时
 
-没加载的包在模组管理页标"未加载"。悬停可以看到原因，例如：清单写错、Id 重复、不支持当前游戏版本、缺依赖或依赖版本不够、解包或生成插件出错。
+有包没加载成功时，每次启动都会在标题画面弹出"以下模组加载失败"，每行一个模组和一句原因：
 
-详细日志在 `BepInEx\LogOutput.log`。
+| 原因 | 说明 |
+| --- | --- |
+| 清单有误 | About.xml 缺失或写错 |
+| 无法加载（循环依赖） | 和别的包互相依赖 |
+| 解包或生成出错 | 包损坏、文件名不是 UTF-8、自带 `[BepInPlugin]`、入口类不合规、`Data/Res/` 等 |
+| 缺少依赖 xx | 依赖的包或插件没有安装 |
+| 依赖 xx 的版本不符 | 装的版本低于 `MinVersion` |
+| 依赖 xx 没有加载 | 依赖的包自己没加载成功 |
+| Id 与已安装的插件 xx 重复 | 有个普通插件用了同样的 GUID，且版本更高 |
+
+确认后本次不再弹。模组管理页里这些包标"未加载"，悬停可以看到英文原文。
+
+详细日志在 `BepInEx\LogOutput.log`；预加载器的记录以 `CradleLoader Preloader` 开头。

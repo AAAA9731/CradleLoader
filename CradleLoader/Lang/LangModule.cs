@@ -1,6 +1,6 @@
 namespace CradleLoader.Lang
 {
-    /// <summary>.plang 文本：扫描模组的文本表并接入本地化查询。</summary>
+    /// <summary>.plang 文本：扫描模组的文本表，文案登记进 <see cref="CLAPI.Localization"/> 的文案表。</summary>
     internal static class LangModule
     {
         static bool initialized;
@@ -11,7 +11,6 @@ namespace CradleLoader.Lang
             initialized = true;
 
             PlangRegistryScanner.ScanAll();
-            CLAPI.Localization.RegisterResolver(PlangRuntime.Get);
         }
     }
 }

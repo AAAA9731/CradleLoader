@@ -4,46 +4,55 @@ using CradleLoader.Drawing.Internal;
 namespace CradleLoader.Drawing
 {
     /// <summary>
-    /// 一次 <c>DrawingSurface.Add(...)</c> 得到的节点句柄。节点首次构建或 <see cref="Invalidate"/> 时才
+    /// 一次 <c>DrawingSurface.Add(...)</c> 得到的节点。节点首次构建或 <see cref="Invalidate"/> 时才
     /// 重新跑一次构建回调、重做几何/字形缓存；<see cref="Transform"/>/<see cref="Opacity"/>/
     /// <see cref="Visible"/>/<see cref="Order"/> 与 <see cref="SetImageSource"/> 只更新运行状态，不触发重建。
+    /// 节点自己 <see cref="Dispose"/> 或所属 Surface 被释放（手动或按 <see cref="DrawLifetime"/> 自动）之后，
+    /// 除 <see cref="Dispose"/>/<see cref="IsDisposed"/> 外的成员都抛 <see cref="ObjectDisposedException"/>。
     /// </summary>
     public sealed class DrawNode : IDisposable
     {
-        readonly DrawingSurfaceRuntime owner;
-        readonly int id;
+        readonly DrawingSurface surface;
+        DrawTransform transform = DrawTransform.Identity;
+        float opacity = 1f;
+        bool visible = true;
+        int order;
         bool disposed;
 
-        internal DrawNode(DrawingSurfaceRuntime owner, int id)
+        internal DrawNode(DrawingSurface surface, int sequence, Action<DrawContext> build, Func<DrawNode, RenderNode> createRender)
         {
-            this.owner = owner;
-            this.id = id;
+            this.surface = surface;
+            Sequence = sequence;
+            Build = build;
+            Render = createRender(this);
         }
 
+        /// <summary>节点自己已释放，或所属 Surface 已释放。</summary>
+        public bool IsDisposed => disposed || surface.IsDisposed;
+
+        /// <summary>节点的本地变换（像素），相对 Surface 的锚点。</summary>
         public DrawTransform Transform
         {
             get
             {
                 EnsureUsable();
-                return owner.GetNodeTransform(id);
+                return transform;
             }
             set
             {
                 EnsureUsable();
-                owner.SetNodeTransform(id, value);
+                transform = value;
+                Render.OnTransformChanged();
             }
         }
 
-        /// <summary>
-        /// [0, 1] 的不透明度。对 Screen 图形内容，这会用统一透明度重新覆盖已烘焙的顶点颜色
-        /// （不会把它和命令自带的透明度逐个相乘）；对文本节点，会和文本自身颜色的透明度正确相乘。
-        /// </summary>
+        /// <summary>[0, 1] 的不透明度，与节点里每条命令自己颜色的透明度相乘（路径、图片、文本都一样）。</summary>
         public float Opacity
         {
             get
             {
                 EnsureUsable();
-                return owner.GetNodeOpacity(id);
+                return opacity;
             }
             set
             {
@@ -52,7 +61,8 @@ namespace CradleLoader.Drawing
                 {
                     throw new ArgumentOutOfRangeException(nameof(value), value, "Opacity must be within [0, 1].");
                 }
-                owner.SetNodeOpacity(id, value);
+                opacity = value;
+                Render.OnOpacityChanged();
             }
         }
 
@@ -61,27 +71,38 @@ namespace CradleLoader.Drawing
             get
             {
                 EnsureUsable();
-                return owner.GetNodeVisible(id);
+                return visible;
             }
             set
             {
                 EnsureUsable();
-                owner.SetNodeVisible(id, value);
+                if (visible == value)
+                {
+                    return;
+                }
+                visible = value;
+                Render.OnVisibleChanged();
+                surface.Relayout();
             }
         }
 
-        /// <summary>同一 Surface 内的绘制顺序，越大越晚画（越靠上）。</summary>
+        /// <summary>同一 Surface 内的绘制顺序，越大越晚画（越靠上）；相同时先添加的先画。</summary>
         public int Order
         {
             get
             {
                 EnsureUsable();
-                return owner.GetNodeOrder(id);
+                return order;
             }
             set
             {
                 EnsureUsable();
-                owner.SetNodeOrder(id, value);
+                if (order == value)
+                {
+                    return;
+                }
+                order = value;
+                surface.Relayout();
             }
         }
 
@@ -89,7 +110,7 @@ namespace CradleLoader.Drawing
         public void Invalidate()
         {
             EnsureUsable();
-            owner.InvalidateNode(id);
+            surface.Rebuild(this);
         }
 
         /// <summary>
@@ -101,9 +122,10 @@ namespace CradleLoader.Drawing
         public bool SetImageSource(int imageIndex, DrawRect sourcePixelRect)
         {
             EnsureUsable();
-            return owner.SetNodeImageSource(id, imageIndex, sourcePixelRect);
+            return Render.SetImageSource(imageIndex, sourcePixelRect);
         }
 
+        /// <summary>移除并释放这个节点。可重复调用；所属 Surface 已释放时什么都不做。</summary>
         public void Dispose()
         {
             if (disposed)
@@ -111,12 +133,35 @@ namespace CradleLoader.Drawing
                 return;
             }
             disposed = true;
-            owner.RemoveNode(id);
+            surface.RemoveNode(this);
         }
+
+        /// <summary>在 Surface 内的添加序号：同 <see cref="Order"/> 时按它排，保证顺序稳定。</summary>
+        internal int Sequence { get; }
+
+        internal Action<DrawContext> Build { get; }
+
+        /// <summary>后端各自的节点对象：烘焙出的几何、文字与图片，以及它们在管线侧的对象。</summary>
+        internal RenderNode Render { get; }
+
+        /// <summary>最近一次发起的构建；推迟落地的构建以它判断自己是不是已经过时。</summary>
+        internal int BuildVersion;
+
+        // 后端读运行状态用，不做释放检查：后端只会在节点还活着时读。
+        internal DrawTransform CurrentTransform => transform;
+
+        internal float CurrentOpacity => opacity;
+
+        internal bool CurrentVisible => visible;
+
+        internal int CurrentOrder => order;
+
+        /// <summary>构建回调在 Add 里抛异常、节点被撤回时调用：只标记，不再经过 Surface。</summary>
+        internal void MarkDisposed() => disposed = true;
 
         void EnsureUsable()
         {
-            if (disposed)
+            if (IsDisposed)
             {
                 throw new ObjectDisposedException(nameof(DrawNode));
             }

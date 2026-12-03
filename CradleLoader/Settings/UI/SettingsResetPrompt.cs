@@ -12,7 +12,7 @@ namespace CradleLoader.Settings.UI
     /// "CradleLoader 设置"和"模组设置"两项。确认时把勾选的那类设置项全部恢复默认值：它们都在模组设置页里，不属于任何分类页，
     /// 所以不看左侧"仅此页 / 全部页"的范围（那只管原版设置项）；
     /// 与原版一样只改内存里的值，退出设置界面时点"取消"会整体回滚（<see cref="SettingsStore.Revert"/>）。
-    /// 补丁在 CradleLoader.UI 的 <c>Patch_UiCFG_ResetPrompt</c>。
+    /// 补丁在 Settings/UI/Patch 的 <c>Patch_UiCFG_ResetPrompt</c>。
     /// </summary>
     internal static class SettingsResetPrompt
     {
@@ -50,7 +50,7 @@ namespace CradleLoader.Settings.UI
         internal static float Height(float vanilla) => vanilla + ExtraRows * RowHeight;
 
         /// <summary>
-        /// <c>initResetPrompt</c> 后置（每次打开弹窗都会调）：没有对应分区的项锁住并取消勾选；
+        /// <c>initResetPrompt</c> 后置（每次打开弹窗都会调）：没有第三方模组设置时"模组设置"一项锁住并取消勾选（CradleLoader 自己总有设置，那一项不用锁）；
         /// 手柄导航补上——原版"重置"按钮向上直接连到它自己的最后一项，会跳过追加的两项。
         /// </summary>
         internal static void AfterOpen(UiCFG cfg)
@@ -63,7 +63,6 @@ namespace CradleLoader.Settings.UI
 
             int loaderIndex = LoaderIndexOf(checks);
             int modsIndex = ModsIndexOf(checks);
-            LockIfEmpty(checks, loaderIndex, CLAPI.Settings.Groups.Any(g => g.IsLoaderGroup));
             LockIfEmpty(checks, modsIndex, CLAPI.Settings.Groups.Any(g => !g.IsLoaderGroup));
 
             aBtn last = checks.Get(modsIndex);
@@ -118,7 +117,7 @@ namespace CradleLoader.Settings.UI
                     continue;
                 }
 
-                foreach (ValueSettingDefinition setting in group.Settings.OfType<ValueSettingDefinition>())
+                foreach (SettingDefinition setting in group.Settings)
                 {
                     if (Equals(setting.BoxedValue, setting.DefaultValue))
                     {

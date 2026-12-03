@@ -7,15 +7,33 @@ namespace CradleLoader.Drawing.Internal
     /// <summary>
     /// <see cref="DrawContext.DrawPath"/> 的离散化与三角化：把 Move/Line/Quadratic/Cubic/Close 命令流
     /// 拍平成折线子路径，再交给填充（带孔）/描边两条路径。曲线用自适应细分（de Casteljau + 平坦度判定），
-    /// 不是固定分段数。
+    /// 不是固定分段数。只在节点重建时跑，结果烘焙进节点的源几何。
     /// </summary>
     /// <remarks>
     /// 填充按包含深度的奇偶性区分外轮廓和洞；每个洞桥接进直接外轮廓后再做耳切三角化。
+    /// 坐标与线宽都是像素，交给 MeshDrawer 按 ppu 换算（多边形顶点走 PosD，线段走 Line）。
     /// </remarks>
     internal static class PathGeometry
     {
         const float FlattenToleranceUnits = 0.5f;
         const int MaxSubdivisionDepth = 10;
+
+        /// <summary>把一条路径命令烘焙进 <paramref name="target"/>：先填充、再描边，颜色烤进顶点。</summary>
+        internal static void Bake(MeshDrawer target, DrawOp op)
+        {
+            List<List<DrawPoint>> subpaths = Flatten(op.PathCommands);
+            if (op.Fill.HasValue)
+            {
+                target.Col = C32.d2c(op.Fill.Value.ColorArgb);
+                Fill(target, subpaths);
+            }
+
+            if (op.Stroke.HasValue)
+            {
+                target.Col = C32.d2c(op.Stroke.Value.ColorArgb);
+                Stroke(target, subpaths, op.Stroke.Value.Thickness);
+            }
+        }
 
         // ── 拍平 ──────────────────────────────────────────
 
@@ -204,13 +222,13 @@ namespace CradleLoader.Drawing.Internal
                         merged = BridgeHole(merged, NormalizeWinding(polygons[j], ccw: false));
                     }
                 }
-                GeometryCache.FillPolygon(target, merged);
+                FillPolygon(target, merged);
             }
         }
 
         static List<DrawPoint> NormalizeWinding(List<DrawPoint> polygon, bool ccw)
         {
-            bool isCcw = GeometryCache.SignedArea(polygon) >= 0f;
+            bool isCcw = SignedArea(polygon) >= 0f;
             if (isCcw == ccw)
             {
                 return new List<DrawPoint>(polygon);
@@ -308,10 +326,10 @@ namespace CradleLoader.Drawing.Internal
 
         static bool SegmentsProperlyIntersect(DrawPoint a1, DrawPoint a2, DrawPoint b1, DrawPoint b2)
         {
-            float d1 = GeometryCache.Cross(b1, b2, a1);
-            float d2 = GeometryCache.Cross(b1, b2, a2);
-            float d3 = GeometryCache.Cross(a1, a2, b1);
-            float d4 = GeometryCache.Cross(a1, a2, b2);
+            float d1 = Cross(b1, b2, a1);
+            float d2 = Cross(b1, b2, a2);
+            float d3 = Cross(a1, a2, b1);
+            float d4 = Cross(a1, a2, b2);
             return ((d1 > 0f && d2 < 0f) || (d1 < 0f && d2 > 0f)) && ((d3 > 0f && d4 < 0f) || (d3 < 0f && d4 > 0f));
         }
 
@@ -374,6 +392,128 @@ namespace CradleLoader.Drawing.Internal
                     target.Line(a.X, a.Y, b.X, b.Y, thickness);
                 }
             }
+        }
+
+        // ── 简单多边形三角化（耳切法，支持凸/凹；洞已由 Fill 桥接成简单多边形，不支持自相交） ──
+
+        static void FillPolygon(MeshDrawer target, IReadOnlyList<DrawPoint> points)
+        {
+            List<int> triangles = Triangulate(points);
+            for (int i = 0; i < triangles.Count; i += 3)
+            {
+                target.Tri(triangles[i], triangles[i + 1], triangles[i + 2]);
+            }
+            for (int i = 0; i < points.Count; i++)
+            {
+                target.PosD(points[i].X, points[i].Y);
+            }
+        }
+
+        static List<int> Triangulate(IReadOnlyList<DrawPoint> polygon)
+        {
+            int n = polygon.Count;
+            var order = new List<int>(n);
+            for (int i = 0; i < n; i++)
+            {
+                order.Add(i);
+            }
+
+            if (SignedArea(polygon) < 0f)
+            {
+                order.Reverse();
+            }
+
+            var triangles = new List<int>((n - 2) * 3);
+            int guard = 0;
+            while (order.Count > 3 && guard++ < n * n + 16)
+            {
+                bool clipped = false;
+                for (int i = 0; i < order.Count; i++)
+                {
+                    int iPrev = order[(i - 1 + order.Count) % order.Count];
+                    int iCur = order[i];
+                    int iNext = order[(i + 1) % order.Count];
+                    if (!IsEar(polygon, order, iPrev, iCur, iNext))
+                    {
+                        continue;
+                    }
+
+                    triangles.Add(iPrev);
+                    triangles.Add(iCur);
+                    triangles.Add(iNext);
+                    order.RemoveAt(i);
+                    clipped = true;
+                    break;
+                }
+
+                if (!clipped)
+                {
+                    // 退化/自相交轮廓：放弃继续耳切，保留已经三角化的部分，不抛异常拖垮整个节点重建。
+                    break;
+                }
+            }
+
+            if (order.Count == 3)
+            {
+                triangles.Add(order[0]);
+                triangles.Add(order[1]);
+                triangles.Add(order[2]);
+            }
+
+            return triangles;
+        }
+
+        static bool IsEar(IReadOnlyList<DrawPoint> polygon, List<int> order, int iPrev, int iCur, int iNext)
+        {
+            DrawPoint a = polygon[iPrev];
+            DrawPoint b = polygon[iCur];
+            DrawPoint c = polygon[iNext];
+            if (Cross(a, b, c) <= 0f)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < order.Count; i++)
+            {
+                int idx = order[i];
+                if (idx == iPrev || idx == iCur || idx == iNext)
+                {
+                    continue;
+                }
+
+                if (PointInTriangle(polygon[idx], a, b, c))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>正值表示逆时针（CCW）。</summary>
+        static float SignedArea(IReadOnlyList<DrawPoint> polygon)
+        {
+            float area = 0f;
+            int n = polygon.Count;
+            for (int i = 0; i < n; i++)
+            {
+                DrawPoint a = polygon[i];
+                DrawPoint b = polygon[(i + 1) % n];
+                area += a.X * b.Y - b.X * a.Y;
+            }
+            return area * 0.5f;
+        }
+
+        static float Cross(DrawPoint a, DrawPoint b, DrawPoint c)
+            => (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+
+        static bool PointInTriangle(DrawPoint p, DrawPoint a, DrawPoint b, DrawPoint c)
+        {
+            float d1 = Cross(a, b, p);
+            float d2 = Cross(b, c, p);
+            float d3 = Cross(c, a, p);
+            const float epsilon = 0.000001f;
+            return d1 > epsilon && d2 > epsilon && d3 > epsilon;
         }
     }
 }

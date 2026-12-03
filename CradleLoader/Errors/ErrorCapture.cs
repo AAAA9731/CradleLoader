@@ -1,13 +1,11 @@
 using System;
-using System.Reflection;
 using BepInEx.Logging;
-using UnityEngine;
 
 namespace CradleLoader.Errors
 {
     /// <summary>
-    /// 全局兜底：接住 Unity 日志、AppDomain 与 BepInEx 日志三条通道里的异常，交给 <see cref="ErrorLog"/> 记录。
-    /// 已知缺口：比 CradleLoader 更早 <c>Awake</c> 的插件自身抛的异常抓不到，但 BepInEx 自己会记录那类失败。
+    /// 全局兜底：接住 AppDomain 与 BepInEx 日志两条通道里的异常，交给 <see cref="ErrorLog"/> 记录。
+    /// 不收 Unity 日志通道：那里原版自己的异常和模组的混在一起，不判断归属就分不开，它们照样在 Unity 写的日志里。
     /// </summary>
     internal static class ErrorCapture
     {
@@ -26,8 +24,7 @@ namespace CradleLoader.Errors
 
             installed = true;
 
-            // 每一步单独 try：三条通道互不依赖，一条挂不上不该连累其他。
-            Try(() => Application.logMessageReceived += OnUnityLog);
+            // 每一步单独 try：两条通道互不依赖，一条挂不上不该连累另一条。
             Try(() => AppDomain.CurrentDomain.UnhandledException += OnUnhandled);
             Try(() =>
             {
@@ -36,46 +33,14 @@ namespace CradleLoader.Errors
             });
         }
 
-        internal static void Uninstall()
-        {
-            if (!installed)
-            {
-                return;
-            }
-
-            installed = false;
-
-            Try(() => Application.logMessageReceived -= OnUnityLog);
-            Try(() => AppDomain.CurrentDomain.UnhandledException -= OnUnhandled);
-            Try(() =>
-            {
-                if (listener != null)
-                {
-                    BepInEx.Logging.Logger.Listeners.Remove(listener);
-                    listener = null;
-                }
-            });
-        }
-
-        // ================== Unity 日志回调 ==================
-
-        /// <summary>只收异常；<c>Debug.LogError</c> 太常见，不记。</summary>
-        static void OnUnityLog(string condition, string stackTrace, LogType type)
-        {
-            if (type == LogType.Exception)
-            {
-                ErrorLog.ReportUnityException(condition, stackTrace);
-            }
-        }
-
         // ================== AppDomain 未捕获异常 ==================
 
-        /// <summary>后台线程未捕获异常，拿到真实 <see cref="Exception"/> 对象，归因质量最好。</summary>
+        /// <summary>后台线程未捕获异常。</summary>
         static void OnUnhandled(object sender, UnhandledExceptionEventArgs args)
         {
             if (args.ExceptionObject is Exception exception)
             {
-                ErrorLog.Report(exception, "running on a background thread (unhandled)", null);
+                ErrorLog.Report(exception, "running on a background thread (unhandled)");
             }
         }
 
@@ -114,7 +79,7 @@ namespace CradleLoader.Errors
 
                 if (exception != null)
                 {
-                    ErrorLog.Report(exception, $"logged by {source}", AssemblyOf(source), alreadyLogged: true);
+                    ErrorLog.Report(exception, $"logged by {source}", alreadyLogged: true);
                     return;
                 }
 
@@ -123,32 +88,11 @@ namespace CradleLoader.Errors
                     ErrorLog.Report(
                         new PluginReportedError(Convert.ToString(args.Data)),
                         $"logged as fatal by {source}",
-                        AssemblyOf(source),
                         alreadyLogged: true);
                 }
             }
 
             public void Dispose() { }
-        }
-
-        /// <summary>把 BepInEx 的 source 名（即插件名）换成对应的插件程序集。</summary>
-        static Assembly AssemblyOf(string sourceName)
-        {
-            try
-            {
-                foreach (BepInEx.PluginInfo info in CLAPI.Modules.Plugins)
-                {
-                    if (string.Equals(info.Metadata?.Name, sourceName, StringComparison.Ordinal))
-                    {
-                        return info.Instance?.GetType().Assembly;
-                    }
-                }
-            }
-            catch (Exception)
-            {
-            }
-
-            return null;
         }
 
         /// <summary>包装插件用 <c>LogFatal</c> 报出的无异常对象错误，让下游按统一路径处理。</summary>

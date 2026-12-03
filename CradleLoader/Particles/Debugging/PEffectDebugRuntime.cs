@@ -44,27 +44,7 @@ namespace CradleLoader.Particles.Debugging
             {
                 if (KEY.getModifier() == MODIF.NONE)
                     PEffectDebugPage.Toggle();
-            }, "CradleLoader.Particles F9 debug hotkey", typeof(PEffectDebugRuntime).Assembly);
-        }
-
-        internal static void Shutdown()
-        {
-            if (!IsEnabled)
-                return;
-
-            _hotkey?.Dispose();
-            _hotkey = null;
-            PEffectDebugPage.Shutdown();
-            PEffectDebugServer.Stop();
-            PEffectDebugStore.Clear();
-            EfParticleManager.remAdditionalFile(PEffectParticleScriptPatch.DebugRuntimeFile);
-
-            if (_root != null)
-            {
-                UnityEngine.Object.Destroy(_root);
-                _root = null;
-            }
-            IsEnabled = false;
+            }, "CradleLoader.Particles F9 debug hotkey");
         }
     }
 }

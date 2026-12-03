@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using nel;
-using CradleLoader.API;
 using CradleLoader.Magic.Definitions;
 
 namespace CradleLoader.Magic.Runtime
@@ -56,7 +55,7 @@ namespace CradleLoader.Magic.Runtime
                 instanceId,
                 clock,
                 new MagicEntity(item),
-                GameCharacter.Wrap(item.Caster as m2d.M2Attackable),
+                item.Caster as m2d.M2Attackable,
                 new MagicWorldServices(instanceId),
                 api);
         }
@@ -185,8 +184,7 @@ namespace CradleLoader.Magic.Runtime
 
             CLAPI.Errors.Guard(
                 () => api.Close(),
-                "releasing magic " + Definition.Id,
-                Definition.ProviderAssembly);
+                "releasing magic " + Definition.Id);
 
             cancellation.Dispose();
         }
@@ -310,8 +308,7 @@ namespace CradleLoader.Magic.Runtime
                 {
                     CLAPI.Errors.Report(
                         error.GetBaseException(),
-                        "running magic " + Definition.Id + " (instance " + InstanceId + ")",
-                        Definition.ProviderAssembly);
+                        "running magic " + Definition.Id + " (instance " + InstanceId + ")");
                 }
 
                 return;
@@ -327,8 +324,7 @@ namespace CradleLoader.Magic.Runtime
         {
             CLAPI.Errors.Report(
                 exception,
-                "resuming magic " + Definition.Id + " (instance " + InstanceId + ")",
-                Definition.ProviderAssembly);
+                "resuming magic " + Definition.Id + " (instance " + InstanceId + ")");
         }
 
         private static Task FromException(Exception exception)

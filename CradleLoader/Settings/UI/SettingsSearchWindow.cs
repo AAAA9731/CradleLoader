@@ -25,9 +25,9 @@ namespace CradleLoader.Settings.UI
         static float lastX;
         static float lastY;
 
-        /// <summary>标题画面上要不要有搜索框；见 <see cref="SettingsSearchBox.HasAnythingToSearch"/>。</summary>
+        /// <summary>标题画面上要不要自建搜索框窗口；游戏内菜单走原版底部子区，不用这个窗口。</summary>
         internal static bool Wanted(bool isTitle)
-            => isTitle && SettingsSearchBox.HasAnythingToSearch;
+            => isTitle;
 
         /// <summary>面板一共让出多少：搜索栏本身 + 它和面板之间的留白。</summary>
         static float Take => SettingsSearchBox.StripHeight + SettingsSearchBox.StripGap;
@@ -69,7 +69,7 @@ namespace CradleLoader.Settings.UI
         /// <summary>从按键设置页退回时用：内容还在，只需把窗口亮回来；无内容可亮则不做任何事。</summary>
         internal static void Resume()
         {
-            // designer 为 null 表示这一局从未显示过搜索框（无模组注册设置项）。
+            // designer 为 null 表示这一局还没在标题画面打开过设置界面。
             if (designer == null)
             {
                 return;

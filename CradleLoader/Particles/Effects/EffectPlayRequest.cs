@@ -24,7 +24,7 @@ namespace CradleLoader.Particles.Effects
         public static EffectPlayRequest At(float x, float y) => new EffectPlayRequest(x, y);
 
         /// <summary>
-        /// 跟着一个 CradleLoader 侧的可追踪目标播放（魔法对象、魔法实体、角色包装器等 <see cref="IMapDrawTarget"/> 实现），
+        /// 跟着一个 CradleLoader 侧的可追踪目标播放（魔法对象、魔法实体、<see cref="MapDrawTargets.Of"/> 接上的原版角色等 <see cref="IMapDrawTarget"/> 实现），
         /// 调用方不需要碰原生类型，用于轨迹/拖尾这类"发射源跟着东西跑"的特效。
         /// 跟随只驱动发射位置，不传递旋转与缩放；目标此刻不可用时坐标留 (0, 0)，由 <c>TryPlayTimeline</c> 报 <see cref="EffectPlayFailure.TargetUnavailable"/>。
         /// </summary>

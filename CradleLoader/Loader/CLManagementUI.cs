@@ -14,17 +14,12 @@ namespace CradleLoader.Loader
     /// <summary>标题菜单"设置"按钮后的"CradleLoader"模组管理页：列出 <c>Mods/</c> 下各模组包的启停状态并可切换。启停改动只缓存在内存里，点"确定"才改名落盘并重启游戏；"取消"始终无条件放弃改动。</summary>
     internal static class CLManagementUI
     {
-        /// <summary>按钮键沿用原版 <c>&amp;&amp;键</c> 写法，原版按钮经 <c>TX.getTX</c> 查表，由 <see cref="Localization.Patch.Patch_TX_getTX"/> 按当前语言给出产品名（中文为"摇篮模组"）。</summary>
-        const string ButtonName = "&&" + CLStrings.NameKey;
+        /// <summary>按钮键就是产品名的 <c>&amp;&amp;key</c>：原版按钮经 <c>TX.getTX</c> 查表，由 <see cref="Localization.Patch.Patch_TX_getTX"/> 按当前语言给出产品名（中文为"摇篮模组"）。</summary>
+        const string ButtonName = CLStrings.Name;
 
-        /// <summary>页面自身的操作提示行。每次用时现拼——玩家随时可能在标题画面换语言。</summary>
-        static string PageHint =>
-            $"{KeyHint.Submit} {ModManagerStrings.Text(ModManagerStrings.CmdSubmit)}"
-            + $"    {KeyHint.Cancel} {ModManagerStrings.Text(ModManagerStrings.CmdCancel)}";
-
-        /// <summary>确认窗弹着时的操作提示行：此刻取消键的含义是"退回列表"。</summary>
+        /// <summary>确认窗弹着时的操作提示行：此刻取消键的含义是"退回列表"。每次用时现拼——玩家随时可能在标题画面换语言。</summary>
         static string PromptHint =>
-            $"{KeyHint.Cancel} {ModManagerStrings.Text(ModManagerStrings.CmdBack)}";
+            $"{KeyHint.Cancel} {CLAPI.Localization.Text(ModManagerStrings.CmdBack)}";
 
         const float WindowW = 500f;
         const float WindowH = 320f; // 视口高度，比内容矮，靠滚动查看
@@ -66,59 +61,28 @@ namespace CradleLoader.Loader
         static readonly CLSearchRow search = new CLSearchRow(
             "plrs:manager:search", UI.SearchStrings.HintMods, Filter);
 
-        /// <summary>必须在 Plugin.Start() 最开始调用，赶在其它模组注册按钮之前占住"设置"后面的位置。</summary>
+        /// <summary>登记标题菜单入口按钮；<c>insertIndex: 3</c> 把它放在"设置"后面，与其它模组何时注册按钮无关。</summary>
         internal static void RegisterButton()
         {
-            ModManagerStrings.Register();
-
-            CLAPI.MainMenu.AllocateButtonState(ButtonName);
-            CLAPI.MainMenu.SetWindowOpenChecker(ButtonName, () => isOpen);
-            CLAPI.MainMenu.Escaped += key =>
+            // 文案传本地化键，由主菜单在显示时解析，跟随玩家可能已切换的语言；提示行按这两个按钮自动拼出。
+            CLAPI.MainMenu.AddWindowButton(ButtonName, new MainMenuWindow(Open, () => isOpen, OnCancel)
             {
-                if (key != MainMenuAPI.ResolveKey(ButtonName))
-                {
-                    return;
-                }
-
-                // 确认窗弹着时 ESC 只作用于确认窗本身，不越过它去关页面。
-                if (CLRestartPrompt.IsOpen)
-                {
-                    DismissRestartPrompt();
-                    return;
-                }
-
-                // 取消键 == 底部的"取消"按钮：无条件放弃。
-                CancelAll();
-            };
-
-            CLAPI.MainMenu.AddButton(ButtonName, _ =>
-            {
-                // 文案在点击时（而非注册时）写入，跟随玩家可能已切换的语言；放在 EnterButtonState 之前避免多余重建。
-                ApplyCommandButtons();
-                CLAPI.MainMenu.EnterButtonState(ButtonName);
-                Open();
-                return true;
+                OnSubmit = RequestApply,
+                SubmitLabel = ModManagerStrings.CmdSubmit,
+                CancelLabel = ModManagerStrings.CmdCancel,
             }, insertIndex: 3);
         }
 
-        /// <summary>按当前语言写入底部确定/取消两个按钮的文案与回调。</summary>
-        static void ApplyCommandButtons()
+        /// <summary>取消键与底部"取消"按钮。确认窗弹着时只作用于确认窗本身（此时底部按钮条已收起，只可能是取消键），不越过它去关页面。</summary>
+        static void OnCancel()
         {
-            CLAPI.MainMenu.SetCommandButton(
-                ButtonName, submit: true, ModManagerStrings.Text(ModManagerStrings.CmdSubmit), _ =>
-                {
-                    RequestApply();
-                    return true;
-                });
+            if (CLRestartPrompt.IsOpen)
+            {
+                DismissRestartPrompt();
+                return;
+            }
 
-            CLAPI.MainMenu.SetCommandButton(
-                ButtonName, submit: false, ModManagerStrings.Text(ModManagerStrings.CmdCancel), _ =>
-                {
-                    CancelAll();
-                    return true;
-                });
-
-            CLAPI.MainMenu.SetOperationHint(ButtonName, PageHint);
+            CancelAll();
         }
 
         static void Open()
@@ -147,8 +111,6 @@ namespace CradleLoader.Loader
             // 每次打开都从磁盘现状重新开始缓存，不继承上次被放弃的改动。
             pending.Clear();
             lastErrors.Clear();
-
-            // 按钮条的显隐恢复留给这里的 ApplyCommandButtons（而非 Close），避免关闭前一帧闪现。
 
             Rebuild();
             family.activate();
@@ -184,7 +146,7 @@ namespace CradleLoader.Loader
             CLModDetailPopup.Reset();
             family?.deactivate();
             isOpen = false;
-            // 不手动调用 ReturnToTop：每帧的 SetWindowOpenChecker 探测会在 isOpen 变 false 后自动归位。
+            // 不必通知主菜单：它每帧探测 IsOpen，isOpen 变 false 后自动归位（按钮条也随之恢复）。
         }
 
         static void Rebuild()
@@ -279,7 +241,7 @@ namespace CradleLoader.Loader
             SetPageChromeVisible(false);
 
             CLRestartPrompt.Show(
-                string.Format(ModManagerStrings.Text(ModManagerStrings.PromptMessage), pending.Count),
+                string.Format(CLAPI.Localization.Text(ModManagerStrings.PromptMessage), pending.Count),
                 ConfirmRestartPrompt,
                 DismissRestartPrompt);
         }
@@ -317,9 +279,14 @@ namespace CradleLoader.Loader
         /// <summary>切换页面自身外壳（确定/取消按钮条与提示行）的显隐；确认窗弹出期间要收起，避免两对按钮并排混淆。</summary>
         static void SetPageChromeVisible(bool visible)
         {
-            CLAPI.MainMenu.SetCommandButtonVisible(ButtonName, submit: true, visible);
-            CLAPI.MainMenu.SetCommandButtonVisible(ButtonName, submit: false, visible);
-            CLAPI.MainMenu.SetOperationHint(ButtonName, visible ? PageHint : PromptHint);
+            if (visible)
+            {
+                CLAPI.MainMenu.RestoreCommandBar();
+            }
+            else
+            {
+                CLAPI.MainMenu.SuppressCommandBar(PromptHint);
+            }
         }
 
         /// <summary>把缓存的改动逐条落到磁盘，之后 <see cref="pending"/> 里只剩改名失败的项；返回是否全部应用完毕。</summary>
@@ -339,7 +306,7 @@ namespace CradleLoader.Loader
                     continue;
                 }
 
-                if (ModPackageScanner.SetEnabled(package, target, out string error))
+                if (ModPackageToggle.SetEnabled(package, target, out string error))
                 {
                     lastErrors.Remove(package);
                     pending.Remove(package);
@@ -357,14 +324,14 @@ namespace CradleLoader.Loader
         static void BuildContent(UiBoxDesigner box, IReadOnlyList<ModPackage> packages)
         {
             Logo(box);
-            Title(box, ModManagerStrings.Text(ModManagerStrings.Title));
+            Title(box, CLAPI.Localization.Text(ModManagerStrings.Title));
             HrGap(box, 6f, 6f);
 
-            Section(box, ModManagerStrings.Text(ModManagerStrings.SectionMods));
+            Section(box, CLAPI.Localization.Text(ModManagerStrings.SectionMods));
 
             if (packages.Count == 0)
             {
-                Muted(box, ModManagerStrings.Text(ModManagerStrings.Empty));
+                Muted(box, CLAPI.Localization.Text(ModManagerStrings.Empty));
             }
             else
             {
@@ -377,12 +344,12 @@ namespace CradleLoader.Loader
                     string prefix = target ? "[✓] " : "[ ] ";
                     string dirtyMark = target != package.Enabled ? "  *" : "";
                     lastErrors.TryGetValue(package, out string error);
-                    string problemMark = HasProblem(package) ? ModManagerStrings.Text(ModManagerStrings.RowProblem) : "";
+                    string problemMark = HasProblem(package) ? CLAPI.Localization.Text(ModManagerStrings.RowProblem) : "";
                     aBtnNel rowButton = box.addButtonT<aBtnNel>(new DsnDataButton
                     {
                         name = Path.GetFileName(package.SourcePath),
                         title = prefix + Headline(package) + dirtyMark
-                                + (error != null ? ModManagerStrings.Text(ModManagerStrings.RowFailed) : "")
+                                + (error != null ? CLAPI.Localization.Text(ModManagerStrings.RowFailed) : "")
                                 + problemMark,
                         w = box.use_w,
                         h = 26f,
@@ -408,7 +375,7 @@ namespace CradleLoader.Loader
             if (pending.Count > 0)
             {
                 Muted(box, string.Format(
-                    ModManagerStrings.Text(ModManagerStrings.PendingNote), pending.Count));
+                    CLAPI.Localization.Text(ModManagerStrings.PendingNote), pending.Count));
             }
 
             HrGap(box, 6f, 6f);
@@ -476,7 +443,7 @@ namespace CradleLoader.Loader
         /// <summary>本次启动没加载上、需要向玩家说明原因的状态；单纯禁用不算，那是玩家自己关的。</summary>
         internal static bool HasProblem(ModPackage package)
         {
-            return package.State is ModPackageState.Invalid or ModPackageState.Unsupported
+            return package.State is ModPackageState.Invalid
                 or ModPackageState.Failed or ModPackageState.NotLoaded;
         }
 

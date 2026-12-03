@@ -38,18 +38,10 @@ namespace CradleLoader.Particles
                         EfParticleManager.reloadParticleCsv(true);
                     Debug.Log($"[CradleLoader.Particles] Registered {snapshot.Files.Count} embedded .peffect file(s).");
                 }
-            }, "CradleLoader.Particles .peffect registration", typeof(ParticlesModule).Assembly);
+            }, "CradleLoader.Particles .peffect registration");
 
             bool enabled = CLAPI.Modules.PluginAssemblies.Any(HasDebugMarker);
             PEffectDebugRuntime.Start(enabled);
-        }
-
-        internal static void Shutdown()
-        {
-            PEffectDebugRuntime.Shutdown();
-            if (EffectFileRegistry.Instance.Files.Count != 0)
-                EfParticleManager.remAdditionalFile(PEffectParticleScriptPatch.ProductionRuntimeFile);
-            EffectFileRegistry.Instance.Reset();
         }
 
         private static bool HasDebugMarker(Assembly assembly)

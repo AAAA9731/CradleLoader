@@ -2,6 +2,8 @@
 using System;
 using System.Collections.Generic;
 using CradleLoader.API;
+using m2d;
+using UnityEngine;
 
 namespace CradleLoader.AI;
 
@@ -9,7 +11,7 @@ public sealed class NpcSpawnRequest
 {
     readonly Dictionary<string, object?> behaviorAttributes = new Dictionary<string, object?>(StringComparer.Ordinal);
 
-    NpcSpawnRequest(string definitionId, GameMap map, GameVector2? position, string? anchorKey)
+    NpcSpawnRequest(string definitionId, Map2d map, Vector2? position, string? anchorKey)
     {
         if (string.IsNullOrWhiteSpace(definitionId)) throw new ArgumentException("Definition id cannot be empty.", nameof(definitionId));
         Map = map ?? throw new ArgumentNullException(nameof(map));
@@ -19,15 +21,15 @@ public sealed class NpcSpawnRequest
         AnchorKey = anchorKey;
     }
 
-    public static NpcSpawnRequest At(string definitionId, GameMap map, GameVector2 position)
+    public static NpcSpawnRequest At(string definitionId, Map2d map, Vector2 position)
         => new NpcSpawnRequest(definitionId, map, position, null);
 
-    public static NpcSpawnRequest AtAnchor(string definitionId, GameMap map, string anchorKey)
+    public static NpcSpawnRequest AtAnchor(string definitionId, Map2d map, string anchorKey)
         => new NpcSpawnRequest(definitionId, map, null, anchorKey);
 
     public string DefinitionId { get; }
-    public GameMap Map { get; }
-    public GameVector2? Position { get; }
+    public Map2d Map { get; }
+    public Vector2? Position { get; }
     public string? AnchorKey { get; }
     public string? InstanceKey { get; private set; }
     public GameFacing? Facing { get; private set; }

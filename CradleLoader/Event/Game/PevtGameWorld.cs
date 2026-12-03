@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using CradleLoader.API;
 using CradleLoader.Pevt.Runtime;
+using m2d;
 
 namespace CradleLoader.Event.Game
 {
     /// <summary>
-    /// 地图、天气、危险度与地图元素的游戏侧适配器，全部走 <see cref="CLAPI.Game.World"/> 与 <see cref="GameMap"/>。
+    /// 地图、天气、危险度与地图元素的游戏侧适配器，全部走 <see cref="CLAPI.Game.World"/> 与原版 <c>Map2d</c>。
     /// 地图元素只登记 <c>lp</c>（标签点）：静态 chip 在原版里是网格数据，没有启用开关，因此 <c>chip</c> 解析为未登记。
     /// </summary>
     internal sealed class PevtGameWorld : IPevtWorld
@@ -33,7 +34,7 @@ namespace CradleLoader.Event.Game
 
         // ---- 地图切换 ----
 
-        public string CurrentMapId => CLAPI.Game.World.CurrentMap?.Key;
+        public string CurrentMapId => CLAPI.Game.World.CurrentMap?.key;
 
         public bool ResolveMap(string mapId) => CLAPI.Game.World.HasMap(mapId);
 
@@ -47,9 +48,9 @@ namespace CradleLoader.Event.Game
             if (string.IsNullOrEmpty(anchorId))
                 return false;
 
-            GameMap current = CLAPI.Game.World.CurrentMap;
-            if (current != null && string.Equals(current.Key, mapId, StringComparison.Ordinal))
-                return current.HasAnchor(anchorId);
+            Map2d current = CLAPI.Game.World.CurrentMap;
+            if (current != null && string.Equals(current.key, mapId, StringComparison.Ordinal))
+                return PevtGameEntity.HasAnchor(current, anchorId);
 
             return true;
         }
@@ -61,28 +62,32 @@ namespace CradleLoader.Event.Game
 
         public void ChangeMap(string mapId)
         {
+            Map2d changed;
             try
             {
-                CLAPI.Game.World.ChangeMap(mapId);
+                changed = CLAPI.Game.World.ChangeMap(mapId);
             }
             catch (Exception ex)
             {
                 throw new PevtRoutineFailureException("PEVTR4001", $"地图 `{mapId}` 切换失败：{ex.Message}", ex);
             }
 
+            if (changed == null)
+                throw Failed($"地图 `{mapId}` 切换失败：还没有进入游戏世界。");
+
             _pendingMapId = mapId;
         }
 
-        /// <summary>等到目标地图成为当前地图为止：由 <c>MapOpened</c> 在游戏打开地图时推进，不轮询。</summary>
+        /// <summary>等到目标地图成为当前地图为止：由 <c>MapChanged</c> 在游戏打开地图时推进，不轮询。</summary>
         public PevtWait WaitMapReady() => new PevtGameMapReadyWait(_pendingMapId);
 
         public void PlacePlayer(string anchorId)
         {
-            GamePlayer player = CLAPI.Game.World.CurrentPlayer;
+            nel.PR player = CLAPI.Game.World.CurrentPlayer;
             if (player == null)
                 throw Failed("转场后取不到玩家实例，无法放置到锚点。");
 
-            if (!player.MoveToAnchor(anchorId))
+            if (!PevtGameEntity.MoveToAnchor(player, anchorId))
                 throw Failed($"当前地图上没有锚点 `{anchorId}`。");
         }
 
@@ -100,19 +105,39 @@ namespace CradleLoader.Event.Game
 
         public void Refresh(string mode)
         {
-            GameMap map = RequireMap();
-            if (!map.Refresh())
+            Map2d map = RequireMap();
+            if (!PevtGameEntity.Try("MapRefresh", () =>
+                {
+                    map.reloadWholePxls();
+                    return true;
+                }))
                 throw Failed("当前地图刷新失败。");
         }
 
-        /// <summary><see cref="GameMap.Refresh"/> 是同步完成的，所以这里不需要真的等下一帧以外的东西。</summary>
+        /// <summary>原版 <c>Map2d.reloadWholePxls</c> 是同步完成的，所以这里不需要真的等下一帧以外的东西。</summary>
         public PevtWait WaitRefresh() => new PevtNextFrameWait();
 
-        public bool TryResolveLayer(string layerId) => RequireMap().HasLayer(layerId);
+        public bool TryResolveLayer(string layerId)
+        {
+            Map2d map = RequireMap();
+            return !string.IsNullOrEmpty(layerId) && PevtGameEntity.Try("HasLayer", () => map.getLayer(layerId) != null);
+        }
 
+        /// <summary>重新打开（加载）指定图层；图层不存在时按失败处理。</summary>
         public void LoadLayer(string layerId)
         {
-            if (!RequireMap().LoadLayer(layerId))
+            Map2d map = RequireMap();
+            bool loaded = PevtGameEntity.Try("LoadLayer", () =>
+            {
+                M2MapLayer layer = string.IsNullOrEmpty(layerId) ? null : map.getLayer(layerId);
+                if (layer == null)
+                    return false;
+
+                layer.reopen();
+                return true;
+            });
+
+            if (!loaded)
                 throw Failed($"地图图层 `{layerId}` 加载失败。");
         }
 
@@ -126,12 +151,27 @@ namespace CradleLoader.Event.Game
             if (!string.Equals(kind, ElementLabelPoint, StringComparison.Ordinal))
                 return false;
 
-            return RequireMap().HasAnchor(elementId);
+            return PevtGameEntity.HasAnchor(RequireMap(), elementId);
         }
 
         public void SetElementActive(string kind, string elementId, bool active)
         {
-            if (!RequireMap().SetAnchorActive(elementId, active))
+            Map2d map = RequireMap();
+            bool switched = PevtGameEntity.Try("SetElementActive", () =>
+            {
+                M2LabelPoint point = string.IsNullOrEmpty(elementId) ? null : map.getLabelPoint(elementId);
+                if (point == null)
+                    return false;
+
+                if (active)
+                    point.activate();
+                else
+                    point.deactivate();
+
+                return true;
+            });
+
+            if (!switched)
                 throw Failed($"地图元素 `{kind}:{elementId}` 开关失败。");
         }
 
@@ -165,19 +205,20 @@ namespace CradleLoader.Event.Game
             if (level < 0)
                 throw Failed($"危险度附加值不能为负数，实际为 {level}。");
 
-            CLAPI.Game.World.DangerBonus = level;
+            CLAPI.Game.World.SetDangerBonus(level);
             return new PevtNextFrameWait();
         }
 
         public void SetDarkness(bool enabled)
         {
-            if (!RequireMap().SetDark(enabled))
+            RequireMap();
+            if (!CLAPI.Game.World.SetDark(enabled))
                 throw Failed("地图黑暗状态切换失败。");
         }
 
-        private static GameMap RequireMap()
+        private static Map2d RequireMap()
         {
-            GameMap map = CLAPI.Game.World.CurrentMap;
+            Map2d map = CLAPI.Game.World.CurrentMap;
             if (map == null)
                 throw Failed("当前没有加载任何地图。");
 
@@ -190,7 +231,7 @@ namespace CradleLoader.Event.Game
 
     /// <summary>
     /// 等目标地图成为当前地图。建立时已经是当前地图就直接完成（<c>ChangeMap</c> 可能同步切完）；
-    /// 否则订阅 <c>MapOpened</c>，游戏打开目标地图时完成，完成或取消时退订。
+    /// 否则订阅 <c>MapChanged</c>，游戏打开目标地图（变化后的当前地图是它）时完成，完成或取消时退订。
     /// </summary>
     internal sealed class PevtGameMapReadyWait : PevtWait
     {
@@ -201,13 +242,13 @@ namespace CradleLoader.Event.Game
         public PevtGameMapReadyWait(string target)
         {
             _target = target;
-            if (string.Equals(CLAPI.Game.World.CurrentMap?.Key, target, StringComparison.Ordinal))
+            if (string.Equals(CLAPI.Game.World.CurrentMap?.key, target, StringComparison.Ordinal))
             {
                 _opened = true;
                 return;
             }
 
-            CLAPI.Game.Callbacks.MapOpened += OnMapOpened;
+            CLAPI.Game.Callbacks.MapChanged += OnMapChanged;
             _subscribed = true;
         }
 
@@ -224,9 +265,10 @@ namespace CradleLoader.Event.Game
 
         protected override void OnCancelRequested() => Unsubscribe();
 
-        private void OnMapOpened(object sender, MapOpenedEventArgs data)
+        /// <summary>切图的"关旧图"那一次 <c>Current</c> 为 null，只认打开目标地图的那一次。</summary>
+        private void OnMapChanged(object sender, MapChangedEventArgs data)
         {
-            if (string.Equals(data?.Map?.Key, _target, StringComparison.Ordinal))
+            if (data?.Current != null && string.Equals(data.Current.key, _target, StringComparison.Ordinal))
                 _opened = true;
         }
 
@@ -235,7 +277,7 @@ namespace CradleLoader.Event.Game
             if (!_subscribed)
                 return;
             _subscribed = false;
-            CLAPI.Game.Callbacks.MapOpened -= OnMapOpened;
+            CLAPI.Game.Callbacks.MapChanged -= OnMapChanged;
         }
     }
 }

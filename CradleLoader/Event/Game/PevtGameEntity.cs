@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
-using CradleLoader.API;
 using CradleLoader.Pevt.Runtime;
+using m2d;
+using UnityEngine;
 
 namespace CradleLoader.Event.Game
 {
     /// <summary>
-    /// 场景实体的游戏侧适配器，全部以字符串键经 <see cref="GameMap.FindCharacter"/> 查找，不向 PEVT 暴露对象引用。
-    /// 位移直接调 <see cref="GameCharacter"/> 的受控方法，不生成也不解析 MoveScript 文本。
+    /// 场景实体的游戏侧适配器，全部以字符串键经原版 <c>Map2d.getMoverByName</c> 查找，不向 PEVT 暴露对象引用。
+    /// 位移直接调原版 <c>M2Mover</c> 的 <c>moveWithFoot</c>/<c>setTo</c> 等方法，不生成也不解析 MoveScript 文本。
     /// </summary>
     internal sealed class PevtGameEntity : IPevtEntity
     {
@@ -38,7 +39,7 @@ namespace CradleLoader.Event.Game
 
         public void SetPose(string entityId, string poseId)
         {
-            if (!Require(entityId).SetPose(poseId))
+            if (!SetPose(Require(entityId), poseId))
                 throw Failed($"实体 `{entityId}` 的姿态 `{poseId}` 设置失败。");
         }
 
@@ -48,11 +49,18 @@ namespace CradleLoader.Event.Game
 
         public void SetFacing(string entityId, string direction)
         {
-            GameFacing facing = string.Equals(direction, Right, StringComparison.Ordinal)
-                ? GameFacing.Right
-                : GameFacing.Left;
+            XX.AIM aim = string.Equals(direction, Right, StringComparison.Ordinal)
+                ? XX.AIM.R
+                : XX.AIM.L;
 
-            Require(entityId).SetFacing(facing);
+            M2Attackable mover = Require(entityId);
+
+            // 走原版 setAim 而非直接写 is_right，避免图像朝向与逻辑朝向脱节。
+            Try("SetFacing", () =>
+            {
+                mover.setAim(aim, false);
+                return true;
+            });
         }
 
         /// <summary>移动目标可以是当前地图的锚点，也可以是另一个实体。</summary>
@@ -61,11 +69,11 @@ namespace CradleLoader.Event.Game
             if (string.IsNullOrEmpty(targetId))
                 return false;
 
-            GameMap map = CLAPI.Game.World.CurrentMap;
+            Map2d map = CLAPI.Game.World.CurrentMap;
             if (map == null)
                 return false;
 
-            return map.HasAnchor(targetId) || map.FindCharacter(targetId) != null;
+            return HasAnchor(map, targetId) || FindOnMap(targetId) != null;
         }
 
         /// <summary>
@@ -74,38 +82,38 @@ namespace CradleLoader.Event.Game
         /// </summary>
         public PevtWait<bool> MoveTo(string entityId, string targetId, float speed)
         {
-            GameCharacter mover = Find(entityId);
+            M2Attackable mover = Find(entityId);
             if (mover == null)
                 return Done(false);
 
-            GameMap map = CLAPI.Game.World.CurrentMap;
+            Map2d map = CLAPI.Game.World.CurrentMap;
             if (map == null)
                 return Done(false);
 
-            if (map.HasAnchor(targetId))
-                return Done(mover.MoveToAnchor(targetId));
+            if (HasAnchor(map, targetId))
+                return Done(MoveToAnchor(mover, targetId));
 
             return Step(entityId, speed, () =>
             {
-                GameCharacter target = CLAPI.Game.World.CurrentMap?.FindCharacter(targetId);
+                M2Attackable target = FindOnMap(targetId);
                 if (target == null)
                     return (0f, 0f, false);
 
-                return (target.X - mover.X, target.Y - mover.Y, true);
+                return (target.x - mover.x, target.y - mover.y, true);
             });
         }
 
         /// <summary>按相对坐标移动。每帧逼近剩余位移，实体中途消失时返回 false。</summary>
         public PevtWait<bool> MoveBy(string entityId, float x, float y, float speed)
         {
-            GameCharacter mover = Find(entityId);
+            M2Attackable mover = Find(entityId);
             if (mover == null)
                 return Done(false);
 
-            float targetX = mover.X + x;
-            float targetY = mover.Y + y;
+            float targetX = mover.x + x;
+            float targetY = mover.y + y;
 
-            return Step(entityId, speed, () => (targetX - mover.X, targetY - mover.Y, true));
+            return Step(entityId, speed, () => (targetX - mover.x, targetY - mover.y, true));
         }
 
         // ---- 按像素与帧的位移（PEVT-E03）----
@@ -117,15 +125,15 @@ namespace CradleLoader.Event.Game
         public PevtWait<bool> MoveByPixels(string entityId, float xPixels, float yPixels, int frames)
         {
             float cell = RequireCellSize();
-            GameCharacter mover = Find(entityId);
+            M2Attackable mover = Find(entityId);
             if (mover == null)
                 return Done(false);
 
             // 目标点在动作开始时就定下来：相对位移的终点不该随实体自己被推来推去而漂移。
-            float targetX = mover.X + (xPixels / cell);
-            float targetY = mover.Y + (yPixels / cell);
+            float targetX = mover.x + (xPixels / cell);
+            float targetY = mover.y + (yPixels / cell);
 
-            return Track(new PevtGameEntityPixelWait(entityId, frames, _ => new GameVector2(targetX, targetY)));
+            return Track(new PevtGameEntityPixelWait(entityId, frames, _ => new Vector2(targetX, targetY)));
         }
 
         /// <summary>
@@ -141,30 +149,30 @@ namespace CradleLoader.Event.Game
             float offsetX = xPixels / cell;
             float offsetY = yPixels / cell;
 
-            GameMap map = CLAPI.Game.World.CurrentMap;
+            Map2d map = CLAPI.Game.World.CurrentMap;
             if (map == null)
                 return Done(false);
 
-            if (map.HasAnchor(targetId))
+            if (HasAnchor(map, targetId))
             {
                 // 锚点坐标只能通过"把某个东西放上去"读到，原版没有公开的取点入口；
                 // 因此锚点形式先瞬时定位到锚点，再按帧走完偏移这一段。
-                GameCharacter mover = Find(entityId);
-                if (mover == null || !mover.MoveToAnchor(targetId))
+                M2Attackable mover = Find(entityId);
+                if (mover == null || !MoveToAnchor(mover, targetId))
                     return Done(false);
 
-                float anchorTargetX = mover.X + offsetX;
-                float anchorTargetY = mover.Y + offsetY;
-                return Track(new PevtGameEntityPixelWait(entityId, frames, _ => new GameVector2(anchorTargetX, anchorTargetY)));
+                float anchorTargetX = mover.x + offsetX;
+                float anchorTargetY = mover.y + offsetY;
+                return Track(new PevtGameEntityPixelWait(entityId, frames, _ => new Vector2(anchorTargetX, anchorTargetY)));
             }
 
             return Track(new PevtGameEntityPixelWait(entityId, frames, _ =>
             {
-                GameCharacter target = CLAPI.Game.World.CurrentMap?.FindCharacter(targetId);
+                M2Attackable target = FindOnMap(targetId);
                 if (target == null)
                     return null;
 
-                return new GameVector2(target.X + offsetX, target.Y + offsetY);
+                return new Vector2(target.x + offsetX, target.y + offsetY);
             }));
         }
 
@@ -213,7 +221,7 @@ namespace CradleLoader.Event.Game
 
         public PevtWait<bool> RunAction(string entityId, string actionId)
         {
-            GameCharacter entity = Require(entityId);
+            M2Attackable entity = Require(entityId);
             if (!CradleLoader.Event.PevtGameEntityActionRegistry.TryGet(actionId, out CradleLoader.Event.PevtGameEntityAction action))
                 throw Failed($"实体动作 `{actionId}` 未登记。");
 
@@ -230,23 +238,23 @@ namespace CradleLoader.Event.Game
             List<string> stopped = null;
             foreach (KeyValuePair<string, FollowState> pair in _follows)
             {
-                GameCharacter mover = Find(pair.Key);
-                GameCharacter target = Find(pair.Value.TargetId);
+                M2Attackable mover = Find(pair.Key);
+                M2Attackable target = Find(pair.Value.TargetId);
                 if (mover == null || target == null)
                 {
                     (stopped ??= new List<string>()).Add(pair.Key);
                     continue;
                 }
 
-                float dx = target.X - mover.X;
-                float dy = target.Y - mover.Y;
+                float dx = target.x - mover.x;
+                float dy = target.y - mover.y;
                 float distance = (float)Math.Sqrt((dx * dx) + (dy * dy));
                 float remaining = distance - pair.Value.Distance;
                 if (remaining <= 0f || distance <= 0f)
                     continue;
 
                 float step = Math.Min(pair.Value.Speed, remaining);
-                if (!mover.MoveBy(new GameVector2(dx / distance * step, dy / distance * step)))
+                if (!MoveBy(mover, dx / distance * step, dy / distance * step))
                     (stopped ??= new List<string>()).Add(pair.Key);
             }
 
@@ -277,7 +285,7 @@ namespace CradleLoader.Event.Game
 
         private static PevtWait<bool> Done(bool result) => new PevtGameSettledWait(result);
 
-        private static GameCharacter Find(string entityId)
+        private static M2Attackable Find(string entityId)
         {
             if (string.IsNullOrEmpty(entityId))
                 return null;
@@ -285,12 +293,73 @@ namespace CradleLoader.Event.Game
             if (string.Equals(entityId, "player", StringComparison.OrdinalIgnoreCase))
                 return CLAPI.Game.World.CurrentPlayer;
 
-            return CLAPI.Game.World.CurrentMap?.FindCharacter(entityId);
+            return FindOnMap(entityId);
         }
 
-        private static GameCharacter Require(string entityId)
+        /// <summary>
+        /// 按名字从当前地图取出角色；不是可受击角色、找不到或没有地图时返回 null。
+        /// <c>no_error: true</c>——查不到是正常分支，不该让游戏往日志里写错误。
+        /// </summary>
+        internal static M2Attackable FindOnMap(string key)
         {
-            GameCharacter mover = Find(entityId);
+            Map2d map = CLAPI.Game.World.CurrentMap;
+            if (map == null || string.IsNullOrEmpty(key))
+                return null;
+
+            M2Attackable found = null;
+            Try("FindOnMap", () =>
+            {
+                found = map.getMoverByName(key, true) as M2Attackable;
+                return true;
+            });
+            return found;
+        }
+
+        /// <summary>当前地图上有没有这个名字的锚点（标签点）。</summary>
+        internal static bool HasAnchor(Map2d map, string anchorKey) =>
+            !string.IsNullOrEmpty(anchorKey) && Try("HasAnchor", () => map.getLabelPoint(anchorKey) != null);
+
+        /// <summary>带落脚判定的位移（原版 <c>moveWithFoot</c>），返回原版给出的是否移动成功。</summary>
+        internal static bool MoveBy(M2Attackable mover, float dx, float dy) =>
+            Try("MoveBy", () => mover.moveWithFoot(dx, dy, null, null, null, false, false));
+
+        /// <summary>瞬时定位到当前地图的具名锚点；锚点不存在时返回 false。</summary>
+        internal static bool MoveToAnchor(M2Attackable mover, string anchorKey) => Try("MoveToAnchor", () =>
+        {
+            if (string.IsNullOrEmpty(anchorKey) || mover.Mp?.getLabelPoint(anchorKey) == null)
+                return false;
+
+            mover.setToLabelPt(anchorKey);
+            return true;
+        });
+
+        /// <summary>走原版 <c>SpSetPose</c> 切换精灵姿态，不生成也不解析 MoveScript 文本。</summary>
+        private static bool SetPose(M2Attackable mover, string pose) => Try("SetPose", () =>
+        {
+            if (string.IsNullOrEmpty(pose))
+                return false;
+
+            mover.SpSetPose(pose);
+            return true;
+        });
+
+        /// <summary>原版调用的统一边界：原版抛异常时记进错误日志并返回 false，不让一次失败的位移、地图操作拖垮整个事件。</summary>
+        internal static bool Try(string operation, Func<bool> action)
+        {
+            try
+            {
+                return action();
+            }
+            catch (Exception ex)
+            {
+                CLAPI.Errors.Report(ex, "CradleLoader.Event.Game." + operation);
+                return false;
+            }
+        }
+
+        private static M2Attackable Require(string entityId)
+        {
+            M2Attackable mover = Find(entityId);
             if (mover == null)
                 throw Failed($"当前地图上没有实体 `{entityId}`。");
 
@@ -303,7 +372,7 @@ namespace CradleLoader.Event.Game
 
     /// <summary>
     /// PEVT-E03 的按帧位移：把剩余位移平均分到剩下的帧里，每帧走一段，由 PEVT 时钟推进而不依赖地图主循环（事件期间主循环是停着的）。
-    /// 每一步都走带落脚判定的位移（<see cref="GameCharacter.MoveBy"/> 的 <c>checkFoot</c>），被挡住时立刻以 false 结束，实体停在已经走到的位置。
+    /// 每一步都走带落脚判定的位移（原版 <c>moveWithFoot</c>），被挡住时立刻以 false 结束，实体停在已经走到的位置。
     /// </summary>
     internal sealed class PevtGameEntityPixelWait : PevtWait<bool>
     {
@@ -311,11 +380,11 @@ namespace CradleLoader.Event.Game
         private readonly int _frames;
 
         /// <summary>每帧回答"终点在哪"；返回 null 表示参照目标已经消失。</summary>
-        private readonly Func<GameCharacter, GameVector2?> _destination;
+        private readonly Func<M2Attackable, Vector2?> _destination;
 
         private long _startFrame = -1;
 
-        public PevtGameEntityPixelWait(string entityId, int frames, Func<GameCharacter, GameVector2?> destination)
+        public PevtGameEntityPixelWait(string entityId, int frames, Func<M2Attackable, Vector2?> destination)
         {
             _entityId = entityId;
             _frames = frames < 0 ? 0 : frames;
@@ -326,7 +395,7 @@ namespace CradleLoader.Event.Game
 
         protected override void OnTick(PevtWaitContext context)
         {
-            GameCharacter mover = CLAPI.Game.World.CurrentMap?.FindCharacter(_entityId);
+            M2Attackable mover = PevtGameEntity.FindOnMap(_entityId);
             if (mover == null)
             {
                 CompleteSucceeded(false);
@@ -336,15 +405,15 @@ namespace CradleLoader.Event.Game
             if (_startFrame < 0)
                 _startFrame = context.Frame;
 
-            GameVector2? destination = _destination(mover);
+            Vector2? destination = _destination(mover);
             if (destination == null)
             {
                 CompleteSucceeded(false);
                 return;
             }
 
-            float dx = destination.Value.X - mover.X;
-            float dy = destination.Value.Y - mover.Y;
+            float dx = destination.Value.x - mover.x;
+            float dy = destination.Value.y - mover.y;
 
             // 与 PevtFrameWait 同一套帧计数：frames 为 0 时第一次推进就到位。
             long remaining = _frames - (context.Frame - _startFrame);
@@ -359,12 +428,12 @@ namespace CradleLoader.Event.Game
                 CompleteSucceeded(false);
         }
 
-        private static bool Step(GameCharacter mover, float dx, float dy)
+        private static bool Step(M2Attackable mover, float dx, float dy)
         {
             if (dx == 0f && dy == 0f)
                 return true;
 
-            return PevtGameHost.Safe(() => mover.MoveBy(new GameVector2(dx, dy)), false);
+            return PevtGameHost.Safe(() => PevtGameEntity.MoveBy(mover, dx, dy), false);
         }
     }
 
@@ -401,7 +470,7 @@ namespace CradleLoader.Event.Game
 
         protected override void OnTick(PevtWaitContext context)
         {
-            GameCharacter mover = CLAPI.Game.World.CurrentMap?.FindCharacter(_entityId);
+            M2Attackable mover = PevtGameEntity.FindOnMap(_entityId);
             if (mover == null)
             {
                 CompleteSucceeded(false);
@@ -418,12 +487,12 @@ namespace CradleLoader.Event.Game
             float distance = (float)Math.Sqrt((dx * dx) + (dy * dy));
             if (distance <= _step)
             {
-                mover.MoveBy(new GameVector2(dx, dy));
+                PevtGameEntity.MoveBy(mover, dx, dy);
                 CompleteSucceeded(true);
                 return;
             }
 
-            mover.MoveBy(new GameVector2(dx / distance * _step, dy / distance * _step));
+            PevtGameEntity.MoveBy(mover, dx / distance * _step, dy / distance * _step);
         }
     }
 }

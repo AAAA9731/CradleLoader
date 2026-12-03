@@ -24,14 +24,6 @@ namespace CradleLoader.Settings.UI
         internal static float SubareaRowScale =>
             (StripHeight + SubareaMarginH) / (SubareaRowHeight + SubareaMarginH);
 
-        /// <summary>有没有东西可搜：0.30 起原版设置项也参与搜索，恒为 true；0.29 只搜模组设置，没有模组注册设置项时不出现搜索框。</summary>
-        internal static bool HasAnythingToSearch
-#if AIC_030_OR_GREATER
-            => true;
-#else
-            => CLAPI.Settings.Groups.Count > 0;
-#endif
-
         static readonly CLSearchRow row = new CLSearchRow(
             "plrs:settings:search", SearchStrings.HintSettings, Filter);
 

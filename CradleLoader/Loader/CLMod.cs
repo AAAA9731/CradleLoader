@@ -5,7 +5,7 @@ namespace CradleLoader.Loader
 {
     /// <summary>
     /// 模组包里代码入口类的基类。入口类可选，一个包最多一个；不写 <c>[BepInPlugin]</c>，
-    /// 加载时 CradleLoader 按 About.xml 生成一个继承它的插件类交给 BepInEx，所以用法和 <c>BaseUnityPlugin</c> 一样（Awake、Update、Logger、Config）。
+    /// 预加载器按 About.xml 生成一个继承它的插件类，由 BepInEx 照常加载，所以用法和 <c>BaseUnityPlugin</c> 一样（Awake、Update、Logger、Config）。
     /// 入口类要求：public、不是 sealed、有 public 或 protected 的无参构造函数。
     /// </summary>
     public abstract class CLMod : BaseUnityPlugin

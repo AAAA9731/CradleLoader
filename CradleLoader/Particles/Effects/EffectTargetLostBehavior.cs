@@ -2,7 +2,7 @@ namespace CradleLoader.Particles.Effects
 {
     /// <summary>
     /// 跟随的 <see cref="CradleLoader.Drawing.IMapDrawTarget"/> 变得不可用（对象已释放、已回池、角色已离场）之后怎么处理这条时间线。
-    /// 刻意不复用 Drawing 的 <c>MapTargetLostBehavior</c>：那个枚举有 <c>Hide</c>，但原版一条 SETTER 线程要么继续播、要么被 kill，没有"隐藏但保留"的状态。
+    /// 没有"隐藏"这一项：原版一条 SETTER 线程要么继续播、要么被 kill，没有"隐藏但保留"的状态。
     /// </summary>
     public enum EffectTargetLostBehavior
     {

@@ -1,14 +1,13 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using CradleLoader.API;
 using CradleLoader.Magic.Definitions;
 
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 作者能看见的全部运行期入口，所有成员都是中间层包装：这里没有 <c>MagicItem</c>、
-    /// <c>MGContainer</c>、holder、<c>phase</c> 或 <c>t</c>，也没有拿到原版对象的逃生口。
+    /// 作者能看见的全部运行期入口。魔法本身只经中间层包装：这里没有 <c>MagicItem</c>、
+    /// <c>MGContainer</c>、holder、<c>phase</c> 或 <c>t</c>；施法者、玩家与地图则直接给原版对象（与 <c>CLAPI.Game</c> 一致）。
     /// 每次施法一个 Context 实例，与 Token 和 code-behind 实例一一对应，并发施法之间互相隔离。
     /// </summary>
     public sealed class MagicRuntimeContext
@@ -21,7 +20,7 @@ namespace CradleLoader.Magic.Runtime
             int instanceId,
             MagicClock clock,
             MagicEntity self,
-            GameCharacter caster,
+            m2d.M2Attackable caster,
             MagicWorldServices world,
             MagicApi magic)
         {
@@ -47,13 +46,13 @@ namespace CradleLoader.Magic.Runtime
         public MagicEntity Self { get; }
 
         /// <summary>施法者；施法者已离场时为 <c>null</c>。</summary>
-        public GameCharacter Caster { get; }
+        public m2d.M2Attackable Caster { get; }
 
         /// <summary>当前玩家；不在场时为 <c>null</c>。</summary>
-        public GamePlayer Player => CLAPI.Game.World.CurrentPlayer;
+        public nel.PR Player => CLAPI.Game.World.CurrentPlayer;
 
         /// <summary>当前地图；没有加载地图时为 <c>null</c>。</summary>
-        public GameMap Map => CLAPI.Game.World.CurrentMap;
+        public m2d.Map2d Map => CLAPI.Game.World.CurrentMap;
 
         public MagicWorldServices World { get; }
 

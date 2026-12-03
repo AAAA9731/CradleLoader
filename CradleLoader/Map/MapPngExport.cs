@@ -148,8 +148,7 @@ namespace CradleLoader.Map
             {
                 CLAPI.Errors.Guard(
                     () => handler(this),
-                    "CradleLoader.Map PNG export callback",
-                    handler.Method?.DeclaringType?.Assembly);
+                    "CradleLoader.Map PNG export callback");
             }
         }
     }

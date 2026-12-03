@@ -1,11 +1,12 @@
 using CradleLoader.API;
 using CradleLoader.Pevt.Runtime;
+using nel;
 
 namespace CradleLoader.Event.Game
 {
     /// <summary>
-    /// 物品、货币、技能与魔法的游戏侧适配器，全部走 <see cref="CLAPI.Game"/> 的受控入口。
-    /// 商店查询与刷新通过 Core 的 <see cref="CLAPI.Game"/> 受控入口完成。
+    /// 物品、货币、技能与魔法的游戏侧适配器：查找走 <see cref="CLAPI.Game"/>，拿到的原版对象（<c>NelItem</c>、<c>ItemStorage</c>、
+    /// <c>PrSkill</c>、<c>StoreManager</c>）直接调原版；技能的获得/启用走 <see cref="CLAPI.Game.Skills"/> 的受控写入。
     /// </summary>
     internal sealed class PevtGameInventory : IPevtInventory
     {
@@ -18,32 +19,40 @@ namespace CradleLoader.Event.Game
 
         public int GetItemCount(string itemId)
         {
-            GameItem item = CLAPI.Game.Items.Find(itemId);
+            NelItem item = CLAPI.Game.Items.Find(itemId);
             if (item == null)
                 return 0;
 
-            GameStorage storage = RequireStorage();
-            return storage.Count(item);
+            ItemStorage storage = RequireStorage();
+            return storage.getCount(item, -1);
         }
 
         /// <summary>
-        /// <c>delta</c> 为正走 <see cref="GameStorage.Add"/>，为负走 <see cref="GameStorage.Remove"/>，为零只回读数量。
-        /// 减少时数量不足按原版语义一件不扣，返回值仍是回读到的真实数量，绝不返回调用方期望的结果。
+        /// <c>delta</c> 为正走原版 <c>ItemStorage.Add</c>（放不下时是部分加入），为负走 <c>ItemStorage.Reduce</c>，为零只回读数量。
+        /// 减少时数量不足一件不扣，返回值仍是回读到的真实数量，绝不返回调用方期望的结果。
         /// </summary>
         public int ChangeItem(string itemId, int delta, int grade)
         {
-            GameItem item = CLAPI.Game.Items.Find(itemId);
+            NelItem item = CLAPI.Game.Items.Find(itemId);
             if (item == null)
                 throw Failed($"物品 `{itemId}` 在本版本里不存在。");
 
-            GameStorage storage = RequireStorage();
+            ItemStorage storage = RequireStorage();
 
             if (delta > 0)
-                storage.Add(item, delta, grade);
+            {
+                if (IsValidGrade(grade))
+                    storage.Add(item, delta, grade, true, true);
+            }
             else if (delta < 0)
-                storage.Remove(item, -delta, grade);
+            {
+                // 数量不够时一个都不扣，避免半扣；grade 为 -1 表示不分品级。
+                int count = -delta;
+                if ((grade == -1 || IsValidGrade(grade)) && storage.getCount(item, grade) >= count)
+                    storage.Reduce(item, count, grade, true);
+            }
 
-            return storage.Count(item);
+            return storage.getCount(item, -1);
         }
 
         // ---- 货币 ----
@@ -69,22 +78,26 @@ namespace CradleLoader.Event.Game
 
         public bool ResolveSkill(string skillId) => CLAPI.Game.Skills.Find(skillId) != null;
 
-        public bool HasSkill(string skillId) => CLAPI.Game.Skills.Find(skillId)?.IsObtained ?? false;
+        public bool HasSkill(string skillId)
+        {
+            PrSkill skill = CLAPI.Game.Skills.Find(skillId);
+            return skill != null && CLAPI.Game.Skills.IsObtained(skill);
+        }
 
         /// <summary>授予或收回技能。原版把"授予"和"启用"分成两步，这里只改归属，启用状态交给 <see cref="SetSkillEnabled"/>。</summary>
         public void SetSkillOwned(string skillId, bool owned)
         {
-            GameSkill skill = RequireSkill(skillId);
+            PrSkill skill = RequireSkill(skillId);
 
-            bool changed = owned ? skill.Obtain() : skill.Revoke();
+            bool changed = owned ? CLAPI.Game.Skills.Obtain(skill) : CLAPI.Game.Skills.Revoke(skill);
             if (!changed)
                 throw Failed($"技能 `{skillId}` 的归属写入失败。");
         }
 
         public void SetSkillEnabled(string skillId, bool enabled)
         {
-            GameSkill skill = RequireSkill(skillId);
-            if (!skill.SetEnabled(enabled))
+            PrSkill skill = RequireSkill(skillId);
+            if (!CLAPI.Game.Skills.SetEnabled(skill, enabled))
                 throw Failed($"技能 `{skillId}` 的启用状态写入失败。");
         }
 
@@ -94,18 +107,18 @@ namespace CradleLoader.Event.Game
 
         public bool HasMagic(string magicId)
         {
-            GameSkill skill = CLAPI.Game.Skills.Find(magicId);
-            return IsMagic(skill) && skill.IsObtained;
+            PrSkill skill = CLAPI.Game.Skills.Find(magicId);
+            return IsMagic(skill) && CLAPI.Game.Skills.IsObtained(skill);
         }
 
-        /// <summary>魔法在原版里就是 <see cref="GameSkillCategory.Magic"/> 分类的技能，因此复用同一条授予通道。</summary>
+        /// <summary>魔法在原版里就是 <c>SKILL_CTG.MAGIC</c> 分类的技能，因此复用同一条授予通道。</summary>
         public void SetMagicOwned(string magicId, bool owned)
         {
-            GameSkill skill = CLAPI.Game.Skills.Find(magicId);
+            PrSkill skill = CLAPI.Game.Skills.Find(magicId);
             if (!IsMagic(skill))
                 throw Failed($"`{magicId}` 不是本版本里的魔法技能。");
 
-            bool changed = owned ? skill.Obtain() : skill.Revoke();
+            bool changed = owned ? CLAPI.Game.Skills.Obtain(skill) : CLAPI.Game.Skills.Revoke(skill);
             if (!changed)
                 throw Failed($"魔法 `{magicId}` 的归属写入失败。");
         }
@@ -116,19 +129,30 @@ namespace CradleLoader.Event.Game
 
         public void RefreshStore(string storeId)
         {
-            GameStore store = CLAPI.Game.Stores.Find(storeId);
+            StoreManager store = CLAPI.Game.Stores.Find(storeId);
             if (store == null)
                 throw Failed($"商店 `{storeId}` 在本版本里不存在。");
-            if (!store.Refresh())
+
+            // 与原版刷新同一做法：标记下次召唤时刷新库存，再立即重算一次。
+            bool refreshed = PevtGameEntity.Try("RefreshStore", () =>
+            {
+                store.need_summon_flush = StoreManager.MODE.FLUSH;
+                store.countItems();
+                return true;
+            });
+            if (!refreshed)
                 throw Failed($"商店 `{storeId}` 刷新失败。");
         }
 
-        private static bool IsMagic(GameSkill skill) =>
-            skill != null && (skill.Category & GameSkillCategory.Magic) != 0;
+        private static bool IsMagic(PrSkill skill) =>
+            skill != null && (skill.category & SkillManager.SKILL_CTG.MAGIC) != 0;
 
-        private static GameSkill RequireSkill(string skillId)
+        /// <summary>品级 0–4（原版 <c>NelItem.GRADE_MAX</c> 是品级个数）；越界值会被原版静默错放或写坏库存。</summary>
+        private static bool IsValidGrade(int grade) => grade >= 0 && grade < NelItem.GRADE_MAX;
+
+        private static PrSkill RequireSkill(string skillId)
         {
-            GameSkill skill = CLAPI.Game.Skills.Find(skillId);
+            PrSkill skill = CLAPI.Game.Skills.Find(skillId);
             if (skill == null)
                 throw Failed($"技能 `{skillId}` 在本版本里不存在。");
 
@@ -136,9 +160,9 @@ namespace CradleLoader.Event.Game
         }
 
         /// <summary>主物品栏在标题画面或读档完成前为 null，那不是脚本能预期的情况，按宿主缺服务处理。</summary>
-        private static GameStorage RequireStorage()
+        private static ItemStorage RequireStorage()
         {
-            GameStorage storage = CLAPI.Game.Inventory.Main;
+            ItemStorage storage = CLAPI.Game.Inventory.Main;
             if (storage == null)
                 throw Failed("当前没有可用的主物品栏（尚未进入游戏世界或存档未读入）。");
 

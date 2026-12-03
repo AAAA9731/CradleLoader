@@ -6,7 +6,7 @@ namespace CradleLoader.Settings.UI.Patch
 {
     /// <summary>
     /// 重新打开设置界面时把设置项当前值拨回控件显示，并重拍回滚快照。
-    /// 需要这一步是因为 <c>UiCFG</c> 实例只 new 一次、之后靠 <c>resume()</c> 复用，界面可能还留着旧显示。
+    /// 需要这一步是因为游戏内菜单的 <c>UiCFG</c> 实例只 new 一次、之后靠 <c>resume()</c> 复用，界面可能还留着旧显示（标题画面每次进设置都新建）。
     /// 从按键设置页退回来也走 <c>resume()</c>，但那是同一次编辑的中途，不重拍快照，否则点"取消"时模组设置回滚不到进入时的值。
     /// </summary>
     [HarmonyPatch(typeof(UiCFG), nameof(UiCFG.resume))]

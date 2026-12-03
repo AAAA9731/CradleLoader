@@ -13,7 +13,7 @@ namespace CradleLoader.Addons
         {
             try
             {
-                CLAPI.Errors.Report(exception, operation, owner);
+                CLAPI.Errors.Report(exception, operation);
             }
             catch
             {

@@ -24,12 +24,5 @@ namespace CradleLoader.Map
         }
 
         internal static void LateUpdate() => MapPngExportRuntime.LateUpdate();
-
-        internal static void Shutdown()
-        {
-            MapDebugRuntime.Shutdown();
-            MapPngExportRuntime.Shutdown();
-            MapRuntime.Shutdown();
-        }
     }
 }

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CradleLoader.Preloader：BepInEx 6 预加载器补丁（patcher），部署到 BepInEx/patchers/CradleLoader/。
+    在 BepInEx 扫描插件之前整理 Mods/ 里的模组包：为每个包生成插件、分发素材与数据、删掉已移除的包的产物，写状态文件给 CradleLoader 本体读。
+    只做文件层面的事，不碰任何游戏类型，也不把模组包的 dll 加载进进程（入口类用 Cecil 读）。
+
+    和 CradleLoader 本体一样按游戏版本各编一份（共用仓库根目录的 CradleLoader.props），程序集元数据 AicGameVersion 就是它认定的当前游戏版本。
+    BepInEx 的程序集直接引用游戏目录 BepInEx/core 里的那一份：预加载器用到的 API 在当前支持的各个 BepInEx 版本里都要存在。
+    Shared/ 下的源文件（目录约定、状态文件）同时编进 CradleLoader 本体。
+  -->
+
+  <Import Project="..\CradleLoader.props" />
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>CradleLoader.Preloader</AssemblyName>
+    <RootNamespace>CradleLoader.Preloader</RootNamespace>
+    <Product>CradleLoader</Product>
+    <BepInExPluginGuid>CradleLoader.Preloader</BepInExPluginGuid>
+    <BepInExPluginName>CradleLoader Preloader</BepInExPluginName>
+    <LangVersion>latest</LangVersion>
+    <AicBepInExCoreDir Condition="'$(AicGameDir)' != ''">$(AicGameDir)\BepInEx\core</AicBepInExCoreDir>
+  </PropertyGroup>
+
+  <!-- 生成 MyPluginInfo（GUID、名字、版本），给 [PatcherPluginInfo] 用。 -->
+  <ItemGroup>
+    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" />
+  </ItemGroup>
+
+  <!-- BepInEx 自带的程序集：只编译期引用，不拷贝。 -->
+  <ItemGroup>
+    <Reference Include="BepInEx.Core" HintPath="$(AicBepInExCoreDir)\BepInEx.Core.dll" Private="false" />
+    <Reference Include="BepInEx.Preloader.Core" HintPath="$(AicBepInExCoreDir)\BepInEx.Preloader.Core.dll" Private="false" />
+    <Reference Include="Mono.Cecil" HintPath="$(AicBepInExCoreDir)\Mono.Cecil.dll" Private="false" />
+    <Reference Include="SemanticVersioning" HintPath="$(AicBepInExCoreDir)\SemanticVersioning.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CheckBepInExCore" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(AicBepInExCoreDir)\BepInEx.Preloader.Core.dll')"
+           Text="BepInEx 6 not found: $(AicBepInExCoreDir)\BepInEx.Preloader.Core.dll does not exist. Install BepInEx 6 (Unity Mono) into $(AicGameDir)." />
+  </Target>
+
+</Project>

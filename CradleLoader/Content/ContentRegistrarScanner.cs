@@ -6,7 +6,7 @@ namespace CradleLoader.Content
     /// 扫描标了 <typeparamref name="TAttr"/> 的类，逐个实例化后交给回调。只管发现和调用，
     /// 注册协议由 <typeparamref name="TRegistrar"/> 自己定。
     /// </summary>
-    public static class ContentRegistrarScanner
+    internal static class ContentRegistrarScanner
     {
         /// <summary>
         /// 扫描 <c>CLAPI.Types.InPluginsWith&lt;TAttr&gt;()</c> 找到的类型，逐个实例化（允许非公开构造函数）并转换为
@@ -45,7 +45,7 @@ namespace CradleLoader.Content
                     }
                     else
                     {
-                        CLAPI.Errors.Report(e, $"Auto-registering {type.FullName}", type.Assembly);
+                        CLAPI.Errors.Report(e, $"Auto-registering {type.FullName}");
                     }
                 }
             }

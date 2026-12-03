@@ -5,7 +5,5 @@ namespace CradleLoader.Addons
     {
         /// <summary>重复调用无副作用（目录建好后直接返回）。</summary>
         internal static void Initialize() => AddonRuntime.Initialize(CLAPI.Modules.PluginAssemblies);
-
-        internal static void Shutdown() => AddonRuntime.Shutdown();
     }
 }

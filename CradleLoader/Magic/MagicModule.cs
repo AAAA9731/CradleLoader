@@ -21,7 +21,5 @@ namespace CradleLoader.Magic
         }
 
         internal static void Update() => MagicRuntimeHost.Update();
-
-        internal static void Shutdown() => MagicRuntimeHost.Shutdown();
     }
 }

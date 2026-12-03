@@ -1,0 +1,64 @@
+<Project>
+
+  <!--
+    CradleLoader 本体（CradleLoader.csproj）与预加载器（CradleLoader.Preloader.csproj）共用的构建设置：版本号、游戏目录、游戏版本。
+    两者总是成对部署，必须针对同一份游戏、同一个游戏版本编译。
+
+    游戏目录：唯一来源是仓库根目录的 aic_path.txt，单行，内容是含 AliceInCradle_Data 的那一层目录
+             （前后空白和成对引号会被去掉）。临时换一份安装编译用 -p:AicGameDir=...
+    游戏版本：默认读游戏目录 globalgamemanagers 里的版本号（如 0.30i），也可以 -p:AicGameVersion=0.30i 指定。
+             产出编译符号 AIC_0xx（只在该版本成立）与 AIC_0xx_OR_GREATER（从该版本起成立），
+             以及程序集元数据 AicGameVersion（运行时 CradleLoader 由 GameVersionGuard 校验，预加载器据此判断模组包的 GameVersion）。
+             只支持 AicSupportedVersions 里列出的确切版本，其他版本直接报错。
+             支持新版本：在 AicSupportedVersions 里加一项；新的大版本还要补一行对应的 _OR_GREATER。
+  -->
+
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <!-- 游戏目录 -->
+  <PropertyGroup>
+    <AicPathFile Condition="'$(AicPathFile)' == ''">$([MSBuild]::GetPathOfFileAbove('aic_path.txt', '$(MSBuildThisFileDirectory)'))</AicPathFile>
+    <AicGameDirRaw Condition="'$(AicGameDir)' == '' And '$(AicPathFile)' != ''">$([System.IO.File]::ReadAllText($(AicPathFile)))</AicGameDirRaw>
+    <AicGameDir Condition="'$(AicGameDir)' == '' And '$(AicGameDirRaw)' != ''">$(AicGameDirRaw.Trim().Trim('"'))</AicGameDir>
+    <AicManagedDir Condition="'$(AicGameDir)' != ''">$(AicGameDir)\AliceInCradle_Data\Managed</AicManagedDir>
+    <AicGameManagersFile Condition="'$(AicGameDir)' != ''">$(AicGameDir)\AliceInCradle_Data\globalgamemanagers</AicGameManagersFile>
+  </PropertyGroup>
+
+  <!-- 游戏版本 -->
+  <PropertyGroup>
+    <AicSupportedVersions>0.29j;0.30i</AicSupportedVersions>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AicGameVersion)' == '' And '$(AicGameManagersFile)' != '' And Exists('$(AicGameManagersFile)')">
+    <AicGameVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(AicGameManagersFile)')), '0\.\d{2}[a-z]?\d*').Value)</AicGameVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AicGameVersion)' != ''">
+    <AicGameMinor>$([System.Text.RegularExpressions.Regex]::Match('$(AicGameVersion)', '^0\.(\d{2})').Groups[1].Value)</AicGameMinor>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AicGameMinor)' != ''">
+    <DefineConstants>$(DefineConstants);AIC_0$(AicGameMinor)</DefineConstants>
+    <DefineConstants Condition="$(AicGameMinor) &gt;= 29">$(DefineConstants);AIC_029_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$(AicGameMinor) &gt;= 30">$(DefineConstants);AIC_030_OR_GREATER</DefineConstants>
+    <!-- 不同游戏版本的产物分目录存放，互不覆盖。 -->
+    <OutputPath>bin\$(Configuration)\aic0$(AicGameMinor)\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AicGameVersion)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AicGameVersion</_Parameter1>
+      <_Parameter2>$(AicGameVersion)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <Target Name="CheckAicGame" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(AicGameDir)' == ''"
+           Text="aic_path.txt not found (searched upwards from $(MSBuildThisFileDirectory)). Create it in the repository root with a single line: the AliceInCradle install directory, i.e. the one that contains AliceInCradle_Data." />
+    <Error Condition="!Exists('$(AicManagedDir)')"
+           Text="Game assembly directory not found: $(AicManagedDir). Fix the path in $(AicPathFile)." />
+    <Error Condition="'$(AicGameVersion)' == ''"
+           Text="Could not determine the AliceInCradle version from $(AicGameManagersFile). Pass it explicitly, e.g. -p:AicGameVersion=0.30i" />
+    <Error Condition="'$(AicGameVersion)' != '' And !$([System.String]::Copy(';$(AicSupportedVersions);').Contains(';$(AicGameVersion);'))"
+             Text="AliceInCradle $(AicGameVersion) is not supported. Supported versions: $(AicSupportedVersions.Replace(';', ', '))." />
+  </Target>
+
+</Project>

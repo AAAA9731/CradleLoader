@@ -68,10 +68,10 @@ namespace CradleLoader.Title
             return confirm;
         }
 
-        /// <summary>一行：异常类型 — 来源模组（上下文）×次数。</summary>
+        /// <summary>一行：异常类型（上下文）×次数。</summary>
         static string Describe(ErrorLog.Entry entry)
         {
-            string line = $"{entry.Type} — {entry.Culprit ?? Text(NoticeStrings.ErrorUnknownSource)}";
+            string line = entry.Type;
             if (entry.Context != null)
             {
                 line += $" ({entry.Context})";

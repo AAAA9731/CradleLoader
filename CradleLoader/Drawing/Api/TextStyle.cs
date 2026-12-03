@@ -40,11 +40,11 @@ namespace CradleLoader.Drawing
 
         public bool Italic { get; set; }
 
-        /// <summary>行距增量（像素）。</summary>
-        public float LineSpacing { get; set; }
+        /// <summary>行距，按字号的倍数，和原版 <c>TextRenderer.LineSpacing</c> 同一含义；缺省 1.5 与原版一致。</summary>
+        public float LineSpacing { get; set; } = 1.5f;
 
-        /// <summary>字间距增量（像素）。</summary>
-        public float LetterSpacing { get; set; }
+        /// <summary>字距，按字形宽度的倍数，和原版 <c>TextRenderer.LetterSpacing</c> 同一含义；缺省 1.05 与原版一致，1 是字挨字。</summary>
+        public float LetterSpacing { get; set; } = 1.05f;
 
         public TextStyle Clone() => new TextStyle
         {

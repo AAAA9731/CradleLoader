@@ -2,7 +2,7 @@
 using System;
 using m2d;
 using CradleLoader.AI.Registration;
-using CradleLoader.API;
+using UnityEngine;
 using CradleLoader.Res.Pxls;
 
 namespace CradleLoader.AI;
@@ -11,7 +11,7 @@ internal sealed class PnpcNpcProvider : INpcBodyProvider
 {
     public bool CanSpawn(string definitionId) => PnpcRegistry.TryGet(definitionId, out _);
 
-    public NpcSpawnResult? Spawn(NpcSpawnRequest request, GameVector2 position)
+    public NpcSpawnResult? Spawn(NpcSpawnRequest request, Vector2 position)
     {
         if (!PnpcRegistry.TryGet(request.DefinitionId, out PnpcSubmission submission)) return null;
         PxlsCharacterHandle handle = submission.Resource();
@@ -24,14 +24,14 @@ internal sealed class PnpcNpcProvider : INpcBodyProvider
         if (map == null) return null;
         string key = request.InstanceKey ?? request.DefinitionId;
         PnpcDefinition definition = submission.Definition;
-        CLPnpcBody body = map.createMover<CLPnpcBody>(key, position.X, position.Y);
+        CLPnpcBody body = map.createMover<CLPnpcBody>(key, position.x, position.y);
         try
         {
             body.Configure(definition);
             body.appear(map);
             map.assignMover(body);
             body.BindCharacter(handle.Title, definition.InitialPose);
-            return new NpcSpawnResult(GameCharacter.Wrap(body), body.destruct,
+            return new NpcSpawnResult(body, body.destruct,
                 visible => body.SetVisible(visible), definition.DefaultBehavior, definition.Faction);
         }
         catch

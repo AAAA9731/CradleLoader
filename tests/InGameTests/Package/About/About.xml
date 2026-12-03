@@ -3,5 +3,4 @@
   <Name>CradleLoader 自动测试</Name>
   <Author>CradleLoader</Author>
   <Description>在游戏里自动检查 CradleLoader 的各项功能。结果写在 BepInEx\CLTest-report.txt。</Description>
-  <GameVersions>0.29j 0.30i</GameVersions>
 </Mod>

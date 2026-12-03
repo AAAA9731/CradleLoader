@@ -37,7 +37,7 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>当前游戏版本，如 <c>0.30i</c>，模组包按它选版本目录、判断兼容；运行版本读不到时用构建目标，都读不到时为 null。</summary>
+        /// <summary>当前游戏版本，如 <c>0.30i</c>；运行版本读不到时用构建目标，都读不到时为 null。（模组包的游戏版本由预加载器按它自己的构建目标判断。）</summary>
         internal static string Current
         {
             get

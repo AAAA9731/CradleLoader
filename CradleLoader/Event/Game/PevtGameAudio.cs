@@ -6,13 +6,16 @@ using XX;
 namespace CradleLoader.Event.Game
 {
     /// <summary>
-    /// 音效与语音。播放走 CradleLoader 的 <see cref="CLAPI.Game.Audio"/>，
-    /// 它已经管好了并发上限、播放实例回收和异常归因——组件不再自己 new CRI 播放器。
+    /// 音效与语音。播放走 CradleLoader 的 <see cref="CLAPI.Game.Audio.Play"/>，
+    /// 它已经管好了并发上限和播完回收——组件不再自己 new CRI 播放器，拿到的是原版 <see cref="SndPlayer"/>。
     /// </summary>
     internal sealed class PevtGameAudio : IPevtAudio
     {
         private readonly PevtGameClock _clock;
-        private GameAudioPlayback _ambience;
+        private SndPlayer _ambience;
+
+        /// <summary>环境声播放期间订着 <c>WorldEnded</c>：世界卸载时 CradleLoader 会停掉并回收全部播放器，那之后不能再碰它。</summary>
+        private bool _watchingWorld;
 
         public PevtGameAudio(PevtGameClock clock)
         {
@@ -28,19 +31,48 @@ namespace CradleLoader.Event.Game
             if (volume <= 0f)
                 return;
 
-            PevtGameHost.Guard("PlaySound", () => Apply(CLAPI.Game.Audio.Play(soundId, false), volume, pitch));
+            PevtGameHost.Guard("PlaySound", () => Apply(Play(soundId, false), volume, pitch));
         }
 
+        /// <summary>空 cue 不播（<see cref="CLAPI.Game.Audio.Play"/> 对空 cue 抛参数异常）；并发已满或原版没播起来时为 null。</summary>
+        private static SndPlayer Play(string cue, bool loop) =>
+            string.IsNullOrEmpty(cue) ? null : CLAPI.Game.Audio.Play(cue, loop);
+
         /// <summary>1 是"按 cue 自己的设定"，因此只有偏离 1 时才下发覆写。</summary>
-        private static void Apply(GameAudioPlayback playback, float volume, float pitch)
+        private static void Apply(SndPlayer player, float volume, float pitch)
         {
-            if (playback == null)
+            if (player == null)
                 return;
 
             if (volume != 1f)
-                playback.SetVolume(volume);
+                SetVolume(player, volume);
             if (pitch != 1f)
-                playback.SetPitch(pitch);
+                SetPitch(player, pitch);
+        }
+
+        /// <summary>
+        /// 为这一次播放覆写音量，1 表示按 cue 自己的设定播放。<c>base_volume</c> 是类别音量（乘主音量），改不了单次播放；
+        /// 单次覆写只能落到 CRI 播放器上，而且必须 <c>UpdateAll</c> 一次才会作用到已经在响的声音。
+        /// </summary>
+        private static void SetVolume(SndPlayer player, float volume)
+        {
+            CriWare.CriAtomExPlayer exPlayer = player.getPlayerInstance();
+            if (exPlayer == null)
+                return;
+
+            exPlayer.SetVolume(Math.Max(0f, volume) * player.base_volume);
+            exPlayer.UpdateAll();
+        }
+
+        /// <summary>为这一次播放覆写音高：倍率 <c>r</c> 换算成 CRI 的音分 <c>1200 * log2(r)</c>。</summary>
+        private static void SetPitch(SndPlayer player, float ratio)
+        {
+            CriWare.CriAtomExPlayer exPlayer = player.getPlayerInstance();
+            if (exPlayer == null || ratio <= 0f)
+                return;
+
+            exPlayer.SetPitch(1200f * (float)(Math.Log(ratio) / Math.Log(2d)));
+            exPlayer.UpdateAll();
         }
 
         /// <summary>
@@ -52,7 +84,7 @@ namespace CradleLoader.Event.Game
             if (volume <= 0f)
                 return;
 
-            PevtGameHost.Guard("PlayVoice", () => Apply(CLAPI.Game.Audio.Play(voiceId, false), volume, 1f));
+            PevtGameHost.Guard("PlayVoice", () => Apply(Play(voiceId, false), volume, 1f));
         }
 
         public PevtWait PlayAmbience(string trackId, float volume, int fadeFrames)
@@ -60,7 +92,13 @@ namespace CradleLoader.Event.Game
             PevtGameHost.Guard("PlayAmbience", () =>
             {
                 StopAmbienceNow();
-                _ambience = CLAPI.Game.Audio.Play(trackId, true);
+                _ambience = Play(trackId, true);
+                if (_ambience != null && !_watchingWorld)
+                {
+                    CLAPI.Game.Callbacks.WorldEnded += OnWorldEnded;
+                    _watchingWorld = true;
+                }
+
                 Apply(_ambience, volume, 1f);
             });
 
@@ -75,10 +113,26 @@ namespace CradleLoader.Event.Game
 
         private void StopAmbienceNow()
         {
-            // 回标题时音频运行时会回收全部播放，已失效的实例不能再调。
-            if (_ambience != null && _ambience.IsValid)
-                _ambience.Stop();
+            // 回标题时音频运行时会回收全部播放器，那时 OnWorldEnded 已经把引用丢掉，这里不会再碰已回收的播放器。
+            SndPlayer ambience = _ambience;
             _ambience = null;
+            StopWatchingWorld();
+            ambience?.Stop();
+        }
+
+        private void OnWorldEnded(object sender, WorldEndedEventArgs data)
+        {
+            _ambience = null;
+            StopWatchingWorld();
+        }
+
+        private void StopWatchingWorld()
+        {
+            if (!_watchingWorld)
+                return;
+
+            _watchingWorld = false;
+            CLAPI.Game.Callbacks.WorldEnded -= OnWorldEnded;
         }
 
         /// <summary>事件结束、替换或异常时停掉环境声。</summary>

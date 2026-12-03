@@ -10,7 +10,6 @@ namespace CradleLoader.Res
             if (initialized) return;
             initialized = true;
 
-            ResStrings.Register();
             Runtime.ResRuntime.Init();
         }
     }
