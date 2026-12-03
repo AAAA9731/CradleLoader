@@ -16,12 +16,12 @@ namespace CradleLoader
         public static Localization.LocalizationAPI Localization { get; } = new();
 
         /// <summary>
-        /// 模组数据随原版存档一起存取：注册分区后，数据写在 <c>.aicsave</c> 原版数据之后，读档时读回。
-        /// 请求原版自动存档的是另一个入口 <see cref="Game.Save"/>。
+        /// 模组存档数据：标了 <see cref="Save.CLSaveDataAttribute"/> 的类随原版存档一起存取，写在 <c>.aicsave</c> 原版数据之后。
+        /// 请求原版自动存档是另一个入口 <see cref="Game.Save"/>。
         /// </summary>
         public static Save.SaveAPI Save { get; } = new();
 
-        // ── 以下是全库共用的基础设施，与任何单一子系统的领域无关（领域概念应去 UIAPI / ResAPI）。
+        // ── 以下是各处共用的基础设施。
 
         /// <summary>BepInEx 已加载插件的只读视图；软依赖判断走 <see cref="Loader.ModulesAPI.IsLoaded"/>。</summary>
         public static Loader.ModulesAPI Modules { get; } = new();
@@ -29,7 +29,7 @@ namespace CradleLoader
         /// <summary>CradleLoader 系列约定的目录结构。见 <see cref="Infra.PathsAPI"/>。</summary>
         public static Infra.PathsAPI Paths { get; } = new();
 
-        /// <summary>全系列唯一的类型扫描器，带缓存与 <c>ReflectionTypeLoadException</c> 兜底。</summary>
+        /// <summary>类型扫描：结果按程序集缓存，程序集里有加载失败的类型时跳过它们。见 <see cref="Infra.TypesAPI"/>。</summary>
         public static Infra.TypesAPI Types { get; } = new();
 
         /// <summary>扩展原版写死的枚举：给模组内容分配不冲突的枚举值，并让原版的名字解析认得它们。见 <see cref="Enums.EnumsAPI"/>。</summary>

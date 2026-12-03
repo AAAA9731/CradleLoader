@@ -169,10 +169,11 @@ namespace CradleLoader.Preloader
     }
 
     /// <summary>
-    /// 给 Cecil 用的程序集解析器：只认本次正在装的包（内存里），以及 <c>pathOf</c> 给出路径的程序集——已装好的其它包、
-    /// BepInEx/plugins 和 patchers 里的普通插件或库、BepInEx/core、游戏的 Managed（整块读进内存，不占着文件，也不加载进进程）。
+    /// 给 Cecil 用的程序集解析器，只认两类：本次正在装的包（内存里），以及 <c>pathOf</c> 给出路径的程序集
+    /// （已装好的其它包、BepInEx/plugins 和 patchers 里的插件或库、BepInEx/core、游戏的 Managed；整块读进内存，不占着文件，也不加载进进程）。
     /// 找不到时返回 null，Cecil 会把对应的基类当作解析不了。
-    /// 不用 BepInEx 的 <c>TypeLoader.CecilResolver</c>：它按路径读、一直占着文件，还会递归搜到 <c>plugins/CradleLoader.Mods/</c> 里上次装的、即将被替换的旧文件。
+    /// 不用 BepInEx 的 <c>TypeLoader.CecilResolver</c>：它按路径读、一直占着文件，还会搜到 <c>plugins/CradleLoader.Mods/</c> 里上次装的、即将被替换的旧文件。
+    /// </summary>
     /// </summary>
     internal sealed class ModAssemblyResolver : IAssemblyResolver
     {

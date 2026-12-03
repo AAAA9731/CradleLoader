@@ -16,9 +16,8 @@ namespace CradleLoader
             public static class Skills
             {
                 /// <summary>
-                /// 原版存档把 <c>manip_bits</c> 左移一位后写进<b>单个字节</b>
-                /// （<c>SkillManager.writeBinaryTo</c>：<c>(new_icon?1:0) | (manip_bits &lt;&lt; 1)</c>），
-                /// 所以只认能稳定保存的操作选项 0..5。
+                /// 原版存档把 <c>manip_bits</c> 左移一位写进一个字节（<c>SkillManager.writeBinaryTo</c>：<c>(new_icon?1:0) | (manip_bits &lt;&lt; 1)</c>），
+                /// 所以只认能存下来的操作选项 0..5。
                 /// </summary>
                 const int LastPersistedManipulationOption = 5;
 
@@ -29,7 +28,6 @@ namespace CradleLoader
                 /// <summary>取得当前游戏版本定义的全部技能，保持原版目录的枚举顺序；目录还没初始化时返回空列表。</summary>
                 public static IReadOnlyList<PrSkill> GetAll()
                 {
-                    // var 而非具名类型：目录容器 NDic<> 住在原版自己的命名空间里。
                     var definitions = SkillManager.getSkillDictionary();
                     if (definitions == null)
                     {

@@ -72,7 +72,7 @@ namespace CradleLoader.EscMenu
             return reg != null;
         }
 
-        // 超过此阈值后行高不再压缩，改为固定行高 + 滚动条（视觉判断，不对外暴露）。
+        // 分类超过这个数后不再压缩行高，改成固定行高加滚动条。
         internal const int ScrollThreshold = 14;
 
         internal static int TotalCategoryCount => VanillaCategoryCount + categories.Count;

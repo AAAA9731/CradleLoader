@@ -246,7 +246,7 @@ namespace CradleLoader.Title
         }
 
         /// <summary>
-        /// 本页文案，<paramref name="key"/> 用 <see cref="NoticeStrings"/> 的常量。只查 CradleLoader 的文案表，不经过原版表——本地化机制自身出问题时告知页也要能显示。
+        /// 本页文案，<paramref name="key"/> 用 <see cref="NoticeStrings"/> 的常量。只查 CradleLoader 的文案表、不经过原版表，本地化机制自身出问题时告知页也能显示。
         /// <paramref name="locale"/> 省略时取游戏当前语言。
         /// </summary>
         protected static string Text(string key, string locale = null) => CLAPI.Localization.Builtin(key, locale);

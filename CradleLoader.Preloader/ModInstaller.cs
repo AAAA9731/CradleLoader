@@ -134,7 +134,7 @@ namespace CradleLoader.Preloader
             LogSummary(packages, changed);
         }
 
-        /// <summary>依赖关系成环的包一律判失败：它们谁也装不上，留着只会让 BepInEx 的依赖排序出错。</summary>
+        /// <summary>依赖成环的包都判失败：它们谁也装不上，留着只会让 BepInEx 的依赖排序出错。</summary>
         static void FailCycles(List<ModPackageRecord> candidates)
         {
             foreach (List<ModPackageRecord> cycle in new ModDependencyGraph(candidates).FindCycles())
@@ -348,7 +348,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>插件根与内容根完全归预加载器管：不属于本次已装的包的目录和文件都删掉。</summary>
+        /// <summary>插件根与内容根都归预加载器管：不属于本次已装的包的目录和文件都删掉。</summary>
         static void Sweep(HashSet<string> installed)
         {
             SweepRoot(ModLayout.ModPluginsDir, installed);

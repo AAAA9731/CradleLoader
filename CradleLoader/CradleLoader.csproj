@@ -17,9 +17,9 @@
     <BepInExPluginGuid>CradleLoader</BepInExPluginGuid>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- 第三方运行时依赖（Roslyn、NVorbis、System.Text.Json 及其依赖）一起拷进输出目录，deploy.ps1 从这里取。 -->
+    <!-- 第三方运行时依赖（NVorbis、System.Text.Json 及其依赖）一起拷进输出目录，deploy.ps1 从这里取。 -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-    <!-- Roslyn 自带十几种语言的资源程序集，用不到。 -->
+    <!-- 依赖包附带的其它语言资源程序集用不到。 -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
@@ -34,8 +34,6 @@
     <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" />
     <PackageReference Include="UnityEngine.Modules" Version="2022.3.62" IncludeAssets="compile" />
     <PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="all" />
-    <!-- .cevt 的 $raw cs 需要真正的 C# 编译器做语义检查。 -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
     <PackageReference Include="NVorbis" Version="0.10.5" />
     <PackageReference Include="System.Text.Json" Version="8.0.5" />
   </ItemGroup>
@@ -63,8 +61,7 @@
   <!-- 嵌入资源：名字沿用合并前的写法（代码按这些名字查找）。 -->
   <ItemGroup>
     <EmbeddedResource Include="AI\Defaults\*.cai" />
-    <EmbeddedResource Include="Event\Content\**\*" />
-    <EmbeddedResource Include="Map\Resources\polarismap_shaders.bundle" LogicalName="CradleLoader.Map.Resources.polarismap_shaders.bundle" />
+    <EmbeddedResource Include="Map\Resources\clmap_shaders.bundle" LogicalName="CradleLoader.Map.Resources.clmap_shaders.bundle" />
   </ItemGroup>
 
 </Project>

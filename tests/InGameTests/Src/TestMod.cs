@@ -12,19 +12,12 @@ using UnityEngine;
 namespace CLTest
 {
     /// <summary>
-    /// 自动测试模组的入口。它本身就是一个 .cmod 包（cltest.main），所以"包能否正常加载"也在测试范围内。
-    /// 标题画面先跑 Startup 阶段；玩家进入游戏世界后跑 World 阶段；全部跑完写报告。
+    /// 游戏内测试模组的入口，打包成 .cmod（cltest.main）。标题画面跑 Startup 阶段；
+    /// 有 World 阶段的测试时，等玩家进入游戏世界再跑；跑完写报告。
     /// </summary>
     public class TestMod : CLMod
     {
         internal static TestMod Instance;
-
-        // 生命周期记录，给 LoaderTests 检查。
-        internal static int AwakeCount;
-        internal static int AwakeFrame = -1;
-        internal static ModPackage PackageInAwake;
-        internal static int DataLoadedCount;
-        internal static int DataLoadedFrame = -1;
 
         internal static readonly List<TestResult> Results = new();
         internal static string Hint;
@@ -38,16 +31,11 @@ namespace CLTest
         protected void Awake()
         {
             Instance = this;
-            AwakeCount++;
-            AwakeFrame = Time.frameCount;
-            PackageInAwake = Package;
             Logger.LogInfo("[CLTest] Awake");
         }
 
         protected override void OnDataLoaded()
         {
-            DataLoadedCount++;
-            DataLoadedFrame = Time.frameCount;
             Logger.LogInfo("[CLTest] OnDataLoaded");
             runner = new TestRunner(typeof(TestMod).Assembly);
             StartCoroutine(RunAll());
@@ -61,26 +49,31 @@ namespace CLTest
             phase = "Startup 阶段（标题画面）";
             Logger.LogMessage($"[CLTest] ===== Startup: {runner.CountOf(Stage.Startup)} tests =====");
             yield return StartCoroutine(runner.Run(Stage.Startup, Record));
-            WriteReport();
 
-            phase = "等待进入游戏世界";
-            Hint = "请读取一个存档或开始新游戏（建议用不要紧的存档，测试会临时改动再还原少量数据）。";
-            while (!WorldReady())
+            // 没有 World 阶段的测试就不用进游戏世界。
+            if (runner.CountOf(Stage.World) > 0)
             {
-                yield return null;
-            }
+                WriteReport();
 
-            // 进世界后让游戏先稳定几秒。
-            Hint = "已进入游戏世界，稍等片刻后开始测试……";
-            for (int i = 0; i < 180; i++)
-            {
-                yield return null;
-            }
+                phase = "等待进入游戏世界";
+                Hint = "请读取一个存档或开始新游戏（建议用不要紧的存档，测试会临时改动再还原少量数据）。";
+                while (!WorldReady())
+                {
+                    yield return null;
+                }
 
-            Hint = null;
-            phase = "World 阶段（游戏世界）";
-            Logger.LogMessage($"[CLTest] ===== World: {runner.CountOf(Stage.World)} tests =====");
-            yield return StartCoroutine(runner.Run(Stage.World, Record));
+                // 进世界后让游戏先稳定几秒。
+                Hint = "已进入游戏世界，稍等片刻后开始测试……";
+                for (int i = 0; i < 180; i++)
+                {
+                    yield return null;
+                }
+
+                Hint = null;
+                phase = "World 阶段（游戏世界）";
+                Logger.LogMessage($"[CLTest] ===== World: {runner.CountOf(Stage.World)} tests =====");
+                yield return StartCoroutine(runner.Run(Stage.World, Record));
+            }
 
             Hint = null;
             phase = "全部完成";

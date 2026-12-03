@@ -25,8 +25,7 @@ namespace CradleLoader.EscMenu.Patch
         }
 
         /// <summary>
-        /// 追加自定义分类按钮，title 沿用原版 "categ_" + 下标前缀，从而复用原版三个回调
-        /// （它们只按 title 解析整数，无范围检查），选中/高亮/状态同步都天然正确。
+        /// 追加自定义分类按钮。title 沿用原版 "categ_" + 下标的写法，原版三个回调只按 title 解析整数、不查范围，选中、高亮和状态同步都沿用原版逻辑。
         /// 显示名在这里求值（可写 <c>&amp;&amp;key</c>）：原版换语言后会重建分类列表（<c>ui_lang</c> 对不上时），自定义分类跟着换。
         /// </summary>
         [HarmonyPostfix]

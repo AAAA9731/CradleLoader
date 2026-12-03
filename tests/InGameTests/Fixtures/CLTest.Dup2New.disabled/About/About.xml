@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<Mod Id="cltest.dup2" Version="2.0.0">
-  <Author>CradleLoader</Author>
-  <Description>CradleLoader 自动测试用的夹具包。</Description>
-</Mod>

@@ -17,7 +17,7 @@ namespace CradleLoader.Loader
         /// <summary>按钮键就是产品名的 <c>&amp;&amp;key</c>：原版按钮经 <c>TX.getTX</c> 查表，由 <see cref="Localization.Patch.Patch_TX_getTX"/> 按当前语言给出产品名（中文为"摇篮模组"）。</summary>
         const string ButtonName = CLStrings.Name;
 
-        /// <summary>确认窗弹着时的操作提示行：此刻取消键的含义是"退回列表"。每次用时现拼——玩家随时可能在标题画面换语言。</summary>
+        /// <summary>确认窗弹着时的操作提示行：此刻取消键的含义是"退回列表"。每次用时现拼，玩家可能随时在标题画面换语言。</summary>
         static string PromptHint =>
             $"{KeyHint.Cancel} {CLAPI.Localization.Text(ModManagerStrings.CmdBack)}";
 
@@ -166,7 +166,7 @@ namespace CradleLoader.Loader
             CLModDetailPopup.Refresh(packages, TargetEnabled, lastErrors);
         }
 
-        /// <summary>按查询串收放模组行，返回命中条数。刻意不重建页面（会打断玩家正在输入的搜索框），只就地拨显隐。</summary>
+        /// <summary>按查询串收放模组行，返回命中条数。不重建页面（会打断玩家正在输入的搜索框），只就地切换显隐。</summary>
         static int Filter(string query)
         {
             if (designer == null)

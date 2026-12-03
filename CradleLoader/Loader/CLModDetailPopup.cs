@@ -30,7 +30,7 @@ namespace CradleLoader.Loader
         const int AppearDir = 2;
         const float AppearLen = 40f;
 
-        // 行数多时收紧行距，避免固定高度里放不下；阈值与原版同思路，按我们更长的正文上调。
+        // 行数多时收紧行距，免得固定高度里放不下；正文比原版长，阈值相应调高。
         const int DenseLineThreshold = 6;
         const float LineSpacingLoose = 1.15f;
         const float LineSpacingDense = 0.92f;

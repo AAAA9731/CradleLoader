@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 
 namespace CradleLoader.Save.Format
 {
-    /// <summary>把分区列表编码成追加到原版存档末尾的尾部容器。任何超限都在这里变成异常，绝不写出坏容器。</summary>
+    /// <summary>把分区列表编码成追加到原版存档末尾的尾部容器。超出上限时抛异常，不会写出坏容器。</summary>
     internal static class SaveContainerWriter
     {
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
@@ -18,7 +19,7 @@ namespace CradleLoader.Save.Format
 
             if (partitions.Count > SaveFormatLimits.MaxPartitions)
             {
-                throw new CLSaveException(
+                throw new InvalidDataException(
                     $"分区数量 {partitions.Count} 超过上限 {SaveFormatLimits.MaxPartitions}。");
             }
 
@@ -39,7 +40,7 @@ namespace CradleLoader.Save.Format
             long containerLength = buffer.Count + SaveFormatLimits.FooterSize;
             if (containerLength > SaveFormatLimits.MaxContainerLength)
             {
-                throw new CLSaveException(
+                throw new InvalidDataException(
                     $"容器长度 {containerLength} 字节超过上限 {SaveFormatLimits.MaxContainerLength} 字节。");
             }
 
@@ -63,25 +64,25 @@ namespace CradleLoader.Save.Format
         {
             if (partition == null)
             {
-                throw new CLSaveException("分区记录为 null。");
+                throw new InvalidDataException("分区记录为 null。");
             }
 
             if (!seen.Add(partition.Id))
             {
-                throw new CLSaveException($"分区 ID 重复：{partition.Id}。");
+                throw new InvalidDataException($"分区 ID 重复：{partition.Id}。");
             }
 
             byte[] id = Utf8.GetBytes(partition.Id ?? string.Empty);
             if (id.Length == 0 || id.Length > SaveFormatLimits.MaxIdBytes)
             {
-                throw new CLSaveException(
+                throw new InvalidDataException(
                     $"分区 ID 的 UTF-8 长度必须在 1 到 {SaveFormatLimits.MaxIdBytes} 字节之间：{partition.Id}。");
             }
 
             byte[] payload = partition.Payload ?? Array.Empty<byte>();
             if (payload.Length > SaveFormatLimits.MaxPartitionPayload)
             {
-                throw new CLSaveException(
+                throw new InvalidDataException(
                     $"分区 {partition.Id} 的 payload {payload.Length} 字节超过上限 {SaveFormatLimits.MaxPartitionPayload} 字节。");
             }
 

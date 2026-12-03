@@ -14,8 +14,7 @@ namespace CradleLoader.Res.Pxls
             new Dictionary<GamePxlsId, List<GamePxlsLease>>();
 
         /// <summary>
-        /// 借用一个原版 PXLS。总是立刻返回句柄——原版资源可能还没加载完，调用方轮询
-        /// <see cref="GamePxlsLease.IsReady"/>，或者交给 CradleLoader.Event 的资源等待去推进。
+        /// 借用一个原版 PXLS。立刻返回句柄；原版资源可能还没加载完，调用方轮询 <see cref="GamePxlsLease.IsReady"/>。
         /// </summary>
         public static GamePxlsLease Borrow(GamePxlsId id)
         {

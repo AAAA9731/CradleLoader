@@ -92,9 +92,8 @@ namespace CradleLoader.API
         }
 
         /// <summary>
-        /// 读当前值并与记下的比，<b>先</b>记下当前值，<paramref name="publish"/> 为 <c>true</c> 时再把变化同步发布出去
-        /// （订阅者在回调里再改值时，补比的那一轮要拿新基线比）。
-        /// 返回这次是否读到了值：读不到（世界还没建好、或没人订阅不值得比）就不算有基线，下次写入前重新取。
+        /// 读当前值并与记下的比：先记下当前值，<paramref name="publish"/> 为 <c>true</c> 时再同步发布变化（订阅者在回调里再改值时，补比那一轮要拿新基线比）。
+        /// 返回是否读到了值：读不到（世界还没建好，或没人订阅不值得比）就不算有基线，下次写入前重新取。
         /// </summary>
         protected abstract bool Observe(bool publish);
 

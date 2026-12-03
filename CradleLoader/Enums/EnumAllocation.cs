@@ -24,9 +24,9 @@ namespace CradleLoader.Enums
             => new(null, null, persist: false, null);
 
         /// <summary>
-        /// 从 <paramref name="start"/> 起一直往上分配，并把"键 → 值"写进 <c>BepInEx/CradleLoader/enums/</c>。
-        /// 只往前走、不回头：已经分出去的值永远归原来的键，新键只拿比记录里所有值都大的数，删掉的模组留下的数也不再分给别人。
-        /// 适合数值会被写进存档的枚举：重新编号会让存档里的内容错位。
+        /// 从 <paramref name="start"/> 起往上分配，并把"键 → 值"写进 <c>BepInEx/CradleLoader/enums/</c>。
+        /// 只往前分配：已分出的值一直归原来的键，新键只拿比记录里所有值都大的数，删掉的模组留下的数也不再分给别人。
+        /// 适合数值会写进存档的枚举：重新编号会让存档内容错位。
         /// </summary>
         /// <param name="max">能分到的最大值（含）；缺省是底层类型的上限。存档里按更窄的类型存时要设，例如按 ushort 存就是 65535。</param>
         public static EnumAllocation Persistent(long start, long? max = null, Func<long, bool> isTaken = null)

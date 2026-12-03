@@ -1,4 +1,4 @@
-Shader "Polaris/Map/ImageWithLightNoCameraFade"
+Shader "CradleLoader/Map/ImageWithLightNoCameraFade"
 {
     Properties
     {

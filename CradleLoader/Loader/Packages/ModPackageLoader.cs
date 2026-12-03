@@ -59,7 +59,7 @@ namespace CradleLoader.Loader.Packages
         }
 
         /// <summary>
-        /// 读预加载器写的状态文件。没有文件说明预加载器没装；文件不是本进程写的说明预加载器这次没跑起来——
+        /// 读预加载器写的状态文件。没有文件说明预加载器没装；文件不是本进程写的说明预加载器这次没跑起来。
         /// 两种情况都记一条错误（标题画面的错误告知页会列出来），后者仍按旧状态建列表：plugins 里的产物就是那时装的。
         /// </summary>
         static ModsState ReadState()

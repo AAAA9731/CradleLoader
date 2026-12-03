@@ -82,20 +82,18 @@ namespace CradleLoader
         }
 
         /// <summary>
-        /// 各模块在这里初始化：此时所有插件已完成 Awake，扫描模组内容不会漏。各模块只在这里初始化一次，下面的顺序本身就是依赖关系：
-        /// Magic 的图片走 Res；设置项扫描排在最后（它本身不依赖前面的模块：
-        /// .cfg 注释直接取 <see cref="Settings.CLSettingAttribute.Comment"/>，不查说明文字），
-        /// 因此各模块 Initialize 期间 <c>[CLSetting]</c> 字段还是默认值，要在值载入后做事请用 <see cref="Settings.CLSettingGroupAttribute.OnLoaded"/>。
+        /// 各模块在这里初始化：此时所有插件都已 Awake，扫描模组内容不会漏。顺序就是依赖关系：最先登记 <c>[CLSaveData]</c>，Magic 的图片要用 Res；
+        /// 设置项最后扫描，所以各模块 Initialize 期间 <c>[CLSetting]</c> 字段还是默认值，要在值载入后做事用 <see cref="Settings.CLSettingGroupAttribute.OnLoaded"/>。
         /// </summary>
         private void Start()
         {
+            CLAPI.Errors.Guard(Save.SaveRuntime.ScanAll, "registering [CLSaveData] classes");
             CLAPI.Errors.Guard(Res.ResModule.Initialize, "initializing Res");
             CLAPI.Errors.Guard(Localization.PlangRegistryScanner.ScanAll, "registering .clang texts");
             CLAPI.Errors.Guard(UI.UiModule.Initialize, "initializing UI");
             CLAPI.Errors.Guard(Addons.AddonsModule.Initialize, "initializing Addons");
             CLAPI.Errors.Guard(Magic.MagicModule.Initialize, "initializing Magic");
             CLAPI.Errors.Guard(Map.MapModule.Initialize, "initializing Map");
-            CLAPI.Errors.Guard(Event.EventModule.Initialize, "initializing Event");
             CLAPI.Errors.Guard(Particles.ParticlesModule.Initialize, "initializing Particles");
             CLAPI.Errors.Guard(AI.AIModule.Initialize, "initializing AI");
 
@@ -111,7 +109,6 @@ namespace CradleLoader
             Step(API.GameSessionRuntime.Pump, "GameSessionRuntime.Pump");
             Step(Magic.MagicModule.Update, "Magic.Update");
             Step(Map.MapModule.Update, "Map.Update");
-            Step(Event.EventModule.Update, "Event.Update");
             Step(AI.AIModule.Update, "AI.Update");
             Step(UI.PUISolutionCancelKeys.Poll, "PUI cancel key");
         }
@@ -122,7 +119,6 @@ namespace CradleLoader
             Step(API.GameSessionRuntime.PumpLate, "GameSessionRuntime.PumpLate");
             Step(Drawing.Internal.DrawingSurfaceRegistry.LateUpdate, "Drawing follow");
             Step(Map.MapModule.LateUpdate, "Map.LateUpdate");
-            Step(Event.EventModule.LateUpdate, "Event.LateUpdate");
         }
 
         /// <summary>

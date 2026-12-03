@@ -19,7 +19,7 @@ namespace CradleLoader.Save.Format
 
         internal byte[] Payload { get; }
 
-        /// <summary>payload CRC 与记录不符。此时 <see cref="Payload"/> 仍是原始字节，只能原样保留、不得解析。</summary>
+        /// <summary>payload 的 CRC 与记录不符，这份数据不能用。</summary>
         internal bool PayloadDamaged { get; set; }
     }
 }

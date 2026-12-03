@@ -5,11 +5,9 @@ using System.Linq;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 设置项 API，从 <see cref="CLAPI.Settings"/> 取。声明设置项只有一条途径：给静态字段标 <see cref="CLSettingAttribute"/>（类上再标 <see cref="CLSettingGroupAttribute"/>），
-    /// 统一由 <see cref="SettingsAttributeScanner.ScanAll"/> 在 <c>Plugin.Start</c>（各模块初始化之后）扫描注册，避免注册晚于设置界面构造导致本局不生效。
-    /// 声明后的设置项自动渲染到原版设置界面，并持久化到 <c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>。
-    /// 字段就是值本身：代码里直接读写字段，设置界面显示的就是字段的当前值。配置文件在启动时灌进字段，
-    /// 玩家在设置界面确认时（或调 <see cref="Save"/>）再把字段写回文件；玩家点取消时，字段回到打开设置界面那一刻的值。
+    /// 设置项 API，从 <see cref="CLAPI.Settings"/> 取。设置项用 <see cref="CLSettingAttribute"/> 标在静态字段上声明（类上标 <see cref="CLSettingGroupAttribute"/>），
+    /// <c>Plugin.Start</c> 时扫描注册，显示在原版设置界面里，存到 <c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>。
+    /// 字段就是值：启动时从配置文件读进字段，玩家在设置界面确认（或调 <see cref="Save"/>）时写回文件；玩家点取消时字段回到打开设置界面那一刻的值。
     /// </summary>
     public class SettingsAPI
     {

@@ -13,7 +13,7 @@ namespace CradleLoader.Loader
         /// <summary>这个插件所属的模组包；Awake 里就能用。</summary>
         public ModPackage Package => ModPackageRegistry.Find(Info.Metadata.GUID);
 
-        /// <summary>CradleLoader 各模块初始化完成、全部模组内容登记好之后调用一次。</summary>
+        /// <summary>CradleLoader 各模块初始化、全部模组内容登记完之后调用一次；此时设置项和 <c>CLAPI.Save</c> 都已就绪。</summary>
         protected virtual void OnDataLoaded() { }
 
         internal void InvokeDataLoaded() => OnDataLoaded();

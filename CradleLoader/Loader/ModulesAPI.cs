@@ -36,5 +36,25 @@ namespace CradleLoader.Loader
         /// 扫描由预加载器在 BepInEx 加载插件之前完成，CradleLoader 的 Awake 之后即可用；BepInEx 加载完全部插件后各包的 <see cref="ModPackage.State"/> 才是最终结果。
         /// </summary>
         public IReadOnlyList<ModPackage> Packages => ModPackageRegistry.All;
+
+        /// <summary>给玩家看的模组名：模组包用包名，普通插件用插件名；程序集不属于任何已加载插件时为 <c>null</c>。</summary>
+        internal static string ModNameOf(Assembly assembly)
+        {
+            string name = ModPackageRegistry.Of(assembly)?.Name;
+            if (!string.IsNullOrEmpty(name))
+            {
+                return name;
+            }
+
+            foreach (PluginInfo plugin in CLAPI.Modules.Plugins)
+            {
+                if (plugin.Instance != null && plugin.Instance.GetType().Assembly == assembly)
+                {
+                    return string.IsNullOrEmpty(plugin.Metadata?.Name) ? null : plugin.Metadata.Name;
+                }
+            }
+
+            return null;
+        }
     }
 }

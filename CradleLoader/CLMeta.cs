@@ -1,6 +1,6 @@
 namespace CradleLoader
 {
-    /// <summary>全仓库共用的"关于 CradleLoader 自己"的常量；集中一处避免多个地方各写一份而失去同步。</summary>
+    /// <summary>CradleLoader 自身的常量，集中在一处。</summary>
     internal static class CLMeta
     {
         /// <summary>CradleLoader 自身错误报告的提交去处；见 <see cref="Title.CLModWarning"/>。</summary>

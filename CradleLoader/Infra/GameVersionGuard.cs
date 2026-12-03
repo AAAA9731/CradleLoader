@@ -7,7 +7,7 @@ namespace CradleLoader.Infra
     /// <summary>
     /// 校验本程序集编译时针对的游戏版本（构建写入的 <c>AssemblyMetadata("AicGameVersion")</c>）与正在运行的游戏
     /// （<see cref="Application.version"/>）是否一致；按完整版本号（如 0.30i）比较，字母小版本不同也算不一致。
-    /// 不一致时 Loader 完全不启动，并用 IMGUI 提示玩家——不依赖任何游戏类型，在错误的游戏版本上也能显示。
+    /// 不一致时 Loader 不启动，用 IMGUI 提示玩家：不依赖任何游戏类型，在错误的游戏版本上也能显示。
     /// </summary>
     internal static class GameVersionGuard
     {

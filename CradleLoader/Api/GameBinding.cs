@@ -4,9 +4,8 @@ using nel;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 统一取出玩家、当前地图、背包、按键对象等常用根引用，把这些取法集中在一处，换游戏版本时少改几处。
-    /// Api 层其它文件和各模块仍会直接读写原版对象，这里只收拢"根引用从哪儿取"这一类假设。
-    /// 全是字段读取与空值传递，任意时刻调用都不会抛异常；还没建好时返回 <c>null</c>。
+    /// 常用根引用的取法集中在这里，游戏版本间有差异时只改这一处。
+    /// 各属性只做字段读取和空值传递，对象未就绪时返回 <c>null</c>。
     /// </summary>
     internal static class GameBinding
     {
@@ -16,10 +15,10 @@ namespace CradleLoader.API
         /// <summary>Nel 侧的 M2D。天气、危险度、背包都挂在它下面。</summary>
         internal static NelM2DBase NelM2D => M2DBase.Instance as NelM2DBase;
 
-        /// <summary>在场的玩家角色，不在场时为 <c>null</c>；不缓存引用是因为切图会重建玩家对象。</summary>
+        /// <summary>在场的玩家角色，不在场时为 <c>null</c>。取的是当前地图的 <c>getKeyPr()</c>。</summary>
         internal static PR Player => CurrentMap?.getKeyPr() as PR;
 
-        /// <summary>物品管理器：四个存储容器和掉落物都挂在它下面。</summary>
+        /// <summary>物品管理器：背包、贵重品、强化品等存储和掉落物都挂在它下面。</summary>
         internal static NelItemManager ItemManager => NelM2D?.IMNG;
 
         /// <summary>玩家主背包；没有玩家或物品管理器还没建好时返回 <c>null</c>。</summary>

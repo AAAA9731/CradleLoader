@@ -4,18 +4,15 @@ using CradleLoader.Infra;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 一个回调事件背后的订阅表。订阅本身就是 C# 多播委托，公开的 <c>event</c> 只把 add/remove 转到这里。
-    /// 发布是<b>同步</b>的：补丁在原版调用栈里当场调用每个订阅者，负荷里的原版对象此刻一定还活着；
-    /// 每个订阅者单独 try/catch，抛出的异常经 <see cref="CLAPI.Errors.Report"/> 上报，不影响其它订阅者，也不打断原版流程。
-    /// 负荷只在有订阅者时才构造。内部先行订阅者（<see cref="AddEarly"/>）先于公开订阅者调用。
-    /// 只能在 Unity 主线程使用，因此不加锁。
+    /// 一个回调事件背后的订阅表；公开的 <c>event</c> 只把 add/remove 转到这里。
+    /// 补丁在原版调用栈里同步发布，每个订阅者单独 try/catch，异常经 <see cref="CLAPI.Errors.Report"/> 上报，不影响其它订阅者和原版流程。
+    /// 负荷只在有订阅者时构造；内部订阅者（<see cref="AddEarly"/>）先于公开订阅者调用。只在 Unity 主线程用，不加锁。
     /// </summary>
     internal sealed class GameCallbackChannel<TData> where TData : GameEventArgs
     {
         /// <summary>报错时显示的名字，构造时拼好，派发时不再分配字符串。</summary>
         readonly string label;
 
-        // 字段式事件：add/remove 由编译器生成；只在 Unity 主线程访问，不加锁。
         event EventHandler<TData> handlers;
 
         // CradleLoader 自身子系统的先行订阅者，派发时先于 handlers 调用。

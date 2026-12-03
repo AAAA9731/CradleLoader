@@ -88,7 +88,7 @@ namespace CradleLoader.Content
             return false;
         }
 
-        /// <summary>清空目录；模块关闭时用来重置静态状态。</summary>
+        /// <summary>清空目录。</summary>
         public void Clear() => entries.Clear();
     }
 }

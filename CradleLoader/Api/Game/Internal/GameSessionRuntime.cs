@@ -16,8 +16,8 @@ namespace CradleLoader.API
         static bool worldActive;
 
         /// <summary>
-        /// 游戏资源是否已完全就绪；此之前碰 <c>MTRX.OMI</c>/<c>OMeshImages</c> 会 NullReferenceException。
-        /// 刻意读 <c>MTRX.loaded</c> 字段而不是 <c>MTRX.prepared</c> 属性：那个 getter 有副作用，会推进加载阶段。
+        /// 游戏资源是否已完全就绪；此前碰 <c>MTRX.OMI</c>/<c>OMeshImages</c> 会 NullReferenceException。
+        /// 读的是 <c>MTRX.loaded</c> 字段，不是 <c>MTRX.prepared</c>：那个 getter 有副作用，会推进加载阶段。
         /// </summary>
         internal static bool IsReady
         {

@@ -9,9 +9,8 @@ using BepInEx.Preloader.Core.Patching;
 namespace CradleLoader.Preloader
 {
     /// <summary>
-    /// BepInEx 预加载器补丁的入口。它不改任何程序集，只借 <see cref="BasePatcher.Initialize"/> 这个时机——
-    /// 在 BepInEx 扫描 plugins 目录之前——整理模组包（见 <see cref="ModInstaller"/>）。
-    /// 这之后 BepInEx 像对待普通插件一样加载为模组包生成的插件。
+    /// BepInEx 预加载器补丁的入口。不改任何程序集，只借 <see cref="BasePatcher.Initialize"/> 的时机（BepInEx 扫描 plugins 目录之前）整理模组包，见 <see cref="ModInstaller"/>。
+    /// 之后 BepInEx 像对待普通插件一样加载为模组包生成的插件。
     /// </summary>
     [PatcherPluginInfo(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
     public sealed class ModPreloader : BasePatcher

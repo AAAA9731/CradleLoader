@@ -179,8 +179,8 @@ namespace CradleLoader.Enums
         }
 
         /// <summary>
-        /// 持久化分配：记录里有这个键就一直用原来的数，绝不改号——被别的东西占了就拒绝登记；
-        /// 新键从 <see cref="nextPersisted"/> 往上找第一个空着的数，只往前走。
+        /// 持久化分配：记录里有这个键就一直用原来的数，不改号；那个数被别的东西占了就拒绝登记。
+        /// 新键从 <see cref="nextPersisted"/> 往上找第一个空着的数。
         /// </summary>
         long AllocatePersisted(string key)
         {

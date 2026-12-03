@@ -51,7 +51,7 @@ namespace CradleLoader.Settings.UI
 
         /// <summary>
         /// <c>initResetPrompt</c> 后置（每次打开弹窗都会调）：没有第三方模组设置时"模组设置"一项锁住并取消勾选（CradleLoader 自己总有设置，那一项不用锁）；
-        /// 手柄导航补上——原版"重置"按钮向上直接连到它自己的最后一项，会跳过追加的两项。
+        /// 再补上手柄导航：原版"重置"按钮向上直接连到它自己的最后一项，会跳过追加的两项。
         /// </summary>
         internal static void AfterOpen(UiCFG cfg)
         {

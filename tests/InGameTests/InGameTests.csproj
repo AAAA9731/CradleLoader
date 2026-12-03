@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    CradleLoader 游戏内自动测试模组（.cmod 包 cltest.main）。
+    CradleLoader 游戏内测试模组（.cmod 包 cltest.main）。Src\ 里只放当前要验证的测试，见 README.md。
 
     dotnet build                        编译，并在输出目录 cmod\ 下打出 CLTest.Main.cmod
-    dotnet build -t:DeployTests         再把 CLTest.Main.cmod 和 Fixtures\ 里的测试包放进游戏的 Mods\
-    dotnet build -t:RemoveTests         从游戏的 Mods\ 里删掉上面这些测试包
+    dotnet build -t:DeployTests         再把 CLTest.Main.cmod 放进游戏的 Mods\
+    dotnet build -t:RemoveTests         从游戏的 Mods\ 里删掉 CLTest.Main.cmod
 
     游戏目录与 CradleLoader 相同：仓库根目录的 aic_path.txt，或 -p:AicGameDir=...
     CradleLoader 本体需另行用 deploy.ps1 部署。
@@ -17,7 +17,7 @@
     <RootNamespace>CLTest</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <!-- 测试要检查 CradleLoader 的内部状态（错误日志、设置注册表、版本守卫等）。 -->
+    <!-- 测试要检查 CradleLoader 的内部状态。 -->
     <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
 
@@ -49,9 +49,8 @@
   </Target>
 
   <ItemGroup>
-    <None Remove="Package\**;Fixtures\**" />
+    <None Remove="Package\**" />
     <CmodContent Include="Package\**\*" />
-    <FixtureFile Include="Fixtures\**\*" />
   </ItemGroup>
 
   <!-- 打包：Package\ 的内容 + 编出来的 dll（放进 Assemblies\），压成 CLTest.Main.cmod。 -->
@@ -67,10 +66,6 @@
   </Target>
 
   <Target Name="RemoveTests">
-    <ItemGroup>
-      <_FixtureDirs Include="$([System.IO.Directory]::GetDirectories('$(MSBuildProjectDirectory)\Fixtures'))" />
-    </ItemGroup>
-    <RemoveDir Directories="@(_FixtureDirs->'$(AicModsDir)\%(Filename)%(Extension)')" />
     <Delete Files="$(AicModsDir)\CLTest.Main.cmod" />
   </Target>
 
@@ -78,8 +73,7 @@
     <Error Condition="!Exists('$(AicGameDir)\BepInEx')" Text="BepInEx not found under $(AicGameDir)." />
     <MakeDir Directories="$(AicModsDir)" />
     <Copy SourceFiles="$(OutDir)cmod\CLTest.Main.cmod" DestinationFolder="$(AicModsDir)" />
-    <Copy SourceFiles="@(FixtureFile)" DestinationFiles="@(FixtureFile->'$(AicModsDir)\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Message Importance="high" Text="Deployed CLTest.Main.cmod and fixtures to $(AicModsDir)" />
+    <Message Importance="high" Text="Deployed CLTest.Main.cmod to $(AicModsDir)" />
   </Target>
 
 </Project>

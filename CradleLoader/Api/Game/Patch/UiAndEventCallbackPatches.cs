@@ -5,7 +5,7 @@ using CradleLoader.API;
 
 namespace CradleLoader.API.Patch
 {
-    /// <summary>菜单打开完成。纯通知，不改变行为。</summary>
+    /// <summary>菜单打开完成。</summary>
     [HarmonyPatch(typeof(UiGameMenu), nameof(UiGameMenu.activate))]
     internal static class Patch_UiGameMenu_activate_Notify
     {

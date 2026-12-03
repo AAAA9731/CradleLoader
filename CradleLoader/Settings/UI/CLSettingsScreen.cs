@@ -130,7 +130,7 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// 一行文字，复刻原版 <c>UiCFG.P()</c> 样式，但不直接调用它——<c>UiCFG.P()</c> 强制把参数当本地化键走 <c>TX.Get</c>，未命中时静默返回空串，会把模组的字面量画成空白。这里收的是已求值的文案。
+        /// 一行文字，样式同原版 <c>UiCFG.P()</c>，但不调用它：<c>UiCFG.P()</c> 把参数当本地化键走 <c>TX.Get</c>，查不到时返回空串，模组的字面量会画成空白。这里收的是已求值的文案。
         /// </summary>
         /// <param name="width">文字块宽度：标签用固定的标签栏宽度，分区标题铺满整行</param>
         /// <returns>画出来的文字块，供 <see cref="SettingsSearchFilter"/> 登记，不匹配时划去。</returns>
@@ -257,7 +257,7 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// 把说明文字缩到框里；原版没有这一步，因原版说明都很短。模组填的说明长度不受控，放不下时游戏既不裁剪也不缩放，会溢出糊住界面，故只缩字号（不改框，从原版字号重新起步而非累积缩小）。
+        /// 把说明文字缩到框里放得下。模组的说明可能很长，游戏不裁剪也不缩放，会溢出；这里只缩字号、不改框，每次从原版字号重新开始缩。
         /// </summary>
         static void FitText(UiBoxDesigner bxDesc, FillBlock block)
         {

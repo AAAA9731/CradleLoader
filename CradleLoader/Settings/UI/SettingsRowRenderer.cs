@@ -15,7 +15,7 @@ namespace CradleLoader.Settings.UI
         const float LabelWidth = 140f;
 
         /// <summary>
-        /// 原版设置行 setter（值显示区）宽度，按形态分三档（见 <see cref="Meter"/>），不能混用——超宽会被 <c>addSliderCT</c> 自动换行，塌了排版。
+        /// 原版设置行 setter（值显示区）宽度，按形态分三档（见 <see cref="Meter"/>），不能混用：超宽会被 <c>addSliderCT</c> 自动换行，排版就乱了。
         /// </summary>
         const float SetterWidthCheckbox = 214f;
         const float SetterWidthChoices = 154f;

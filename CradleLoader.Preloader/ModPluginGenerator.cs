@@ -54,8 +54,7 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// CradleLoader 的 CLMod：只按名字引用，不读 CradleLoader.dll。
-        /// 版本取预加载器自己的版本——两者共用一个版本号、总是成对部署。
+        /// CradleLoader 的 CLMod：只按名字引用，不读 CradleLoader.dll。版本取预加载器自己的版本：两者共用一个版本号，总是成对部署。
         /// </summary>
         static TypeReference ModBaseReference(ModuleDefinition module)
         {

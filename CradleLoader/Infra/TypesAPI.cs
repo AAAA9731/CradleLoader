@@ -6,8 +6,8 @@ using System.Reflection;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 全库唯一的类型扫描器，从 <see cref="CLAPI.Types"/> 取，统一了各处"遍历程序集 + 兜 <see cref="ReflectionTypeLoadException"/>"的样板并按程序集缓存结果。
-    /// 作用域优先选 <see cref="InPlugins"/>；<see cref="InAppDomain"/> 会连游戏本体的大程序集一起翻，更慢。
+    /// 类型扫描，从 <see cref="CLAPI.Types"/> 取。结果按程序集缓存；程序集里有加载失败的类型（<see cref="ReflectionTypeLoadException"/>）时跳过它们，不让整次扫描失败。
+    /// 范围优先用 <see cref="InPlugins"/>；<see cref="InAppDomain"/> 连游戏本体的大程序集一起扫，慢得多。
     /// </summary>
     public sealed class TypesAPI
     {

@@ -5,7 +5,7 @@
 .DESCRIPTION
     部署布局：
       BepInEx\plugins\CradleLoader\CradleLoader.dll            加载器本体（唯一的 BepInEx 插件）
-      BepInEx\plugins\CradleLoader\libs\                        第三方运行时依赖（Roslyn、NVorbis、System.Text.Json 等）
+      BepInEx\plugins\CradleLoader\libs\                        第三方运行时依赖（NVorbis、System.Text.Json 等）
       BepInEx\plugins\CradleLoader\cl_icon.png                  标题画面用的图标
       BepInEx\patchers\CradleLoader\CradleLoader.Preloader.dll  预加载器：BepInEx 扫描插件之前整理 Mods\ 里的模组包
     libs\ 归 CradleLoader 所有，每次部署先清空再放，旧版本留下的 DLL 不会残留。

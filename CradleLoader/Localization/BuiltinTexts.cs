@@ -20,7 +20,7 @@ namespace CradleLoader.Localization
             UI.SearchStrings.Register(loc);
             Loader.ModManagerStrings.Register(loc);
             Res.ResStrings.Register(loc);
-            Event.Game.Debugging.PevtDebugStrings.Register(loc);
+            Save.SaveStrings.Register(loc);
         }
     }
 }

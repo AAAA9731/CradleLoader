@@ -350,7 +350,6 @@ namespace CradleLoader.API
 
         protected override bool Observe(bool publish)
         {
-            // var 而非具名类型：目录容器 NDic<> 住在原版自己的命名空间里。
             var catalog = SkillManager.getSkillDictionary();
             if (catalog == null || !GameCallbackChannels.SkillChanged.HasSubscribers)
             {

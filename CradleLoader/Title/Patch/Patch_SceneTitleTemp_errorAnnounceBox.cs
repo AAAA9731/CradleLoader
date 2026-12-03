@@ -32,7 +32,7 @@ namespace CradleLoader.Title.Patch
         [HarmonyPostfix]
         static void Postfix(SceneTitleTemp __instance, bool switch_to_top_state, ref bool __result)
         {
-            // 原版已有告知框要弹，先让它弹完，之后再走一次本闸门才轮到我们。
+            // 原版已有告知框要弹，先让它弹完，之后再走一次本闸门才轮到 CradleLoader 的告知页。
             if (__result)
             {
                 return;

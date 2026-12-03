@@ -23,7 +23,7 @@ namespace CradleLoader
         /// </remarks>
         public static partial class Game
         {
-            /// <summary>玩家输入的只读查询：只暴露游戏动作而非虚拟键码，天然跟随改键设置，键鼠手柄同一套代码。</summary>
+            /// <summary>玩家输入的只读查询。按游戏动作查（不是虚拟键码），跟随玩家的改键设置，键鼠和手柄通用。</summary>
             public static class Input
             {
                 /// <summary>判断指定输入动作当前是否正被按下。</summary>
@@ -93,7 +93,8 @@ namespace CradleLoader
             public static class Localization
             {
                 /// <summary>获取游戏当前使用的语言区域代码（如 <c>"_"</c>/<c>"en"</c>/<c>"zh-cn"</c>）；语言表还没加载时为 <c>null</c>。</summary>
-                public static string CurrentLocale => TX.getCurrentFamily()?.key;            }
+                public static string CurrentLocale => TX.getCurrentFamily()?.key;
+            }
 
             /// <summary>世界状态：当前地图与玩家、换图、日夜、天气、危险度、黑暗区域。</summary>
             public static class World
@@ -105,13 +106,11 @@ namespace CradleLoader
                 public static PR CurrentPlayer => GameBinding.Player;
 
                 /// <summary>
-                /// 切换到指定地图并返回新地图（高权限操作，触发事件/淡入淡出/存档时机不受控）；还没进入游戏世界时返回 <c>null</c>。
+                /// 直接切到指定地图并返回新地图，不走原版转场流程（没有淡入淡出，转场事件和存档时机都不管）；还没进入游戏世界时返回 <c>null</c>。
                 /// </summary>
                 /// <remarks>
-                /// <c>M2DBase.changeMap</c> 自己的 <c>auto_evacuate</c>（默认开）会把玩家 mover 原样搬到新地图，但不会挪动坐标——
-                /// 原版正常转场（<c>M2LpMapTransferBase.executeTransfer</c>）在找不到具体传送点时，也是靠 <c>setToDefaultPosition</c>
-                /// 兜底把玩家放到新地图的 <c>start</c> 标签点（没有则新地图正中）。这里补的就是这一步，不然玩家会贴在新地图上
-                /// 一个跟旧地图坐标数值凑巧相同、但很可能出界或卡墙的位置。
+                /// <c>M2DBase.changeMap</c> 只把玩家搬到新地图、不改坐标。这里像原版转场找不到传送点时那样调 <c>setToDefaultPosition</c>，
+                /// 把玩家放到新地图的 <c>start</c> 标签点（没有则地图正中），否则玩家会停在沿用旧坐标的位置上，可能出界或卡墙。
                 /// </remarks>
                 /// <exception cref="ArgumentException"><paramref name="mapKey"/> 为空，或本版本没有该地图。</exception>
                 public static Map2d ChangeMap(string mapKey)
@@ -399,10 +398,7 @@ namespace CradleLoader
                 }
             }
 
-            /// <summary>
-            /// 金钱。<c>Add</c> 与 <c>Spend</c> 刻意分开而不是一个带正负号的方法：
-            /// "付不起"是调用方必须处理的正常分支，不是一次失败。
-            /// </summary>
+            /// <summary>金钱。加用 <see cref="Add"/>；扣用 <see cref="Spend"/>，余额不足时不扣并返回 <c>false</c>。</summary>
             public static class Economy
             {
                 /// <summary>获取单种货币在游戏中的最大持有量。</summary>
@@ -431,7 +427,7 @@ namespace CradleLoader
                     return CoinStorage.getCount(type);
                 }
 
-                /// <summary>扣除指定货币并返回是否扣成；余额不足时一分不扣并返回 <c>false</c>，避免部分扣款无法回滚。</summary>
+                /// <summary>扣除指定货币并返回是否扣成；余额不足时不扣，返回 <c>false</c>。</summary>
                 /// <exception cref="ArgumentOutOfRangeException"><paramref name="amount"/> 为负数。</exception>
                 /// <exception cref="ArgumentException"><paramref name="currency"/> 不是本枚举定义的值。</exception>
                 public static bool Spend(GameCurrency currency, int amount)
@@ -566,19 +562,17 @@ namespace CradleLoader
             }
 
             /// <summary>
-            /// 全部是静态事件，用 <c>+=</c> 订阅、<c>-=</c> 退订；处理函数的 sender 恒为 <c>null</c>，负荷里的游戏对象就是原版对象。
-            /// 原来挂在某个实例上的事件（某个角色挨打、某个存储进出物品……）也是静态的，按负荷里的对象自己过滤。
+            /// 全部是静态事件，sender 为 <c>null</c>，负荷里是原版对象。针对单个对象的事件（某个角色挨打、某个存储进出物品）也是静态的，按负荷里的对象自己过滤。
             /// </summary>
             /// <remarks>
             /// <para>
-            /// 事件是<b>同步</b>派发的：补丁在原版写入的那一刻、在原版的调用栈里当场调用订阅者，负荷里的对象此刻一定还活着。
-            /// 代价是订阅者跑在原版流程中间：不要在回调里做重活，不要在回调里再触发同一类事件
-            /// （"值变化"类事件在回调里又改了同一项状态时，会在本轮发布结束后补发，但最多补几轮）。需要等原版流程跑完再做的事，自己排到下一帧。
+            /// 事件在原版写入的那一刻、在原版调用栈里同步派发，负荷里的对象这时一定有效。所以回调里不要做重活，也不要再触发同一类事件；
+            /// "值变化"类事件在回调里又改了同一项状态时，本轮发布结束后会补发，最多补 8 轮。要等原版流程跑完再做的事，自己排到下一帧。
             /// </para>
             /// <para>
-            /// 单个处理函数抛出的异常记进错误日志，不影响其它处理函数，也不打断原版流程。
-            /// 新游戏/读档整体重建世界期间的状态变化（余额、天气、插件、技能、角色状态等）不发布：存档里的初值不算一次变化。
-            /// 静态事件不会自动退订，模组卸载时需自己 <c>-=</c>。
+            /// 单个处理函数抛的异常记进错误日志，不影响其它处理函数，也不打断原版流程。
+            /// 新游戏、读档整体重建世界期间的状态变化（余额、天气、插件、技能、角色状态等）不发布：存档里的初值不算变化。
+            /// 不会自动退订，模组卸载时自己 <c>-=</c>。
             /// </para>
             /// </remarks>
             public static class Callbacks
@@ -800,7 +794,10 @@ namespace CradleLoader
                     remove => GameCallbackChannels.QuestStarted.Remove(value);
                 }
 
-                /// <summary>任务阶段实际变化后触发，覆盖原版所有改阶段的路径；收集物不够时原版会把阶段往回调，这时也会触发。</summary>
+                /// <summary>
+                /// 任务阶段实际变化后触发，覆盖原版所有改阶段的路径；收集物不够时原版会把阶段往回调，这时也会触发。
+                /// 事件在原版改阶段的方法中途发出，原版随后还要按事先算好的下标处理任务列表：回调里不要增删任务，要做就排到下一帧。
+                /// </summary>
                 public static event EventHandler<QuestChangedEventArgs> QuestUpdated
                 {
                     add => GameCallbackChannels.QuestUpdated.Add(value);

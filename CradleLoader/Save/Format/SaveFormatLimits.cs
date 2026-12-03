@@ -1,16 +1,13 @@
 namespace CradleLoader.Save.Format
 {
-    /// <summary>
-    /// 容器格式的硬上限。读取时<b>必须</b>在分配内存之前拿这些值校验长度字段，
-    /// 否则一个被改坏的 u32 就能让我们替攻击者申请几个 GB。
-    /// </summary>
+    /// <summary>容器格式的常量和上限。读取时先用上限校验长度字段再分配内存，改坏的长度字段不会申请到几个 GB。</summary>
     internal static class SaveFormatLimits
     {
         /// <summary>容器起始魔数。</summary>
-        internal const string Magic = "POLARSAV";
+        internal const string Magic = "CRADLSAV";
 
         /// <summary>容器结束魔数，用来从 EOF 反向定位容器。</summary>
-        internal const string EndMagic = "PLSVEND!";
+        internal const string EndMagic = "CLSVEND!";
 
         /// <summary>当前写出的容器格式版本。</summary>
         internal const ushort FormatVersion = 1;
@@ -27,10 +24,7 @@ namespace CradleLoader.Save.Format
 
         internal const int MaxContainerLength = 16 * 1024 * 1024;
 
-        /// <summary>分区 ID 与字段 key 的长度上限，按 UTF-8 字节计。</summary>
+        /// <summary>分区 ID 的长度上限，按 UTF-8 字节计。</summary>
         internal const int MaxIdBytes = 128;
-
-        /// <summary>对象/数组的最大嵌套层数，读写两侧都要拦。</summary>
-        internal const int MaxDepth = 64;
     }
 }

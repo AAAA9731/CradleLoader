@@ -4,13 +4,13 @@ namespace CradleLoader.Save.Format
 {
     internal enum SaveContainerStatus
     {
-        /// <summary>存档末尾没有容器——原版存档，或没装 CradleLoader 时写出的存档。</summary>
+        /// <summary>存档末尾没有容器：原版存档，或没装 CradleLoader 时存的档。</summary>
         Absent,
 
         /// <summary>framing 与全部 CRC 都通过。</summary>
         Ok,
 
-        /// <summary>framing 完好，但个别分区 payload 的 CRC 不符：只隔离这些分区，其余照常读。</summary>
+        /// <summary>framing 完好，个别分区 payload 的 CRC 不符；其余分区可用。</summary>
         PartiallyCorrupt,
 
         /// <summary>framing 或元数据本身坏了，整个容器不可解释。</summary>
@@ -35,9 +35,6 @@ namespace CradleLoader.Save.Format
 
         internal List<SavePartitionRecord> Partitions { get; }
 
-        /// <summary>容器在存档字节流中的起点，用于和原版读取结束位置对账。</summary>
-        internal int ContainerStart { get; private set; } = -1;
-
         internal static SaveContainerReadResult Absent() =>
             new SaveContainerReadResult(SaveContainerStatus.Absent, null);
 
@@ -47,18 +44,9 @@ namespace CradleLoader.Save.Format
         internal static SaveContainerReadResult Unsupported(string message) =>
             new SaveContainerReadResult(SaveContainerStatus.UnsupportedFormat, message);
 
-        internal static SaveContainerReadResult Parsed(
-            List<SavePartitionRecord> partitions,
-            int containerStart,
-            bool anyDamaged,
-            string message)
+        internal static SaveContainerReadResult Parsed(List<SavePartitionRecord> partitions, bool anyDamaged, string message)
         {
-            var result = new SaveContainerReadResult(
-                anyDamaged ? SaveContainerStatus.PartiallyCorrupt : SaveContainerStatus.Ok,
-                message)
-            {
-                ContainerStart = containerStart,
-            };
+            var result = new SaveContainerReadResult(anyDamaged ? SaveContainerStatus.PartiallyCorrupt : SaveContainerStatus.Ok, message);
 
             result.Partitions.AddRange(partitions);
             return result;

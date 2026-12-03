@@ -131,7 +131,7 @@ namespace CradleLoader.Settings.UI
         // ================== 构造 ==================
 
         /// <summary>
-        /// 第一页内容建好时（官方 <c>FnCfgTabCreateAfter</c> 委托里）在页尾加"模组设置"按钮，并登记进搜索：
+        /// 第一页内容建好时（原版 <c>FnCfgTabCreateAfter</c> 委托里）在页尾加"模组设置"按钮，并登记进搜索：
         /// 任一模组有命中时按钮保持可用，否则划去。此时 <c>BxOut</c> 的挂载目标就是 <paramref name="tab"/>。
         /// </summary>
         /// <param name="key">该页的页签 key（0.30 为 <c>general</c>，0.29 为 null）。</param>
@@ -268,21 +268,7 @@ namespace CradleLoader.Settings.UI
                 return CLStrings.ProductName;
             }
 
-            Assembly assembly = group.OwnerAssembly;
-            string name = Loader.Packages.ModPackageRegistry.Of(assembly)?.Name;
-            if (string.IsNullOrEmpty(name))
-            {
-                foreach (BepInEx.PluginInfo plugin in CLAPI.Modules.Plugins)
-                {
-                    if (plugin.Instance != null && plugin.Instance.GetType().Assembly == assembly)
-                    {
-                        name = plugin.Metadata?.Name;
-                        break;
-                    }
-                }
-            }
-
-            return string.IsNullOrEmpty(name) ? group.DisplayTitle : name;
+            return Loader.ModulesAPI.ModNameOf(group.OwnerAssembly) ?? group.DisplayTitle;
         }
 
         /// <summary>

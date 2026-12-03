@@ -2,9 +2,7 @@ using CradleLoader.Localization;
 
 namespace CradleLoader.Settings
 {
-    /// <summary>
-    /// CradleLoader 自己暴露给玩家的设置项，刻意收得很紧，只放玩家真会想改的显示偏好。
-    /// </summary>
+    /// <summary>CradleLoader 自己的设置项。</summary>
     [CLSettingGroup("cl", CLStrings.Name, Order = -100)]
     internal static class CLSettings
     {

@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<Mod Id="cltest.dataonly" Version="0.1.0">
-  <Name>CLTest 纯数据包</Name>
-  <Author>CradleLoader</Author>
-  <Description>CradleLoader 自动测试用的夹具包。</Description>
-  <Dependencies>
-    <Mod Id="cltest.main" MinVersion="1.0.0" />
-  </Dependencies>
-</Mod>

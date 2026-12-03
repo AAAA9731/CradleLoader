@@ -36,8 +36,8 @@ namespace CradleLoader
                     => Items.Find(ENHA.enhancer_item_header + Require(enhancer).key);
 
                 /// <summary>
-                /// 当前存档可用于启用插件的总槽位，也就是贵重品存储里 <c>enhancer_slot</c> 的持有数量；存档未加载时为 0。
-                /// 刻意重算而不是读原版的 <c>ENHA.max_slot</c> 缓存，那个值只在 <c>fineEnhancerStorage</c> 跑过之后才准。
+                /// 当前存档可用于启用插件的总槽位，即贵重品存储里 <c>enhancer_slot</c> 的持有数量；存档未加载时为 0。
+                /// 按存储现算，不读原版缓存的 <c>ENHA.max_slot</c>：它只在 <c>fineEnhancerStorage</c> 跑过之后才准。
                 /// </summary>
                 public static int SlotCapacity
                 {
@@ -88,8 +88,7 @@ namespace CradleLoader
                     => ObtainInfoOf(Require(enhancer)) is { } info && IsActiveGrade(info.top_grade);
 
                 /// <summary>
-                /// 查询现在能不能启用该插件以及拒绝原因；<b>纯查询</b>，不改 grade、不改槽位、不触发任何重算。
-                /// 已经启用时返回 <see cref="GameEnhancerActivationStatus.Active"/>。
+                /// 现在能不能启用该插件，不能时给出原因；只查询，不改 grade、槽位，也不触发重算。已经启用时返回 <see cref="GameEnhancerActivationStatus.Active"/>。
                 /// </summary>
                 /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> 为 <c>null</c>。</exception>
                 public static GameEnhancerActivationStatus GetActivationStatus(ENHA.Enhancer enhancer)
@@ -111,7 +110,7 @@ namespace CradleLoader
                         return GameEnhancerActivationStatus.Active;
                     }
 
-                    // 战斗边界期间原版 UI 禁止切换插件；这里也如实报告拒绝而不是假装可用。
+                    // 战斗边界期间原版 UI 不允许切换插件。
                     if (EnemySummoner.isActiveBorder())
                     {
                         return GameEnhancerActivationStatus.RejectedByState;
@@ -204,7 +203,7 @@ namespace CradleLoader
                     GameEnhancerActivationStatus status = GetActivationStatus(enhancer);
                     if (active && status != GameEnhancerActivationStatus.Inactive)
                     {
-                        // Inactive 是唯一"可以启用"的起点；其余（已启用/未获得/槽位不足/状态拒绝/存储未就绪）原样返回。
+                        // 只有 Inactive 能启用；其余状态（已启用、未获得、槽位不足、被拒绝、存储未就绪）原样返回。
                         return status;
                     }
 

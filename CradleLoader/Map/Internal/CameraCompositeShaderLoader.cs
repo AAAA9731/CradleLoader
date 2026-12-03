@@ -7,8 +7,8 @@ namespace CradleLoader.Map.Internal
 {
     internal static class CameraCompositeShaderLoader
     {
-        const string BundleResourceName = "CradleLoader.Map.Resources.polarismap_shaders.bundle";
-        const string ShaderAssetName = "Assets/PolarisMapNoCameraFade.shader";
+        const string BundleResourceName = "CradleLoader.Map.Resources.clmap_shaders.bundle";
+        const string ShaderAssetName = "Assets/CLMapNoCameraFade.shader";
 
         static AssetBundle bundle;
         static Shader noCameraFadeShader;

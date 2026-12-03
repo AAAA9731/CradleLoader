@@ -8,7 +8,7 @@ using CradleLoader.API;
 
 namespace CradleLoader.API.Patch
 {
-    /// <summary><c>NelM2DBase.setSF</c> 只是转发到这一个方法（已核对），打这一处就够，不会双发。</summary>
+    /// <summary><c>NelM2DBase.setSF</c> 只是转发到这里，打这一处就够，不会双发。</summary>
     [HarmonyPatch(typeof(COOK), nameof(COOK.setSF))]
     internal static class Patch_COOK_setSF_Callbacks
     {
@@ -162,8 +162,8 @@ namespace CradleLoader.API.Patch
     }
 
     /// <summary>
-    /// 任务被移除。原版 <c>remove(k, consider_finished)</c> 总是从进行中列表删，第二个参数为真时<b>连已完成列表也删</b>；
-    /// 什么都没删到（任务不在被查的列表里）时不发。前缀记下删之前查得到的那一行进度，后缀确认它确实不在了再发。
+    /// 任务被移除。原版 <c>remove(k, consider_finished)</c> 总是从进行中列表删，第二个参数为真时连已完成列表也删；
+    /// 什么都没删到时不发。前缀记下删之前查得到的那一行进度，后缀确认它确实不在了再发。
     /// </summary>
     [HarmonyPatch(typeof(QuestTracker), nameof(QuestTracker.remove), new[] { typeof(string), typeof(bool) })]
     internal static class Patch_QuestTracker_remove_Callbacks

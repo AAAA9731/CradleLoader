@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 
 namespace CradleLoader.Save.Format
 {
-    /// <summary>
-    /// 从存档字节流的 EOF 反向定位并解析尾部容器。这一层只做 framing 和 CRC，不碰 payload 语义；
-    /// 它的判断结果决定了上层进不进只读恢复状态，所以宁可判"坏"也不猜。
-    /// </summary>
+    /// <summary>从存档末尾反向定位并解析尾部容器，只管 framing 和 CRC，不解析 payload。拿不准的一律判为损坏。</summary>
     internal static class SaveContainerReader
     {
         static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
@@ -76,7 +74,7 @@ namespace CradleLoader.Save.Format
             {
                 partitions = ReadPartitions(data, start + SaveFormatLimits.HeaderSize, footerStart, (int)partitionCount);
             }
-            catch (CLSaveException ex)
+            catch (InvalidDataException ex)
             {
                 return SaveContainerReadResult.Corrupt(ex.Message);
             }
@@ -104,7 +102,7 @@ namespace CradleLoader.Save.Format
                 ? null
                 : "容器 CRC 校验失败，损坏已定位到具体分区。";
 
-            return SaveContainerReadResult.Parsed(partitions, start, anyDamaged, message);
+            return SaveContainerReadResult.Parsed(partitions, anyDamaged, message);
         }
 
         static List<SavePartitionRecord> ReadPartitions(byte[] data, int offset, int end, int count)
@@ -116,13 +114,13 @@ namespace CradleLoader.Save.Format
             {
                 if (!BigEndian.TryReadUInt16(data, end, offset, out ushort idLength))
                 {
-                    throw new CLSaveException($"第 {i} 个分区的 idLength 越界。");
+                    throw new InvalidDataException($"第 {i} 个分区的 idLength 越界。");
                 }
 
                 offset += 2;
                 if (idLength == 0 || idLength > SaveFormatLimits.MaxIdBytes || offset + idLength > end)
                 {
-                    throw new CLSaveException($"第 {i} 个分区的 idLength 字段 {idLength} 不合法。");
+                    throw new InvalidDataException($"第 {i} 个分区的 idLength 字段 {idLength} 不合法。");
                 }
 
                 string id;
@@ -132,7 +130,7 @@ namespace CradleLoader.Save.Format
                 }
                 catch (ArgumentException)
                 {
-                    throw new CLSaveException($"第 {i} 个分区的 ID 不是合法 UTF-8。");
+                    throw new InvalidDataException($"第 {i} 个分区的 ID 不是合法 UTF-8。");
                 }
 
                 offset += idLength;
@@ -142,7 +140,7 @@ namespace CradleLoader.Save.Format
                     || !BigEndian.TryReadUInt32(data, end, offset + 4, out uint payloadLength)
                     || !BigEndian.TryReadUInt32(data, end, offset + 8, out uint payloadCrc))
                 {
-                    throw new CLSaveException($"分区 {id} 的头部越界。");
+                    throw new InvalidDataException($"分区 {id} 的头部越界。");
                 }
 
                 offset += 12;
@@ -150,12 +148,12 @@ namespace CradleLoader.Save.Format
                 // 先校验长度再分配，绝不按一个可能被改坏的 u32 去申请内存。
                 if (payloadLength > SaveFormatLimits.MaxPartitionPayload || offset + payloadLength > end)
                 {
-                    throw new CLSaveException($"分区 {id} 的 payloadLength 字段 {payloadLength} 不合法。");
+                    throw new InvalidDataException($"分区 {id} 的 payloadLength 字段 {payloadLength} 不合法。");
                 }
 
                 if (!seen.Add(id))
                 {
-                    throw new CLSaveException($"容器里出现重复分区 ID：{id}。");
+                    throw new InvalidDataException($"容器里出现重复分区 ID：{id}。");
                 }
 
                 var payload = new byte[payloadLength];
@@ -170,7 +168,7 @@ namespace CradleLoader.Save.Format
 
             if (offset != end)
             {
-                throw new CLSaveException($"分区数据没有正好填满容器：剩余 {end - offset} 字节。");
+                throw new InvalidDataException($"分区数据没有正好填满容器：剩余 {end - offset} 字节。");
             }
 
             return partitions;

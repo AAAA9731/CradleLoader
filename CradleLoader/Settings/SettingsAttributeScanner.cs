@@ -11,7 +11,7 @@ namespace CradleLoader.Settings
     /// </summary>
     internal static class SettingsAttributeScanner
     {
-        /// <summary>由 <c>Plugin.Start</c> 在各模块初始化之后调用一次（此时所有插件已 Awake，各模块都已初始化）。</summary>
+        /// <summary>由 <c>Plugin.Start</c> 在各模块初始化之后调用（所有插件都已 Awake）。</summary>
         internal static void ScanAll()
         {
             int typeCount = 0;

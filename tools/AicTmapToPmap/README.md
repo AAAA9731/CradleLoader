@@ -1,7 +1,6 @@
 # AicTmapToPmap
 
-将 AliceInCradle 原版 TMAP v4 转成 CradleLoader.Map 可编辑的 `.cmap`。命令行习惯与
-`E:\Projects\AicCmdToPevt` 一致，支持单文件、目录批量和递归转换。
+将 AliceInCradle 原版 TMAP v4 转成 CradleLoader.Map 可编辑的 `.cmap`，支持单文件、目录批量和递归转换。
 
 ```powershell
 dotnet run --project E:\Projects\AicTmapToPmap -- `

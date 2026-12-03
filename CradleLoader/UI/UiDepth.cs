@@ -4,9 +4,9 @@ using CradleLoader.Drawing;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// CradleLoader 自建 UI 与 Drawing Screen 平面该摆在哪个 z 的唯一约定：游戏 UI 全在同一 render queue，
-    /// 按 z 从大到小画（z 越小越靠前，z 相同时先后不确定），无 Canvas/sortingOrder 概念。标题场景 z 分布：logo +0.1、
-    /// 常驻文本 z=0、BxCon -0.125、语言按钮 -0.2、全屏覆盖层 -1 及更前。
+    /// CradleLoader 自建 UI 与 Drawing Screen 平面的 z 值约定。游戏 UI 全在同一个 render queue，
+    /// 按 z 从大到小画（z 越小越靠前，z 相同时先后不确定），没有 Canvas/sortingOrder。标题场景的 z：logo +0.1、
+    /// 常驻文本 0、BxCon -0.125、语言按钮 -0.2、全屏覆盖层 -1 及更前。
     /// </summary>
     /// <remarks>
     /// 从后往前：Drawing <see cref="DrawPlane.Background"/>（-0.05 起）→ 标题按钮 → <see cref="DrawPlane.Hud"/>（-0.3 起）

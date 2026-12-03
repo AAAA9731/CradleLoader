@@ -8,13 +8,12 @@ namespace CradleLoader
         public static partial class Game
         {
             /// <summary>
-            /// 剧情进度状态：具名全局旗标、具名全局计数器、剧情标记与主进度，这四类都是**持久状态**——写进去就进存档，
-            /// 不随场景、事件或地图切换回滚。所以每个写入入口都返回"是否实际写入"而非静默成功，调用方需要能区分"写了"和"这个键不存在"。
+            /// 剧情进度：具名全局旗标（原版 GFB）、具名全局计数器（GFC）、剧情标记（SF）和主进度（PVV）。
+            /// 都会写进存档，不随场景、事件或地图切换回滚；写入方法返回是否实际写入。
             /// </summary>
             /// <remarks>
-            /// 键名校验是这一节存在的主要理由：原版 GFB/GFC 底层是位数组，键名靠名字表映射到下标，未登记的键会落到不确定的下标上、
-            /// 踩到别的剧情旗标，因此所有写入都先过 <see cref="HasFlag"/> / <see cref="HasCounter"/>。
-            /// 剧情标记（SF）本身是字符串键字典没有这个问题；变更统一由 Core 自己的补丁发布 <c>CLAPI.Game.Callbacks.StoryFlagChanged</c> 事件，不论改动来源。
+            /// GFB、GFC 底层是位数组，键名经名字表映射到下标，没登记的键会落到不确定的下标、踩坏别的旗标，所以写入方法先查键名，未定义时不写。
+            /// SF 是字符串键字典，没有这个限制；SF 的任何改动（不论谁改）都发 <c>CLAPI.Game.Callbacks.StoryFlagChanged</c>。
             /// </remarks>
             public static class Progress
             {
@@ -23,23 +22,20 @@ namespace CradleLoader
 
                 // ---- 具名全局旗标（原版 GFB）----
 
-                /// <summary>判断当前游戏版本是否定义了这个旗标键名。写入前必须先问它。</summary>
+                /// <summary>当前游戏版本是否定义了这个旗标键名。</summary>
                 public static bool HasFlag(string key) => !string.IsNullOrEmpty(key) && GF.Onamed_b.ContainsKey(key);
 
                 /// <summary>读取具名全局旗标；键名未定义时返回 <c>false</c>。</summary>
                 public static bool GetFlag(string key)
                     => HasFlag(key) && IsReady && GF.getB(key);
 
-                /// <summary>
-                /// 写入具名全局旗标并返回是否实际写入。键名未定义时一位都不改并返回 <c>false</c>——
-                /// 底层是位数组，未定义的键会落到不确定的下标上。
-                /// </summary>
+                /// <summary>写入具名全局旗标并返回是否实际写入；键名未定义时不写，返回 <c>false</c>。</summary>
                 public static bool SetFlag(string key, bool value)
                     => HasFlag(key) && IsReady && Run(() => GF.setB(key, value));
 
                 // ---- 具名全局计数器（原版 GFC）----
 
-                /// <summary>判断当前游戏版本是否定义了这个计数器键名。写入前必须先问它。</summary>
+                /// <summary>当前游戏版本是否定义了这个计数器键名。</summary>
                 public static bool HasCounter(string key) => !string.IsNullOrEmpty(key) && GF.Onamed_c.ContainsKey(key);
 
                 /// <summary>读取具名全局计数器；键名未定义时返回 <c>0</c>。计数器在原版是无符号的。</summary>
@@ -51,17 +47,11 @@ namespace CradleLoader
                     => HasCounter(key) && IsReady && Run(() => GF.setC(key, value));
                 // ---- 剧情标记（原版 SF）----
 
-                /// <summary>
-                /// 读取剧情标记的整数值；键不存在时返回 <c>0</c>。
-                /// 剧情标记是字符串键字典，没有"键名必须预先定义"的限制。
-                /// </summary>
+                /// <summary>读取剧情标记的整数值；键不存在时返回 <c>0</c>。剧情标记的键不需要预先定义。</summary>
                 public static int GetStoryFlag(string key)
                     => string.IsNullOrEmpty(key) || COOK.Osf == null ? 0 : COOK.getSF(key);
 
-                /// <summary>
-                /// 写入剧情标记并返回是否实际写入。
-                /// 变化会通过 <c>CLAPI.Game.Callbacks.StoryFlagChanged</c> 事件通知。
-                /// </summary>
+                /// <summary>写入剧情标记并返回是否实际写入；改动会发 <c>CLAPI.Game.Callbacks.StoryFlagChanged</c>。</summary>
                 public static bool SetStoryFlag(string key, int value)
                     => !string.IsNullOrEmpty(key) && COOK.Osf != null && Run(() => COOK.setSF(key, value));
 
@@ -70,13 +60,9 @@ namespace CradleLoader
 
                 // ---- 主进度（原版 PVV）----
 
-                /// <summary>
-                /// 推进主进度并返回是否实际写入。
-                /// </summary>
+                /// <summary>推进主进度并返回是否实际写入。</summary>
                 /// <remarks>
-                /// 只暴露原版 <c>PVV</c> 的语义。原版另有一个 <c>PVV_ABSOLUTE</c> 变体走同一个方法的
-                /// 第二个参数，但那个参数的确切含义还没有动态验证过，所以这里固定按非绝对方式调用，
-                /// 不提供一个含义不明的开关。
+                /// 固定按非绝对方式调用原版 <c>PVV</c>。<c>PVV_ABSOLUTE</c> 走同一个方法的第二个参数，含义没有验证过，不开放。
                 /// </remarks>
                 public static bool SetMainProgress(int value)
                     => value >= 0 && IsReady && Run(() => GF.setPVV(value, false));

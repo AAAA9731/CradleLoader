@@ -306,7 +306,7 @@ namespace CradleLoader.API
 
         public NelItem Item { get; }
 
-        /// <summary><b>实际</b>进出的数量，永远为正；方向看事件种类。</summary>
+        /// <summary>实际进出的数量，总是正数；方向看事件种类。</summary>
         public int Count { get; }
 
         public int Grade { get; }

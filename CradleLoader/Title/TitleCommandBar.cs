@@ -7,7 +7,7 @@ namespace CradleLoader.Title
     /// <summary>
     /// 标题画面底部的确定/取消按钮条与操作提示行，在自定义按钮打开窗口期间按 <see cref="MainMenuWindow"/> 的描述驱动原版场景。
     /// DsBlack 是按钮条的黑底；<c>remakeSumitCancelButton(false, false)</c> 不会真的隐藏两侧，必须直接 <c>DsBlack.hide()</c>。
-    /// 提示行文本只在 <c>state &gt;= STATE.TOP</c> 时由原版刷新，我们的负数哨兵状态要手动写。场景为 null 时整体跳过。
+    /// 提示行文本只在 <c>state &gt;= STATE.TOP</c> 时由原版刷新，自定义窗口用的负数哨兵状态要手动写。场景为 null 时整体跳过。
     /// </summary>
     internal static class TitleCommandBar
     {
@@ -30,7 +30,7 @@ namespace CradleLoader.Title
 
         /// <summary>
         /// DsBlack 初始样式是透明的（给"first_ask"提示用），不透明黑底要 <c>initDsBlackAfter()</c> 设一次，
-        /// 原版用 stencil_ref = 70 标记已设过。玩家在原版首次进入 TOP 之前就点开自定义按钮时，需要我们补这一次。
+        /// 原版用 stencil_ref = 70 标记已设过。玩家在原版首次进入 TOP 之前就点开自定义按钮时，要在这里补设一次。
         /// </summary>
         const int DsBlackStyledStencilRef = 70;
 
@@ -139,7 +139,7 @@ namespace CradleLoader.Title
 
         /// <summary>
         /// 取出场景的 DsBlack。判活必须用 <c>!= null</c>（走 Unity 的 == 重载，已销毁的对象判为 null），
-        /// 不能用 <c>?.</c> 或 is 模式——它们只看 C# 引用，会把已销毁的对象当成活的。
+        /// 不能用 <c>?.</c> 或 is 模式：它们只看 C# 引用，会把已销毁的对象当成活的。
         /// </summary>
         static bool TryGetDsBlack(SceneTitleTemp scene, out Designer ds)
         {
@@ -209,7 +209,7 @@ namespace CradleLoader.Title
             }
         }
 
-        /// <summary>场景没就绪时提醒作者，每种情况只说一次——这些方法可能每帧被调到。</summary>
+        /// <summary>场景没就绪时提醒作者，每种情况只说一次：这些方法可能每帧被调到。</summary>
         static void WarnOnce(ref bool warned, string what)
         {
             if (warned)

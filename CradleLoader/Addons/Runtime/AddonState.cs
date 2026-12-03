@@ -14,27 +14,21 @@ namespace CradleLoader.Addons.Runtime
         byte[] MigratePayload(string ownerId, int targetSchemaVersion, Func<int, byte[], byte[]> migrate);
     }
 
-    internal sealed class AddonSaveData : ICLSaveData
+    [CLSaveData("cl.addons/state")]
+    internal sealed class AddonSaveData : ICLSaveDataLoaded
     {
-        internal Dictionary<string, bool> Obtained = new Dictionary<string, bool>(StringComparer.Ordinal);
-        internal Dictionary<string, bool> Enabled = new Dictionary<string, bool>(StringComparer.Ordinal);
-        internal Dictionary<string, int> Schemas = new Dictionary<string, int>(StringComparer.Ordinal);
-        internal Dictionary<string, byte[]> Payloads = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        public Dictionary<string, bool> Obtained = new Dictionary<string, bool>(StringComparer.Ordinal);
+        public Dictionary<string, bool> Enabled = new Dictionary<string, bool>(StringComparer.Ordinal);
+        public Dictionary<string, int> Schemas = new Dictionary<string, int>(StringComparer.Ordinal);
+        public Dictionary<string, byte[]> Payloads = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 
-        public void Serialize(SaveArchive archive)
+        // 存档里写的是 null 时补回空表。
+        public void OnLoaded(int storedVersion)
         {
-            archive.ValueMap("obtained", ref Obtained);
-            archive.ValueMap("enabled", ref Enabled);
-            archive.ValueMap("schemas", ref Schemas);
-            archive.ValueMap("payloads", ref Payloads);
-
-            if (archive.Mode == SaveArchiveMode.AfterLoad)
-            {
-                Obtained ??= new Dictionary<string, bool>(StringComparer.Ordinal);
-                Enabled ??= new Dictionary<string, bool>(StringComparer.Ordinal);
-                Schemas ??= new Dictionary<string, int>(StringComparer.Ordinal);
-                Payloads ??= new Dictionary<string, byte[]>(StringComparer.Ordinal);
-            }
+            Obtained ??= new Dictionary<string, bool>(StringComparer.Ordinal);
+            Enabled ??= new Dictionary<string, bool>(StringComparer.Ordinal);
+            Schemas ??= new Dictionary<string, int>(StringComparer.Ordinal);
+            Payloads ??= new Dictionary<string, byte[]>(StringComparer.Ordinal);
         }
     }
 

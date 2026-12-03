@@ -8,13 +8,11 @@ using CradleLoader.Addons.Adapters;
 using CradleLoader.Addons.Catalog;
 using CradleLoader.Addons.Runtime;
 using CradleLoader.API;
-using CradleLoader.Save;
 
 namespace CradleLoader.Addons
 {
     internal static class AddonRuntime
     {
-        private static SaveHandle<AddonSaveData> save;
         private static AddonStateStore state;
         private static ModifierEngine modifiers;
         private static FacetRuntime facets;
@@ -32,14 +30,6 @@ namespace CradleLoader.Addons
 
         internal static IAddonStateStore State => state;
 
-        internal static void RegisterPersistence()
-        {
-            if (save == null)
-            {
-                save = CLAPI.Save.Register<AddonSaveData>("cl.addons/state", 1);
-            }
-        }
-
         internal static void Initialize(IEnumerable<Assembly> assemblies)
         {
             if (Catalog != null)
@@ -47,9 +37,8 @@ namespace CradleLoader.Addons
                 return;
             }
 
-            RegisterPersistence();
             modifiers = new ModifierEngine();
-            state = new AddonStateStore(() => save.Current);
+            state = new AddonStateStore(() => CLAPI.Save.Get<AddonSaveData>());
             Catalog = AddonCatalogBuilder.Discover(assemblies ?? Array.Empty<Assembly>(), modifiers, state);
             facets = new FacetRuntime(Catalog, state);
             items = new AliceItemCatalogAdapter(Catalog);
@@ -178,13 +167,14 @@ namespace CradleLoader.Addons
         {
             CLAPI.Game.Callbacks.MapChanged += OnMapChanged;
             CLAPI.Game.Callbacks.ItemObtained += OnItemObtained;
-            save.Replaced += OnSaveReplaced;
+            CLAPI.Game.Callbacks.WorldStarted += OnWorldStarted;
         }
 
-        /// <summary>新游戏、读档或丢弃分区换掉了存档数据：把这一局的状态套回原版对象。</summary>
-        private static void OnSaveReplaced(object sender, EventArgs e) => ApplySavedState();
+        /// <summary>新游戏或读档换了存档数据：把这一局的状态套回原版对象。</summary>
+        private static void OnWorldStarted(object sender, WorldStartedEventArgs data)
+            => Infra.CallbackRuntime.Enqueue(ApplySavedState);
 
-        // 两条游戏回调都在原版调用栈里同步发；这里的活会回写原版状态，排到 CradleLoader 的下一次每帧派发再做。
+        // 游戏回调都在原版调用栈里同步发；这里的活会回写原版状态，排到 CradleLoader 的下一次每帧派发再做。
 
         private static void OnMapChanged(object sender, MapChangedEventArgs data)
             => Infra.CallbackRuntime.Enqueue(() => facets?.CancelExecutions());
