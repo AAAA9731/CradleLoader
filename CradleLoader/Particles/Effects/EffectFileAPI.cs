@@ -3,13 +3,13 @@ using System.Reflection;
 
 namespace CradleLoader.Particles.Effects
 {
-    /// <summary>.peffect 文件登记入口。通常无需手动调用：组件会自动扫描插件里的 EmbeddedResource。</summary>
+    /// <summary>.ceffect 文件登记入口。通常无需手动调用：组件会自动扫描插件里的 EmbeddedResource。</summary>
     public sealed class EffectFileAPI
     {
         internal EffectFileAPI() { }
 
         /// <summary>
-        /// 显式登记一份内嵌 .peffect，须在 CradleLoader.Particles 的 Start 阶段封存目录之前调用（推荐放在模组 Awake 中）。
+        /// 显式登记一份内嵌 .ceffect，须在 CradleLoader.Particles 的 Start 阶段封存目录之前调用（推荐放在模组 Awake 中）。
         /// virtualName 为空时取资源名最后一段作为文件名。
         /// </summary>
         public void RegisterEmbedded(Assembly owner, string resourceName, string virtualName = null) =>

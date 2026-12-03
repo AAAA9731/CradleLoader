@@ -349,7 +349,7 @@ namespace CradleLoader.Event.Game.Debugging
         }
 
         /// <summary>
-        /// PEVT-E06：每个 appearance 是来自基础 `.pactor` 还是某个扩展。
+        /// PEVT-E06：每个 appearance 是来自基础 `.cactor` 还是某个扩展。
         /// 只列被扩展过的人物——没被扩展的人物这一栏永远是"基础目录"，铺开来只会淹没有用信息。
         /// </summary>
         private static void DrawExtendedActorSources()

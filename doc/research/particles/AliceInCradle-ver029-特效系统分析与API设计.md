@@ -210,12 +210,12 @@ API 将二者拆成互斥的 `WithDelay` 与 `WithStartAge`，避免“负延迟
 
 ## 7. 抽象 API
 
-具体实现已整理为 [CradleLoader.Particles 特效数据分离 API 实现方案](../design/CradleLoader.Particles-特效数据分离API方案.md)。`.peffect` 直接使用原版 `.particle` 内容格式，由兼容层接入 `EfParticleManager` 原生加载流程，不建立另一套 Definition 或粒子格式。
+具体实现已整理为 [CradleLoader.Particles 特效数据分离 API 实现方案](../design/CradleLoader.Particles-特效数据分离API方案.md)。`.ceffect` 直接使用原版 `.particle` 内容格式，由兼容层接入 `EfParticleManager` 原生加载流程，不建立另一套 Definition 或粒子格式。
 
 新方案的公开契约统一为：
 
 - `ParticlesAPI.Effects`：唯一静态入口，返回 `EffectAPI`。
-- `EffectFileAPI`：登记内嵌 `.peffect` 文件并建立虚拟文件目录。
+- `EffectFileAPI`：登记内嵌 `.ceffect` 文件并建立虚拟文件目录。
 - `EffectPlayRequest`：时间线的 anchor、空间、层、跟随、参数与 owner。
 - `ParticleSpawnRequest`：单粒子的坐标、层、寿命、延迟和起播年龄。
 - `EffectRuntime`：包装本次原版 `PTCThread` 或 `EffectItem`。
@@ -244,7 +244,7 @@ charge.Stop(EffectStopMode.IncludeSpawnedEffects);
 
 | API kind | ver029 映射 | backend token |
 | --- | --- | --- |
-| `.peffect` 加载 | 虚拟 `getParticleScript` + `reloadParticleCsv` | `OPtc/OPtcSetter/OAgd` |
+| `.ceffect` 加载 | 虚拟 `getParticleScript` + `reloadParticleCsv` | `OPtc/OPtcSetter/OAgd` |
 | `PlayTimeline` | `IEffectSetter.PtcST(key, listener, follow, VariableP)` | `PTCThread` |
 | `SpawnParticle` | `IEffectSetter.PtcN(key, x, y, z, time, saf)` | `EffectItem` |
 | 程序化扩展 | `IEffectSetter.setE(key, x, y, z, time, saf)`，必须 allowlist | `EffectItem` |

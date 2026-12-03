@@ -3,8 +3,8 @@ using System.Text;
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// <c>.pmagic.cs</c> 里作者回调的签名契约，以及首次创建时写入的骨架文本；生成的
-    /// <c>.pmagic.g.cs</c> 与工具侧都靠同一份签名判断方法是否有效（PMAG1302），两边必须字字一致。
+    /// <c>.cmagic.cs</c> 里作者回调的签名契约，以及首次创建时写入的骨架文本；生成的
+    /// <c>.cmagic.g.cs</c> 与工具侧都靠同一份签名判断方法是否有效（PMAG1302），两边必须字字一致。
     /// 同样只依赖 BCL，因为这个文件会被 CradleLoaderTools 链接进 VS 扩展编译。
     /// </summary>
     public static class MagicCodeBehindContract
@@ -41,7 +41,7 @@ namespace CradleLoader.Magic.Authoring
             CancellationTypeName + " " + CancellationParameterName + ")";
 
         /// <summary>
-        /// 首次创建 <c>.pmagic.cs</c> 时写入的骨架。只在文件不存在时写一次，之后绝不整体覆盖。
+        /// 首次创建 <c>.cmagic.cs</c> 时写入的骨架。只在文件不存在时写一次，之后绝不整体覆盖。
         /// 换行固定 CRLF，与生成器输出保持一致。
         /// </summary>
         public static string BuildSkeleton(string namespaceName, string className)

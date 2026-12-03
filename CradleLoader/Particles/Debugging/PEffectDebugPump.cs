@@ -60,7 +60,7 @@ namespace CradleLoader.Particles.Debugging
                     ValidateLoadedSections(snapshot);
                     PEffectDebugPage.OnSnapshotApplied(snapshot);
                     request.Ok = true;
-                    request.Message = $"Loaded {snapshot.Documents.Count} .peffect file(s), generation {snapshot.Generation}. Press F9 in game to inspect and play.";
+                    request.Message = $"Loaded {snapshot.Documents.Count} .ceffect file(s), generation {snapshot.Generation}. Press F9 in game to inspect and play.";
                     Debug.Log("[CradleLoader.Particles] " + request.Message);
                 }
                 catch (Exception ex)

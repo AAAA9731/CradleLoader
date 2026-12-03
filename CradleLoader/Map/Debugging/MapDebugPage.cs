@@ -157,7 +157,7 @@ namespace CradleLoader.Map.Debugging
             mapScroll = GUILayout.BeginScrollView(mapScroll, GUILayout.Height(360f));
             if (snapshot.Maps.Count == 0)
             {
-                GUILayout.Label("No generated .pmap is loaded in this session.");
+                GUILayout.Label("No generated .cmap is loaded in this session.");
             }
             else
             {

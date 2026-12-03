@@ -24,7 +24,7 @@ namespace CradleLoader.Pevt.Loading
         /// <summary>工具侧从源码 <c>id "..."</c> 读取的事件 ID。加载时必须与源码再次核对。</summary>
         public string DeclaredId { get; }
 
-        /// <summary>项目相对 `.pevt` 路径，不嵌入开发机绝对路径。</summary>
+        /// <summary>项目相对 `.cevt` 路径，不嵌入开发机绝对路径。</summary>
         public string SourcePath { get; }
 
         /// <summary>未压缩 UTF-8 字节数，用于损坏与解压膨胀检查。</summary>
@@ -110,7 +110,7 @@ namespace CradleLoader.Pevt.Loading
 
         /// <summary>
         /// 项目相对路径判定：非空、不是根路径、不含盘符、不含 <c>..</c> 段。
-        /// 判定前先归一化分隔符，因此 <c>Events\Opening.pevt</c> 与 <c>Events/Opening.pevt</c> 等价。
+        /// 判定前先归一化分隔符，因此 <c>Events\Opening.cevt</c> 与 <c>Events/Opening.cevt</c> 等价。
         /// </summary>
         public static bool IsProjectRelativePath(string sourcePath)
         {

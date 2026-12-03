@@ -112,7 +112,7 @@ namespace CradleLoader.Event.Game
 
         /// <summary>
         /// 外观切换。<c>pose__frame</c> 正是原版 <see cref="EvPerson.setGrp"/> 认的形状，
-        /// 而 pose 与 frame 两段都来自 `.pactor` 的数据声明，不是脚本里能拼出来的任意字符串。
+        /// 而 pose 与 frame 两段都来自 `.cactor` 的数据声明，不是脚本里能拼出来的任意字符串。
         /// </summary>
         public void SetAppearance(string actorId, string appearanceId)
         {

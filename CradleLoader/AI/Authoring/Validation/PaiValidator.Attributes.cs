@@ -36,7 +36,7 @@ public static partial class PaiValidator
         return ScalarMatches(type, value);
     }
 
-    /// <summary>JSON 标量与 .pai 声明类型是否一致；类型名不认识时不在这里报错（由 PAI0402 负责）。</summary>
+    /// <summary>JSON 标量与 .cai 声明类型是否一致；类型名不认识时不在这里报错（由 PAI0402 负责）。</summary>
     static bool ScalarMatches(string type, JsonElement value)
         => type switch
         {

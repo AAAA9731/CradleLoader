@@ -8,7 +8,7 @@ using XX;
 
 namespace CradleLoader.Particles
 {
-    /// <summary>自定义粒子与特效：注册模组嵌入的 .peffect，并按模组标记决定是否开调试页。</summary>
+    /// <summary>自定义粒子与特效：注册模组嵌入的 .ceffect，并按模组标记决定是否开调试页。</summary>
     internal static class ParticlesModule
     {
         static bool initialized;
@@ -36,9 +36,9 @@ namespace CradleLoader.Particles
 #endif
                     if (EfParticleManager.initted)
                         EfParticleManager.reloadParticleCsv(true);
-                    Debug.Log($"[CradleLoader.Particles] Registered {snapshot.Files.Count} embedded .peffect file(s).");
+                    Debug.Log($"[CradleLoader.Particles] Registered {snapshot.Files.Count} embedded .ceffect file(s).");
                 }
-            }, "CradleLoader.Particles .peffect registration");
+            }, "CradleLoader.Particles .ceffect registration");
 
             bool enabled = CLAPI.Modules.PluginAssemblies.Any(HasDebugMarker);
             PEffectDebugRuntime.Start(enabled);

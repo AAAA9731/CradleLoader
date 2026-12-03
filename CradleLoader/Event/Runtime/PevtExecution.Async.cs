@@ -436,7 +436,7 @@ namespace CradleLoader.Pevt.Runtime
             switch (status)
             {
                 case PevtSubEventStatus.NotFound:
-                    return Fault("PEVTR4301", $"`/event/{eventId}.pevt` 不在当前运行时注册表中。", instruction.Span);
+                    return Fault("PEVTR4301", $"`/event/{eventId}.cevt` 不在当前运行时注册表中。", instruction.Span);
                 case PevtSubEventStatus.Ambiguous:
                     return Fault("PEVTR4302", $"事件 ID `{eventId}` 有多个已加载来源，无法确定唯一目标。", instruction.Span);
                 case PevtSubEventStatus.StartFailed:

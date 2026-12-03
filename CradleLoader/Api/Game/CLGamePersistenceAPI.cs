@@ -8,7 +8,10 @@ namespace CradleLoader
     {
         public static partial class Game
         {
-            /// <summary>原版自动存档入口。写入在调用返回前完成。</summary>
+            /// <summary>
+            /// 原版自动存档入口：请求原版立刻自动存档，写入在调用返回前完成。
+            /// 往存档文件里放模组自己的数据是另一个入口 <see cref="CLAPI.Save"/>。
+            /// </summary>
             public static class Save
             {
                 /// <summary>请求自动存档并返回原版是否接受了这次请求；世界还没建好、或原版拒绝时返回 <c>false</c>。Force 模式要求调用方先确认游戏状态安全。</summary>

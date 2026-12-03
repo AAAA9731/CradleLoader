@@ -19,15 +19,15 @@ namespace CradleLoader.Pevt.Actors
     }
 
     /// <summary>
-    /// 一个已完整校验的 `.pactor` 人物目录，构造函数复制人物列表且人物元素本身不可变，因此整体深不可变。
+    /// 一个已完整校验的 `.cactor` 人物目录，构造函数复制人物列表且人物元素本身不可变，因此整体深不可变。
     /// 最终人物 ID 由 <see cref="Namespace"/> 与人物局部 ID 组成，比较固定使用序数比较。
     /// </summary>
     public sealed class ActorCatalog
     {
-        /// <summary>第一版 `.pactor` 唯一支持的 <c>Version</c>。</summary>
+        /// <summary>第一版 `.cactor` 唯一支持的 <c>Version</c>。</summary>
         public const int SupportedVersion = 1;
 
-        /// <summary>`.pactor` 根元素固定的 XML 命名空间。</summary>
+        /// <summary>`.cactor` 根元素固定的 XML 命名空间。</summary>
         public const string XmlNamespace = "urn:cl:pevt:actors:v1";
 
         public string Namespace { get; }
@@ -36,7 +36,7 @@ namespace CradleLoader.Pevt.Actors
 
         public bool IsBuiltIn { get; }
 
-        /// <summary>项目相对 `.pactor` 路径；不嵌入开发机绝对路径。程序化构造时可为空串。</summary>
+        /// <summary>项目相对 `.cactor` 路径；不嵌入开发机绝对路径。程序化构造时可为空串。</summary>
         public string SourcePath { get; }
 
         public IReadOnlyList<ActorDefinition> Actors { get; }
@@ -53,7 +53,7 @@ namespace CradleLoader.Pevt.Actors
             if (!ActorNaming.IsValidNamespace(catalogNamespace))
                 throw new ArgumentException($"目录命名空间 `{catalogNamespace}` 不合法。", nameof(catalogNamespace));
             if (version != SupportedVersion)
-                throw new ArgumentOutOfRangeException(nameof(version), version, "第一版 `.pactor` 只支持 Version=1。");
+                throw new ArgumentOutOfRangeException(nameof(version), version, "第一版 `.cactor` 只支持 Version=1。");
 
             Namespace = catalogNamespace;
             Version = version;
@@ -107,7 +107,7 @@ namespace CradleLoader.Pevt.Actors
         public override string ToString() => $"{Namespace} ({Actors.Count} actors)";
     }
 
-    /// <summary>`.pactor` 读取结果。<see cref="Catalog"/> 在出现 Error 级诊断时为 null。</summary>
+    /// <summary>`.cactor` 读取结果。<see cref="Catalog"/> 在出现 Error 级诊断时为 null。</summary>
     public sealed class ActorCatalogReadResult
     {
         public ActorCatalog Catalog { get; }

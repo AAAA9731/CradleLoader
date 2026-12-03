@@ -144,7 +144,7 @@ namespace CradleLoader.Pevt.Syntax
 
         /// <summary>
         /// <c>resources "groupId"(引用...)</c>。资源引用只能是字符串字面量——它们要在加载阶段就核对
-        /// 类型前缀，不接受任何动态计算的值，这一点和事件 ID 字面量、`.pactor` 属性同一个道理。
+        /// 类型前缀，不接受任何动态计算的值，这一点和事件 ID 字面量、`.cactor` 属性同一个道理。
         /// </summary>
         private ResourcesDeclarationSyntax ParseResourcesDeclaration(HashSet<string> seenGroupIds)
         {

@@ -38,7 +38,7 @@ namespace CradleLoader.Particles
         };
     }
 
-    /// <summary>一份 .peffect 的语法轮廓：它包含哪些文件、又定义了哪些分节。</summary>
+    /// <summary>一份 .ceffect 的语法轮廓：它包含哪些文件、又定义了哪些分节。</summary>
     internal sealed class PEffectOutline
     {
         internal PEffectOutline(IList<string> includes, IList<PEffectSection> sections)
@@ -65,13 +65,13 @@ namespace CradleLoader.Particles
     }
 
     /// <summary>
-    /// .peffect 的文本语法与批次校验：分节头、@include 图、合并出的运行时文本。
+    /// .ceffect 的文本语法与批次校验：分节头、@include 图、合并出的运行时文本。
     /// 内嵌登记（<see cref="Effects.EffectFileRegistry"/>）与调试快照
     /// （<see cref="Debugging.PEffectDebugStore"/>）共用这一份实现。
     /// </summary>
     internal static class PEffectSyntax
     {
-        internal const string Extension = ".peffect";
+        internal const string Extension = ".ceffect";
         internal const string ReservedName = "__main";
 
         private const string ParticleExtension = ".particle";
@@ -95,7 +95,7 @@ namespace CradleLoader.Particles
         internal static bool IsReservedName(string name) =>
             string.Equals(name, ReservedName, StringComparison.Ordinal);
 
-        /// <summary>去掉首尾空白与 .peffect / .particle 扩展名，得到虚拟文件名。</summary>
+        /// <summary>去掉首尾空白与 .ceffect / .particle 扩展名，得到虚拟文件名。</summary>
         internal static string ToVirtualName(string value)
         {
             string name = (value ?? string.Empty).Trim();
@@ -113,7 +113,7 @@ namespace CradleLoader.Particles
             return text.EndsWith("\n", StringComparison.Ordinal) ? text : text + "\n";
         }
 
-        /// <summary>解析一份 .peffect 的分节与包含；origin 只出现在错误消息里。</summary>
+        /// <summary>解析一份 .ceffect 的分节与包含；origin 只出现在错误消息里。</summary>
         internal static PEffectOutline Parse(string text, string origin)
         {
             var includes = new List<string>();

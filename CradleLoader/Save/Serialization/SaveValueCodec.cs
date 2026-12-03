@@ -67,7 +67,7 @@ namespace CradleLoader.Save.Serialization
 
         static CLSaveException Unsupported(Type type, string context) =>
             new CLSaveException(
-                $"{context} 的元素类型 {type.FullName} 不在 CradleLoader.Save 支持的值类型里。"
+                $"{context} 的元素类型 {type.FullName} 不在存档支持的值类型里。"
                 + "受支持的是 bool、整数、float/double/decimal、string、char、byte[]、Guid、DateTime、enum 和 SaveVector2；"
                 + "自定义类型请实现 ICLSaveData 并用 ChildList。");
 

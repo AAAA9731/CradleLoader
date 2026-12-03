@@ -12,7 +12,7 @@ namespace CradleLoader.Pevt.Actors
     /// </summary>
     public static class BuiltinActorCatalog
     {
-        public const string ResourceFileName = "AliceInCradle.BuiltinActors.pactor";
+        public const string ResourceFileName = "AliceInCradle.BuiltinActors.cactor";
 
         /// <summary>目录在诊断与冲突报告中的来源标识。</summary>
         public const string Owner = "CradleLoader";

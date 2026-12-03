@@ -7,8 +7,8 @@ namespace CradleLoader.Localization
     /// <summary>
     /// 显示用字符串的求值入口，从 <see cref="CLAPI.Localization"/> 取。约定与原版一致：<c>&amp;&amp;key</c> 是本地化键，其余原样显示（见 <see cref="LocalizedString"/>）。
     /// 查 key 时原版优先：游戏自己的文本表（当前语言 → 英文 → 默认语言）有这个 key 就用原版的，都没有才查 CradleLoader 的文案表。
-    /// 文案表只有一张：CradleLoader 自己的内置文案（<c>Plugin.Awake</c> 时登记）、模组 <c>.plang</c> 的文案（<see cref="Lang.PlangRuntime"/>）
-    /// 和自定义魔法的菜单名都在里面；模组提供译文只走 <c>.plang</c>。
+    /// 文案表只有一张：CradleLoader 自己的内置文案（<c>Plugin.Awake</c> 时登记）、模组 <c>.clang</c> 的文案（<see cref="PlangRuntime"/>）
+    /// 和自定义魔法的菜单名都在里面；模组提供译文只走 <c>.clang</c>。
     /// </summary>
     public sealed class LocalizationAPI
     {
@@ -68,7 +68,7 @@ namespace CradleLoader.Localization
 
         /// <summary>
         /// 往文案表登记一条文案。<paramref name="key"/> 写裸 key 或 <c>&amp;&amp;key</c> 都行。
-        /// 同一个 key 只认第一次登记：CradleLoader 的内置文案在 <c>Plugin.Awake</c> 登记，早于一切 <c>.plang</c>，不会被模组顶掉；后来的记一条警告后丢弃。
+        /// 同一个 key 只认第一次登记：CradleLoader 的内置文案在 <c>Plugin.Awake</c> 登记，早于一切 <c>.clang</c>，不会被模组顶掉；后来的记一条警告后丢弃。
         /// </summary>
         /// <param name="source">日志前缀，指明是谁在登记。</param>
         internal void Register(string key, LocalizedText text, string source = "[CradleLoader]")
@@ -116,7 +116,7 @@ namespace CradleLoader.Localization
             return key != null && texts.TryGetValue(key, out LocalizedText text) ? text.Pick(locale ?? Locales.Current) : key;
         }
 
-        /// <summary>按游戏当前语言查文案表（裸 key），不看原版表。供 <see cref="Patch.Patch_TX_getTX"/> 与 <see cref="Lang.PlangRuntime.Get"/> 使用。</summary>
+        /// <summary>按游戏当前语言查文案表（裸 key），不看原版表。供 <see cref="Patch.Patch_TX_getTX"/> 与 <see cref="PlangRuntime.Get"/> 使用。</summary>
         internal bool TryResolve(string key, out string text)
         {
             if (key != null && texts.TryGetValue(key, out LocalizedText entry))

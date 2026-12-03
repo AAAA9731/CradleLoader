@@ -50,7 +50,7 @@ namespace CradleLoader.Pevt.Actors
     }
 
     /// <summary>
-    /// `.pactor` 资源字段的绑定判定：类型是否匹配视觉分类（PEVT9111）、字段是否满足自动绑定条件
+    /// `.cactor` 资源字段的绑定判定：类型是否匹配视觉分类（PEVT9111）、字段是否满足自动绑定条件
     /// （PEVT9117），以及编辑器暂时读不到字段时的降级警告（PEVT9118）。
     /// </summary>
     public static class ActorResourceBinding

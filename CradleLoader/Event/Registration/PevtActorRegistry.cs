@@ -7,7 +7,7 @@ namespace CradleLoader.Pevt.Registration
 {
     /// <summary>
     /// 全局人物空间，与 `/event` 事件表完全分离：两者分开 Seal 和查询，人物冲突不会覆盖事件，事件冲突也不会覆盖人物。
-    /// 内置 `AliceInCradle.BuiltinActors.pactor` 由本类型在构造时先行登记，因此 `aic` 命名空间永远先于任何外部程序集占位。
+    /// 内置 `AliceInCradle.BuiltinActors.cactor` 由本类型在构造时先行登记，因此 `aic` 命名空间永远先于任何外部程序集占位。
     /// </summary>
     public sealed class PevtActorRegistry
     {

@@ -42,7 +42,7 @@ namespace CradleLoader.Save
         /// </summary>
         public event EventHandler Replaced;
 
-        // 换实例的时机由 CradleLoader.Save 的生命周期决定，不开放给模组自行触发。
+        // 换实例的时机由新游戏、读档、丢弃这几个生命周期节点决定，不开放给模组自行触发。
         void ISaveHandle.ResetToDefault() => Reset();
 
         void Reset()

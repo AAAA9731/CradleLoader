@@ -34,7 +34,7 @@ namespace CradleLoader.Magic.Runtime
             Magic = magic;
         }
 
-        /// <summary>本次施法用的静态定义，含 <c>.pmagic</c> 里的全部参数。</summary>
+        /// <summary>本次施法用的静态定义，含 <c>.cmagic</c> 里的全部参数。</summary>
         public MagicDefinition Definition { get; }
 
         /// <summary>本次施法在本进程内唯一的序号，用于日志对号。</summary>

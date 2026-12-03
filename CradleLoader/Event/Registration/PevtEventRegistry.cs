@@ -76,7 +76,7 @@ namespace CradleLoader.Pevt.Registration
                 ? $"事件 ID `{EventId}` 在 `{Retained.Owner}` 内重复：`{Ignored.SourcePath}` 覆盖了先前的 `{Retained.SourcePath}`。"
                 : $"事件 ID `{EventId}` 被多个模组注册：保留 `{Retained.DisplayName}`（{Retained.Owner}）的 `{Retained.SourcePath}`（哈希 {Retained.ContentHash}），"
                   + $"忽略 `{Ignored.DisplayName}`（{Ignored.Owner}）的 `{Ignored.SourcePath}`（哈希 {Ignored.ContentHash}）。"
-                  + "两个模组都是责任方，请修改其中一个 `.pevt` 的 `id`。";
+                  + "两个模组都是责任方，请修改其中一个 `.cevt` 的 `id`。";
 
         public override string ToString() => Describe();
     }
@@ -116,7 +116,7 @@ namespace CradleLoader.Pevt.Registration
         private int _nextSequence;
 
         /// <summary>事件在虚拟空间中的路径。ID 区分大小写，索引使用序数比较。</summary>
-        public static string GetVirtualPath(string eventId) => "/event/" + eventId + ".pevt";
+        public static string GetVirtualPath(string eventId) => "/event/" + eventId + ".cevt";
 
         public bool IsSealed { get; private set; }
 

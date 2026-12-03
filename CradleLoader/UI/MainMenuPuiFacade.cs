@@ -17,7 +17,7 @@ namespace CradleLoader.UI
         /// 先按 PUI 名解析，再按图名解析，两者都没有则抛出。
         /// </summary>
         /// <param name="name">按钮名称，规则与 <see cref="MainMenuAPI.AddButton"/> 一致</param>
-        /// <param name="puiOrGraphName">目标 PUI 的 <see cref="IPUI.Name"/>，或目标图（.puisln）的名字；需已完成注册</param>
+        /// <param name="puiOrGraphName">目标 PUI 的 <see cref="IPUI.Name"/>，或目标图（.cuisln）的名字；需已完成注册</param>
         /// <param name="insertIndex">添加位置，规则与 <see cref="MainMenuAPI.AddButton"/> 一致</param>
         /// <param name="submitLabel">底部确定按钮文案；为 null（默认）则不显示确定按钮</param>
         /// <param name="onSubmit">确定按钮点击回调，仅在 <paramref name="submitLabel"/> 非 null 时使用</param>

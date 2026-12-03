@@ -51,15 +51,15 @@ public static class PnpcXml
         if (xml == null) throw new ArgumentNullException(nameof(xml));
         XDocument source;
         try { source = XDocument.Parse(xml, LoadOptions.SetLineInfo); }
-        catch (XmlException ex) { throw new FormatException($"Invalid .pnpc XML: {ex.Message}", ex); }
+        catch (XmlException ex) { throw new FormatException($"Invalid .cnpc XML: {ex.Message}", ex); }
 
-        XElement root = source.Root ?? throw new FormatException("The .pnpc document is empty.");
+        XElement root = source.Root ?? throw new FormatException("The .cnpc document is empty.");
         if (root.Name.NamespaceName.Length != 0 || root.Name.LocalName != "PNpc")
-            throw new FormatException("The .pnpc root element must be <PNpc> without a namespace.");
+            throw new FormatException("The .cnpc root element must be <PNpc> without a namespace.");
         if (root.Elements().Any()) throw new FormatException("<PNpc> cannot contain child elements in version 1.");
         foreach (XAttribute attribute in root.Attributes())
             if (!attribute.IsNamespaceDeclaration && !Attributes.Contains(attribute.Name.LocalName))
-                throw new FormatException($"Unknown .pnpc attribute '{attribute.Name.LocalName}'.");
+                throw new FormatException($"Unknown .cnpc attribute '{attribute.Name.LocalName}'.");
 
         var document = new PnpcDocument
         {

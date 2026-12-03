@@ -106,7 +106,7 @@ namespace CradleLoader.Particles.Effects
                 _faulted = true;
                 CLAPI.Errors.Report(
                     ex,
-                    "reading a follow target for a .peffect timeline");
+                    "reading a follow target for a .ceffect timeline");
                 return false;
             }
         }

@@ -12,8 +12,8 @@ using CradleLoader.Pevt.Text;
 namespace CradleLoader.Pevt.Actors
 {
     /// <summary>
-    /// 严格的 `.pactor` 读取器，工具侧与游戏侧共用，对同一份字节必须得到同一个目录和同一组诊断。
-    /// `.pactor` 是纯数据：禁止 DTD、外部实体、未知元素与属性、元素正文，也不接受任意 C# 类型名、方法名或条件。
+    /// 严格的 `.cactor` 读取器，工具侧与游戏侧共用，对同一份字节必须得到同一个目录和同一组诊断。
+    /// `.cactor` 是纯数据：禁止 DTD、外部实体、未知元素与属性、元素正文，也不接受任意 C# 类型名、方法名或条件。
     /// </summary>
     public static partial class ActorCatalogReader
     {
@@ -41,7 +41,7 @@ namespace CradleLoader.Pevt.Actors
         private const string ProviderGamePxls = "game-pxls";
         private const string ProviderCLRes = "cl-res";
 
-        /// <summary>严格 UTF-8 解码后读取一个 `.pactor`。<paramref name="sourceKind"/> 由调用方决定，XML 不能自证内置身份。</summary>
+        /// <summary>严格 UTF-8 解码后读取一个 `.cactor`。<paramref name="sourceKind"/> 由调用方决定，XML 不能自证内置身份。</summary>
         public static ActorCatalogReadResult Read(
             byte[] utf8Bytes,
             string sourcePath,
@@ -55,7 +55,7 @@ namespace CradleLoader.Pevt.Actors
             if (!loaded.Success)
             {
                 var bag = new DiagnosticBag();
-                bag.Add(new Diagnostic(InvalidXml, DiagnosticSeverity.Error, "`.pactor` 不是合法的 UTF-8 文本，无法作为 XML 读取。", null));
+                bag.Add(new Diagnostic(InvalidXml, DiagnosticSeverity.Error, "`.cactor` 不是合法的 UTF-8 文本，无法作为 XML 读取。", null));
                 return new ActorCatalogReadResult(null, null, bag.ToReadOnly());
             }
 
@@ -106,7 +106,7 @@ namespace CradleLoader.Pevt.Actors
                 diagnostics.Add(new Diagnostic(
                     InternalError,
                     DiagnosticSeverity.Error,
-                    $"读取 `.pactor` 时发生内部异常：{ex.GetType().Name}: {ex.Message}",
+                    $"读取 `.cactor` 时发生内部异常：{ex.GetType().Name}: {ex.Message}",
                     locations.WholeFile()));
                 return new ActorCatalogReadResult(null, source, diagnostics.ToReadOnly());
             }
@@ -234,7 +234,7 @@ namespace CradleLoader.Pevt.Actors
             {
                 diagnostics.AddError(
                     UnsupportedVersion,
-                    $"不支持的 `.pactor` 版本 `{attribute.Value}`；第一版只能为 {ActorCatalog.SupportedVersion}。",
+                    $"不支持的 `.cactor` 版本 `{attribute.Value}`；第一版只能为 {ActorCatalog.SupportedVersion}。",
                     locations.ForAttribute(attribute));
                 return -1;
             }
@@ -904,7 +904,7 @@ namespace CradleLoader.Pevt.Actors
             }
         }
 
-        /// <summary>`.pactor` 的全部数据都写在属性里；元素正文一律拒绝，避免混入脚本或 CMD 文本。</summary>
+        /// <summary>`.cactor` 的全部数据都写在属性里；元素正文一律拒绝，避免混入脚本或 CMD 文本。</summary>
         private static void CheckNoTextContent(XElement element, DiagnosticBag diagnostics, SourceLocator locations)
         {
             foreach (XNode node in element.Nodes())

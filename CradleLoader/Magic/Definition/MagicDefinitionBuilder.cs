@@ -46,7 +46,7 @@ namespace CradleLoader.Magic.Definitions
             return this;
         }
 
-        /// <summary>四个必需的基本数值。生成器按 <c>.pmagic</c> 的字段顺序传入。</summary>
+        /// <summary>四个必需的基本数值。生成器按 <c>.cmagic</c> 的字段顺序传入。</summary>
         public MagicDefinitionBuilder SetCost(
             int mpCost,
             float castTime,

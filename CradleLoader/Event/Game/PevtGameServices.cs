@@ -93,7 +93,7 @@ namespace CradleLoader.Event.Game
                 rawCommands,
                 rawCs,
                 // 带 text 参数域的实参（@say/@narrate/@choose… 的文案）在进处理器前过这一层：
-                // `&&key` 按原版语言表与 CradleLoader 文案表（含 .plang）解析，普通文本原样通过。
+                // `&&key` 按原版语言表与 CradleLoader 文案表（含 .clang）解析，普通文本原样通过。
                 PevtGameLocalization.Instance);
 
             Camera.CaptureSnapshot();

@@ -21,7 +21,7 @@ namespace CradleLoader.Pevt.Actors
 
         public ActorVisualLifetime Lifetime { get; }
 
-        /// <summary>该视觉在 `.pactor` 源文件中的位置，供工具跳转与诊断使用；程序化构造时可为 null。</summary>
+        /// <summary>该视觉在 `.cactor` 源文件中的位置，供工具跳转与诊断使用；程序化构造时可为 null。</summary>
         public TextLocation Location { get; }
 
         public ActorVisual(

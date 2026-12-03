@@ -15,7 +15,7 @@ namespace CradleLoader.Pevt.Actors
         /// <summary>第一版扩展 sidecar 唯一支持的 <c>Version</c>。</summary>
         public const int SupportedVersion = 1;
 
-        /// <summary>扩展 sidecar 根元素固定的 XML 命名空间，与 `.pactor` 相同。</summary>
+        /// <summary>扩展 sidecar 根元素固定的 XML 命名空间，与 `.cactor` 相同。</summary>
         public const string XmlNamespace = ActorCatalog.XmlNamespace;
 
         public int Version { get; }

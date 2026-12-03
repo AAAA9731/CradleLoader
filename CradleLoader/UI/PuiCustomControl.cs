@@ -7,7 +7,7 @@ namespace CradleLoader.UI
 {
     /// <summary>
     /// 把一个 <see cref="IPuiCustomControl"/> 挂到占位控件上：占位控件是一个不赋图的 <see cref="DsnDataImg"/>，
-    /// 只用来在 .pui 的自动排布里占一块 Width×Height 的地方，真正的内容由一个屏幕空间
+    /// 只用来在 .cui 的自动排布里占一块 Width×Height 的地方，真正的内容由一个屏幕空间
     /// <see cref="DrawingSurface"/> 绘制，用 <see cref="DrawingSurface.Follow(Transform, DrawPoint)"/> 跟随占位控件的位置与深度（画在它前面）。
     /// 首次构建、以及每次 <see cref="DrawNode.Invalidate"/> 时都会回调 <paramref name="control"/> 的 Draw。
     /// </summary>
@@ -16,8 +16,8 @@ namespace CradleLoader.UI
         /// <param name="anchor">占位用的 <see cref="DsnDataImg"/>；不要再手动给它 Assign 图片。</param>
         /// <param name="anchorBlock"><c>designer.addImg(anchor)</c> 的返回值，用来取占位控件的运行期 Transform。</param>
         /// <param name="control">实际绘制内容的后端实现。</param>
-        /// <param name="width">.pui 里为这个 Custom 元素声明的宽（像素）。</param>
-        /// <param name="height">.pui 里为这个 Custom 元素声明的高（像素）。</param>
+        /// <param name="width">.cui 里为这个 Custom 元素声明的宽（像素）。</param>
+        /// <param name="height">.cui 里为这个 Custom 元素声明的高（像素）。</param>
         public static DrawNode Attach(DsnDataImg anchor, FillImageBlock anchorBlock, IPuiCustomControl control, float width, float height)
         {
             if (anchor == null)

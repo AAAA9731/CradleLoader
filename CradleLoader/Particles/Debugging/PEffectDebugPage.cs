@@ -88,7 +88,7 @@ namespace CradleLoader.Particles.Debugging
             _replayAt = -1f;
             CLAPI.Errors.Guard(
                 () => PEffectPreviewRenderer.Instance?.Stop(),
-                "stopping .peffect debug preview");
+                "stopping .ceffect debug preview");
         }
 
         /// <summary>开启 Loop 时，等效果自然结束再延迟重播一次。</summary>
@@ -127,7 +127,7 @@ namespace CradleLoader.Particles.Debugging
 
             EnsureStyles();
             GUI.depth = -1100;
-            _window = GUI.Window(WindowId, _window, DrawWindow, ".peffect Debug", Styles.Window);
+            _window = GUI.Window(WindowId, _window, DrawWindow, ".ceffect Debug", Styles.Window);
         }
 
         private static void DrawWindow(int id)
@@ -187,7 +187,7 @@ namespace CradleLoader.Particles.Debugging
             PEffectDebugDocument document = SelectedDocument(snapshot);
             if (document == null)
             {
-                GUILayout.Label("Push a .peffect snapshot from CradleLoaderTools first.", Styles.Dim);
+                GUILayout.Label("Push a .ceffect snapshot from CradleLoaderTools first.", Styles.Dim);
                 GUILayout.EndVertical();
                 return;
             }

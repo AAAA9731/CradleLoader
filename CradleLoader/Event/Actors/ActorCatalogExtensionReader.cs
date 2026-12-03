@@ -12,7 +12,7 @@ namespace CradleLoader.Pevt.Actors
     /// <summary>
     /// PEVT-E06 的扩展 sidecar 读取器。
     ///
-    /// 与 `.pactor` 读取器同一个类：两者共用 XML 加载、属性白名单、正文禁止与 appearance 解析，
+    /// 与 `.cactor` 读取器同一个类：两者共用 XML 加载、属性白名单、正文禁止与 appearance 解析，
     /// 所以"什么算合法 appearance"不可能在基础目录和扩展之间漂移。
     /// </summary>
     public static partial class ActorCatalogReader
@@ -267,7 +267,7 @@ namespace CradleLoader.Pevt.Actors
 
         /// <summary>
         /// 把"想覆盖"这件事和"写错了"分开报。第一版明确不允许覆盖 Actor 元数据或替换视觉，
-        /// 而作者最容易做的正是照抄一段 `.pactor` 过来，所以这几个名字要给出说明为什么不行的消息。
+        /// 而作者最容易做的正是照抄一段 `.cactor` 过来，所以这几个名字要给出说明为什么不行的消息。
         /// </summary>
         private static void ReportForbiddenOverrides(XElement element, DiagnosticBag diagnostics, SourceLocator locations)
         {

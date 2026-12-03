@@ -12,8 +12,14 @@ namespace CradleLoader
 
         // 游戏能力层入口 CLAPI.Game 是一个嵌套静态类，定义在 Api/Game/CLGameAPI.cs；ESC 菜单的自定义分类也在那里（CLAPI.Game.Menu.AddCategory）。
 
-        /// <summary>显示用字符串（<c>&amp;&amp;key</c>）的求值入口；查 key 时原版文本表优先，再查 CradleLoader 的文案表（内置文案与 <c>.plang</c>）。</summary>
+        /// <summary>显示用字符串（<c>&amp;&amp;key</c>）的求值入口；查 key 时原版文本表优先，再查 CradleLoader 的文案表（内置文案与 <c>.clang</c>）。</summary>
         public static Localization.LocalizationAPI Localization { get; } = new();
+
+        /// <summary>
+        /// 模组数据随原版存档一起存取：注册分区后，数据写在 <c>.aicsave</c> 原版数据之后，读档时读回。
+        /// 请求原版自动存档的是另一个入口 <see cref="Game.Save"/>。
+        /// </summary>
+        public static Save.SaveAPI Save { get; } = new();
 
         // ── 以下是全库共用的基础设施，与任何单一子系统的领域无关（领域概念应去 UIAPI / ResAPI）。
 

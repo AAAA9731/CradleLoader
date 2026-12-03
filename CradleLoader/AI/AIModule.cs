@@ -20,11 +20,11 @@ internal static class AIModule
         AIActorRegistry.Initialize();
     }
 
-    /// <summary>启动时把目录（含子目录）里的 .pai 各编译一次；目录不存在就建一个空的。</summary>
+    /// <summary>启动时把目录（含子目录）里的 .cai 各编译一次；目录不存在就建一个空的。</summary>
     static void LoadTrees(string directory)
     {
         Directory.CreateDirectory(directory);
-        foreach (string path in Directory.EnumerateFiles(directory, "*.pai", SearchOption.AllDirectories))
+        foreach (string path in Directory.EnumerateFiles(directory, "*.cai", SearchOption.AllDirectories))
         {
             BehaviorRepository.LoadFile(path);
         }

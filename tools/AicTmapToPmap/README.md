@@ -1,12 +1,12 @@
 # AicTmapToPmap
 
-将 AliceInCradle 原版 TMAP v4 转成 CradleLoader.Map 可编辑的 `.pmap`。命令行习惯与
+将 AliceInCradle 原版 TMAP v4 转成 CradleLoader.Map 可编辑的 `.cmap`。命令行习惯与
 `E:\Projects\AicCmdToPevt` 一致，支持单文件、目录批量和递归转换。
 
 ```powershell
 dotnet run --project E:\Projects\AicTmapToPmap -- `
   "D:\AliceInCradle\AliceInCradle_Data\StreamingAssets\m2d\forest_01.tmap" `
-  -o "E:\Temp\forest_01.pmap"
+  -o "E:\Temp\forest_01.cmap"
 ```
 
 若要把结果编译并进入游戏测试，可添加 `--key cl_test_forest_01`，避免与原版 key 冲突；

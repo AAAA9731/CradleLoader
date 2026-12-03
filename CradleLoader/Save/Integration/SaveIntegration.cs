@@ -1,6 +1,3 @@
-using System;
-using System.Reflection;
-using BepInEx.Logging;
 using PixelLiner.PixelLinerLib;
 using CradleLoader.Save.Runtime;
 
@@ -12,11 +9,7 @@ namespace CradleLoader.Save.Integration
     /// </summary>
     internal static class SaveIntegration
     {
-        internal static readonly ManualLogSource Logger = BepInEx.Logging.Logger.CreateLogSource("CradleLoader.Save");
-
-        static readonly Assembly Self = typeof(SaveIntegration).Assembly;
-
-        /// <summary>把 CradleLoader.Save 容器追加到原版序列化结果的末尾。</summary>
+        /// <summary>把模组数据容器追加到原版序列化结果的末尾。</summary>
         internal static void Append(ByteArray serialized)
         {
             byte[] container = SaveRuntime.Instance.BuildContainer();
@@ -26,7 +19,7 @@ namespace CradleLoader.Save.Integration
             serialized.writeBytes(container);
         }
 
-        /// <summary>读取原版存档末尾的 CradleLoader.Save 容器。</summary>
+        /// <summary>读取原版存档末尾的模组数据容器。</summary>
         internal static void Load(ByteArray content)
         {
             // ByteArray 的底层数组通常比有效长度长，必须按 Length 截断，不能按 bytes.Length。
@@ -42,21 +35,8 @@ namespace CradleLoader.Save.Integration
             if (containerStart >= 0 && (ulong)containerStart != vanillaEnd)
             {
                 // 不算错误：可能是别的模组也往尾部追加了自己的数据。但足够反常，值得留一行日志。
-                Logger.LogWarning(
-                    $"原版读取结束于 {vanillaEnd}，CradleLoader.Save 容器却起自 {containerStart}，中间有 {(long)containerStart - (long)vanillaEnd} 字节不属于任何一方。");
-            }
-        }
-
-        internal static void Report(Exception exception, string context)
-        {
-            Logger.LogError($"[CradleLoader.Save] {context}：{exception}");
-            try
-            {
-                CLAPI.Errors.Report(exception, context);
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError($"[CradleLoader.Save] 上报错误时又失败了：{ex.Message}");
+                Plugin.Logger.LogWarning(
+                    $"[CradleLoader] 原版读取结束于 {vanillaEnd}，模组数据容器却起自 {containerStart}，中间有 {(long)containerStart - (long)vanillaEnd} 字节不属于任何一方。");
             }
         }
     }

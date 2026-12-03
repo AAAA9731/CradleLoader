@@ -6,7 +6,7 @@ namespace CradleLoader.AI;
 
 /// <summary>
 /// CradleLoader.AI 自带的 NPC 定义 id。这些 id 由本模块内置的 <see cref="INpcBodyProvider"/> 认领，
-/// 因此对 <c>.pnpc</c> 注册是保留字——集中放一份，避免 provider 与 <see cref="PnpcRegistry"/> 各写一遍字面量。
+/// 因此对 <c>.cnpc</c> 注册是保留字——集中放一份，避免 provider 与 <see cref="PnpcRegistry"/> 各写一遍字面量。
 /// </summary>
 internal static class BuiltInNpcIds
 {

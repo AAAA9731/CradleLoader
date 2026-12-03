@@ -6,7 +6,7 @@ namespace CradleLoader.Title
     /// 描述主菜单按钮打开的一个窗口，交给 <see cref="MainMenuAPI.AddWindowButton"/> 登记。
     /// 窗口打开期间标题菜单不响应点击，底部显示确定/取消按钮条与操作提示行；<see cref="IsOpen"/> 变为 false 后菜单自动归位。
     /// 文案类属性（<see cref="SubmitLabel"/>、<see cref="CancelLabel"/>、<see cref="Hint"/>）在每次显示时经 <see cref="Localization.LocalizationAPI.Text"/> 解析，
-    /// 写 <c>&amp;&amp;key</c> 即可跟随游戏语言（原版的 key 或模组 <c>.plang</c> 里的 key 都行）。
+    /// 写 <c>&amp;&amp;key</c> 即可跟随游戏语言（原版的 key 或模组 <c>.clang</c> 里的 key 都行）。
     /// </summary>
     public sealed class MainMenuWindow
     {

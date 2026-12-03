@@ -18,7 +18,7 @@ namespace CradleLoader.Pevt.Actors
         /// <summary>来源所有者：游戏侧为程序集名，工具侧为项目名。空串表示未知来源。</summary>
         public string Owner { get; }
 
-        /// <summary>来源 `.pactor` 的目录哈希；只用于冲突报告，未提供时为空串。</summary>
+        /// <summary>来源 `.cactor` 的目录哈希；只用于冲突报告，未提供时为空串。</summary>
         public string CatalogHash { get; }
 
         /// <summary>
@@ -140,10 +140,10 @@ namespace CradleLoader.Pevt.Actors
 
         public string IgnoredSourcePath { get; }
 
-        /// <summary>保留方 `.pactor` 的目录哈希；未提供时为空串。</summary>
+        /// <summary>保留方 `.cactor` 的目录哈希；未提供时为空串。</summary>
         public string RetainedCatalogHash { get; }
 
-        /// <summary>忽略方 `.pactor` 的目录哈希；未提供时为空串。</summary>
+        /// <summary>忽略方 `.cactor` 的目录哈希；未提供时为空串。</summary>
         public string IgnoredCatalogHash { get; }
 
         internal ActorConflict(
@@ -255,7 +255,7 @@ namespace CradleLoader.Pevt.Actors
     }
 
     /// <summary>
-    /// 按登记顺序合并多个 `.pactor` 目录。内置目录必须先加入，随后才是外部目录；
+    /// 按登记顺序合并多个 `.cactor` 目录。内置目录必须先加入，随后才是外部目录；
     /// 先注册的定义临时保留，后注册的定义忽略，使同一次启动内的结果稳定。
     /// </summary>
     public sealed class ActorDirectoryBuilder

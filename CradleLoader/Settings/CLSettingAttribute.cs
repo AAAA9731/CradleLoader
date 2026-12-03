@@ -7,7 +7,7 @@ namespace CradleLoader.Settings
     /// 代码里直接读写字段即可，设置界面显示的就是字段的当前值；改完想立刻保存调 <c>CLAPI.Settings.Save()</c>，否则等玩家下次在设置界面确认时一起保存。
     /// 控件类型由字段类型推断（<c>bool</c>→开关，<c>float</c>/<c>double</c>→滑条，<c>int</c>→整数滑条或多选一，<c>enum</c>→选择器，<c>string</c>→文本输入），
     /// <see cref="Label"/>/<see cref="Desc"/>/<see cref="Choices"/> 遵守 <c>&amp;&amp;key</c> 本地化键约定（见 <see cref="Localization.LocalizedString"/>），
-    /// 译文写在模组的 <c>.plang</c> 里；key 只用字母、数字和下划线，并带上模组名前缀。
+    /// 译文写在模组的 <c>.clang</c> 里；key 只用字母、数字和下划线，并带上模组名前缀。
     /// </summary>
     /// <example>
     /// <code>

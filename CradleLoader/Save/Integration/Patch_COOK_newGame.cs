@@ -12,7 +12,7 @@ namespace CradleLoader.Save.Integration
     /// <remarks>
     /// 清掉恢复状态是有意的：恢复状态保护的是"磁盘上还能救的那一局数据"，开了新游戏就不再
     /// 存在这样的数据；玩家此时若主动存到那个坏档位上，那是一次明确的选择。
-    /// 优先级取 <see cref="Priority.First"/>，保证在 Core 发布 <c>NewGameStarted</c> 之前重置完成。
+    /// 优先级取 <see cref="Priority.First"/>：别的模组在这里挂的 Postfix 看到的已是重置后的分区。
     /// </remarks>
     [HarmonyPatch(typeof(COOK), nameof(COOK.newGame), new[] { typeof(NelM2DBase), typeof(bool) })]
     internal static class Patch_COOK_newGame
@@ -27,7 +27,7 @@ namespace CradleLoader.Save.Integration
             }
             catch (Exception ex)
             {
-                SaveIntegration.Report(ex, "resetting CradleLoader.Save partitions for a new game");
+                CLAPI.Errors.Report(ex, "resetting mod save data for a new game");
             }
         }
     }

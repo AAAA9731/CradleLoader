@@ -35,7 +35,7 @@ namespace CradleLoader.Map.Authoring
             return document;
         }
 
-        public static PmapDocument Parse(string xml, string sourceName = ".pmap")
+        public static PmapDocument Parse(string xml, string sourceName = ".cmap")
         {
             if (string.IsNullOrWhiteSpace(xml))
                 throw new PmapFormatException(sourceName + " is empty.");
@@ -65,7 +65,7 @@ namespace CradleLoader.Map.Authoring
         public static PmapDocument Load(string path)
         {
             if (string.IsNullOrWhiteSpace(path))
-                throw new ArgumentException("A .pmap path is required.", nameof(path));
+                throw new ArgumentException("A .cmap path is required.", nameof(path));
             return Parse(File.ReadAllText(path, Encoding.UTF8), path);
         }
 
@@ -202,7 +202,7 @@ namespace CradleLoader.Map.Authoring
         public void Validate()
         {
             if (Version != CurrentVersion)
-                throw new PmapFormatException("Unsupported .pmap version " + Version + "; expected " + CurrentVersion + ".");
+                throw new PmapFormatException("Unsupported .cmap version " + Version + "; expected " + CurrentVersion + ".");
             if (string.IsNullOrWhiteSpace(Key))
                 throw new PmapFormatException("Map key cannot be empty.");
             if (!MapFormat.IsSafeMapKey(Key))
@@ -227,9 +227,9 @@ namespace CradleLoader.Map.Authoring
                     throw new PmapFormatException("Mesh rectangle values are outside TMAP limits.");
             }
             if (Layers.Count == 0)
-                throw new PmapFormatException("A .pmap must contain at least one layer.");
+                throw new PmapFormatException("A .cmap must contain at least one layer.");
             if (Layers.Count(layer => layer.IsKeyLayer) != 1)
-                throw new PmapFormatException("A .pmap must contain exactly one key layer.");
+                throw new PmapFormatException("A .cmap must contain exactly one key layer.");
 
             var ids = new Dictionary<string, PmapElementKind>(StringComparer.Ordinal);
             var jointReferences = new List<string>();
@@ -587,7 +587,7 @@ namespace CradleLoader.Map.Authoring
                 case PmapElementKind.Gradation: return "gradation";
                 case PmapElementKind.SubMap: return "subMap";
                 case PmapElementKind.Joint: return "joint";
-                default: throw new PmapFormatException("Unknown .pmap element kind: " + kind + ".");
+                default: throw new PmapFormatException("Unknown .cmap element kind: " + kind + ".");
             }
         }
 

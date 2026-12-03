@@ -20,7 +20,7 @@ internal static class PnpcRegistry
                 registrar.Register(context);
                 foreach (PnpcSubmission submission in context.Submissions) Add(submission);
             },
-            (ex, type) => CLAPI.Errors.Report(ex, $"Registering .pnpc from '{type.FullName}'"));
+            (ex, type) => CLAPI.Errors.Report(ex, $"Registering .cnpc from '{type.FullName}'"));
     }
 
     internal static bool TryGet(string id, out PnpcSubmission definition)
@@ -32,7 +32,7 @@ internal static class PnpcRegistry
     {
         string id = submission.Definition.Id;
         if (BuiltInNpcIds.IsReserved(id))
-            throw new InvalidOperationException($".pnpc id '{id}' is reserved by CradleLoader.AI.");
+            throw new InvalidOperationException($".cnpc id '{id}' is reserved by CradleLoader.AI.");
         Definitions.TryRegister(id, submission, submission.Owner);
     }
 }

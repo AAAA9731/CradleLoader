@@ -1,7 +1,7 @@
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// <c>.pmagic</c> 作者文件的格式版本。工具侧与游戏侧链接同一份文件，因此不会出现
+    /// <c>.cmagic</c> 作者文件的格式版本。工具侧与游戏侧链接同一份文件，因此不会出现
     /// "编辑器按版本 2 写、运行时按版本 1 读"的偏移。
     /// </summary>
     public static class MagicFormatVersion

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace CradleLoader.Localization
 {
     /// <summary>
-    /// 一条多语言文案：兜底中性文本 + 若干语言覆盖。CradleLoader 的文案表（内置文案、<c>.plang</c> 文案）每个 key 存一条。
+    /// 一条多语言文案：兜底中性文本 + 若干语言覆盖。CradleLoader 的文案表（内置文案、<c>.clang</c> 文案）每个 key 存一条。
     /// 语言代码建议对齐 <c>CLAPI.Game.Localization.CurrentLocale</c>，大小写不敏感；取值规则见 <see cref="Pick"/>。
     /// </summary>
     public sealed class LocalizedText

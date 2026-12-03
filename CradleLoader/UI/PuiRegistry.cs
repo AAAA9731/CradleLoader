@@ -1,6 +1,6 @@
 namespace CradleLoader.UI
 {
-    /// <summary>PUI 实例与 .puisln 图的注册/查询/显示控制；只做转发，实际逻辑在内部 <c>PUIManager</c>。</summary>
+    /// <summary>PUI 实例与 .cuisln 图的注册/查询/显示控制；只做转发，实际逻辑在内部 <c>PUIManager</c>。</summary>
     public sealed class PuiRegistry
     {
         internal PuiRegistry() { }
@@ -19,7 +19,7 @@ namespace CradleLoader.UI
         /// <summary>指定名称的 PUI 是否已按名字注册（自动注册或手动注册）。</summary>
         public bool IsRegistered(string name) => PUIManager.IsRegistered(name);
 
-        /// <summary>查询一份已编译 .puisln 图的不可变蓝图；未注册返回 false。</summary>
+        /// <summary>查询一份已编译 .cuisln 图的不可变蓝图；未注册返回 false。</summary>
         public bool TryGetGraph(string graphName, out PUIGraphDefinition definition) =>
             PUIManager.TryGetGraph(graphName, out definition);
 

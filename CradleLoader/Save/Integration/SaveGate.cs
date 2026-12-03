@@ -4,7 +4,7 @@ using PixelLiner.PixelLinerLib;
 namespace CradleLoader.Save.Integration
 {
     /// <summary>
-    /// 保存失败门。<c>COOK.createBinary</c> 里 CradleLoader.Save 追加失败时，这里记下"具体是哪个
+    /// 保存失败门。<c>COOK.createBinary</c> 里追加模组数据失败时，这里记下"具体是哪个
     /// ByteArray 被污染了"，随后 <c>SVD.saveBinary</c> 认出同一个实例就拒绝落盘，旧存档保持不动。
     /// </summary>
     /// <remarks>

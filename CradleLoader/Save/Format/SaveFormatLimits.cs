@@ -21,9 +21,6 @@ namespace CradleLoader.Save.Format
         /// <summary>containerLength(4) + containerCrc32(4) + endMagic(8)。</summary>
         internal const int FooterSize = 16;
 
-        /// <summary>一个分区除 id 和 payload 之外的固定开销。</summary>
-        internal const int PartitionOverhead = 2 + 2 + 2 + 4 + 4;
-
         internal const int MaxPartitions = 1024;
 
         internal const int MaxPartitionPayload = 4 * 1024 * 1024;

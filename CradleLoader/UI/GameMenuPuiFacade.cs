@@ -4,7 +4,7 @@ namespace CradleLoader.UI
 {
     /// <summary>
     /// 把已注册的 PUI 内容直接接到 <see cref="CLAPI.Game.Menu.AddCategory"/> 的分类内容区上；只接受 <see cref="IPUI"/>，
-    /// 分类内容区尺寸固定，不调用 <see cref="IPUI.GetUIWindow"/>，.pui 里声明的 Window 宽高不生效。
+    /// 分类内容区尺寸固定，不调用 <see cref="IPUI.GetUIWindow"/>，.cui 里声明的 Window 宽高不生效。
     /// </summary>
     public sealed class GameMenuPuiFacade
     {

@@ -36,7 +36,7 @@ namespace CradleLoader.Addons
         {
             if (save == null)
             {
-                save = SaveAPI.Register<AddonSaveData>("cl.addons/state", 1);
+                save = CLAPI.Save.Register<AddonSaveData>("cl.addons/state", 1);
             }
         }
 

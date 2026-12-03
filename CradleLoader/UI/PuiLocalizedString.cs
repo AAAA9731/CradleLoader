@@ -5,7 +5,7 @@ using CradleLoader.Localization;
 
 namespace CradleLoader.UI
 {
-    /// <summary><c>.pui</c> 里"显示用字符串"的本地化键约定；转发至 <see cref="LocalizedString"/>。</summary>
+    /// <summary><c>.cui</c> 里"显示用字符串"的本地化键约定；转发至 <see cref="LocalizedString"/>。</summary>
     public static class PuiLocalizedString
     {
         /// <inheritdoc cref="LocalizedString.Prefix"/>

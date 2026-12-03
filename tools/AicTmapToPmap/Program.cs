@@ -100,13 +100,13 @@ internal static class Program
     {
         if (File.Exists(inputRoot))
         {
-            if (string.IsNullOrWhiteSpace(outputOption)) return Path.ChangeExtension(inputFile, ".pmap");
+            if (string.IsNullOrWhiteSpace(outputOption)) return Path.ChangeExtension(inputFile, ".cmap");
             string output = Path.GetFullPath(outputOption);
-            return Directory.Exists(output) ? Path.Combine(output, Path.GetFileNameWithoutExtension(inputFile) + ".pmap") : output;
+            return Directory.Exists(output) ? Path.Combine(output, Path.GetFileNameWithoutExtension(inputFile) + ".cmap") : output;
         }
         string root = string.IsNullOrWhiteSpace(outputOption) ? Path.Combine(inputRoot, "pmap-out") : Path.GetFullPath(outputOption);
         string relative = Path.GetRelativePath(inputRoot, inputFile);
-        return Path.Combine(root, Path.ChangeExtension(relative, ".pmap"));
+        return Path.Combine(root, Path.ChangeExtension(relative, ".cmap"));
     }
 
     private static void PrintDiagnostics(IEnumerable<ConversionDiagnostic> diagnostics)
@@ -122,7 +122,7 @@ internal static class Program
 AicTmapToPmap - AliceInCradle 原版 TMAP v4 → CradleLoader.Map PMAP 转换器
 
 Usage:
-  AicTmapToPmap <file.tmap> [-o file.pmap] [--key new_map_key] [--force]
+  AicTmapToPmap <file.tmap> [-o file.cmap] [--key new_map_key] [--force]
   AicTmapToPmap <directory> [-o output-directory] [--recursive] [--force]
 
 Options:

@@ -38,7 +38,7 @@ namespace CradleLoader.Particles.Effects
             lock (_gate)
             {
                 if (_sealed)
-                    throw new InvalidOperationException("The .peffect registry is already sealed. Register embedded effects from the plugin Awake phase.");
+                    throw new InvalidOperationException("The .ceffect registry is already sealed. Register embedded effects from the plugin Awake phase.");
 
                 EffectFileRecord existingResource = _pending.FirstOrDefault(record =>
                     record.Owner == owner && string.Equals(record.ResourceName, resourceName, StringComparison.Ordinal));
@@ -53,7 +53,7 @@ namespace CradleLoader.Particles.Effects
 
                 string name = NormalizeVirtualName(virtualName ?? DeriveVirtualName(resourceName));
                 if (_pending.Any(record => string.Equals(record.VirtualName, name, StringComparison.Ordinal)))
-                    throw new InvalidOperationException($"Duplicate .peffect virtual file name: '{name}'. Prefix effect file names with the mod ID.");
+                    throw new InvalidOperationException($"Duplicate .ceffect virtual file name: '{name}'. Prefix effect file names with the mod ID.");
 
                 _pending.Add(new EffectFileRecord(owner, resourceName, name, ReadEmbeddedText(owner, resourceName)));
             }
@@ -95,7 +95,7 @@ namespace CradleLoader.Particles.Effects
 
                 int totalChars = _pending.Sum(record => record.Text.Length);
                 if (totalChars > MaxTotalChars)
-                    throw new InvalidDataException($"Embedded .peffect resources total {totalChars} characters; the limit is {MaxTotalChars}.");
+                    throw new InvalidDataException($"Embedded .ceffect resources total {totalChars} characters; the limit is {MaxTotalChars}.");
 
                 List<EffectFileRecord> ordered = _pending
                     .OrderBy(record => record.Owner.FullName, StringComparer.Ordinal)
@@ -119,9 +119,9 @@ namespace CradleLoader.Particles.Effects
                         outlines[record.VirtualName].Includes.Where(byName.ContainsKey).ToList()),
                     StringComparer.Ordinal);
 
-                PEffectSyntax.ValidateNoIncludeCycles(bundle, "embedded .peffect");
+                PEffectSyntax.ValidateNoIncludeCycles(bundle, "embedded .ceffect");
                 if (!PEffectSyntax.HasRootFile(bundle))
-                    throw new InvalidDataException("The embedded .peffect include graph has no root file; check for an include cycle.");
+                    throw new InvalidDataException("The embedded .ceffect include graph has no root file; check for an include cycle.");
 
                 _snapshot = new EffectFileSnapshot(
                     new ReadOnlyCollection<EffectFileRecord>(ordered),
@@ -167,7 +167,7 @@ namespace CradleLoader.Particles.Effects
                 {
                     string text = PEffectSyntax.NormalizeText(reader.ReadToEnd());
                     if (text.Length > MaxFileChars)
-                        throw new InvalidDataException($"{resourceName} exceeds the {MaxFileChars}-character .peffect limit.");
+                        throw new InvalidDataException($"{resourceName} exceeds the {MaxFileChars}-character .ceffect limit.");
                     return text;
                 }
             }
@@ -184,9 +184,9 @@ namespace CradleLoader.Particles.Effects
         {
             string name = PEffectSyntax.ToVirtualName(value);
             if (!PEffectSyntax.IsValidName(name))
-                throw new InvalidDataException($"Invalid .peffect virtual name '{value}'. Use only letters, digits, and underscores.");
+                throw new InvalidDataException($"Invalid .ceffect virtual name '{value}'. Use only letters, digits, and underscores.");
             if (PEffectSyntax.IsReservedName(name))
-                throw new InvalidDataException("The .peffect virtual name '__main' is reserved by the game.");
+                throw new InvalidDataException("The .ceffect virtual name '__main' is reserved by the game.");
             return name;
         }
     }

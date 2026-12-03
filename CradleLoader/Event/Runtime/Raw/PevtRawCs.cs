@@ -41,7 +41,7 @@ namespace CradleLoader.Pevt.Runtime.Raw
     }
 
     /// <summary>
-    /// 把 <c>$raw cs</c> 内容里的位置映射回 <c>.pevt</c> 源码。
+    /// 把 <c>$raw cs</c> 内容里的位置映射回 <c>.cevt</c> 源码。
     /// </summary>
     public sealed class PevtRawCsSourceMap
     {

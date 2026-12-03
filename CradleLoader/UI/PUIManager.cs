@@ -125,7 +125,7 @@ namespace CradleLoader.UI
         /// <summary>查询指定名称的 pui 是否已按名字注册（自动注册或手动注册）。</summary>
         internal static bool IsRegistered(string name) => namedInstances.ContainsKey(name);
 
-        /// <summary>查询一份已编译 .puisln 图的不可变蓝图。</summary>
+        /// <summary>查询一份已编译 .cuisln 图的不可变蓝图。</summary>
         internal static bool TryGetGraph(string graphName, out PUIGraphDefinition definition) =>
             graphCatalog.TryGetValue(graphName, out definition);
 
@@ -202,7 +202,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>找到所有 .puisln 生成的带 <see cref="PUISolutionAutoRegistrationAttribute"/> 的静态图类。</summary>
+        /// <summary>找到所有 .cuisln 生成的带 <see cref="PUISolutionAutoRegistrationAttribute"/> 的静态图类。</summary>
         private static IEnumerable<Type> DiscoverSolutionGraphs() =>
             CLAPI.Types.InAppDomainWith<PUISolutionAutoRegistrationAttribute>().Select(x => x.Type);
     }

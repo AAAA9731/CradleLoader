@@ -15,10 +15,10 @@ internal sealed class PnpcNpcProvider : INpcBodyProvider
     {
         if (!PnpcRegistry.TryGet(request.DefinitionId, out PnpcSubmission submission)) return null;
         PxlsCharacterHandle handle = submission.Resource();
-        if (handle == null) throw new InvalidOperationException($".pnpc '{request.DefinitionId}' PXLS resource has not been bound by CradleLoader.Res yet.");
-        if (handle.IsFaulted) throw new InvalidOperationException($".pnpc '{request.DefinitionId}' PXLS resource failed to load: {handle.Error?.Message}");
+        if (handle == null) throw new InvalidOperationException($".cnpc '{request.DefinitionId}' PXLS resource has not been bound by CradleLoader.Res yet.");
+        if (handle.IsFaulted) throw new InvalidOperationException($".cnpc '{request.DefinitionId}' PXLS resource failed to load: {handle.Error?.Message}");
         if (!handle.IsReady || handle.Character == null)
-            throw new InvalidOperationException($".pnpc '{request.DefinitionId}' PXLS resource is still loading.");
+            throw new InvalidOperationException($".cnpc '{request.DefinitionId}' PXLS resource is still loading.");
 
         Map2d? map = M2DBase.Instance?.curMap;
         if (map == null) return null;

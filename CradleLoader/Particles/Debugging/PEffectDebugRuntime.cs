@@ -31,7 +31,7 @@ namespace CradleLoader.Particles.Debugging
             PEffectDebugPump.EnsureInstance(_root);
             PEffectDebugServer.Start();
             _hotkey = CradleLoader.Infra.KeyPressHook.Subscribe(Key.F9, OnHotkey);
-            Debug.Log("[CradleLoader.Particles] .peffect live debug enabled; F9 opens the particle debug page.");
+            Debug.Log("[CradleLoader.Particles] .ceffect live debug enabled; F9 opens the particle debug page.");
         }
 
         /// <summary>F9 按下的那一刻（带修饰键的组合留给别的功能）。</summary>

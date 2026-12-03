@@ -47,7 +47,7 @@ namespace CradleLoader.Magic.Definitions
 
         public int Count => entries.Count;
 
-        /// <summary>按声明顺序取；顺序与 <c>.pmagic</c> 里的行顺序一致。</summary>
+        /// <summary>按声明顺序取；顺序与 <c>.cmagic</c> 里的行顺序一致。</summary>
         public MagicPropertyEntry this[int i] => entries[i];
 
         public bool TryGet(string name, out MagicPropertyEntry entry)

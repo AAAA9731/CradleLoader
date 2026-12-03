@@ -4,7 +4,7 @@ namespace CradleLoader.Save.Format
 {
     internal enum SaveContainerStatus
     {
-        /// <summary>存档末尾没有容器——老存档或从未装过 CradleLoader.Save 的存档。</summary>
+        /// <summary>存档末尾没有容器——原版存档，或没装 CradleLoader 时写出的存档。</summary>
         Absent,
 
         /// <summary>framing 与全部 CRC 都通过。</summary>
@@ -16,7 +16,7 @@ namespace CradleLoader.Save.Format
         /// <summary>framing 或元数据本身坏了，整个容器不可解释。</summary>
         Corrupt,
 
-        /// <summary>容器由更高版本的 CradleLoader.Save 写出，本版本不认识它的 framing。</summary>
+        /// <summary>容器由更高版本的 CradleLoader 写出，本版本不认识它的 framing。</summary>
         UnsupportedFormat,
     }
 

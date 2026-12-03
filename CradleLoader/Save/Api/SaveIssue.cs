@@ -5,7 +5,7 @@ namespace CradleLoader.Save
         /// <summary>整个尾部容器的 framing 或元数据损坏，本次读档没有发布任何模组数据。</summary>
         ContainerCorrupt,
 
-        /// <summary>容器由更高版本的 CradleLoader.Save 写出，本版本读不了。</summary>
+        /// <summary>容器由更高版本的 CradleLoader 写出，本版本读不了。</summary>
         UnsupportedFormat,
 
         /// <summary>单个分区的 payload CRC 不符，已隔离。</summary>

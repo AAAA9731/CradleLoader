@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Particles.Debugging
 {
-    /// <summary>调试快照里的一份 .peffect：原文加上它的语法轮廓。</summary>
+    /// <summary>调试快照里的一份 .ceffect：原文加上它的语法轮廓。</summary>
     internal sealed class PEffectDebugDocument
     {
         private readonly PEffectOutline _outline;

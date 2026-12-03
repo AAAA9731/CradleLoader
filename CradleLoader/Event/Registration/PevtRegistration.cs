@@ -83,7 +83,7 @@ namespace CradleLoader.Pevt.Registration
             DisplayName = string.IsNullOrEmpty(displayName) ? Owner : displayName;
         }
 
-        /// <param name="catalogHash">`.pactor` 源文件的内容哈希，只用于冲突报告。</param>
+        /// <param name="catalogHash">`.cactor` 源文件的内容哈希，只用于冲突报告。</param>
         /// <param name="visualAccessors">
         /// 延迟资源访问器，键为 <c>&lt;actorId&gt;/&lt;visualKey&gt;</c>，值是 <c>Func&lt;object&gt;</c>——
         /// Core 看不到 <c>PxlsCharacterHandle</c> 或 <c>MImage</c>，只能原样存着交给游戏侧适配器取用。

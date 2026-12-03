@@ -17,7 +17,7 @@ namespace CradleLoader.Pevt.Binding
 
         /// <summary>
         /// 取值不在已知集合中时是否构成静态错误。人物、外观与站位的存在性通常是运行期事实
-        /// （跨模组人物可以晚于当前 `.pevt` 所在项目注册），因此这三个域一律为 false：
+        /// （跨模组人物可以晚于当前 `.cevt` 所在项目注册），因此这三个域一律为 false：
         /// 未知值只影响补全，不产生静态错误。
         /// </summary>
         public bool RejectsUnknownValues { get; }
@@ -61,7 +61,7 @@ namespace CradleLoader.Pevt.Binding
         /// <summary>人物内已登记的 UI portrait ID。</summary>
         public static ParameterDomain ActorUiPortrait { get; } = new ParameterDomain("actor-ui-portrait", PevtType.String, false);
 
-        /// <summary>表情符号 ID。来自 CradleLoader.Event 的通用登记表，`.pactor` 不定义表情。</summary>
+        /// <summary>表情符号 ID。来自 CradleLoader.Event 的通用登记表，`.cactor` 不定义表情。</summary>
         public static ParameterDomain ActorEmote { get; } = new ParameterDomain("actor-emote", PevtType.String, false);
 
         /// <summary>

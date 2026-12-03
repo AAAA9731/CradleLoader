@@ -58,7 +58,7 @@ namespace CradleLoader.Magic.Game.Patch
             }
 
             // Atk0 必须在 MKind.initMagicS 之前建好：MKind.initMagic 只在 Atk0 非 null 时才会写
-            // knockback_len 与 tired_time_to_super_armor，也就是 .pmagic 里的 SuperArmorTiredTime。
+            // knockback_len 与 tired_time_to_super_armor，也就是 .cmagic 里的 SuperArmorTiredTime。
             if (Mg.Atk0 == null)
             {
                 Mg.Atk0 = Mg.MGC.makeAtk();

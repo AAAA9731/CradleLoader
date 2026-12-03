@@ -1,7 +1,7 @@
 # Content
 
 各模块共用的内容注册工具，命名空间 `CradleLoader.Content`：按特性扫描注册类，按键注册内容并处理重复键。
-Lang（`.plang`）、AI（`.pai`、`.pnpc`）、Addons（物品、插件、技能）都用它。
+本地化（`.clang`）、AI（`.cai`、`.cnpc`）、Addons（物品、插件、技能）都用它。
 
 ## 扫描注册类：`ContentRegistrarScanner`
 

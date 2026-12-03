@@ -57,7 +57,7 @@ namespace CradleLoader.Map.Internal
             return mapPath;
         }
 
-        /// <summary>写入 .pmap 管理的 TMAP；替换时校验所有权 sidecar。</summary>
+        /// <summary>写入 .cmap 管理的 TMAP；替换时校验所有权 sidecar。</summary>
         internal static string PersistOwned(string key, byte[] body)
         {
             string directory = Path.Combine(Application.streamingAssetsPath, "m2d");
@@ -102,7 +102,7 @@ namespace CradleLoader.Map.Internal
             }
             catch (Exception ex)
             {
-                throw new IOException($"The .pmap TMAP was written, but its ownership/list metadata failed: {mapPath}.", ex);
+                throw new IOException($"The .cmap TMAP was written, but its ownership/list metadata failed: {mapPath}.", ex);
             }
 
             return mapPath;

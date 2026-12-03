@@ -136,7 +136,7 @@ namespace CradleLoader.Pevt.Runtime
             if (!Registry.Events.TryGet(eventId, out PevtEventCandidate candidate))
             {
                 throw new PevtEventStartException(new PevtRuntimeDiagnostic("PEVTR4301",
-                    $"`/event/{eventId}.pevt` 不在当前运行时注册表中。"));
+                    $"`/event/{eventId}.cevt` 不在当前运行时注册表中。"));
             }
 
             return StartCore(candidate.Definition, candidate.Owner, arguments);

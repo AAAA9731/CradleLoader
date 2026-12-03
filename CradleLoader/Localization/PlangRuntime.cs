@@ -1,10 +1,9 @@
 using System.Collections.Generic;
-using CradleLoader.Localization;
 
-namespace CradleLoader.Lang
+namespace CradleLoader.Localization
 {
     /// <summary>
-    /// <c>.plang</c> 生成代码的运行时落脚点，也是模组提供译文的唯一公开入口：生成的注册类在 <see cref="PlangRegistryScanner.ScanAll"/> 时
+    /// <c>.clang</c> 生成代码的运行时落脚点，也是模组提供译文的唯一公开入口：生成的注册类在 <see cref="PlangRegistryScanner.ScanAll"/> 时
     /// 把各 Key 的文案 <see cref="Register"/> 进 CradleLoader 的文案表（<see cref="CLAPI.Localization"/>），生成的属性直接调 <see cref="Get"/> 取值。
     /// 进了文案表的 key 在原版查表（<c>TX.getTX</c>，含 <c>TX.Get</c> 与 <c>&amp;&amp;key</c> 写法）里也查得到，但原版自己有的 key 以原版为准。
     /// </summary>
@@ -32,7 +31,7 @@ namespace CradleLoader.Lang
                 }
             }
 
-            CLAPI.Localization.Register(key, text, "[CradleLoader.Lang]");
+            CLAPI.Localization.Register(key, text);
         }
 
         /// <summary>

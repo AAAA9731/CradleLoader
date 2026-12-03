@@ -47,7 +47,7 @@ namespace CradleLoader
             // 模组包已由预加载器装进 plugins，BepInEx 会在本插件之后加载它们；这里先读状态文件建包列表，模组的 Awake 里就能查到自己的包。
             CLAPI.Errors.Guard(Loader.Packages.ModPackageLoader.Install, "installing the mod package loader");
 
-            // 内置文案（核心与各模块的全部文案表）在 Awake 一次登记完，早于一切 .plang，之后任何时候查都查得到。
+            // 内置文案（核心与各模块的全部文案表）在 Awake 一次登记完，早于一切 .clang，之后任何时候查都查得到。
             Localization.BuiltinTexts.RegisterAll();
 
             harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
@@ -90,7 +90,7 @@ namespace CradleLoader
         private void Start()
         {
             CLAPI.Errors.Guard(Res.ResModule.Initialize, "initializing Res");
-            CLAPI.Errors.Guard(Lang.LangModule.Initialize, "initializing Lang");
+            CLAPI.Errors.Guard(Localization.PlangRegistryScanner.ScanAll, "registering .clang texts");
             CLAPI.Errors.Guard(UI.UiModule.Initialize, "initializing UI");
             CLAPI.Errors.Guard(Addons.AddonsModule.Initialize, "initializing Addons");
             CLAPI.Errors.Guard(Magic.MagicModule.Initialize, "initializing Magic");

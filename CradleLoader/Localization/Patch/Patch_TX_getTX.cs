@@ -6,7 +6,7 @@ using XX;
 namespace CradleLoader.Localization.Patch
 {
     /// <summary>
-    /// 让 CradleLoader 文案表（内置文案、<c>.plang</c>、自定义魔法菜单名）里的 key 在原版所有查文本的路径上都能查到：<c>TX.Get</c>、
+    /// 让 CradleLoader 文案表（内置文案、<c>.clang</c>、自定义魔法菜单名）里的 key 在原版所有查文本的路径上都能查到：<c>TX.Get</c>、
     /// <c>&amp;&amp;key</c> 写法（<c>TX.ReplaceTX</c> / <c>STB.AddTxA</c>，主菜单按钮、Designer 按钮标题都走这条）、
     /// <c>TX.GetA</c> 等最终都调 <c>TX.getTX</c>，所以挂在这里而不是 <c>TX.Get</c> 上。
     /// 原版优先：原版自己的表（当前语言 → 英文 → 默认语言，与原版回退顺序一致）里有这个 key 就放行走原版；

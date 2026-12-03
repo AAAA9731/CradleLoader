@@ -28,7 +28,7 @@ namespace CradleLoader.Pevt.Binding
     }
 
     /// <summary>
-    /// 11.2 节的一条 <c>@</c> API 签名：宿主侧注册契约，不是 <c>.pevt</c> 源文件里的自举定义语法。
+    /// 11.2 节的一条 <c>@</c> API 签名：宿主侧注册契约，不是 <c>.cevt</c> 源文件里的自举定义语法。
     /// 这里只提供"按名称和参数签名匹配调用"的机制本身，真实处理器数据由 CommandDescriptor 目录喂进来。
     /// </summary>
     public sealed class BuiltinSignature

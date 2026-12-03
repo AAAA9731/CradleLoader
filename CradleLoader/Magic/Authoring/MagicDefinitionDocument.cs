@@ -8,8 +8,8 @@ using System.Xml.Linq;
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// <c>.pmagic</c> 读不下去时抛这个：XML 坏了、不是 <c>Magic</c> 根、有认不出来的元素/属性、
-    /// 数值不合法，或格式版本过新。只有这一个异常，没有错误码体系，因为 <c>.pmagic</c>
+    /// <c>.cmagic</c> 读不下去时抛这个：XML 坏了、不是 <c>Magic</c> 根、有认不出来的元素/属性、
+    /// 数值不合法，或格式版本过新。只有这一个异常，没有错误码体系，因为 <c>.cmagic</c>
     /// 只是一张十来个字段的属性表，不是编程语言。
     /// </summary>
     public sealed class MagicFormatException : Exception
@@ -37,7 +37,7 @@ namespace CradleLoader.Magic.Authoring
     }
 
     /// <summary>
-    /// <c>.pmagic</c> 的内存模型与规范 XML 读写；因为被 CradleLoaderTools 链接进 VS 扩展编译，只能依赖
+    /// <c>.cmagic</c> 的内存模型与规范 XML 读写；因为被 CradleLoaderTools 链接进 VS 扩展编译，只能依赖
     /// BCL，不引用 Unity、BepInEx、Harmony、原版程序集或 Visual Studio、WPF。
     /// 编辑器存盘与生成器读取共用同一套解析和写法，缺属性时取默认值而非报错，只有真正读不下去时
     /// 才抛 <see cref="MagicFormatException"/>。
@@ -97,7 +97,7 @@ namespace CradleLoader.Magic.Authoring
 
         // ==================== 读 ====================
 
-        /// <summary>解析 <c>.pmagic</c>。读不下去时抛 <see cref="MagicFormatException"/>。</summary>
+        /// <summary>解析 <c>.cmagic</c>。读不下去时抛 <see cref="MagicFormatException"/>。</summary>
         public static MagicDefinitionDocument Parse(string xml)
         {
             XDocument xdoc;

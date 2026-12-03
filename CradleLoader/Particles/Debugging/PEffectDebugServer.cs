@@ -97,7 +97,7 @@ namespace CradleLoader.Particles.Debugging
 
                 int count = reader.ReadInt32();
                 if (count <= 0 || count > PEffectDebugProtocol.MaxFiles)
-                    throw new InvalidDataException($"Invalid .peffect file count: {count}.");
+                    throw new InvalidDataException($"Invalid .ceffect file count: {count}.");
 
                 var files = new List<PEffectDebugWireFile>(count);
                 int totalChars = 0;
@@ -108,7 +108,7 @@ namespace CradleLoader.Particles.Debugging
                     string text = reader.ReadString();
                     totalChars += text.Length;
                     if (text.Length > PEffectDebugProtocol.MaxFileChars || totalChars > PEffectDebugProtocol.MaxTotalChars)
-                        throw new InvalidDataException("The incoming .peffect snapshot exceeds the debug channel size limit.");
+                        throw new InvalidDataException("The incoming .ceffect snapshot exceeds the debug channel size limit.");
                     files.Add(new PEffectDebugWireFile(name, path, text));
                 }
 

@@ -33,8 +33,9 @@ CradleLoader 是 Alice in Cradle 的模组加载器，本体是一个 BepInEx 6 
 - **错误上报**：上报的异常和后台线程、其它插件日志里的异常写进日志，并在标题画面告知本次启动出过的错误（设置"拦截原版错误弹窗"默认开，拦掉原版每次启动都弹的"上次运行出过错误"告知）。
   `CLAPI.Errors` 用于主动上报（`Report`、`Guard`）。
 - **本地化**：显示用字符串和原版一样写 `&&key`（单个 `&` 就是字面的 `&`），设置项的名字和说明、主菜单按钮与底部按钮条、ESC 菜单分类名都在显示时按当前语言求值，`CLAPI.Localization.Text` 是同一个求值入口。
-  查 key 时原版文本表优先，原版没有才查 CradleLoader 的文案表；模组的译文写在 `.plang` 里，同样进这张表，原版控件里的 `&&key` 也查得到。
+  查 key 时原版文本表优先，原版没有才查 CradleLoader 的文案表；模组的译文写在 `.clang` 里，同样进这张表，原版控件里的 `&&key` 也查得到。
   key 只用字母、数字和下划线（原版解析 `&&key` 只认这三种字符），并带上模组名前缀，如 `mymod_ok`。
+- **模组存档数据**：`CLAPI.Save.Register<T>(id, version)` 注册一个分区（`T` 实现 `ICLSaveData`），数据随原版存档一起保存和读取：写在 `.aicsave` 原版数据之后，原版读档不受影响。
 - **扩展原版枚举**：`CLAPI.Enums.For<TEnum>()` 给模组内容分配不冲突的枚举值，并让原版的名字解析认得它们。
 - **绘图**：`DrawingAPI.CreateSurface(...)` 建一个绘制表面，在屏幕或地图上画路径（填充/描边，矩形等形状都用路径表达）、图片和文字。
 - **内容注册工具**：各模块共用的注册类扫描和按键注册。见 [Content](doc/Content/README.md)。
@@ -69,7 +70,7 @@ dotnet build CradleLoader.slnx -p:AicGameDir='D:\另一份游戏'   # 只编译
 
 ### 相关项目
 
-[CradleLoaderTools](https://github.com/AAAA9731/PolarisSourceCodeGenerator)：`.pui`、`.puisln`、`.plang` 的编辑器和代码生成，开发时用，运行时不需要。
+[CradleToolkit](https://github.com/AAAA9731/PolarisSourceCodeGenerator)：Visual Studio 扩展，`.cui`、`.clang`、`.cevt` 等文件的编辑器和代码生成，开发时用，运行时不需要。
 
 ### 许可证
 

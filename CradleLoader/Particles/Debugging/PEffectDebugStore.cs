@@ -31,7 +31,7 @@ namespace CradleLoader.Particles.Debugging
         internal static PEffectDebugSnapshot Replace(IReadOnlyList<PEffectDebugWireFile> files)
         {
             if (files == null || files.Count == 0)
-                throw new InvalidDataException("The debug snapshot contains no .peffect files.");
+                throw new InvalidDataException("The debug snapshot contains no .ceffect files.");
             if (files.Count > PEffectDebugProtocol.MaxFiles)
                 throw new InvalidDataException($"The debug snapshot contains {files.Count} files; the limit is {PEffectDebugProtocol.MaxFiles}.");
 
@@ -44,14 +44,14 @@ namespace CradleLoader.Particles.Debugging
                 string name = NormalizeAndValidateName(file.VirtualName);
                 string text = PEffectSyntax.NormalizeText(file.Text);
                 if (text.Length > PEffectDebugProtocol.MaxFileChars)
-                    throw new InvalidDataException($"{name}.peffect is larger than {PEffectDebugProtocol.MaxFileChars} characters.");
+                    throw new InvalidDataException($"{name}.ceffect is larger than {PEffectDebugProtocol.MaxFileChars} characters.");
 
                 totalChars += text.Length;
                 if (totalChars > PEffectDebugProtocol.MaxTotalChars)
-                    throw new InvalidDataException($"The .peffect snapshot is larger than {PEffectDebugProtocol.MaxTotalChars} characters.");
+                    throw new InvalidDataException($"The .ceffect snapshot is larger than {PEffectDebugProtocol.MaxTotalChars} characters.");
 
                 if (byName.ContainsKey(name))
-                    throw new InvalidDataException($"Duplicate .peffect virtual name: {name}");
+                    throw new InvalidDataException($"Duplicate .ceffect virtual name: {name}");
 
                 string displayPath = string.IsNullOrWhiteSpace(file.DisplayPath)
                     ? name + PEffectSyntax.Extension
@@ -70,12 +70,12 @@ namespace CradleLoader.Particles.Debugging
                 document => new PEffectBundleFile(document.Text, document.Includes),
                 StringComparer.Ordinal);
 
-            PEffectSyntax.ValidateNoIncludeCycles(bundle, ".peffect");
+            PEffectSyntax.ValidateNoIncludeCycles(bundle, ".ceffect");
             PEffectSyntax.ValidateUniqueSectionKeys(documents.SelectMany(document =>
                 document.Sections.Select(section => (section, document.DisplayPath))));
 
             if (!PEffectSyntax.HasRootFile(bundle))
-                throw new InvalidDataException("The .peffect include graph has no root file (it is probably cyclic).");
+                throw new InvalidDataException("The .ceffect include graph has no root file (it is probably cyclic).");
 
             var snapshot = new PEffectDebugSnapshot(
                 new ReadOnlyCollection<PEffectDebugDocument>(
@@ -101,14 +101,14 @@ namespace CradleLoader.Particles.Debugging
             foreach (string include in document.Includes)
                 if (!byName.ContainsKey(include))
                     throw new InvalidDataException(
-                        $"{document.DisplayPath} includes missing file '{include}.peffect'.");
+                        $"{document.DisplayPath} includes missing file '{include}.ceffect'.");
         }
 
         private static string NormalizeAndValidateName(string value)
         {
             string name = PEffectSyntax.ToVirtualName(value);
             if (!PEffectSyntax.IsValidName(name))
-                throw new InvalidDataException($"Invalid .peffect virtual name: '{value}'. File names may only contain letters, digits, and underscores.");
+                throw new InvalidDataException($"Invalid .ceffect virtual name: '{value}'. File names may only contain letters, digits, and underscores.");
             if (PEffectSyntax.IsReservedName(name))
                 throw new InvalidDataException("The virtual name '__main' is reserved by the game particle loader.");
             return name;

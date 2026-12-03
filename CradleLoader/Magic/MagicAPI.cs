@@ -9,7 +9,7 @@ namespace CradleLoader.Magic
     /// CradleLoader.Magic 的公开门面：查注册结果、给玩家授予/收回自定义魔法、登记特效规格。
     ///
     /// 只有这一层是模组代码需要主动调用的东西。魔法本身的注册不走这里——它由生成的
-    /// <c>.pmagic.g.cs</c> 上的提供器特性完成，因为注册必须早于读档，不能依赖模组代码跑得够早。
+    /// <c>.cmagic.g.cs</c> 上的提供器特性完成，因为注册必须早于读档，不能依赖模组代码跑得够早。
     /// </summary>
     public static class MagicAPI
     {

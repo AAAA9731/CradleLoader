@@ -59,7 +59,7 @@ CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
 | `Enhancers` | 按键名取插件、槽位、获得/移除/启用 |
 | `Skills` | 按键名取技能、获得/移除/启用/操作方式 |
 | `Progress` | 剧情进度、旗标、计数器 |
-| `Save` | 自动存档 |
+| `Save` | 请求原版自动存档（模组自己的存档数据走 `CLAPI.Save`） |
 | `Stores` | 按键名取商店 |
 | `Callbacks` | 53 个静态事件 |
 

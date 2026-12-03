@@ -7,7 +7,7 @@ using CradleLoader.Save.Runtime;
 namespace CradleLoader.Save.Integration
 {
     /// <summary>
-    /// 落盘入口。CradleLoader.Save 序列化失败、或处于只读恢复状态时，在这里把整次写入拦下来。
+    /// 落盘入口。模组数据序列化失败、或处于只读恢复状态时，在这里把整次写入拦下来。
     /// </summary>
     /// <remarks>
     /// 返回非 null 字符串就是原版约定的"保存失败"信号：<c>COOK.autoSave</c> 和
@@ -28,15 +28,15 @@ namespace CradleLoader.Save.Integration
                 reason = SaveGate.Consume(Ba);
                 if (reason == null && SaveRuntime.Instance.IsReadOnlyRecovery)
                 {
-                    reason = "CradleLoader.Save 处于只读恢复状态：本局读到的模组存档数据有损坏，"
+                    reason = "模组存档数据处于只读恢复状态：本局读到的模组存档数据有损坏，"
                         + "现在保存会用默认值覆盖掉仍可人工恢复的内容。";
                 }
             }
             catch (Exception ex)
             {
                 // 失败门自己出问题时按"拦下"处理：宁可这次存不上，也不能拿不确定的状态覆盖旧存档。
-                SaveIntegration.Report(ex, "evaluating the CradleLoader.Save save gate");
-                reason = $"CradleLoader.Save 无法确认本次保存是否安全：{ex.Message}";
+                CLAPI.Errors.Report(ex, "checking whether mod save data is safe to write");
+                reason = $"无法确认模组存档数据本次保存是否安全：{ex.Message}";
             }
 
             if (reason == null)
@@ -44,7 +44,7 @@ namespace CradleLoader.Save.Integration
                 return true;
             }
 
-            SaveIntegration.Logger.LogWarning($"[CradleLoader.Save] 已阻止本次存档写入：{reason}");
+            Plugin.Logger.LogWarning($"[CradleLoader] 已阻止本次存档写入：{reason}");
             __result = reason;
             return false;
         }

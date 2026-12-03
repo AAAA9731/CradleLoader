@@ -5,7 +5,7 @@ using CradleLoader.Pevt.Text;
 namespace CradleLoader.Pevt.Syntax
 {
     /// <summary>
-    /// 整份 .pevt 源文件的解析结果：<c>id</c> 声明、紧随其后的 <c>enable</c> 声明区，以及文件外层事件的语句列表。
+    /// 整份 .cevt 源文件的解析结果：<c>id</c> 声明、紧随其后的 <c>enable</c> 声明区，以及文件外层事件的语句列表。
     /// <see cref="IdDeclaration"/> 为 null 的原因由诊断包里的 PEVT1101/1102 说明。
     /// </summary>
     public sealed class DocumentSyntax : SyntaxNode

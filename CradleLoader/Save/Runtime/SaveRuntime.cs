@@ -160,7 +160,7 @@ namespace CradleLoader.Save.Runtime
                 if (IsReadOnlyRecoveryLocked())
                 {
                     throw new CLSaveException(
-                        "CradleLoader.Save 处于只读恢复状态，拒绝保存，以免用默认值覆盖仍可人工恢复的数据。"
+                        "模组存档数据处于只读恢复状态，拒绝保存，以免用默认值覆盖仍可人工恢复的数据。"
                         + $"问题：{string.Join("；", DescribeIssuesLocked())}");
                 }
 
@@ -178,7 +178,7 @@ namespace CradleLoader.Save.Runtime
             }
         }
 
-        /// <summary>明确丢弃一个坏分区。只能由用户显式触发，CradleLoader.Save 绝不自动丢数据。</summary>
+        /// <summary>明确丢弃一个坏分区。只能由用户显式触发，这里绝不自动丢数据。</summary>
         internal bool DiscardPartition(string id)
         {
             if (string.IsNullOrEmpty(id))

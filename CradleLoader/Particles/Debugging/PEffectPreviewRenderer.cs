@@ -50,7 +50,7 @@ namespace CradleLoader.Particles.Debugging
             catch (Exception ex)
             {
                 Stop();
-                CLAPI.Errors.Report(ex, "rendering isolated .peffect preview");
+                CLAPI.Errors.Report(ex, "rendering isolated .ceffect preview");
             }
         }
 
@@ -158,7 +158,7 @@ namespace CradleLoader.Particles.Debugging
 
             _texture = new RenderTexture(TextureWidth, TextureHeight, 16, RenderTextureFormat.ARGB32)
             {
-                name = "CradleLoader.Particles .peffect Preview",
+                name = "CradleLoader.Particles .ceffect Preview",
                 filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.DontSave,

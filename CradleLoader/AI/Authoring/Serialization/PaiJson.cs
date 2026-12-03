@@ -17,7 +17,7 @@ public static class PaiJson
     {
         if (json == null) throw new ArgumentNullException(nameof(json));
         PaiDocument? document = JsonSerializer.Deserialize<PaiDocument>(json, ReadOptions);
-        if (document == null) throw new JsonException("The .pai document is empty.");
+        if (document == null) throw new JsonException("The .cai document is empty.");
         Normalize(document);
         return document;
     }

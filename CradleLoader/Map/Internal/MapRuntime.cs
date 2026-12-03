@@ -9,7 +9,7 @@ using CradleLoader.Map.Debugging;
 
 namespace CradleLoader.Map.Internal
 {
-    /// <summary>主线程上的地图转场与 .pmap 所有权账本。</summary>
+    /// <summary>主线程上的地图转场与 .cmap 所有权账本。</summary>
     internal static class MapRuntime
     {
         sealed class PendingTransition
@@ -36,7 +36,7 @@ namespace CradleLoader.Map.Internal
         static readonly List<PendingTransition> Pending = new();
         static readonly Dictionary<string, OwnedMap> Owned = new(StringComparer.Ordinal);
         static int mainThreadId;
-        static string lastActivity = "No .pmap activity in this session.";
+        static string lastActivity = "No .cmap activity in this session.";
 
         internal static void Initialize()
         {
@@ -114,7 +114,7 @@ namespace CradleLoader.Map.Internal
                 && existingOwner.Owner != owner)
             {
                 throw new InvalidOperationException(
-                    $"The .pmap key '{document.Key}' is already owned by {existingOwner.Owner.GetName().Name}.");
+                    $"The .cmap key '{document.Key}' is already owned by {existingOwner.Owner.GetName().Name}.");
             }
 
             MapTransition transition = InstallOwnedAndEnter(document);
@@ -123,9 +123,9 @@ namespace CradleLoader.Map.Internal
             {
                 Owner = owner,
                 SourceXml = xml,
-                Document = PmapDocument.Parse(xml, document.Key + ".pmap"),
+                Document = PmapDocument.Parse(xml, document.Key + ".cmap"),
             };
-            lastActivity = $"Loading {document.Key} from .pmap.";
+            lastActivity = $"Loading {document.Key} from .cmap.";
             return transition;
         }
 
@@ -133,7 +133,7 @@ namespace CradleLoader.Map.Internal
         {
             M2DBase m2d = M2DBase.Instance;
             if (m2d == null)
-                throw new InvalidOperationException("Enter the game world before loading a .pmap.");
+                throw new InvalidOperationException("Enter the game world before loading a .cmap.");
             if (Pending.Any(item => item.Transition.TargetKey == document.Key))
                 throw new InvalidOperationException($"Map '{document.Key}' is already being loaded.");
 
@@ -165,7 +165,7 @@ namespace CradleLoader.Map.Internal
             {
                 maps.Remove(document.Key);
                 transition.Fail(ex);
-                throw new InvalidOperationException($"The game refused to reload .pmap '{document.Key}'.", ex);
+                throw new InvalidOperationException($"The game refused to reload .cmap '{document.Key}'.", ex);
             }
         }
 
@@ -299,7 +299,7 @@ namespace CradleLoader.Map.Internal
         {
             EnsureMainThread();
             if (!Owned.TryGetValue(key, out OwnedMap owned))
-                throw new InvalidOperationException($".pmap is not loaded through CradleLoader.Map: {key}.");
+                throw new InvalidOperationException($".cmap is not loaded through CradleLoader.Map: {key}.");
             MapTransition transition = InstallOwnedAndEnter(owned.Document);
             lastActivity = $"F11 requested a full reload for {key}.";
             return transition;

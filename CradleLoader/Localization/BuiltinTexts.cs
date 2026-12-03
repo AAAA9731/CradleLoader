@@ -1,7 +1,7 @@
 namespace CradleLoader.Localization
 {
     /// <summary>
-    /// CradleLoader 内置文案（核心与各模块）的统一登记点，由 <c>Plugin.Awake</c> 调一次，早于一切 <c>.plang</c>，因此内置文案不会被模组的同名 key 顶掉。
+    /// CradleLoader 内置文案（核心与各模块）的统一登记点，由 <c>Plugin.Awake</c> 调一次，早于一切 <c>.clang</c>，因此内置文案不会被模组的同名 key 顶掉。
     /// 每张文案表（<c>*Strings</c> 类）写法相同：
     /// <list type="bullet">
     /// <item>常量就是显示用字符串 <c>&amp;&amp;key</c>，key 用 <c>cl_</c> 开头的小写字母、数字、下划线（原版内联 <c>&amp;&amp;key</c> 写法只认这三种字符）；</item>

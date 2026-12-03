@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Localization
 {
-    /// <summary>语言代码的取值规则，内置文案与 <c>.plang</c> 共用这一份。</summary>
+    /// <summary>语言代码的取值规则，内置文案与 <c>.clang</c> 共用这一份。</summary>
     internal static class Locales
     {
         /// <summary>游戏默认语言（日文）的 family key，见 <c>localization/___family__.txt</c>。</summary>

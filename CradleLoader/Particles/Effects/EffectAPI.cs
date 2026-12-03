@@ -2,7 +2,7 @@ using System;
 
 namespace CradleLoader.Particles.Effects
 {
-    /// <summary>CradleLoader.Particles 的特效能力入口：.peffect 文件登记与运行时播放。</summary>
+    /// <summary>CradleLoader.Particles 的特效能力入口：.ceffect 文件登记与运行时播放。</summary>
     public sealed class EffectAPI
     {
         internal EffectAPI() { }
@@ -91,7 +91,7 @@ namespace CradleLoader.Particles.Effects
         private static void RequireKey(string key)
         {
             if (string.IsNullOrWhiteSpace(key))
-                throw new ArgumentException(".peffect key is required.", nameof(key));
+                throw new ArgumentException(".ceffect key is required.", nameof(key));
         }
     }
 }

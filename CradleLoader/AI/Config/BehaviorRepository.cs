@@ -51,7 +51,7 @@ internal static class BehaviorRepository
         }
         catch (Exception ex)
         {
-            CLAPI.Errors.Report(ex, $"Loading .pai '{path}'");
+            CLAPI.Errors.Report(ex, $"Loading .cai '{path}'");
             return false;
         }
     }
@@ -61,7 +61,7 @@ internal static class BehaviorRepository
 
     internal static void LoadEmbedded(Assembly assembly)
     {
-        foreach (string name in assembly.GetManifestResourceNames().Where(x => x.EndsWith(".pai", StringComparison.OrdinalIgnoreCase)))
+        foreach (string name in assembly.GetManifestResourceNames().Where(x => x.EndsWith(".cai", StringComparison.OrdinalIgnoreCase)))
         {
             try
             {
@@ -71,13 +71,13 @@ internal static class BehaviorRepository
                 CompiledBehavior behavior = BehaviorCompiler.Compile(PaiJson.Parse(reader.ReadToEnd()));
                 Behaviors.TryRegister(behavior.Id, behavior, assembly.FullName);
             }
-            catch (Exception ex) { CLAPI.Errors.Report(ex, $"Loading embedded .pai '{name}'"); }
+            catch (Exception ex) { CLAPI.Errors.Report(ex, $"Loading embedded .cai '{name}'"); }
         }
     }
 
     static PaiDocument LoadWithImports(string path, HashSet<string> stack)
     {
-        if (!stack.Add(path)) throw new InvalidOperationException($"Circular .pai import at '{path}'.");
+        if (!stack.Add(path)) throw new InvalidOperationException($"Circular .cai import at '{path}'.");
         PaiDocument root = PaiJson.Load(path);
         string directory = Path.GetDirectoryName(path)!;
         foreach (string import in root.Imports.ToArray())
