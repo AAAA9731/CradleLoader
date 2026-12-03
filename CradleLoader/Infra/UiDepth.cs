@@ -32,6 +32,12 @@ namespace CradleLoader.Infra
         /// <summary>钉住深度的 Screen Surface（见 <c>DrawingSurface.PinScreenDepth</c>）占的 z 带长度；小于窗口族的窗口间距 0.008。</summary>
         internal const float PinnedSurfaceDepth = 0.001f;
 
+        /// <summary>CUI 的叠放层级（<c>CUIRuntime.Layer</c>）每高一级，窗口往前移多少。</summary>
+        internal const float CuiLayerStep = 0.05f;
+
+        /// <summary>CUI 的最高层级：<see cref="Window"/> 往前 4 级是 -0.7，还在 <see cref="ScreenOverlay"/> 之后。</summary>
+        internal const int CuiMaxLayer = 4;
+
         /// <summary>CUI 自定义控件的内容比它的占位控件再往前多少，盖住占位控件又不越过叠在上面的下一个窗口。</summary>
         internal const float CustomControlLift = 0.002f;
 

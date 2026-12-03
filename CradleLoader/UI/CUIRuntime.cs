@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using CradleLoader.Infra;
 using nel;
 using UnityEngine;
 
@@ -24,6 +25,24 @@ namespace CradleLoader.UI
         private GameObject host;
         private UiBoxDesignerFamily family;
         private UiBoxDesigner window;
+        private int layer;
+
+        /// <summary>构建出来的窗口；没构建时为 null。</summary>
+        internal UiBoxDesigner Window => window;
+
+        /// <summary>
+        /// 叠放层级，0 到 4，默认 0：层级高的窗口画在前面，盖住层级低的（比如确认框盖住它所属的页面）。
+        /// 同一层级的两个 CUI 谁在前面不确定。超出范围的值按边界算；显示中改了立即生效。
+        /// </summary>
+        public int Layer
+        {
+            get => layer;
+            set
+            {
+                layer = Mathf.Clamp(value, 0, UiDepth.CuiMaxLayer);
+                ApplyLayer();
+            }
+        }
 
         /// <exception cref="ArgumentException">这个 <paramref name="handler"/> 已经有运行时实例。</exception>
         public CUIRuntime(ICUI handler)
@@ -44,8 +63,12 @@ namespace CradleLoader.UI
             return handlerIndex.TryGetValue(handler, out CUIRuntime runtime) ? runtime : null;
         }
 
-        /// <summary>显示；还没构建时先构建（GetUIWindow + BuildUI）。构建抛异常时拆掉已建的部分、保持未构建，异常照常抛出。</summary>
-        /// <exception cref="InvalidOperationException">已销毁。</exception>
+        /// <summary>
+        /// 显示；还没构建时先构建（GetUIWindow + BuildUI）。构建抛异常时拆掉已建的部分、保持未构建，异常照常抛出。
+        /// 构建要用游戏的材质和字体，第一次显示必须在游戏资源加载完之后（<see cref="CLAPI.Game.Assets.IsReady"/>）；
+        /// 模组的 OnDataLoaded 还太早，放进 <see cref="CLAPI.Game.Assets.WhenReady"/>。
+        /// </summary>
+        /// <exception cref="InvalidOperationException">已销毁；或者要构建时游戏资源还没加载完。</exception>
         public void Show()
         {
             ThrowIfDestroyed(nameof(Show));
@@ -56,6 +79,13 @@ namespace CradleLoader.UI
 
             if (State == CUIState.Unbuilt)
             {
+                if (!API.GameSessionRuntime.IsReady)
+                {
+                    throw new InvalidOperationException(
+                        $"[CradleLoader.UI] CUI \"{Handler.Name}\" shown before the game finished loading its assets. " +
+                        "Wrap the call in CLAPI.Game.Assets.WhenReady(...).");
+                }
+
                 Build();
             }
 
@@ -75,6 +105,37 @@ namespace CradleLoader.UI
 
             family.deactivate();
             State = CUIState.Hidden;
+        }
+
+        /// <summary>
+        /// 重新跑一遍 BuildUI，按视图模型现在的状态刷新内容：显示中的原地刷新（窗口不重开、不重播出现动画），
+        /// 隐藏中的拆掉、下次 <see cref="Show"/> 时再建，没构建的什么都不做。原地刷新抛异常时拆掉窗口、回到未构建，异常照常抛出。
+        /// </summary>
+        /// <exception cref="InvalidOperationException">已销毁。</exception>
+        public void Rebuild()
+        {
+            ThrowIfDestroyed(nameof(Rebuild));
+            switch (State)
+            {
+                case CUIState.Shown:
+                    try
+                    {
+                        CuiBinder.RebuildInPlace(Handler, window);
+                    }
+                    catch
+                    {
+                        Teardown();
+                        State = CUIState.Unbuilt;
+                        throw;
+                    }
+
+                    break;
+
+                case CUIState.Hidden:
+                    Teardown();
+                    State = CUIState.Unbuilt;
+                    break;
+            }
         }
 
         /// <summary>销毁，之后不能再显示。</summary>
@@ -122,6 +183,8 @@ namespace CradleLoader.UI
                 host.transform.SetParent(CUIManager.Root.transform, false);
             }
 
+            ApplyLayer();
+
             try
             {
                 family = host.AddComponent<UiBoxDesignerFamily>();
@@ -135,8 +198,23 @@ namespace CradleLoader.UI
             }
         }
 
+        private void ApplyLayer()
+        {
+            if (host == null)
+            {
+                return;
+            }
+
+            Vector3 position = host.transform.localPosition;
+            position.z = -layer * UiDepth.CuiLayerStep;
+            host.transform.localPosition = position;
+        }
+
         private void Teardown()
         {
+            // 先退订绑定：Destroy 要到帧末才生效，这之间视图模型的通知不能再落到要拆的控件上。
+            CuiBinder.Release(window);
+
             if (family != null)
             {
                 family.destruct();

@@ -43,8 +43,15 @@ namespace CLTest
 
         IEnumerator RunAll()
         {
-            // 等一帧，让 CradleLoader 自己的 Start 跑完。
-            yield return null;
+            // 等游戏资源加载完：OnDataLoaded 时材质、字体还没好，这时建界面会 NullReferenceException。
+            // 再等几帧，让 CradleLoader 自己的就绪回调跑完。
+            phase = "等待游戏资源加载";
+            while (!CLAPI.Game.Assets.IsReady)
+            {
+                yield return null;
+            }
+
+            yield return Wait.Frames(5);
 
             phase = "Startup 阶段（标题画面）";
             Logger.LogMessage($"[CLTest] ===== Startup: {runner.CountOf(Stage.Startup)} tests =====");

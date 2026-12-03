@@ -3,7 +3,7 @@ using CradleLoader.Localization;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 搜索栏（<see cref="CLSearchRow"/>）的内置文案；设置界面和模组管理页共用一张表，仅提示语各用各的。写法见 <see cref="BuiltinTexts"/>。
+    /// 搜索栏（<see cref="CLSearchRow"/>、CUI 的 <see cref="UI.CuiSearchBar"/>）的内置文案；共用一张表，仅提示语各用各的。写法见 <see cref="BuiltinTexts"/>。
     /// </summary>
     internal static class SearchStrings
     {
@@ -15,6 +15,9 @@ namespace CradleLoader.Infra
 
         /// <summary>搜索框为空时的提示语（模组管理页用）。</summary>
         internal const string HintMods = "&&cl_search_hint_mods";
+
+        /// <summary>搜索框为空时的提示语（CUI 搜索栏没指定提示时用）。</summary>
+        internal const string HintGeneric = "&&cl_search_hint_generic";
 
         /// <summary>有查询时的状态文字，<c>{0}</c> 是命中的条数。</summary>
         internal const string Result = "&&cl_search_result";
@@ -40,6 +43,11 @@ namespace CradleLoader.Infra
                 zh: "模组名或作者",
                 zhTc: "模組名或作者",
                 ja: "MOD名・作者");
+
+            loc.Register(HintGeneric, "type to filter",
+                zh: "输入关键字筛选",
+                zhTc: "輸入關鍵字篩選",
+                ja: "キーワードで絞り込み");
 
             loc.Register(Result, "{0} match(es)",
                 zh: "命中 {0} 项",
