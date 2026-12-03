@@ -64,7 +64,7 @@ namespace CradleLoader.Loader
         public string PluginDirectory { get; internal set; }
 
         /// <summary>包里 <c>Res/</c> 装到的素材目录 <c>BepInEx/CradleLoader/content/Res/&lt;Id&gt;/</c>；包没装时为 null。包里没有 <c>Res/</c> 时目录不存在。</summary>
-        public string ResDirectory => DataDirectoryOf(ModLayout.ResModule);
+        public string ResDirectory => DataDirectoryOf(ModLayout.ResFolder);
 
         /// <summary>BepInEx 为这个包加载的插件；没加载时为 null。</summary>
         public PluginInfo Plugin { get; internal set; }

@@ -34,7 +34,7 @@ namespace CradleLoader.Magic.Runtime
 
             try
             {
-                return ResAPI.For(modId).Texture(path);
+                return CLAPI.Res.For(modId).Texture(path);
             }
             catch (Exception ex)
             {

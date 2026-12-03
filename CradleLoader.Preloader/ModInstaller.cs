@@ -180,13 +180,13 @@ namespace CradleLoader.Preloader
                 }
                 else if (Is(parts[0], ResFolder) && parts.Length >= 2)
                 {
-                    content.Add((ModLayout.ResModule, string.Join("/", parts.Skip(1)), file));
+                    content.Add((ModLayout.ResFolder, string.Join("/", parts.Skip(1)), file));
                 }
                 else if (Is(parts[0], DataFolder))
                 {
                     if (parts.Length >= 3)
                     {
-                        if (Is(parts[1], ModLayout.ResModule))
+                        if (Is(parts[1], ModLayout.ResFolder))
                         {
                             throw new ModPackageException("Data/Res/ is not allowed: put resources in Res/.");
                         }

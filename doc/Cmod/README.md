@@ -22,7 +22,7 @@ Hat.cmod
 └─ Res/                素材，可选
 ```
 
-`Data/` 下按模块分文件夹，例如 `Data/Event/`、`Data/AI/`。各内容模块逐步接入，目前只有素材（`Res/`）从装好的目录读取，其余模块的内容仍按原方式登记。`Data/Res/` 不允许，素材放 `Res/`。
+`Data/` 下按模块分文件夹，例如 `Data/AI/`、`Data/Map/`。各内容模块逐步接入，目前只有素材（`Res/`）从装好的目录读取，其余模块的内容仍按原方式登记。`Data/Res/` 不允许，素材放 `Res/`。
 
 一个包只对应一个游戏版本。同一个模组要支持 0.29j 和 0.30i，就做两个包，各自在 `GameVersion` 里写上对应的版本；玩家装哪个版本的游戏就放哪个包。
 
@@ -96,7 +96,7 @@ public class HatMod : CLMod
 包里的 `Res/` 是素材目录，路径相对 `Res/` 写。装好后在 `BepInEx\CradleLoader\content\Res\<Id>\`，`Package.ResDirectory` 就是这个目录。
 
 - 标了 `[CLResourceFolder("pics")]` 的静态类会自动绑定，`pics` 指 `Res/pics`。
-- 需要手动取用时，用 `ResAPI.For(...)` 取得 `ModResources`，在模组自己的代码里直接调用 `MountDefault()`，挂载的就是包的素材目录。这个调用不能包一层转发，否则拿到的不是模组自己的目录。
+- 需要手动取用时，用 `CLAPI.Res.For(...)` 取得 `ModResources`，在模组自己的代码里直接调用 `MountDefault()`，挂载的就是包的素材目录。这个调用不能包一层转发，否则拿到的不是模组自己的目录。
 
 普通 BepInEx 插件（不在包里的）仍是：dll 所在目录下，与 dll 同名的文件夹。
 

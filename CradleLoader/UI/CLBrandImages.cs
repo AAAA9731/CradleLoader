@@ -42,7 +42,7 @@ namespace CradleLoader
 
             try
             {
-                return ResAPI.For("CradleLoader").Mount(root).Own.Image(name);
+                return CLAPI.Res.For("CradleLoader").Mount(root).Own.Image(name);
             }
             catch (Exception ex)
             {

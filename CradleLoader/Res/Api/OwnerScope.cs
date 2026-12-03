@@ -8,7 +8,7 @@ namespace CradleLoader.Res
 {
     /// <summary>
     /// "拿了不还"入口：按路径去重、永不需要手动 Dispose，生命周期与所属 <see cref="ModResources"/> 绑定，统一通过 <see cref="ReleaseAll"/> 释放。
-    /// 找不到/加载失败时的行为由 <see cref="ResSettings.StrictMode"/> 控制：开启抛异常，关闭则记录错误日志并返回占位对象（不影响参数错误之类的用法错误照常抛出）。
+    /// 找不到/加载失败时的行为由 <see cref="Settings.CLSettings.ResStrictMode"/> 控制：开启抛异常，关闭则记录错误日志并返回占位对象（不影响参数错误之类的用法错误照常抛出）。
     /// </summary>
     public sealed class OwnerScope
     {
@@ -77,7 +77,7 @@ namespace CradleLoader.Res
                 held[id] = (value, lease);
                 return value;
             }
-            catch (Exception ex) when (!ResSettings.StrictMode
+            catch (Exception ex) when (!Settings.CLSettings.ResStrictMode
                 && (ex is ResourceNotFoundException || ex is ResourceLoadException))
             {
                 Plugin.Logger.LogError($"[CradleLoader.Res] {id} failed to load; using a placeholder object instead: {ex.Message}");

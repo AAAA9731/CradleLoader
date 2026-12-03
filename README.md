@@ -36,6 +36,8 @@ CradleLoader 是 Alice in Cradle 的模组加载器，本体是一个 BepInEx 6 
   查 key 时原版文本表优先，原版没有才查 CradleLoader 的文案表；模组的译文写在 `.clang` 里，同样进这张表，原版控件里的 `&&key` 也查得到。
   key 只用字母、数字和下划线（原版解析 `&&key` 只认这三种字符），并带上模组名前缀，如 `mymod_ok`。
 - **模组存档数据**：数据类标上 `[CLSaveData("mymod/main", Version = 1)]`，字段就随原版存档一起保存和读取（用游戏自带的 Newtonsoft.Json），`CLAPI.Save.Get<T>()` 取这一局的实例。数据写在 `.aicsave` 原版数据之后，原版读档不受影响；某个模组的数据读不出来时恢复成初始值并提示，不影响存档。
+- **模组素材**：包里的 `Res/` 是素材目录。类标上 `[CLResourceFolder]`、静态字段标上 `[CLResource]`，启动时自动填好；
+  也可以用 `CLAPI.Res.For(模组 Id)` 挂载目录，取图片、音频、视频和 PXLS。找不到的素材记错误并用占位对象顶替（设置里的"资源严格模式"改成抛异常）。见 [模组包](doc/Cmod/README.md)。
 - **扩展原版枚举**：`CLAPI.Enums.For<TEnum>()` 给模组内容分配不冲突的枚举值，并让原版的名字解析认得它们。
 - **绘图**：`DrawingAPI.CreateSurface(...)` 建一个绘制表面，在屏幕或地图上画路径（填充/描边，矩形等形状都用路径表达）、图片和文字。
 - **内容注册工具**：各模块共用的注册类扫描和按键注册。见 [Content](doc/Content/README.md)。

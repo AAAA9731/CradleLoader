@@ -88,7 +88,7 @@ namespace CradleLoader
         private void Start()
         {
             CLAPI.Errors.Guard(Save.SaveRuntime.ScanAll, "registering [CLSaveData] classes");
-            CLAPI.Errors.Guard(Res.ResModule.Initialize, "initializing Res");
+            CLAPI.Errors.Guard(Res.Runtime.ResRuntime.Init, "initializing Res");
             CLAPI.Errors.Guard(Localization.ClangRegistryScanner.ScanAll, "registering .clang texts");
             CLAPI.Errors.Guard(UI.UiModule.Initialize, "initializing UI");
             CLAPI.Errors.Guard(Addons.AddonsModule.Initialize, "initializing Addons");

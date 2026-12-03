@@ -21,6 +21,9 @@ namespace CradleLoader
         /// </summary>
         public static Save.SaveAPI Save { get; } = new();
 
+        /// <summary>模组素材：按模组挂载目录，取图片、音频、视频、PXLS 等；也可以用 <see cref="Res.CLResourceAttribute"/> 让字段在启动时自动填好。</summary>
+        public static Res.ResAPI Res { get; } = new();
+
         // ── 以下是各处共用的基础设施。
 
         /// <summary>BepInEx 已加载插件的只读视图；软依赖判断走 <see cref="Loader.ModulesAPI.IsLoaded"/>。</summary>

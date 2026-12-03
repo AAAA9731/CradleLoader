@@ -17,6 +17,10 @@ namespace CradleLoader.Localization
         internal const string ErrorNoticeDesc = "&&cl_settings_error_notice_desc";
         internal const string BlockVanillaErrorPopup = "&&cl_settings_block_vanilla_error_popup";
         internal const string BlockVanillaErrorPopupDesc = "&&cl_settings_block_vanilla_error_popup_desc";
+        internal const string ResStrictMode = "&&cl_settings_res_strict";
+        internal const string ResStrictModeDesc = "&&cl_settings_res_strict_desc";
+        internal const string ResFrameBudget = "&&cl_settings_res_frame_budget";
+        internal const string ResFrameBudgetDesc = "&&cl_settings_res_frame_budget_desc";
         internal const string ModsPage = "&&cl_settings_mods_page";
         internal const string ModsPageDesc = "&&cl_settings_mods_page_desc";
         internal const string ModsPageBack = "&&cl_settings_mods_page_back";
@@ -106,6 +110,37 @@ namespace CradleLoader.Localization
                     + "原版日誌照常寫入；讀取存檔出錯、音效驅動程式出錯的通知仍會照常跳出。",
                 ja: "タイトル画面で本編の「前回のプレイでエラーが発生しました」通知を表示しません。\n"
                     + "本編のログは通常どおり書き出されます。セーブデータやサウンドドライバのエラー通知は表示されます。");
+
+            loc.Register(ResStrictMode, "Strict resource mode",
+                zh: "资源严格模式",
+                zhTc: "資源嚴格模式",
+                ja: "リソース厳格モード");
+
+            loc.Register(ResStrictModeDesc,
+                "Throw an exception when a mod asset is missing, instead of logging an error and "
+                + "using a placeholder.\nFor mod authors — leave it off while playing.",
+                zh: "找不到模组素材时抛异常，而不是记录错误并用占位对象顶替。\n"
+                    + "这是给模组作者用的，平时玩请保持关闭。",
+                zhTc: "找不到模組素材時擲回例外，而不是記錄錯誤並以預留位置物件替代。\n"
+                    + "這是給模組作者用的，平時遊玩請保持關閉。",
+                ja: "MODの素材が見つからないとき、エラー記録と代替表示ではなく例外を投げます。\n"
+                    + "MOD制作者向けです。通常プレイではオフのままに。");
+
+            loc.Register(ResFrameBudget, "Resource loading budget per frame (ms)",
+                zh: "每帧资源加载预算（毫秒）",
+                zhTc: "每幀資源載入預算（毫秒）",
+                ja: "1フレームあたりのリソース読み込み時間（ミリ秒）");
+
+            loc.Register(ResFrameBudgetDesc,
+                "Time spent each frame on loading mod assets in the background (textures, PXLS, …); the rest "
+                + "continues next frame.\nHigher loads mod assets sooner but makes the frame "
+                + "rate less even.",
+                zh: "每帧用在后台加载模组素材（纹理、PXLS 等）上的时间，没做完的留到下一帧。\n"
+                    + "调大加载更快，但帧率没那么平稳。",
+                zhTc: "每幀用於背景載入模組素材（材質、PXLS 等）的時間，沒做完的留到下一幀。\n"
+                    + "調高會載入得更快，但幀率較不穩定。",
+                ja: "MODの素材（テクスチャやPXLSなど）の読み込みに1フレームで使う時間です。残りは次のフレームへ。\n"
+                    + "大きくすると読み込みは早くなりますが、フレームレートは不安定になります。");
         }
     }
 }

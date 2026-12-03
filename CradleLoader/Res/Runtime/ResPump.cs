@@ -20,7 +20,7 @@ namespace CradleLoader.Res.Runtime
             MainThreadDispatcher.Drain();
 
             // 2) 开始计时本帧预算，供后续各订阅方共享。
-            budget.Begin(ResSettings.FrameBudgetMilliseconds);
+            budget.Begin(Settings.CLSettings.ResFrameBudgetMilliseconds);
 
             try
             {

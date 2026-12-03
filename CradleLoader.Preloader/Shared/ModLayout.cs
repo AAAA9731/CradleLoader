@@ -16,8 +16,8 @@ namespace CradleLoader.Loader.Packages
         internal const string CmodSuffix = ".cmod";
         internal const string DisabledSuffix = ".disabled";
 
-        /// <summary>素材模块名：包里的 <c>Res/</c> 装到 <c>content/Res/&lt;Id&gt;/</c>。</summary>
-        internal const string ResModule = "Res";
+        /// <summary>包里的素材目录 <c>Res/</c>，装到 <c>content/Res/&lt;Id&gt;/</c>。</summary>
+        internal const string ResFolder = "Res";
 
         /// <summary>模组包目录：<c>游戏目录/Mods/</c>。</summary>
         internal static string ModsDir => Path.Combine(Paths.GameRootPath, "Mods");
