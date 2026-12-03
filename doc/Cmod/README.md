@@ -137,6 +137,8 @@ CradleLoader 由两部分组成：BepInEx 插件 `plugins\CradleLoader\CradleLoa
 
 ## 打包与开发
 
+用 [CradleToolkit](https://github.com/AAAA9731/CradleToolkit)（Visual Studio 扩展）的 **CradleLoader Mod** 项目模板时，下面这些都已经配好：About.xml 在设置窗口里编辑，每次编译自动打成 `.cmod`，可选复制进游戏的 `Mods\`，右键项目导出 `.cmod`。自己搭项目时参照下面的做法。
+
 打包要求：
 
 - zip 里的文件名必须是 UTF-8 编码。Windows 资源管理器自带的"压缩"对中文文件名可能用系统代码页，会被拒绝。用 7-Zip，或下面的 MSBuild 任务。

@@ -72,7 +72,7 @@ dotnet build CradleLoader.slnx -p:AicGameDir='D:\另一份游戏'   # 只编译
 
 ### 相关项目
 
-[CradleToolkit](https://github.com/AAAA9731/PolarisSourceCodeGenerator)：Visual Studio 扩展，`.cui`、`.clang`、`.cmap` 等文件的编辑器和代码生成，开发时用，运行时不需要。
+[CradleToolkit](https://github.com/AAAA9731/CradleToolkit)：Visual Studio 扩展，`.cui`、`.clang`、`.cmap` 等文件的编辑器和代码生成，开发时用，运行时不需要。
 
 ### 许可证
 
