@@ -1,0 +1,329 @@
+﻿CradleLoader 游戏 API 规范｜v4 静态入口与实例模型,,
+静态 API 只负责全局状态、启动流程或取得实例；动态 API 必须由对应实例调用。第一列已直接标明静态/动态及所属实例类。,,
+"调用路径示例：CLAPI.Game.World.CurrentPlayer → GamePlayer.Hp；CLAPI.Game.Items.Find(key) → GameItem.Price；CLAPI.Game.Enhancers.Find(key) → GameEnhancer.SetActive(...)；CLAPI.Game.Skills.Find(key) → GameSkill.SetEnabled(...)；CLAPI.Game.Progress.SetFlag(key, value)（持久状态无实例，静态调用即完成）",,
+,,
+通用规则｜实例有效性与错误处理,,
+API方法,签名,功能说明
+[动态｜实例对象] IsValid,bool IsValid { get; },判断该实例是否仍指向活着的游戏对象；纯查询，不抛异常。各类实例何时失效见各分节标题。
+[动态｜实例对象] 失效后访问,InvalidGameInstanceException,实例失效后，除 IsValid、Key、ToString 与事件退订（-=）外，访问任何成员（含事件订阅 +=）都抛 InvalidGameInstanceException（派生自 InvalidOperationException）；失效时挂在该实例事件上的处理函数全部摘除。跨帧持有实例时，用前先问 IsValid。
+[动态｜实例对象] ToString,string ToString(),返回实例的描述文本；失效实例附带 (invalid) 标记，不抛异常。
+[通用] 游戏内部异常,—,调用过程中游戏自身抛出的异常由 CradleLoader 拦下，记入错误日志并归到调用方模组，本次调用返回 false / null / 0 等默认值，不抛给调用方。游戏尚未就绪（标题画面、读档中等）不算异常，按各成员说明返回空值或零值。签名说明里写明会抛的异常（如 ChangeMap 的 ArgumentException）照常抛出。
+,,
+静态 API｜全局状态与输入,,
+API方法,签名,功能说明
+[静态｜CLAPI.Game.Loop] FrameCount,static int FrameCount { get; },读取游戏当前累计运行帧数。
+[静态｜CLAPI.Game.Loop] HasFocus,static bool HasFocus { get; },判断游戏窗口当前是否获得输入焦点。
+[静态｜CLAPI.Game.Input] MousePosition,static GameVector2 MousePosition { get; },读取鼠标当前的屏幕坐标。
+[静态｜CLAPI.Game.Input] MouseWheelDelta,static GameVector2 MouseWheelDelta { get; },读取本帧鼠标滚轮的滚动量。
+[静态｜CLAPI.Game.Input] IsHeld,static bool IsHeld(GameInputAction action),判断指定输入动作当前是否持续按下。
+[静态｜CLAPI.Game.Input] WasPressed,"static bool WasPressed(GameInputAction action, int bufferFrames = 1)",判断指定输入动作是否在本帧或缓冲帧内刚刚按下。
+[静态｜CLAPI.Game.Input] WasReleased,"static bool WasReleased(GameInputAction action, int heldFrames = 0)",判断指定输入动作是否在本帧刚刚释放。
+[静态｜CLAPI.Game.Input] Direction,static GameVector2 Direction { get; },获取当前方向输入向量。
+[静态｜CLAPI.Game.Input] ClearState,"static void ClearState(string key, bool onlyPressDown = true)",清除指定输入动作的当前输入状态。
+[静态｜CLAPI.Game.Assets] LoadStage,static int LoadStage { get; },读取游戏资源当前的加载阶段。
+静态 API｜语言与全局实例入口,,
+API方法,签名,功能说明
+[静态｜CLAPI.Game.Localization] CurrentLocale,static string? CurrentLocale { get; },获取游戏当前使用的语言区域代码；语言表还没加载时为 null。
+[静态｜CLAPI.Game.Localization] DefaultLocale,static string DefaultLocale { get; },获取游戏默认语言区域代码。
+[静态｜CLAPI.Game.Localization] Change,static void Change(string locale),切换游戏当前使用的语言。
+[静态｜CLAPI.Game.Localization] IsCurrent,static bool IsCurrent(string locale),判断指定语言是否为当前语言。
+[静态｜CLAPI.Game.World] CurrentMap,static GameMap? CurrentMap { get; },取得当前地图实例；随后通过 GameMap 的动态 API 读取地图字段或执行地图操作。
+[静态｜CLAPI.Game.World] CurrentPlayer,static GamePlayer? CurrentPlayer { get; },取得当前玩家实例；随后通过 GamePlayer 或其基类 GameCharacter 的动态 API 操作玩家。
+[静态｜CLAPI.Game.World] ChangeMap,static GameMap ChangeMap(string mapKey),切换到指定地图并返回新的 GameMap 实例。
+[静态｜CLAPI.Game.World] HasMap,static bool HasMap(string mapKey),判断本版本是否存在该地图；不切换、无副作用，供切图前先行校验。
+[静态｜CLAPI.Game.Items] Find,static GameItem? Find(string itemKey),按物品键名取得 GameItem 实例。
+[静态｜CLAPI.Game.Inventory] Main,static GameStorage? Main { get; },取得主物品栏的 GameStorage 实例。
+[静态｜CLAPI.Game.Inventory] Precious,static GameStorage? Precious { get; },取得贵重物品栏的 GameStorage 实例。
+[静态｜CLAPI.Game.Inventory] Enhancer,static GameStorage? Enhancer { get; },取得强化物品栏的 GameStorage 实例。
+[静态｜CLAPI.Game.Inventory] House,static GameStorage? House { get; },取得住宅仓库的 GameStorage 实例。
+[静态｜CLAPI.Game.Enhancers] Find,static GameEnhancer? Find(string enhancerKey),按稳定键名取得游戏内插件实例；当前游戏版本没有该插件时返回 null。
+[静态｜CLAPI.Game.Enhancers] GetAll,static IReadOnlyList<GameEnhancer> GetAll(),取得当前游戏版本定义的全部游戏内插件；返回只读快照并保持原版定义顺序。
+[静态｜CLAPI.Game.Enhancers] SlotCapacity,static int SlotCapacity { get; },读取当前存档可用于启用游戏内插件的总槽位。
+[静态｜CLAPI.Game.Enhancers] UsedSlots,static int UsedSlots { get; },读取当前已启用游戏内插件占用的槽位。
+[静态｜CLAPI.Game.Enhancers] RemainingSlots,static int RemainingSlots { get; },读取当前剩余槽位；等于总槽位减已用槽位且不小于零。
+[静态｜CLAPI.Game.Skills] Find,static GameSkill? Find(string skillKey),按稳定键名取得技能实例；当前游戏版本没有该技能时返回 null。
+[静态｜CLAPI.Game.Skills] GetAll,static IReadOnlyList<GameSkill> GetAll(),取得当前游戏版本定义的全部技能；返回只读快照并保持原版定义顺序。
+[静态｜CLAPI.Game.Menu] Current,static GameMenu? Current { get; },取得当前游戏菜单实例；菜单未打开时返回 null。
+[静态｜CLAPI.Game.Menu] Open,static GameMenu Open(),打开游戏菜单并返回 GameMenu 实例。
+[静态｜CLAPI.Game.Menu] IsOpen,static bool IsOpen { get; },判断游戏菜单当前是否真正激活；待处理的打开请求不计入。
+[静态｜CLAPI.Game.Menu] TryOpen,static bool TryOpen(out GameMenu menu),尝试打开游戏菜单；请求被接受返回 true，世界未就绪或被原版状态拒绝时返回 false 且 menu 为 null。
+[静态｜CLAPI.Game.Events] Current,static GameEvent? Current { get; },取得当前正在执行的 GameEvent 实例。
+[静态｜CLAPI.Game.Events] Start,static GameEvent Start(string eventKey),把指定事件排进事件栈并返回 GameEvent 实例；实例从排队起就有效，开始运行后仍是同一个实例。排队期间读取返回默认值、写入抛异常；排队中 Stop 会移出队列并发出 Closed（IsCompleted 为 false）。
+[静态｜CLAPI.Game.Events] Change,static GameEvent Change(string eventKey),切换到指定事件并返回新的 GameEvent 实例。
+[静态｜CLAPI.Game.Quests] Find,static GameQuest? Find(string questKey),按任务键名取得 GameQuest 实例。
+[静态｜CLAPI.Game.Quests] Head,static GameQuestProgress? Head { get; },获取当前任务列表头部任务的追踪进度（含所属 GameQuest）。
+静态 API｜世界、经济与音频控制,,
+API方法,签名,功能说明
+[静态｜CLAPI.Game.World] IsNight,static bool IsNight { get; },判断当前是否处于夜晚状态。
+[静态｜CLAPI.Game.World] HasWeather,static bool HasWeather(GameWeather weather),判断当前是否启用了指定天气。
+[静态｜CLAPI.Game.World] SetWeather,static bool SetWeather(GameWeather weather),强制启用指定天气。
+[静态｜CLAPI.Game.World] DangerLevel,static float DangerLevel { get; },读取当前危险等级。
+[静态｜CLAPI.Game.World] GetDangerMeter,"static int GetDangerMeter(bool real = true, bool raw = false)",读取当前危险度计量值。
+[静态｜CLAPI.Game.World] DangerBonus,static int DangerBonus { get; set; },读取或设置手动附加的危险度。
+[静态｜CLAPI.Game.World] ClearWeather,static void ClearWeather(),清除当前天气效果。
+[静态｜CLAPI.Game.World] ShuffleWeather,static void ShuffleWeather(),重新随机选择当前天气。
+[静态｜CLAPI.Game.World] BattleCount,static int BattleCount { set; },设置夜晚系统记录的战斗次数。
+[静态｜CLAPI.Game.Economy] MaxAmount,static uint MaxAmount { get; },读取单种货币允许持有的最大数量。
+[静态｜CLAPI.Game.Economy] GetAmount,static uint GetAmount(GameCurrency currency),获取指定货币的当前持有量。
+[静态｜CLAPI.Game.Economy] Add,"static uint Add(GameCurrency currency, int amount)",增加指定货币并返回变更后的余额。
+[静态｜CLAPI.Game.Economy] Spend,"static bool Spend(GameCurrency currency, int amount)",尝试消耗指定货币并返回是否成功。
+[静态｜CLAPI.Game.Audio] IsReady,static bool IsReady { get; },判断音频系统是否已经初始化完成。
+[静态｜CLAPI.Game.Audio] SfxVolume,static int SfxVolume { get; set; },读取或设置音效音量。
+[静态｜CLAPI.Game.Audio] VoiceVolume,static int VoiceVolume { get; set; },读取或设置语音音量。
+[静态｜CLAPI.Game.Audio] BgmVolume,static int BgmVolume { get; set; },读取或设置背景音乐音量。
+[静态｜CLAPI.Game.Audio] MasterVolume,static int MasterVolume { get; set; },读取或设置总音量。
+[静态｜CLAPI.Game.Audio] Play,"static GameAudioPlayback? Play(string cue, bool loop = false)",播放指定音效并返回可继续控制的 GameAudioPlayback 实例。
+[静态｜CLAPI.Game.Audio.Bgm] Load,"static void Load(string timing, string cue)",加载指定背景音乐资源。
+[静态｜CLAPI.Game.Audio.Bgm] Play,static void Play(),开始播放已加载的背景音乐。
+[静态｜CLAPI.Game.Audio.Bgm] Stop,static void Stop(),停止当前背景音乐。
+[静态｜CLAPI.Game.Audio.Bgm] FadeIn,static void FadeIn(float seconds),让当前背景音乐渐入播放。
+[静态｜CLAPI.Game.Audio.Bgm] FadeOut,static void FadeOut(float seconds),让当前背景音乐渐出停止。
+[静态｜CLAPI.Game.Audio.Bgm] Replace,"static void Replace(string timing, string cue, bool immediate = false)",把当前背景音乐替换为指定曲目。
+[静态｜CLAPI.Game.Audio.Bgm] IsPlaying,static bool IsPlaying { get; },判断背景音乐当前是否正在播放。
+[静态｜CLAPI.Game.Audio.Bgm] CurrentTrack,static GameBgmTrack? CurrentTrack { get; },读取当前前台背景音乐的曲目信息。
+静态 API｜剧情进度与持久状态,,
+API方法,签名,功能说明
+[静态｜CLAPI.Game.Progress] IsReady,static bool IsReady { get; },判断全局旗标系统是否已经初始化；读档之前它是空的。
+[静态｜CLAPI.Game.Progress] HasFlag,static bool HasFlag(string key),判断当前游戏版本是否定义了这个具名全局旗标键名；写入前必须先问它。
+[静态｜CLAPI.Game.Progress] GetFlag,static bool GetFlag(string key),读取具名全局旗标；键名未定义时返回 false。
+[静态｜CLAPI.Game.Progress] SetFlag,"static bool SetFlag(string key, bool value)",写入具名全局旗标并返回是否实际写入；键名未定义时一位都不改。底层是位数组，未定义的键会落到不确定的下标上。
+[静态｜CLAPI.Game.Progress] HasCounter,static bool HasCounter(string key),判断当前游戏版本是否定义了这个具名全局计数器键名；写入前必须先问它。
+[静态｜CLAPI.Game.Progress] GetCounter,static uint GetCounter(string key),读取具名全局计数器；键名未定义时返回 0。计数器在原版是无符号的。
+[静态｜CLAPI.Game.Progress] SetCounter,"static bool SetCounter(string key, uint value)",写入具名全局计数器并返回是否实际写入；键名未定义时不做任何事。
+[静态｜CLAPI.Game.Progress] RaiseCounter,"static uint RaiseCounter(string key, uint minimum)",把具名全局计数器抬高到至少 minimum 并返回最终值；当前值已经不小于它时不写入。
+[静态｜CLAPI.Game.Progress] GetStoryFlag,static int GetStoryFlag(string key),读取剧情标记的整数值；键不存在时返回 0。剧情标记是字符串键字典，没有键名必须预先定义的限制。
+[静态｜CLAPI.Game.Progress] HasStoryFlag,static bool HasStoryFlag(string key),判断剧情标记是否为非零值。
+[静态｜CLAPI.Game.Progress] SetStoryFlag,"static bool SetStoryFlag(string key, int value)",写入剧情标记并返回是否实际写入；变化会触发 CLAPI.Game.Callbacks.StoryFlagChanged 事件。
+[静态｜CLAPI.Game.Progress] MainProgressText,static string? MainProgressText { get; },读取主进度的原版显示文本；取不到时为 null。
+[静态｜CLAPI.Game.Progress] SetMainProgress,static bool SetMainProgress(int value),推进主进度，返回是否实际写入。
+[静态｜CLAPI.Game.Save] CanAutosave,static bool CanAutosave { get; },判断当前玩家与地图状态是否允许普通自动存档。
+[静态｜CLAPI.Game.Save] RequestAutosave,static bool RequestAutosave(GameAutosaveMode mode = GameAutosaveMode.Normal),请求一次原版自动存档，写入在调用返回前完成；返回是否成功。Force 模式要求调用方先确认游戏状态安全。
+[静态｜CLAPI.Game.Stores] Find,static GameStore? Find(string storeKey),按商店键取得 GameStore 实例；本版本没有该商店时返回 null。
+动态 API｜GameMap 地图实例（地图关闭后失效）,,
+API方法,签名,功能说明
+[动态｜GameMap] Key,string Key { get; },读取该地图实例的唯一键名。
+[动态｜GameMap] Time,float Time { get; },读取该地图实例累计运行的游戏时间。
+[动态｜GameMap] MoverCount,int MoverCount { get; },读取该地图中的移动对象数量。
+[动态｜GameMap] PlayerCount,int PlayerCount { get; },读取该地图中的玩家对象数量。
+[动态｜GameMap] IsDark,bool IsDark { get; },判断该地图是否属于黑暗区域。
+[动态｜GameMap] Title,string? Title { get; },读取该地图的显示标题。
+[动态｜GameMap] MousePosition,GameVector2 MousePosition { get; },把当前鼠标位置转换为该地图的坐标。
+[动态｜GameMap] IsInCamera,"bool IsInCamera(float x, float y, float width, float height, float marginPixels = 0)",判断该地图中的指定区域是否位于摄像机可见范围内。
+[动态｜GameMap] FindCharacter,GameCharacter? FindCharacter(string key),按键名从该地图取得通用 GameCharacter 实例。
+[动态｜GameMap] FindEnemy,GameEnemy? FindEnemy(string key),按键名从该地图取得 GameEnemy 实例，以调用敌人专属动态 API。
+[动态｜GameMap] HasAnchor,bool HasAnchor(string anchorKey),判断该地图是否有这个名字的锚点（标签点）。
+[动态｜GameMap] Refresh,bool Refresh(),整张地图重载贴图与网格，返回是否执行成功。
+[动态｜GameMap] HasLayer,bool HasLayer(string layerKey),判断该地图是否存在这个名字的图层。
+[动态｜GameMap] LoadLayer,bool LoadLayer(string layerKey),重新打开指定图层，图层不存在时返回 false。
+[动态｜GameMap] SetAnchorActive,"bool SetAnchorActive(string anchorKey, bool active)",开关具名锚点（标签点）。
+[动态｜GameMap] SetDark,bool SetDark(bool enabled),开关地图黑暗区域状态；读取见 IsDark。
+动态 API｜GameCharacter 角色基础实例（换图后失效；玩家见 GamePlayer）,,
+API方法,签名,功能说明
+[动态｜GameCharacter] X,float X { get; },读取该角色的横向坐标。
+[动态｜GameCharacter] Y,float Y { get; },读取该角色的纵向坐标。
+[动态｜GameCharacter] VelocityX,float VelocityX { get; },读取该角色的横向速度。
+[动态｜GameCharacter] VelocityY,float VelocityY { get; },读取该角色的纵向速度。
+[动态｜GameCharacter] Width,float Width { get; },读取该角色碰撞区域的宽度。
+[动态｜GameCharacter] Height,float Height { get; },读取该角色碰撞区域的高度。
+[动态｜GameCharacter] Facing,GameFacing Facing { get; },读取该角色当前朝向。
+[动态｜GameCharacter] Hp,int Hp { get; },读取该角色当前生命值。
+[动态｜GameCharacter] MaxHp,int MaxHp { get; },读取该角色生命值上限。
+[动态｜GameCharacter] Mp,int Mp { get; },读取该角色当前魔力值。
+[动态｜GameCharacter] MaxMp,int MaxMp { get; },读取该角色魔力值上限。
+[动态｜GameCharacter] IsAlive,bool IsAlive { get; },判断该角色当前是否存活。
+[动态｜GameCharacter] Teleport,void Teleport(GameVector2 position),把该角色立即移动到目标坐标。
+[动态｜GameCharacter] MoveBy,"bool MoveBy(GameVector2 delta, bool checkFoot = true)",让该角色按给定偏移量移动。
+[动态｜GameCharacter] SetVelocity,void SetVelocity(GameVector2 velocity),设置该角色的移动速度。
+[动态｜GameCharacter] SetFacing,"void SetFacing(GameFacing facing, bool forceSprite = false)",设置该角色的朝向。
+[动态｜GameCharacter] HealHp,void HealHp(int amount),恢复该角色的生命值。
+[动态｜GameCharacter] HealMp,void HealMp(int amount),恢复该角色的魔力值。
+[动态｜GameCharacter] DamageHp,"int DamageHp(int amount, bool force = false)",对该角色结算生命值伤害并返回实际伤害。
+[动态｜GameCharacter] DamageMp,"int DamageMp(int amount, bool force = false)",对该角色结算魔力值伤害并返回实际伤害。
+[动态｜GameCharacter] Key,string Key { get; },该角色在地图上的名字，也就是 GameMap.FindCharacter 用的键。
+[动态｜GameCharacter] IsInPose,bool IsInPose(string pose),判断该角色当前是否处于指定精灵姿态。
+[动态｜GameCharacter] SetPose,bool SetPose(string pose),切换该角色的精灵姿态；走游戏自己的 SpSetPose，不生成或解析 MoveScript 文本。
+[动态｜GameCharacter] MoveToAnchor,bool MoveToAnchor(string anchorKey),把该角色瞬时放到当前地图的具名锚点上；锚点不存在时返回 false。
+动态 API｜GamePlayer 玩家实例（继承 GameCharacter；换图不失效，新游戏、读档或回到标题时失效）,,
+API方法,签名,功能说明
+[动态｜GamePlayer] State,GamePlayerState State { get; },读取该玩家当前状态。
+[动态｜GamePlayer] IsChanting,bool IsChanting { get; },判断该玩家是否正在咏唱。
+[动态｜GamePlayer] CanAct,bool CanAct { get; },判断该玩家当前是否可以执行游戏操作。
+[动态｜GamePlayer] ChangeState,void ChangeState(GamePlayerState state),切换该玩家到指定状态。
+[动态｜GamePlayer] IsNormalState,bool IsNormalState { get; },判断该玩家是否处于普通状态。
+[动态｜GamePlayer] IsMagicState,bool IsMagicState { get; },判断该玩家是否处于魔法相关状态。
+动态 API｜GameEnemy 敌人实例（继承 GameCharacter；换图后失效）,,
+API方法,签名,功能说明
+[动态｜GameEnemy] EnemyId,GameEnemyId EnemyId { get; },读取该敌人的类型编号。
+[动态｜GameEnemy] State,GameEnemyState State { get; },读取该敌人当前状态。
+[动态｜GameEnemy] ChangeState,void ChangeState(GameEnemyState state),切换该敌人到目标状态。
+[动态｜GameEnemy] ApplyDamage,int ApplyDamage(EnemyDamageRequest request),按攻击参数对该敌人结算一次伤害。
+[动态｜GameEnemy] AddKnockback,void AddKnockback(KnockbackRequest request),给该敌人追加击退速度；KnockbackRequest.Velocity 与原版 addKnockbackVelocity 的 v0 同一约定：带符号，正值往右推、负值往左推。
+动态 API｜GameItem 物品实例（物品定义，不失效）,,
+API方法,签名,功能说明
+[动态｜GameItem] Key,string Key { get; },读取该物品的稳定键名。
+[动态｜GameItem] Id,ushort Id { get; },读取该物品的原版数值编号。
+[动态｜GameItem] Price,int Price { get; },读取该物品的基础价格。
+[动态｜GameItem] StackLimit,int StackLimit { get; },读取该物品的最大堆叠数量。
+[动态｜GameItem] Category,GameItemCategory Category { get; },读取该物品所属分类。
+[动态｜GameItem] Value,float Value { get; },读取该物品的原版数值参数。
+[动态｜GameItem] IsUsable,bool IsUsable { get; },判断该物品是否可以使用。
+[动态｜GameItem] IsPrecious,bool IsPrecious { get; },判断该物品是否属于贵重物品。
+[动态｜GameItem] IsFood,bool IsFood { get; },判断该物品是否属于食物。
+[动态｜GameItem] IsTool,bool IsTool { get; },判断该物品是否属于工具。
+[动态｜GameItem] IsBomb,bool IsBomb { get; },判断该物品是否属于炸弹。
+[动态｜GameItem] GetLocalizedName,string GetLocalizedName(int grade = 0),获取该物品指定等级的本地化显示名称。
+动态 API｜GameStorage 存储实例（新游戏、读档时失效）,,
+API方法,签名,功能说明
+[动态｜GameStorage] CapacityRows,int CapacityRows { get; },读取该存储容器可容纳的行数。
+[动态｜GameStorage] SplitsByGrade,bool SplitsByGrade { get; },判断该存储容器是否按物品等级分组。
+[动态｜GameStorage] AcceptsWater,bool AcceptsWater { get; set; },读取或设置该存储容器是否允许存放水类物品。
+[动态｜GameStorage] Count,"int Count(GameItem item, int grade = -1)",统计该存储容器中的指定物品数量。
+[动态｜GameStorage] CanAdd,"bool CanAdd(GameItem item, int count = 1, int grade = 0)",判断指定物品能否加入该存储容器。
+[动态｜GameStorage] Add,"int Add(GameItem item, int count = 1, int grade = 0)",向该存储容器加入物品并返回实际加入数量。
+[动态｜GameStorage] Remove,"bool Remove(GameItem item, int count = 1, int grade = -1)",从该存储容器中移除指定数量的物品。
+[动态｜GameStorage] Clear,void Clear(int newCapacity = -1),清空该存储容器中的全部物品；newCapacity 传 -1 表示保持当前容量。
+[动态｜GameStorage] Use,"int Use(GameItem item, int grade = 0)",使用该存储容器中的指定物品。
+[动态｜GameStorage] Drop,"GameDrop? Drop(GameItem item, int count = 1, int grade = 0)",从该存储容器取出物品并在当前地图生成掉落物。
+动态 API｜GameStore 商店实例（商店目录是进程级对象，不失效）,,
+API方法,签名,功能说明
+[动态｜GameStore] Key,string Key { get; },读取该商店在原版目录中的稳定键。
+[动态｜GameStore] IsWandering,bool IsWandering { get; },判断该商店是否属于会在地图间移动的流动商店。
+[动态｜GameStore] Refresh,bool Refresh(bool remake = false),刷新该商店的库存并返回是否执行成功；remake 为 true 时完整重建。
+动态 API｜GameEnhancer 游戏内插件实例（目录定义，不失效）,,
+API方法,签名,功能说明
+[动态｜GameEnhancer] Key,string Key { get; },读取该游戏内插件的稳定键名。
+[动态｜GameEnhancer] Item,GameItem? Item { get; },取得该插件关联的物品定义；没有对应物品时返回 null。
+[动态｜GameEnhancer] Title,string? Title { get; },读取该插件在当前游戏语言下的显示名称。
+[动态｜GameEnhancer] Description,string? Description { get; },读取该插件在当前游戏语言下的说明。
+[动态｜GameEnhancer] Cost,int Cost { get; },读取启用该插件占用的槽位。
+[动态｜GameEnhancer] IsObtained,bool IsObtained { get; },判断当前存档是否已经获得该插件。
+[动态｜GameEnhancer] IsActive,bool IsActive { get; },判断当前存档是否正在启用该插件。
+[动态｜GameEnhancer] ActivationStatus,GameEnhancerActivationStatus ActivationStatus { get; },查询当前能否启用以及拒绝原因；只读且不修改状态。
+[动态｜GameEnhancer] Obtain,bool Obtain(bool notify = false),获得该插件；已拥有时不重复变更。notify 明确控制是否显示原版获得通知。
+[动态｜GameEnhancer] Revoke,bool Revoke(),移除该插件；若正在启用则原子停用后移除。返回状态是否实际变化。
+[动态｜GameEnhancer] SetActive,GameEnhancerActivationStatus SetActive(bool active),启用或停用该插件；启用时检查所有权、槽位和原版限制，并返回明确结果。
+动态 API｜GameSkill 技能实例（目录定义，不失效）,,
+API方法,签名,功能说明
+[动态｜GameSkill] Key,string Key { get; },读取该技能的稳定键名。
+[动态｜GameSkill] BookItem,GameItem? BookItem { get; },取得关联技能书的物品定义；技能没有技能书时返回 null。
+[动态｜GameSkill] Title,string? Title { get; },读取该技能在当前游戏语言下的显示名称。
+[动态｜GameSkill] Description,string? Description { get; },读取该技能在当前游戏语言下的说明。
+[动态｜GameSkill] Category,GameSkillCategory Category { get; },读取独立于原版枚举的公共技能分类；允许位标志组合。
+[动态｜GameSkill] IsVisible,bool IsVisible { get; },判断该技能当前是否应在原版技能界面显示。
+[动态｜GameSkill] IsAlwaysEnabled,bool IsAlwaysEnabled { get; },判断该技能是否属于获得后不能禁用的常驻技能。
+[动态｜GameSkill] IsObtained,bool IsObtained { get; },判断当前存档是否已经获得该技能。
+[动态｜GameSkill] IsEnabled,bool IsEnabled { get; },判断当前存档是否启用该技能。
+[动态｜GameSkill] ManipulationCount,int ManipulationCount { get; },读取该技能可配置的操作方式数量；没有配置项时为零。
+[动态｜GameSkill] GetManipulationText,string? GetManipulationText(int option),读取指定操作方式在当前游戏语言下的说明；索引非法时抛 ArgumentOutOfRangeException。
+[动态｜GameSkill] IsManipulationEnabled,bool IsManipulationEnabled(int option),查询指定操作方式是否启用；索引非法时返回 false。
+[动态｜GameSkill] Obtain,bool Obtain(bool enable = true),获得该技能；enable 控制是否同时启用。
+[动态｜GameSkill] Revoke,bool Revoke(),移除该技能并原子清除启用状态；返回状态是否实际变化。
+[动态｜GameSkill] SetEnabled,bool SetEnabled(bool enabled),启用或禁用该技能；未获得、常驻限制或原版规则拒绝时返回 false。
+[动态｜GameSkill] SetManipulationEnabled,"bool SetManipulationEnabled(int option, bool enabled)",修改指定操作方式；未获得、技能未启用、序号非法或原版状态拒绝时返回 false。不允许多选的技能启用一个选项会原子关闭其它选项，已启用技能的最后一个选项不允许关闭。
+动态 API｜GameAudioPlayback 音频播放实例（播放结束后失效）,,
+API方法,签名,功能说明
+[动态｜GameAudioPlayback] IsLooping,bool IsLooping { get; },判断该播放实例是否循环播放。
+[动态｜GameAudioPlayback] BaseVolume,float BaseVolume { get; },读取该播放实例的基础音量。
+[动态｜GameAudioPlayback] RemainingMilliseconds,long RemainingMilliseconds { get; },读取该播放实例的剩余播放毫秒数。
+[动态｜GameAudioPlayback] SetVolume,void SetVolume(float volume),为这一次播放覆写音量，1 表示按 cue 自己的设定播放；BaseVolume 是只读的类别音量，不受影响。
+[动态｜GameAudioPlayback] SetPitch,void SetPitch(float ratio),为这一次播放覆写音高；参数是倍率，1 表示原速，2 表示升高一个八度。
+[动态｜GameAudioPlayback] Stop,void Stop(),停止该音频播放实例。
+[动态｜GameAudioPlayback] SetPaused,void SetPaused(bool paused),暂停或恢复该音频播放实例。
+[动态｜GameAudioPlayback] IsPlaying,bool IsPlaying { get; },判断该音频播放实例是否正在播放。
+[动态｜GameAudioPlayback] SetAisac,"void SetAisac(string control, float value)",设置该播放实例的 AISAC 控制值。
+动态 API｜GameMenu 菜单实例（菜单关闭后失效）,,
+API方法,签名,功能说明
+[动态｜GameMenu] CanHandleInput,bool CanHandleInput { get; },判断该菜单当前是否可以处理输入。
+[动态｜GameMenu] ShouldQuitCategory,bool ShouldQuitCategory { get; set; },读取或设置该菜单是否应退出当前分类。
+[动态｜GameMenu] IsInputHandlingEnabled,bool IsInputHandlingEnabled { get; set; },读取或设置该菜单的输入处理开关。
+[动态｜GameMenu] Close,void Close(bool immediate = false),关闭该菜单实例。
+[动态｜GameMenu] IsClosing,bool IsClosing { get; },判断该菜单是否正在关闭。
+[动态｜GameMenu] IsStoppingWorld,bool IsStoppingWorld { get; },判断该菜单是否正在暂停世界运行。
+[动态｜GameMenu] IsBenchMenuActive,bool IsBenchMenuActive { get; },判断该菜单是否处于长椅菜单状态。
+[动态｜GameMenu] IsEditingCategory,bool IsEditingCategory(string categoryKey),判断该菜单是否正在编辑指定分类。
+动态 API｜GameEvent 事件实例（离开事件栈后失效）,,
+API方法,签名,功能说明
+[动态｜GameEvent] Key,string Key { get; },读取该事件的键名。
+[动态｜GameEvent] Stop,bool Stop(bool clearStack = false),停止该事件实例，返回是否停下（原版可能拒绝关闭）。clearStack 为 true 时连同事件栈里排队的后续事件一起清掉，否则栈里的下一个事件接着运行。事件还在排队时调用则只把它移出队列（clearStack 不起作用），并发出 Closed（completed 为 false）。
+[动态｜GameEvent] GetContent,string? GetContent(string contentKey),读取该事件中的指定文本内容；没有这一项时返回 null。
+[动态｜GameEvent] SetContent,"void SetContent(string contentKey, string value)",设置该事件中的指定文本内容。
+[动态｜GameEvent] IsMessageVisible,bool IsMessageVisible { get; },判断该事件的消息框当前是否可见。
+[动态｜GameEvent] IsMessageWaiting,bool IsMessageWaiting { get; },判断该事件消息是否正在等待玩家继续。
+[动态｜GameEvent] CanProgress,bool CanProgress { get; },判断该事件当前是否允许继续推进。
+[动态｜GameEvent] SkipMode,int SkipMode { get; set; },读取或设置该事件的跳过模式。
+[动态｜GameEvent] IsSkipDenied,bool IsSkipDenied { get; set; },读取或设置该事件是否禁止跳过。
+动态 API｜GameQuest 任务实例（新游戏、读档或回到标题时失效）,,
+API方法,签名,功能说明
+[动态｜GameQuest] Key,string Key { get; },读取该任务的稳定键名。
+[动态｜GameQuest] GetProgress,GameQuestProgress? GetProgress(bool includeFinished = true),读取该任务当前的追踪进度。
+[动态｜GameQuest] Update,"void Update(int phase, QuestUpdateOptions options = default)",更新该任务的阶段和显示选项。
+[动态｜GameQuest] Remove,void Remove(bool considerFinished = true),从任务追踪列表中移除该任务。
+[动态｜GameQuest] SetFocused,void SetFocused(),把该任务设置为当前重点追踪任务。
+[动态｜GameQuest] IsTargetItem,"bool IsTargetItem(GameItem item, int grade = 0)",判断指定物品是否是该任务的目标。
+回调事件｜C# 事件（EventHandler<TData>），+= 订阅、-= 退订,,
+API方法,签名,功能说明
+[静态｜CLAPI.Game.Callbacks] 静态事件,static event EventHandler<TData> 事件名,全局静态事件，sender 恒为 null，不依赖具体游戏实例。事件在游戏里发生的那一刻由补丁记下（不是每帧比对状态），处理函数延迟到下一个派发点（Update/LateUpdate）调用，以派发那一刻的订阅者为准；新游戏/读档整体重建期间的状态变化不发布；单个处理函数抛异常只上报它自己，不影响其它处理函数。不会自动退订，模组卸载时需自己 -=。
+[动态｜实例对象] 实例事件,event EventHandler<TData> 事件名,声明在 GameMap、GameCharacter、GamePlayer、GameEnemy、GameStorage、GameItem、GameEnhancer、GameSkill、GameEvent、GameQuest、GameMenu 上，sender 是实例本身；只接收该实例自身触发的事件，派发规则同静态事件；实例失效时挂在它上面的处理函数自动摘除。
+静态事件｜28 项（CLAPI.Game.Callbacks.事件名）,,
+事件名称,事件类型 / 载荷,触发时机
+[静态事件] GameSceneStarted,EventHandler<GameSceneStartedEventArgs>,游戏场景完成初始化后触发。
+[静态事件] NewGameStarted,EventHandler<NewGameStartedEventArgs>,新游戏初始化完成后触发。
+[静态事件] SaveLoaded,EventHandler<SaveLoadedEventArgs>,存档成功读取并应用后触发。
+[静态事件] SaveFailed,EventHandler<SaveFailedEventArgs>,存档读取失败后触发。
+[静态事件] SaveSerialized,EventHandler<SaveSerializedEventArgs>,存档数据完成内存序列化后触发。
+[静态事件] SaveWritten,EventHandler<SaveWrittenEventArgs>,存档文件写入完成后触发。
+[静态事件] AutosaveCompleted,EventHandler<AutosaveCompletedEventArgs>,自动保存流程结束后触发。
+[静态事件] LocaleChanged,EventHandler<LocaleChangedEventArgs>,游戏语言切换完成后触发。
+[静态事件] ActionPressed,EventHandler<ActionPressedEventArgs>,任一指定输入动作被按下后触发。
+[静态事件] ActionReleased,EventHandler<ActionReleasedEventArgs>,任一指定输入动作被释放后触发。
+[静态事件] MapChanged,EventHandler<MapChangedEventArgs>,当前地图变了之后触发：关旧图时变成没有（Current 为 null），打开新图时再变成新图（PreviousKey 为 null），切一次图收到两次；回标题只有关图那一次。
+[静态事件] MapOpened,EventHandler<MapOpenedEventArgs>,一张地图作为当前地图打开完成后触发；派发时切图流程（含玩家落位）已跑完；用于取得刚打开的 GameMap 实例。
+[静态事件] DayNightChanged,EventHandler<DayNightChangedEventArgs>,昼夜状态发生变化后触发。
+[静态事件] NightLevelChanged,EventHandler<NightLevelChangedEventArgs>,夜晚等级发生变化后触发。
+[静态事件] DangerLevelChanged,EventHandler<DangerLevelChangedEventArgs>,危险度发生变化后触发。
+[静态事件] WeatherChanged,EventHandler<WeatherChangedEventArgs>,当前天气组合发生变化后触发。
+[静态事件] EventOpened,EventHandler<EventOpenedEventArgs>,任一事件成功打开后触发；用于取得刚打开的 GameEvent 实例。
+[静态事件] ItemObtained,EventHandler<ItemObtainedEventArgs>,玩家获得物品记录后触发。
+[静态事件] DropCreated,EventHandler<DropCreatedEventArgs>,地图掉落物成功创建后触发。
+[静态事件] MoneyChanged,EventHandler<MoneyChangedEventArgs>,任一货币余额实际变化后触发。
+[静态事件] QuestStarted,EventHandler<QuestChangedEventArgs>,任务首次进入追踪列表后触发；用于取得新的 GameQuest 实例。
+[静态事件] FocusedQuestChanged,EventHandler<FocusedQuestChangedEventArgs>,重点追踪任务发生变化后触发。
+[静态事件] StoryFlagChanged,EventHandler<StoryFlagChangedEventArgs>,剧情标记值实际变化后触发。
+[静态事件] GameMenuOpened,EventHandler<GameMenuOpenedEventArgs>,游戏菜单打开完成后触发；用于取得新的 GameMenu 实例。
+[静态事件] BgmChanged,EventHandler<BgmChangedEventArgs>,当前背景音乐曲目发生变化后触发。
+[静态事件] BgmPlaybackChanged,EventHandler<BgmPlaybackChangedEventArgs>,背景音乐播放或停止状态变化后触发；播放状态由 CRI 推进，在原版每帧的 BGM 更新里读取。
+[静态事件] SoundPlayed,EventHandler<SoundPlayedEventArgs>,任一音效成功开始播放后触发；载荷包含 GameAudioPlayback 实例。
+[静态事件] VolumeChanged,EventHandler<VolumeChangedEventArgs>,任一音量通道数值发生变化后触发。
+动态事件｜31 项（声明在所属实例类上）,,
+事件名称 / 所属实例类,事件类型 / 载荷,触发时机
+[动态事件｜GameMap] Closed,EventHandler<MapClosedEventArgs>,该地图实例关闭完成后触发。
+[动态事件｜GameMap] ActionInitialized,EventHandler<MapActionInitializedEventArgs>,该地图实例的动作逻辑初始化完成后触发。
+[动态事件｜GameMap] ActionClosed,EventHandler<MapActionClosedEventArgs>,该地图实例的动作逻辑关闭完成后触发。
+[动态事件｜GameEvent] Closed,EventHandler<EventClosedEventArgs>,该事件实例成功关闭后触发。
+[动态事件｜GamePlayer] StateChanged,EventHandler<PlayerStateChangedEventArgs>,该玩家实例的状态实际变化后触发。
+[动态事件｜GamePlayer] Died,EventHandler<PlayerDiedEventArgs>,该玩家实例首次进入死亡状态后触发。
+[动态事件｜GamePlayer] Revived,EventHandler<PlayerRevivedEventArgs>,该玩家实例从死亡状态恢复后触发。
+[动态事件｜GameEnemy] StateChanged,EventHandler<EnemyStateChangedEventArgs>,该敌人实例的状态实际变化后触发。
+[动态事件｜GameEnemy] Died,EventHandler<EnemyDiedEventArgs>,该敌人实例首次进入死亡状态后触发。
+[动态事件｜GameCharacter] KnockbackApplied,EventHandler<KnockbackAppliedEventArgs>,该角色实例被施加击退速度后触发；载荷 Velocity 即原版收到的 v0，带符号。
+[动态事件｜GameCharacter] StatusAdded,EventHandler<StatusChangedEventArgs>,该角色实例获得新状态效果后触发。
+[动态事件｜GameCharacter] StatusRefreshed,EventHandler<StatusChangedEventArgs>,该角色实例已有状态效果被刷新后触发。
+[动态事件｜GameCharacter] StatusRemoved,EventHandler<StatusChangedEventArgs>,该角色实例的状态效果被移除后触发。
+[动态事件｜GameCharacter] DamageApplied,EventHandler<DamageAppliedEventArgs>,该角色实例的一次顶层伤害结算完成后触发。
+[动态事件｜GameCharacter] HpDamageApplied,EventHandler<HpDamageAppliedEventArgs>,该角色实例实际损失生命值后触发。
+[动态事件｜GameCharacter] MpDamageApplied,EventHandler<MpDamageAppliedEventArgs>,该角色实例实际损失魔力值后触发。
+[动态事件｜GameCharacter] RecoveryApplied,EventHandler<RecoveryAppliedEventArgs>,该角色实例实际恢复生命值或魔力值后触发。
+[动态事件｜GameStorage] ItemAdded,EventHandler<InventoryChangedEventArgs>,物品实际加入该存储实例后触发。
+[动态事件｜GameStorage] ItemRemoved,EventHandler<InventoryChangedEventArgs>,物品实际从该存储实例移除后触发。
+[动态事件｜GameStorage] ItemsTransferred,EventHandler<ItemsTransferredEventArgs>,该存储实例参与的物品转移完成后触发。
+[动态事件｜GameStorage] Cleared,EventHandler<StorageClearedEventArgs>,该非空存储实例被清空后触发；模组调用 Clear 和游戏自己清空都算，新游戏/读档重建和整体覆盖内容（copyFrom、readBinaryFrom）时不触发。
+[动态事件｜GameItem] Used,EventHandler<ItemUsedEventArgs>,该物品实例实际被使用后触发。
+[动态事件｜GameEnhancer] ObtainedChanged,EventHandler<EnhancerObtainedChangedEventArgs>,该插件实例的获得状态实际变化后触发；载荷包含变化前后值。
+[动态事件｜GameEnhancer] ActiveChanged,EventHandler<EnhancerActiveChangedEventArgs>,该插件实例的启用状态实际变化且属性重算完成后触发。
+[动态事件｜GameSkill] ObtainedChanged,EventHandler<SkillObtainedChangedEventArgs>,该技能实例的获得状态实际变化后触发；载荷包含变化前后值。
+[动态事件｜GameSkill] EnabledChanged,EventHandler<SkillEnabledChangedEventArgs>,该技能实例的启用状态实际变化且原版连接重算完成后触发。
+[动态事件｜GameSkill] ManipulationChanged,EventHandler<SkillManipulationChangedEventArgs>,该技能实例的操作方式配置实际变化后触发；载荷包含选项索引和变化前后值。
+[动态事件｜GameQuest] Updated,EventHandler<QuestChangedEventArgs>,该任务实例的阶段实际变化后触发，覆盖原版所有改阶段的路径（含收集物不足时的阶段回退）。
+[动态事件｜GameQuest] Completed,EventHandler<QuestChangedEventArgs>,该任务实例首次进入完成状态后触发。
+[动态事件｜GameQuest] Removed,EventHandler<QuestRemovedEventArgs>,该任务实例从追踪列表移除后触发。
+[动态事件｜GameMenu] Closed,EventHandler<GameMenuClosedEventArgs>,该菜单实例关闭完成后触发。

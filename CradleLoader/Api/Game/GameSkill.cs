@@ -8,32 +8,32 @@ namespace CradleLoader.API
     /// 与 <see cref="GameEnhancer"/> 同理，这是<b>目录定义</b>的包装器（身份跟随原版 <c>PrSkill</c> 对象引用，一局游戏内稳定），
     /// 获得/启用/操作方式等状态跟随当前存档变化。
     /// </summary>
-    public sealed class GameSkill : GameInstance
+    public sealed class GameSkill : GameInstance<PrSkill>
     {
         // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
 
-        internal GameCallbackChannel<SkillObtainedChangedCallbackData> obtainedChangedChannel;
+        internal GameCallbackChannel<SkillObtainedChangedEventArgs> obtainedChangedChannel;
 
         /// <summary>该技能实例的获得状态实际变化后触发。</summary>
-        public event EventHandler<SkillObtainedChangedCallbackData> ObtainedChanged
+        public event EventHandler<SkillObtainedChangedEventArgs> ObtainedChanged
         {
             add => Subscribe(ref obtainedChangedChannel, value, "GameSkill.ObtainedChanged");
             remove => obtainedChangedChannel?.Remove(value);
         }
 
-        internal GameCallbackChannel<SkillEnabledChangedCallbackData> enabledChangedChannel;
+        internal GameCallbackChannel<SkillEnabledChangedEventArgs> enabledChangedChannel;
 
         /// <summary>该技能实例的启用状态实际变化<b>且</b>原版技能连接重算完成后触发。</summary>
-        public event EventHandler<SkillEnabledChangedCallbackData> EnabledChanged
+        public event EventHandler<SkillEnabledChangedEventArgs> EnabledChanged
         {
             add => Subscribe(ref enabledChangedChannel, value, "GameSkill.EnabledChanged");
             remove => enabledChangedChannel?.Remove(value);
         }
 
-        internal GameCallbackChannel<SkillManipulationChangedCallbackData> manipulationChangedChannel;
+        internal GameCallbackChannel<SkillManipulationChangedEventArgs> manipulationChangedChannel;
 
         /// <summary>该技能实例的操作方式配置实际变化后触发。</summary>
-        public event EventHandler<SkillManipulationChangedCallbackData> ManipulationChanged
+        public event EventHandler<SkillManipulationChangedEventArgs> ManipulationChanged
         {
             add => Subscribe(ref manipulationChangedChannel, value, "GameSkill.ManipulationChanged");
             remove => manipulationChangedChannel?.Remove(value);
@@ -51,21 +51,10 @@ namespace CradleLoader.API
 
         static readonly InstanceTable<PrSkill, GameSkill> Table = new();
 
-        readonly PrSkill skill;
-
-        GameSkill(PrSkill skill)
+        GameSkill(PrSkill skill) : base(skill)
         {
-            this.skill = skill;
-
             // 建包装器这一刻的状态就是基线：之后任何一次写入都和它比。
-            try
-            {
-                CaptureBaseline(IsObtained, IsEnabled, skill?.manip_bits ?? 0);
-            }
-            catch (Exception)
-            {
-                // 读不出来就按"未获得、未启用"当基线。
-            }
+            CaptureBaseline(ObtainedOf(skill), skill.enabled, skill.manip_bits);
         }
 
         // ── 观察快照（由 GameSkillRuntime 读写）─────────────────────────────────
@@ -87,63 +76,48 @@ namespace CradleLoader.API
 
         internal static GameSkill Peek(PrSkill native) => Table.Peek(native);
 
-        internal static void SweepSkills() => Table.Sweep();
-
         /// <summary>遍历已经建过包装器的技能，用于写入后的状态比对。</summary>
         internal static void EachLive(Action<GameSkill> visit) => Table.Each(visit);
 
-        /// <summary>本层内部拿回底层定义对象。</summary>
-        internal PrSkill Native => skill;
+        /// <summary>技能目录在资源加载时建一次，新游戏/读档也不重建，实例不会失效。</summary>
+        private protected override bool IsNativeAlive => true;
 
-        private protected override bool IsNativeAlive => skill != null;
-
-        private protected override string Describe() => $"GameSkill({SafeKey()})";
+        private protected override string Describe() => $"GameSkill({Key})";
 
         /// <summary>获取该技能的稳定键名。</summary>
-        public string Key => SafeKey();
+        public string Key => native.key;
 
         /// <summary>取得关联技能书的物品定义（key 为 <c>skillbook_&lt;key&gt;</c>）；技能没有技能书时为 <c>null</c>。</summary>
-        public GameItem BookItem
-        {
-            get
-            {
-                string key = SafeKey();
-                return string.IsNullOrEmpty(key) ? null : GameItem.Resolve(BookItemKeyPrefix + key);
-            }
-        }
+        public GameItem BookItem => Read(static s => GameItem.Resolve(BookItemKeyPrefix + s.key));
 
         /// <summary>获取该技能在当前语言下的显示名称。每次读取都跟随当前语言，不缓存。</summary>
-        public string Title => Read(static s => s.title, null);
+        public string Title => Read(static s => s.title);
 
         /// <summary>获取该技能在当前语言下的说明。每次读取都跟随当前语言，不缓存。</summary>
-        public string Description => Read(static s => s.descript, null);
+        public string Description => Read(static s => s.descript);
 
         /// <summary>获取该技能的公共分类（位标志）。与原版 <c>SKILL_CTG</c> 的映射在本类内部显式维护。</summary>
-        public GameSkillCategory Category => Read(
-            static s => MapCategory(s.category), GameSkillCategory.None);
+        public GameSkillCategory Category => Read(static s => MapCategory(s.category));
 
         /// <summary>判断该技能当前是否应在原版技能界面显示。</summary>
-        public bool IsVisible => Read(static s => s.visible, false);
+        public bool IsVisible => Read(static s => s.visible);
 
         /// <summary>判断该技能是否属于获得后不能经公开 API 禁用的常驻技能。</summary>
-        public bool IsAlwaysEnabled => Read(static s => s.always_enable, false);
+        public bool IsAlwaysEnabled => Read(static s => s.always_enable);
 
         /// <summary>
         /// 判断当前存档是否已经获得该技能。用定义层的 <c>visible</c>/<c>first_visible</c>，
-        /// 不用 <c>M2PrSkill.isObtained(SKILL_TYPE)</c>——那个回答的是"能不能用这类动作",不是"这条定义有没有拿到"。
+        /// 不用 <c>M2PrSkill.isObtained(SKILL_TYPE)</c>——那个回答的是"能不能用这类动作"，不是"这条定义有没有拿到"。
         /// </summary>
-        public bool IsObtained => Read(static s => s.visible || s.first_visible, false);
+        public bool IsObtained => Read(static s => ObtainedOf(s));
 
         /// <summary>判断当前存档是否启用该技能（<c>manip_bits</c> 的 bit 0）。</summary>
-        public bool IsEnabled => Read(static s => s.enabled, false);
+        public bool IsEnabled => Read(static s => s.enabled);
 
         /// <summary>获取该技能可配置的操作方式数量；没有可配置项时为 0。</summary>
-        public int ManipulationCount => Read(
-            static s => s.manip_max <= 1 ? 0 : Math.Min((int)s.manip_max, LastPersistedManipulationOption + 1), 0);
+        public int ManipulationCount => Read(static s => ManipulationCountOf(s));
 
-        /// <summary>
-        /// 读取指定操作方式在当前语言下的说明。
-        /// </summary>
+        /// <summary>读取指定操作方式在当前语言下的说明。</summary>
         /// <exception cref="ArgumentOutOfRangeException">序号超出 <see cref="ManipulationCount"/> 范围。</exception>
         public string GetManipulationText(int option)
         {
@@ -154,26 +128,12 @@ namespace CradleLoader.API
                     nameof(option), option, $"This skill has {count} configurable manipulation option(s).");
             }
 
-            try
-            {
-                return skill?.getManipulateLocalized(option);
-            }
-            catch (Exception)
-            {
-                return null;
-            }
+            return Read(s => s.getManipulateLocalized(option));
         }
 
         /// <summary>查询指定操作方式是否启用；序号非法时返回 <c>false</c> 而非像 <see cref="GetManipulationText"/> 那样抛异常，方便按序号遍历。</summary>
         public bool IsManipulationEnabled(int option)
-        {
-            if (option < 0 || option >= ManipulationCount)
-            {
-                return false;
-            }
-
-            return Read(s => s.isManipEnable(option), false);
-        }
+            => Read(s => option >= 0 && option < ManipulationCountOf(s) && s.isManipEnable(option));
 
         /// <summary>
         /// 获得该技能：首次获得走原版 <c>PrSkill.Obtain(!enable)</c>，已获得时不重复获得，
@@ -183,41 +143,24 @@ namespace CradleLoader.API
         /// <param name="enable">是否同时启用。</param>
         public bool Obtain(bool enable = true)
         {
-            EnsureUsable();
-
-            if (skill == null)
-            {
-                return false;
-            }
-
             bool wasObtained = IsObtained;
             bool wasEnabled = IsEnabled;
-
-            try
+            bool done = Act(s =>
             {
                 if (!wasObtained)
                 {
                     // do_not_enable 与 enable 语义相反。首次获得时原版自己会把
                     // manip_bits 设成 1|manip_default_bits 并重算连接。
-                    skill.Obtain(!enable);
+                    s.Obtain(!enable);
                 }
                 else if (enable && !wasEnabled)
                 {
                     // 已经 visible 的技能 PrSkill.Obtain 不会再动它，但契约要求 enable=true 时确保启用。
-                    if (!ApplyEnabled(true))
-                    {
-                        return false;
-                    }
+                    ApplyEnabled(s, true);
                 }
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "GameSkill.Obtain");
-                return false;
-            }
+            });
 
-            bool changed = IsObtained != wasObtained || IsEnabled != wasEnabled;
-            if (!changed)
+            if (!done || (IsObtained == wasObtained && IsEnabled == wasEnabled))
             {
                 return false;
             }
@@ -232,30 +175,24 @@ namespace CradleLoader.API
         /// </summary>
         public bool Revoke()
         {
-            EnsureUsable();
-
-            if (skill == null || !IsObtained)
+            if (!IsObtained)
             {
                 return false;
             }
 
-            try
+            bool done = Act(static s =>
             {
                 // 原版 ReleaseObtain 自己就拒绝 first_visible，这里先判一次是为了给出确定的返回值。
-                if (skill.first_visible)
+                if (s.first_visible)
                 {
                     return false;
                 }
 
-                skill.ReleaseObtain();
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "GameSkill.Revoke");
-                return false;
-            }
+                s.ReleaseObtain();
+                return true;
+            });
 
-            if (IsObtained)
+            if (!done || IsObtained)
             {
                 return false;
             }
@@ -271,30 +208,18 @@ namespace CradleLoader.API
         /// </summary>
         public bool SetEnabled(bool enabled)
         {
-            EnsureUsable();
-
-            if (skill == null || !IsObtained)
-            {
-                return false;
-            }
-
-            if (IsEnabled == enabled)
+            if (!IsObtained || IsEnabled == enabled)
             {
                 return false;
             }
 
             // always_enable 只限制"关闭"：这类技能获得后不能通过公开 API 禁用。
-            if (!enabled && IsAlwaysEnabled)
+            if ((!enabled && IsAlwaysEnabled) || GameSkillRuntime.IsEditingBlocked())
             {
                 return false;
             }
 
-            if (GameSkillRuntime.IsEditingBlocked())
-            {
-                return false;
-            }
-
-            if (!ApplyEnabled(enabled))
+            if (!Act(s => ApplyEnabled(s, enabled)))
             {
                 return false;
             }
@@ -310,9 +235,7 @@ namespace CradleLoader.API
         /// </summary>
         public bool SetManipulationEnabled(int option, bool enabled)
         {
-            EnsureUsable();
-
-            if (skill == null || option < 0 || option >= ManipulationCount)
+            if (option < 0 || option >= ManipulationCount)
             {
                 return false;
             }
@@ -322,42 +245,36 @@ namespace CradleLoader.API
                 return false;
             }
 
-            try
+            bool changed = Act(s =>
             {
                 int mask = 2 << option;
-                byte before = skill.manip_bits;
-
+                byte before = s.manip_bits;
                 if (enabled)
                 {
                     // 单选技能：先清掉全部选项位（保留 bit 0 的 enabled），再点亮这一个。
-                    byte next = skill.manip_multi ? before : (byte)(before & 1);
+                    byte next = s.manip_multi ? before : (byte)(before & 1);
                     next |= (byte)mask;
                     if (next == before)
                     {
                         return false;
                     }
 
-                    skill.manip_bits = next;
+                    s.manip_bits = next;
+                    return true;
                 }
-                else
+
+                // 启用中的技能不能落到零个操作方式。
+                if ((before & mask) == 0 || (before & 0xFE & ~mask) == 0)
                 {
-                    if ((before & mask) == 0)
-                    {
-                        return false;
-                    }
-
-                    // 启用中的技能不能落到零个操作方式。
-                    if ((before & 0xFE & ~mask) == 0)
-                    {
-                        return false;
-                    }
-
-                    skill.manip_bits = (byte)(before & ~mask);
+                    return false;
                 }
-            }
-            catch (Exception ex)
+
+                s.manip_bits = (byte)(before & ~mask);
+                return true;
+            });
+
+            if (!changed)
             {
-                CLAPI.Errors.Report(ex, "GameSkill.SetManipulationEnabled");
                 return false;
             }
 
@@ -370,26 +287,20 @@ namespace CradleLoader.API
         /// 写 <c>enabled</c> 位。启用时若一个操作方式都没点亮，补上默认位——原版读档
         /// （<c>SkillManager.readBinaryFrom</c>）也做同样的修补，不能留下"已启用但零个操作方式"。
         /// </summary>
-        bool ApplyEnabled(bool enabled)
+        static void ApplyEnabled(PrSkill skill, bool enabled)
         {
-            try
+            skill.enabled = enabled;
+            if (enabled && skill.manip_max > 1 && (skill.manip_bits & 0xFE) == 0)
             {
-                skill.enabled = enabled;
-
-                if (enabled && skill.manip_max > 1 && (skill.manip_bits & 0xFE) == 0)
-                {
-                    byte defaults = (byte)(skill.manip_default_bits & 0xFE);
-                    skill.manip_bits |= defaults != 0 ? defaults : (byte)2;
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "GameSkill.SetEnabled");
-                return false;
+                byte defaults = (byte)(skill.manip_default_bits & 0xFE);
+                skill.manip_bits |= defaults != 0 ? defaults : (byte)2;
             }
         }
+
+        static bool ObtainedOf(PrSkill skill) => skill.visible || skill.first_visible;
+
+        static int ManipulationCountOf(PrSkill skill)
+            => skill.manip_max <= 1 ? 0 : Math.Min((int)skill.manip_max, LastPersistedManipulationOption + 1);
 
         /// <summary>
         /// 原版 <c>SKILL_CTG</c> 到公共分类的显式映射。刻意逐位列出而不是整体数值强转：
@@ -410,25 +321,6 @@ namespace CradleLoader.API
             if ((category & SkillManager.SKILL_CTG.ONLY_NOEL) != 0) result |= GameSkillCategory.NoelOnly;
 
             return result;
-        }
-
-        string SafeKey() => skill?.key;
-
-        TValue Read<TValue>(Func<PrSkill, TValue> read, TValue fallback)
-        {
-            if (skill == null)
-            {
-                return fallback;
-            }
-
-            try
-            {
-                return read(skill);
-            }
-            catch (Exception)
-            {
-                return fallback;
-            }
         }
     }
 }

@@ -5,10 +5,10 @@ using CradleLoader.Localization;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 一个设置项的 UI 无关描述，渲染层和存储层都只认这个模型。
+    /// 一个设置项的 UI 无关描述，渲染层和存储层都只认这个模型。模组不直接接触它：设置项由静态字段加特性声明，值就在字段里。
     /// <see cref="Label"/>/<see cref="Description"/> 存的是原始串，遵守 <see cref="LocalizedString"/> 的 <c>&amp;</c> 约定；求值推迟到 <c>Display*</c> 属性，因注册发生在 <c>Plugin.Start</c>，此时语言表未必已建好。
     /// </summary>
-    public abstract class SettingDefinition
+    internal abstract class SettingDefinition
     {
         /// <summary>组内唯一，直接作为配置文件里的键。一旦发布就别再改：改了等于把用户的设置重置。</summary>
         public string Id { get; }
@@ -43,8 +43,12 @@ namespace CradleLoader.Settings
         internal string RowKey => "plrs:" + Group?.ModId + ":" + Id;
     }
 
-    /// <summary>带值、需要持久化的设置项。非泛型层供存储/渲染以 <see cref="object"/> 统一处理。</summary>
-    public abstract class ValueSettingDefinition : SettingDefinition
+    /// <summary>
+    /// 带值、需要持久化的设置项。非泛型层供存储/渲染以 <see cref="object"/> 统一处理。
+    /// 值的真身是模组的静态字段：读值现读字段，改值直接写字段。配置文件只在两个时刻和字段同步：
+    /// 启动时把文件里的值灌进字段（<see cref="LoadFromConfig"/>），提交时把字段写回文件（<see cref="SaveToConfig"/>）。
+    /// </summary>
+    internal abstract class ValueSettingDefinition : SettingDefinition
     {
         private protected ValueSettingDefinition(string id, string label, object defaultValue)
             : base(id, label)
@@ -56,47 +60,59 @@ namespace CradleLoader.Settings
 
         public abstract Type ValueType { get; }
 
-        /// <summary>值的真身是模组的静态字段，须与 <see cref="Entry"/> 同步；由 <see cref="SettingsAttributeScanner"/> 挂上。</summary>
-        internal Action<object> FieldSetter;
+        /// <summary>读模组的静态字段，由 <see cref="SettingsAttributeScanner"/> 挂上；值按本设置项的存储类型给出（<c>double</c> 字段给 <c>float</c>）。</summary>
+        internal Func<object> ReadField;
 
-        /// <summary>由 <see cref="SettingsStore"/> 在绑定时回填；未绑定时读写退化到默认值。</summary>
+        /// <summary>写模组的静态字段，由 <see cref="SettingsAttributeScanner"/> 挂上。</summary>
+        internal Action<object> WriteField;
+
+        /// <summary>该项在配置文件里的条目，由 <see cref="SettingsStore"/> 绑定；绑定失败时为 null，该项不落盘。</summary>
         internal ConfigEntryBase Entry;
-
-        object fallback;
 
         /// <summary>值变化时触发（拖动滑块的每一步都会触发，与原版"改动即时生效"一致）。</summary>
         public event Action<object> Changed;
 
+        /// <summary>当前值：现读字段，并夹进合法范围（只影响读出的值，不回写字段）。写入等同玩家改值。</summary>
         public object BoxedValue
         {
-            get => Entry != null ? Entry.BoxedValue : (fallback ?? DefaultValue);
+            get => Coerce(ReadField());
             set => Apply(value, notify: true);
         }
 
+        /// <summary>启动时调用：配置文件里的值灌进字段，不触发 <see cref="Changed"/>（加载不是玩家改值）。</summary>
+        internal void LoadFromConfig()
+        {
+            if (Entry != null)
+            {
+                Apply(Entry.BoxedValue, notify: false);
+            }
+        }
+
+        /// <summary>提交时调用：字段的当前值写回配置条目，落盘由 <see cref="SettingsStore.Commit"/> 统一做。</summary>
+        internal void SaveToConfig()
+        {
+            if (Entry != null)
+            {
+                Entry.BoxedValue = BoxedValue;
+            }
+        }
+
         /// <summary>
-        /// 写值并同步到字段：先经 <see cref="Coerce"/> 夹到合法范围（手改 .cfg 可能写进越界值），再写 <see cref="Entry"/> 与字段。
+        /// 写字段：先经 <see cref="Coerce"/> 夹到合法范围（手改 .cfg 可能写进越界值）。
         /// <paramref name="notify"/> 为 false 时不触发 <see cref="Changed"/>（加载时用）。
         /// </summary>
         internal void Apply(object value, bool notify)
         {
             value = Coerce(value);
 
-            if (Entry != null)
-            {
-                Entry.BoxedValue = value;
-            }
-            else
-            {
-                fallback = value;
-            }
-
             try
             {
-                FieldSetter?.Invoke(value);
+                WriteField(value);
             }
             catch (Exception e)
             {
-                Plugin.Logger.LogWarning($"[CradleLoader.Settings] Failed to write back the field of {RowKey}: {e}");
+                Plugin.Logger.LogWarning($"[CradleLoader.Settings] Failed to write the field of {RowKey}: {e}");
+                return;
             }
 
             if (!notify)
@@ -122,7 +138,7 @@ namespace CradleLoader.Settings
     }
 
     /// <summary>带值设置项的强类型层，给模组作者用。</summary>
-    public abstract class ValueSettingDefinition<T> : ValueSettingDefinition
+    internal abstract class ValueSettingDefinition<T> : ValueSettingDefinition
     {
         private protected ValueSettingDefinition(string id, string label, T defaultValue)
             : base(id, label, defaultValue) { }
@@ -155,7 +171,7 @@ namespace CradleLoader.Settings
     }
 
     /// <summary>开关。渲染成原版的 checkbox 型 meter（<c>checkbox_mode = 1</c> + 两个 desc key）。</summary>
-    public sealed class ToggleSetting : ValueSettingDefinition<bool>
+    internal sealed class ToggleSetting : ValueSettingDefinition<bool>
     {
         internal ToggleSetting(string id, string label, bool def) : base(id, label, def) { }
 
@@ -167,7 +183,7 @@ namespace CradleLoader.Settings
     }
 
     /// <summary>浮点滑条。原版音量条就是这个形态（只是它用 0..100 的整数刻度）。</summary>
-    public sealed class SliderSetting : ValueSettingDefinition<float>
+    internal sealed class SliderSetting : ValueSettingDefinition<float>
     {
         internal SliderSetting(string id, string label, float def) : base(id, label, def) { }
 
@@ -194,7 +210,7 @@ namespace CradleLoader.Settings
     }
 
     /// <summary>整数滑条，与 <see cref="SliderSetting"/> 走同一个 meter 控件，<c>valintv</c> 固定为步长。</summary>
-    public sealed class IntSetting : ValueSettingDefinition<int>
+    internal sealed class IntSetting : ValueSettingDefinition<int>
     {
         internal IntSetting(string id, string label, int def) : base(id, label, def) { }
 
@@ -226,7 +242,7 @@ namespace CradleLoader.Settings
     }
 
     /// <summary>多选一，值是选项下标。渲染成原版的左右箭头选择器（<c>Adesc_keys</c> + CtSetterMeter）。</summary>
-    public sealed class ChoiceSetting : ValueSettingDefinition<int>, IChoiceSetting
+    internal sealed class ChoiceSetting : ValueSettingDefinition<int>, IChoiceSetting
     {
         internal ChoiceSetting(string id, string label, string[] choices, int def)
             : base(id, label, def)
@@ -262,7 +278,7 @@ namespace CradleLoader.Settings
     }
 
     /// <summary>枚举，值就是枚举本身（配置文件里存枚举名，比存下标更抗改动）。</summary>
-    public sealed class EnumSetting<TEnum> : ValueSettingDefinition<TEnum>, IChoiceSetting
+    internal sealed class EnumSetting<TEnum> : ValueSettingDefinition<TEnum>, IChoiceSetting
         where TEnum : struct, Enum
     {
         /// <summary>选项文案由调用方（扫描器）核对过长度，为 null 时用枚举名。</summary>
@@ -294,7 +310,7 @@ namespace CradleLoader.Settings
     }
 
     /// <summary>文本输入。</summary>
-    public sealed class TextSetting : ValueSettingDefinition<string>
+    internal sealed class TextSetting : ValueSettingDefinition<string>
     {
         internal TextSetting(string id, string label, string def) : base(id, label, def ?? "") { }
 
@@ -303,6 +319,12 @@ namespace CradleLoader.Settings
 
         private protected override object Coerce(object value)
         {
+            // 字段为 null 时按空串处理，配置文件与输入框都不收 null。
+            if (value == null)
+            {
+                return "";
+            }
+
             // MaxLength < 0 表示不限长。
             if (value is string text && MaxLength >= 0 && text.Length > MaxLength)
             {

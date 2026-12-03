@@ -1,13 +1,12 @@
 using System;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace CradleLoader.Infra
 {
     /// <summary>
     /// 校验本程序集编译时针对的游戏版本（构建写入的 <c>AssemblyMetadata("AicGameVersion")</c>）与正在运行的游戏
-    /// （<see cref="Application.version"/>）是否一致；只比较大版本号（如 0.30），同一大版本内的字母小版本视为兼容。
+    /// （<see cref="Application.version"/>）是否一致；按完整版本号（如 0.30i）比较，字母小版本不同也算不一致。
     /// 不一致时 Loader 完全不启动，并用 IMGUI 提示玩家——不依赖任何游戏类型，在错误的游戏版本上也能显示。
     /// </summary>
     internal static class GameVersionGuard
@@ -38,6 +37,16 @@ namespace CradleLoader.Infra
             }
         }
 
+        /// <summary>当前游戏版本，如 <c>0.30i</c>，模组包按它选版本目录、判断兼容；运行版本读不到时用构建目标，都读不到时为 null。</summary>
+        internal static string Current
+        {
+            get
+            {
+                string version = Running ?? BuiltFor;
+                return string.IsNullOrEmpty(version) ? null : version;
+            }
+        }
+
         /// <summary>版本是否不匹配；不匹配时 Loader 不应启动任何子系统。</summary>
         internal static bool Blocked { get; private set; }
 
@@ -56,13 +65,13 @@ namespace CradleLoader.Infra
                 return null;
             }
 
-            if (string.Equals(MajorMinor(built), MajorMinor(running), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(built, running, StringComparison.OrdinalIgnoreCase))
             {
                 return null;
             }
 
             Blocked = true;
-            // 此时组件与本地化表都没有加载，中英文写死在这里。
+            // 此时各模块与本地化表都没有加载，中英文写死在这里。
             problemZh = $"这份摇篮模组（CradleLoader）是为 AliceInCradle {built} 编译的，当前游戏版本是 {running}，两者不兼容。\n"
                 + "请安装与游戏版本对应的摇篮模组。本次启动不会加载摇篮模组，依赖它的模组也可能无法正常工作。";
             problemEn = $"This CradleLoader build targets AliceInCradle {built}, but the running game is {running}.\n"
@@ -127,13 +136,6 @@ namespace CradleLoader.Infra
             }
 
             return null;
-        }
-
-        /// <summary>"0.30i" → "0.30"；格式不认识时原样返回。</summary>
-        static string MajorMinor(string version)
-        {
-            Match match = Regex.Match(version, @"^\d+\.\d+");
-            return match.Success ? match.Value : version;
         }
     }
 }

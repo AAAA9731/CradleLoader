@@ -1,45 +1,17 @@
-using System;
-using System.Collections.Generic;
 using nel;
 
 namespace CradleLoader.API
 {
-    /// <summary>原版商店的稳定包装器。商店目录为进程级对象，不随地图切换失效。</summary>
-    public sealed class GameStore
+    /// <summary>原版的一个商店。商店目录是进程级对象，建好后一直存在，实例不会失效。入口是 <c>CLAPI.Game.Stores.Find</c>。</summary>
+    public sealed class GameStore : GameInstance<StoreManager>
     {
-        static readonly Dictionary<string, GameStore> Table =
-            new Dictionary<string, GameStore>(StringComparer.Ordinal);
+        static readonly InstanceTable<StoreManager, GameStore> Table = new();
 
-        readonly StoreManager store;
-
-        GameStore(StoreManager store)
+        GameStore(StoreManager store) : base(store)
         {
-            this.store = store;
-            Key = store.name;
         }
 
-        /// <summary>商店在原版目录中的稳定键。</summary>
-        public string Key { get; }
-
-        /// <summary>该商店是否属于会在地图间移动的流动商店。</summary>
-        public bool IsWandering => Safe(static value => value.wandering, false);
-
-        /// <summary>刷新库存；<paramref name="remake"/> 为真时完整重建。</summary>
-        public bool Refresh(bool remake = false)
-        {
-            try
-            {
-                store.need_summon_flush = remake ? StoreManager.MODE.REMAKE : StoreManager.MODE.FLUSH;
-                store.countItems();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "GameStore.Refresh");
-                return false;
-            }
-        }
-
+        /// <summary>按商店键解析；本版本没有该商店时返回 <c>null</c>。</summary>
         internal static GameStore Resolve(string storeKey)
         {
             if (string.IsNullOrEmpty(storeKey))
@@ -47,38 +19,26 @@ namespace CradleLoader.API
                 return null;
             }
 
-            try
-            {
-                StoreManager native = StoreManager.Get(storeKey, no_error: true);
-                if (native == null)
-                {
-                    return null;
-                }
-
-                if (!Table.TryGetValue(storeKey, out GameStore wrapper))
-                {
-                    wrapper = new GameStore(native);
-                    Table[storeKey] = wrapper;
-                }
-
-                return wrapper;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
+            // no_error: true——没有这个商店是调用方的正常分支。
+            StoreManager native = GameCall.Read(() => StoreManager.Get(storeKey, no_error: true), null, "Game.Stores.Find");
+            return Table.Get(native, static n => new GameStore(n));
         }
 
-        TValue Safe<TValue>(Func<StoreManager, TValue> read, TValue fallback)
+        private protected override bool IsNativeAlive => true;
+
+        private protected override string Describe() => $"GameStore({Key})";
+
+        /// <summary>商店在原版目录中的稳定键。</summary>
+        public string Key => native.name;
+
+        /// <summary>该商店是否属于会在地图间移动的流动商店。</summary>
+        public bool IsWandering => Read(static s => s.wandering);
+
+        /// <summary>刷新库存，返回是否执行成功；<paramref name="remake"/> 为真时完整重建。</summary>
+        public bool Refresh(bool remake = false) => Act(s =>
         {
-            try
-            {
-                return read(store);
-            }
-            catch (Exception)
-            {
-                return fallback;
-            }
-        }
+            s.need_summon_flush = remake ? StoreManager.MODE.REMAKE : StoreManager.MODE.FLUSH;
+            s.countItems();
+        });
     }
 }

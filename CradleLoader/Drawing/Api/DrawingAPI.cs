@@ -66,7 +66,7 @@ namespace CradleLoader.Drawing
         /// <summary>当前生效的 <see cref="MapFollowHandle"/> 数量。</summary>
         public int ActiveFollowCount { get; }
 
-        /// <summary>各后端上报聚合前的分片统计，由 <see cref="Internal.IDrawingBackend.GetStats"/> 产出。</summary>
+        /// <summary>各后端上报聚合前的分片统计，由 <see cref="Internal.DrawingBackend.GetStats"/> 产出。</summary>
         internal readonly struct BackendStats
         {
             internal BackendStats(int nodeCount, int vertexCount, int triangleCount, int textCount, int mapCallbacks)

@@ -1,5 +1,6 @@
 using System;
 using nel.gm;
+using CradleLoader.EscMenu;
 
 namespace CradleLoader.API
 {
@@ -9,14 +10,14 @@ namespace CradleLoader.API
     /// 同一个包装器覆盖"请求已接受但菜单尚未激活"到"已激活"的整个生命周期：底层 <c>UiGameMenu</c> 是复用单例，
     /// 激活前 <c>state</c> 仍是 <c>OFFLINE</c>，所以待处理阶段单独用一个标志位（<see cref="requestPending"/>）追踪。
     /// </summary>
-    public sealed class GameMenu : GameInstance
+    public sealed class GameMenu : GameInstance<UiGameMenu>
     {
         // ── 事件（处理函数的 sender 是这个实例）────────────────────────────────
 
-        internal GameCallbackChannel<GameMenuClosedCallbackData> closedChannel;
+        internal GameCallbackChannel<GameMenuClosedEventArgs> closedChannel;
 
         /// <summary>该菜单实例关闭完成后触发。</summary>
-        public event EventHandler<GameMenuClosedCallbackData> Closed
+        public event EventHandler<GameMenuClosedEventArgs> Closed
         {
             add => Subscribe(ref closedChannel, value, "GameMenu.Closed");
             remove => closedChannel?.Remove(value);
@@ -24,14 +25,11 @@ namespace CradleLoader.API
 
         static readonly InstanceTable<UiGameMenu, GameMenu> Table = new();
 
-        readonly UiGameMenu menu;
-
         /// <summary>请求已被 <c>menu_open = OPEN</c> 接受，但原版还没有真正调用 <c>activate()</c>。</summary>
         bool requestPending;
 
-        GameMenu(UiGameMenu menu)
+        GameMenu(UiGameMenu menu) : base(menu)
         {
-            this.menu = menu;
         }
 
         internal static GameMenu Wrap(UiGameMenu native) => Table.Get(native, static n => new GameMenu(n));
@@ -54,44 +52,23 @@ namespace CradleLoader.API
 
         internal static void SweepMenus() => Table.Sweep();
 
-        UiGameMenu Native => IsValid ? menu : null;
-
         /// <summary>由 <c>UiGameMenu.activate()</c> 的 Harmony postfix 调用：请求真正兑现，转入"已激活"阶段。</summary>
         internal void ConfirmActivated() => requestPending = false;
 
+        /// <summary>用状态而不是 Unity 销毁判定：菜单对象会被复用，销毁判定要等很久才为真。</summary>
         private protected override bool IsNativeAlive
-        {
-            get
-            {
-                if (menu == null)
-                {
-                    return false;
-                }
-
-                if (requestPending)
-                {
-                    return true;
-                }
-
-                // 用状态而不是 Unity 销毁判定：菜单对象会被复用，销毁判定要等很久才为真。
-                return menu.state != UiGameMenu.STATE.OFFLINE;
-            }
-        }
+            => native != null && (requestPending || native.state != UiGameMenu.STATE.OFFLINE);
 
         private protected override string Describe() => "GameMenu";
 
         /// <summary>判断该菜单当前是否可以处理输入。</summary>
-        public bool CanHandleInput => Read(static m => m.general_button_handleable, false);
+        public bool CanHandleInput => Read(static m => m.general_button_handleable);
 
         /// <summary>获取或设置该菜单是否应退出当前分类。</summary>
         public bool ShouldQuitCategory
         {
-            get => Read(static m => m.category_to_quit, false);
-            set
-            {
-                EnsureUsable();
-                Act("ShouldQuitCategory", m => m.category_to_quit = value);
-            }
+            get => Read(static m => m.category_to_quit);
+            set => Act(m => m.category_to_quit = value);
         }
 
         /// <summary>
@@ -100,30 +77,8 @@ namespace CradleLoader.API
         /// </summary>
         public bool IsInputHandlingEnabled
         {
-            get
-            {
-                try
-                {
-                    return UiGameMenu.handle;
-                }
-                catch (Exception)
-                {
-                    return false;
-                }
-            }
-            set
-            {
-                EnsureUsable();
-
-                try
-                {
-                    UiGameMenu.handle = value;
-                }
-                catch (Exception ex)
-                {
-                    CLAPI.Errors.Report(ex, "GameMenu.IsInputHandlingEnabled");
-                }
-            }
+            get => Read(static _ => UiGameMenu.handle);
+            set => Act(_ => UiGameMenu.handle = value);
         }
 
         /// <summary>
@@ -132,15 +87,14 @@ namespace CradleLoader.API
         /// </summary>
         public void Close(bool immediate = false)
         {
-            EnsureUsable();
-
             if (requestPending)
             {
+                ThrowIfInvalid();
                 CancelPendingRequest();
                 return;
             }
 
-            Act("Close", m => m.deactivate(immediate));
+            Act(m => m.deactivate(immediate));
         }
 
         /// <summary>
@@ -152,93 +106,28 @@ namespace CradleLoader.API
             requestPending = false;
 
             nel.NelM2DBase m2d = GameBinding.NelM2D;
-            if (m2d != null && m2d.menu_open_ == nel.NelM2DBase.MENU_OPEN.OPEN && !IsReallyActive(menu))
+            if (m2d != null && m2d.menu_open_ == nel.NelM2DBase.MENU_OPEN.OPEN && !native.isActive())
             {
                 m2d.menu_open = nel.NelM2DBase.MENU_OPEN.NONE;
             }
 
-            Invalidate(menu);
-        }
-
-        static bool IsReallyActive(UiGameMenu native)
-        {
-            try
-            {
-                return native != null && native.isActive();
-            }
-            catch (Exception)
-            {
-                return false;
-            }
+            Invalidate(native);
         }
 
         /// <summary>判断该菜单是否正在关闭。</summary>
-        public bool IsClosing() => Read(static m => m.isClosingGame(), false);
+        public bool IsClosing => Read(static m => m.isClosingGame());
 
         /// <summary>判断该菜单是否正在暂停世界运行。</summary>
-        public bool IsStoppingWorld() => Read(static m => GameMenuPauseRuntime.ShouldStopWorld(m), false);
+        public bool IsStoppingWorld => Read(static m => GameMenuPauseRuntime.ShouldStopWorld(m));
 
         /// <summary>判断该菜单是否处于长椅菜单状态。</summary>
-        public bool IsBenchMenuActive() => Read(static m => m.isBenchMenuActive(false), false);
+        public bool IsBenchMenuActive => Read(static m => m.isBenchMenuActive(false));
 
         /// <summary>判断该菜单是否正在编辑指定分类；<paramref name="categoryKey"/> 为游戏分类名，不分大小写，不认识时返回 <c>false</c>。</summary>
         public bool IsEditingCategory(string categoryKey)
-        {
-            UiGameMenu m = Native;
-            if (m == null || string.IsNullOrEmpty(categoryKey))
-            {
-                return false;
-            }
-
-            if (!Enum.TryParse(categoryKey, true, out CATEG category))
-            {
-                return false;
-            }
-
-            try
-            {
-                return m.isEditState() && m.edit_categ == category;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
-        TValue Read<TValue>(Func<UiGameMenu, TValue> read, TValue fallback)
-        {
-            UiGameMenu m = Native;
-            if (m == null)
-            {
-                return fallback;
-            }
-
-            try
-            {
-                return read(m);
-            }
-            catch (Exception)
-            {
-                return fallback;
-            }
-        }
-
-        void Act(string what, Action<UiGameMenu> action)
-        {
-            UiGameMenu m = Native;
-            if (m == null)
-            {
-                return;
-            }
-
-            try
-            {
-                action(m);
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, $"GameMenu.{what}");
-            }
-        }
+            => Read(m => !string.IsNullOrEmpty(categoryKey)
+                         && Enum.TryParse(categoryKey, true, out CATEG category)
+                         && m.isEditState()
+                         && m.edit_categ == category);
     }
 }

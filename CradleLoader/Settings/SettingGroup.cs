@@ -8,7 +8,7 @@ namespace CradleLoader.Settings
     /// 一个模组的设置项集合。<see cref="ModId"/> 同时是配置文件名，
     /// <see cref="DisplayName"/> 是渲染到原版设置界面里的分区标题。
     /// </summary>
-    public sealed class SettingGroup
+    internal sealed class SettingGroup
     {
         readonly List<SettingDefinition> settings = [];
         readonly Dictionary<string, SettingDefinition> byId = new(StringComparer.Ordinal);
@@ -44,15 +44,11 @@ namespace CradleLoader.Settings
         /// <summary>分区之间的排序权重，小的在前；相同则按注册先后。</summary>
         public int Order { get; internal set; }
 
-        /// <summary>所属分类的 Id（已规范化为小写）；见 <see cref="CLSettingGroupAttribute.Category"/>。</summary>
-        public string Category { get; internal set; } = SettingsCategories.DefaultId;
-
-        /// <summary>第一个声明这个分区的类所在的程序集。</summary>
+        /// <summary>第一个声明这个分区的类所在的程序集；模组设置页据此把分区归到模组名下。</summary>
         internal System.Reflection.Assembly OwnerAssembly { get; set; }
 
-        /// <summary>是否 CradleLoader 自己（核心或组件）的分区；否则是第三方模组的。重置弹窗据此区分"加载器设置"和"模组设置"。</summary>
-        internal bool IsLoaderGroup
-            => OwnerAssembly != null && System.Linq.Enumerable.Contains(CLAPI.Modules.ComponentAssemblies, OwnerAssembly);
+        /// <summary>是否 CradleLoader 自己的分区；否则是第三方模组的。重置弹窗据此区分"加载器设置"和"模组设置"。</summary>
+        internal bool IsLoaderGroup => OwnerAssembly == typeof(Plugin).Assembly;
 
         public IReadOnlyList<SettingDefinition> Settings => settings;
 
@@ -67,11 +63,5 @@ namespace CradleLoader.Settings
             settings.Add(setting);
             byId[setting.Id] = setting;
         }
-
-        public bool TryGet(string id, out SettingDefinition setting) => byId.TryGetValue(id, out setting);
-
-        /// <summary>按 Id 取强类型设置项；类型或 Id 对不上返回 null。</summary>
-        public T Entry<T>(string id) where T : SettingDefinition
-            => byId.TryGetValue(id, out SettingDefinition s) ? s as T : null;
     }
 }

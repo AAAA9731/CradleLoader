@@ -1,7 +1,7 @@
 namespace CradleLoader.API
 {
     /// <summary>
-    /// v2 游戏层的实例生命周期收尾。状态变化一律由补丁在原版写入的那一刻发布（见 <see cref="GameStateWatch"/>
+    /// 游戏层的实例生命周期收尾。状态变化一律由补丁在原版写入的那一刻发布（见 <see cref="GameStateWatch"/>
     /// 与各个回调补丁），这里只剩不对应任何游戏事件的回收工作。
     /// </summary>
     internal static class GameRuntime
@@ -23,8 +23,6 @@ namespace CradleLoader.API
             GameMenu.SweepMenus();
             GameStorage.SweepStorages();
             GameEvent.SweepEvents();
-            GameEnhancer.SweepEnhancers();
-            GameSkill.SweepSkills();
         }
 
         /// <summary>新游戏/读档完成时的整体作废。</summary>

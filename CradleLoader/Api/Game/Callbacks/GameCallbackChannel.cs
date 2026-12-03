@@ -16,7 +16,7 @@ namespace CradleLoader.API
     /// 内部先行订阅者（<see cref="AddEarly"/>）在同一次派发里先于公开订阅者调用。
     /// 只能在 Unity 主线程使用：发布、订阅、退订都在主线程进行，因此不加锁。
     /// </summary>
-    internal sealed class GameCallbackChannel<TData> : IGameCallbackChannel where TData : GameCallbackData
+    internal sealed class GameCallbackChannel<TData> : IGameCallbackChannel where TData : GameEventArgs
     {
         readonly string name;
 
@@ -97,7 +97,7 @@ namespace CradleLoader.API
             // 逐个调用而不是直接 current(sender, data)：多播委托遇到第一个异常就会中断，后面的订阅者收不到。
             foreach (Delegate handler in current.GetInvocationList())
             {
-                CallbackRuntime.Invoke((EventHandler<TData>)handler, sender, data, name, label);
+                CallbackRuntime.Invoke((EventHandler<TData>)handler, sender, data, label);
             }
         }
     }
@@ -105,33 +105,33 @@ namespace CradleLoader.API
     /// <summary><see cref="CLAPI.Game.Callbacks"/> 上各个全局静态事件背后的订阅表，供发布方直接调用。</summary>
     internal static class GameCallbackChannels
     {
-        internal static readonly GameCallbackChannel<GameSceneStartedCallbackData> GameSceneStarted = new(nameof(GameSceneStarted));
-        internal static readonly GameCallbackChannel<NewGameStartedCallbackData> NewGameStarted = new(nameof(NewGameStarted));
-        internal static readonly GameCallbackChannel<SaveLoadedCallbackData> SaveLoaded = new(nameof(SaveLoaded));
-        internal static readonly GameCallbackChannel<SaveFailedCallbackData> SaveFailed = new(nameof(SaveFailed));
-        internal static readonly GameCallbackChannel<SaveSerializedCallbackData> SaveSerialized = new(nameof(SaveSerialized));
-        internal static readonly GameCallbackChannel<SaveWrittenCallbackData> SaveWritten = new(nameof(SaveWritten));
-        internal static readonly GameCallbackChannel<AutoSaveCompletedCallbackData> AutoSaveCompleted = new(nameof(AutoSaveCompleted));
-        internal static readonly GameCallbackChannel<LocaleChangedCallbackData> LocaleChanged = new(nameof(LocaleChanged));
-        internal static readonly GameCallbackChannel<ActionPressedCallbackData> ActionPressed = new(nameof(ActionPressed));
-        internal static readonly GameCallbackChannel<ActionReleasedCallbackData> ActionReleased = new(nameof(ActionReleased));
-        internal static readonly GameCallbackChannel<MapChangedCallbackData> MapChanged = new(nameof(MapChanged));
-        internal static readonly GameCallbackChannel<MapOpenedCallbackData> MapOpened = new(nameof(MapOpened));
-        internal static readonly GameCallbackChannel<DayNightChangedCallbackData> DayNightChanged = new(nameof(DayNightChanged));
-        internal static readonly GameCallbackChannel<NightLevelChangedCallbackData> NightLevelChanged = new(nameof(NightLevelChanged));
-        internal static readonly GameCallbackChannel<DangerLevelChangedCallbackData> DangerLevelChanged = new(nameof(DangerLevelChanged));
-        internal static readonly GameCallbackChannel<WeatherChangedCallbackData> WeatherChanged = new(nameof(WeatherChanged));
-        internal static readonly GameCallbackChannel<EventOpenedCallbackData> EventOpened = new(nameof(EventOpened));
-        internal static readonly GameCallbackChannel<ItemObtainedCallbackData> ItemObtained = new(nameof(ItemObtained));
-        internal static readonly GameCallbackChannel<DropCreatedCallbackData> DropCreated = new(nameof(DropCreated));
-        internal static readonly GameCallbackChannel<MoneyChangedCallbackData> MoneyChanged = new(nameof(MoneyChanged));
-        internal static readonly GameCallbackChannel<QuestChangedCallbackData> QuestStarted = new(nameof(QuestStarted));
-        internal static readonly GameCallbackChannel<FocusedQuestChangedCallbackData> FocusedQuestChanged = new(nameof(FocusedQuestChanged));
-        internal static readonly GameCallbackChannel<StoryFlagChangedCallbackData> StoryFlagChanged = new(nameof(StoryFlagChanged));
-        internal static readonly GameCallbackChannel<GameMenuOpenedCallbackData> GameMenuOpened = new(nameof(GameMenuOpened));
-        internal static readonly GameCallbackChannel<MusicChangedCallbackData> MusicChanged = new(nameof(MusicChanged));
-        internal static readonly GameCallbackChannel<MusicPlaybackChangedCallbackData> MusicPlaybackChanged = new(nameof(MusicPlaybackChanged));
-        internal static readonly GameCallbackChannel<SoundPlayedCallbackData> SoundPlayed = new(nameof(SoundPlayed));
-        internal static readonly GameCallbackChannel<VolumeChangedCallbackData> VolumeChanged = new(nameof(VolumeChanged));
+        internal static readonly GameCallbackChannel<GameSceneStartedEventArgs> GameSceneStarted = new(nameof(GameSceneStarted));
+        internal static readonly GameCallbackChannel<NewGameStartedEventArgs> NewGameStarted = new(nameof(NewGameStarted));
+        internal static readonly GameCallbackChannel<SaveLoadedEventArgs> SaveLoaded = new(nameof(SaveLoaded));
+        internal static readonly GameCallbackChannel<SaveFailedEventArgs> SaveFailed = new(nameof(SaveFailed));
+        internal static readonly GameCallbackChannel<SaveSerializedEventArgs> SaveSerialized = new(nameof(SaveSerialized));
+        internal static readonly GameCallbackChannel<SaveWrittenEventArgs> SaveWritten = new(nameof(SaveWritten));
+        internal static readonly GameCallbackChannel<AutosaveCompletedEventArgs> AutosaveCompleted = new(nameof(AutosaveCompleted));
+        internal static readonly GameCallbackChannel<LocaleChangedEventArgs> LocaleChanged = new(nameof(LocaleChanged));
+        internal static readonly GameCallbackChannel<ActionPressedEventArgs> ActionPressed = new(nameof(ActionPressed));
+        internal static readonly GameCallbackChannel<ActionReleasedEventArgs> ActionReleased = new(nameof(ActionReleased));
+        internal static readonly GameCallbackChannel<MapChangedEventArgs> MapChanged = new(nameof(MapChanged));
+        internal static readonly GameCallbackChannel<MapOpenedEventArgs> MapOpened = new(nameof(MapOpened));
+        internal static readonly GameCallbackChannel<DayNightChangedEventArgs> DayNightChanged = new(nameof(DayNightChanged));
+        internal static readonly GameCallbackChannel<NightLevelChangedEventArgs> NightLevelChanged = new(nameof(NightLevelChanged));
+        internal static readonly GameCallbackChannel<DangerLevelChangedEventArgs> DangerLevelChanged = new(nameof(DangerLevelChanged));
+        internal static readonly GameCallbackChannel<WeatherChangedEventArgs> WeatherChanged = new(nameof(WeatherChanged));
+        internal static readonly GameCallbackChannel<EventOpenedEventArgs> EventOpened = new(nameof(EventOpened));
+        internal static readonly GameCallbackChannel<ItemObtainedEventArgs> ItemObtained = new(nameof(ItemObtained));
+        internal static readonly GameCallbackChannel<DropCreatedEventArgs> DropCreated = new(nameof(DropCreated));
+        internal static readonly GameCallbackChannel<MoneyChangedEventArgs> MoneyChanged = new(nameof(MoneyChanged));
+        internal static readonly GameCallbackChannel<QuestChangedEventArgs> QuestStarted = new(nameof(QuestStarted));
+        internal static readonly GameCallbackChannel<FocusedQuestChangedEventArgs> FocusedQuestChanged = new(nameof(FocusedQuestChanged));
+        internal static readonly GameCallbackChannel<StoryFlagChangedEventArgs> StoryFlagChanged = new(nameof(StoryFlagChanged));
+        internal static readonly GameCallbackChannel<GameMenuOpenedEventArgs> GameMenuOpened = new(nameof(GameMenuOpened));
+        internal static readonly GameCallbackChannel<BgmChangedEventArgs> BgmChanged = new(nameof(BgmChanged));
+        internal static readonly GameCallbackChannel<BgmPlaybackChangedEventArgs> BgmPlaybackChanged = new(nameof(BgmPlaybackChanged));
+        internal static readonly GameCallbackChannel<SoundPlayedEventArgs> SoundPlayed = new(nameof(SoundPlayed));
+        internal static readonly GameCallbackChannel<VolumeChangedEventArgs> VolumeChanged = new(nameof(VolumeChanged));
     }
 }

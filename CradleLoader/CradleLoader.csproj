@@ -1,5 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!--
+    CradleLoader：基于 BepInEx 6 的 AliceInCradle 模组加载器。整个加载器就是这一个程序集。
+
+    游戏目录：唯一来源是仓库根目录的 aic_path.txt，单行，内容是含 AliceInCradle_Data 的那一层目录
+             （前后空白和成对引号会被去掉）。临时换一份安装编译用 -p:AicGameDir=...
+    游戏版本：默认读游戏目录 globalgamemanagers 里的版本号（如 0.30i），也可以 -p:AicGameVersion=0.30i 指定。
+             产出编译符号 AIC_0xx（只在该版本成立）与 AIC_0xx_OR_GREATER（从该版本起成立），
+             以及程序集元数据 AicGameVersion（运行时由 GameVersionGuard 校验）。
+             只支持 AicSupportedVersions 里列出的确切版本，其他版本直接报错。
+             支持新版本：在 AicSupportedVersions 里加一项；新的大版本还要补一行对应的 _OR_GREATER。
+  -->
+
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>CradleLoader</AssemblyName>
@@ -7,16 +19,95 @@
     <Product>CradleLoader</Product>
     <Version>1.0.0</Version>
     <BepInExPluginGuid>CradleLoader</BepInExPluginGuid>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 第三方运行时依赖（Roslyn、NVorbis、System.Text.Json 及其依赖）一起拷进输出目录，deploy.ps1 从这里取。 -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <!-- Roslyn 自带十几种语言的资源程序集，用不到。 -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
-  <Import Project="build\CradleLoader.Runtime.props" />
+  <!-- 游戏目录 -->
+  <PropertyGroup>
+    <AicPathFile Condition="'$(AicPathFile)' == ''">$([MSBuild]::GetPathOfFileAbove('aic_path.txt'))</AicPathFile>
+    <AicGameDirRaw Condition="'$(AicGameDir)' == '' And '$(AicPathFile)' != ''">$([System.IO.File]::ReadAllText($(AicPathFile)))</AicGameDirRaw>
+    <AicGameDir Condition="'$(AicGameDir)' == '' And '$(AicGameDirRaw)' != ''">$(AicGameDirRaw.Trim().Trim('"'))</AicGameDir>
+    <AicManagedDir Condition="'$(AicGameDir)' != ''">$(AicGameDir)\AliceInCradle_Data\Managed</AicManagedDir>
+    <AicGameManagersFile Condition="'$(AicGameDir)' != ''">$(AicGameDir)\AliceInCradle_Data\globalgamemanagers</AicGameManagersFile>
+  </PropertyGroup>
 
+  <!-- 游戏版本 -->
+  <PropertyGroup>
+    <AicSupportedVersions>0.29j;0.30i</AicSupportedVersions>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AicGameVersion)' == '' And '$(AicGameManagersFile)' != '' And Exists('$(AicGameManagersFile)')">
+    <AicGameVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(AicGameManagersFile)')), '0\.\d{2}[a-z]?\d*').Value)</AicGameVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AicGameVersion)' != ''">
+    <AicGameMinor>$([System.Text.RegularExpressions.Regex]::Match('$(AicGameVersion)', '^0\.(\d{2})').Groups[1].Value)</AicGameMinor>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AicGameMinor)' != ''">
+    <DefineConstants>$(DefineConstants);AIC_0$(AicGameMinor)</DefineConstants>
+    <DefineConstants Condition="$(AicGameMinor) &gt;= 29">$(DefineConstants);AIC_029_OR_GREATER</DefineConstants>
+    <DefineConstants Condition="$(AicGameMinor) &gt;= 30">$(DefineConstants);AIC_030_OR_GREATER</DefineConstants>
+    <!-- 不同游戏版本的产物分目录存放，互不覆盖。 -->
+    <OutputPath>bin\$(Configuration)\aic0$(AicGameMinor)\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AicGameVersion)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AicGameVersion</_Parameter1>
+      <_Parameter2>$(AicGameVersion)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <Target Name="CheckAicGame" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(AicGameDir)' == ''"
+           Text="aic_path.txt not found (searched upwards from $(MSBuildProjectDirectory)). Create it in the repository root with a single line: the AliceInCradle install directory, i.e. the one that contains AliceInCradle_Data." />
+    <Error Condition="!Exists('$(AicManagedDir)')"
+           Text="Game assembly directory not found: $(AicManagedDir). Fix the path in $(AicPathFile)." />
+    <Error Condition="'$(AicGameVersion)' == ''"
+           Text="Could not determine the AliceInCradle version from $(AicGameManagersFile). Pass it explicitly, e.g. -p:AicGameVersion=0.30i" />
+    <Error Condition="'$(AicGameVersion)' != '' And !$([System.String]::Copy(';$(AicSupportedVersions);').Contains(';$(AicGameVersion);'))"
+             Text="AliceInCradle $(AicGameVersion) is not supported. Supported versions: $(AicSupportedVersions.Replace(';', ', '))." />
+  </Target>
+
+  <!-- 包：版本写死，升级时手动改这里。 -->
   <ItemGroup>
-    <!-- 只有 Core 生成 BepInEx 插件元数据；组件项目不得生成插件入口信息。 -->
-    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.*" />
+    <PackageReference Include="BepInEx.Unity.Mono" Version="6.0.0-be.793" IncludeAssets="compile" />
+    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" />
+    <PackageReference Include="UnityEngine.Modules" Version="2022.3.62" IncludeAssets="compile" />
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="all" />
+    <!-- .pevt 的 $raw cs 需要真正的 C# 编译器做语义检查。 -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+  </ItemGroup>
+
+  <!-- 游戏程序集：只编译期引用，不拷贝。 -->
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp" HintPath="$(AicManagedDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="unsafeAssem" HintPath="$(AicManagedDir)\unsafeAssem.dll" Private="false" />
+    <Reference Include="better" HintPath="$(AicManagedDir)\better.dll" Private="false" />
+    <Reference Include="pixelliner" HintPath="$(AicManagedDir)\pixelliner.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(AicManagedDir)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="CriMw.CriWare.Runtime" HintPath="$(AicManagedDir)\CriMw.CriWare.Runtime.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Publicize Include="Assembly-CSharp" />
+    <Publicize Include="unsafeAssem" />
+  </ItemGroup>
+  <!-- Publicizer 会生成 IgnoresAccessChecksToAttribute，与依赖里自带的那份重复时去掉生成的。 -->
+  <Target Name="DropDuplicateIgnoresAccessChecksTo" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Compile Remove="@(Compile)" Condition="'%(Filename)' == 'IgnoresAccessChecksToAttribute'" />
+    </ItemGroup>
+  </Target>
+
+  <!-- 嵌入资源：名字沿用合并前的写法（代码按这些名字查找）。 -->
+  <ItemGroup>
+    <EmbeddedResource Include="AI\Defaults\*.pai" />
+    <EmbeddedResource Include="Event\Content\**\*" />
+    <EmbeddedResource Include="Map\Resources\polarismap_shaders.bundle" LogicalName="CradleLoader.Map.Resources.polarismap_shaders.bundle" />
   </ItemGroup>
 
 </Project>

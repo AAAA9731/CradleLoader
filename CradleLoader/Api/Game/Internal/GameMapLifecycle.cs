@@ -22,17 +22,7 @@ namespace CradleLoader.API
         internal static int Generation { get; private set; }
 
         /// <summary>这张地图此刻是不是游戏的当前地图。</summary>
-        internal static bool IsCurrent(Map2d map)
-        {
-            try
-            {
-                return map != null && ReferenceEquals(map.M2D?.curMap, map);
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
+        internal static bool IsCurrent(Map2d map) => map != null && ReferenceEquals(map.M2D?.curMap, map);
 
         /// <summary><c>Map2d.open</c> 以 NORMAL 模式打开完成：这张图成了当前地图。</summary>
         internal static void Opened(Map2d map)
@@ -58,7 +48,7 @@ namespace CradleLoader.API
                 GameMap closed = GameMap.Peek(map);
                 if (closed != null)
                 {
-                    closed.closedChannel?.Publish(closed, () => new MapClosedCallbackData(closed));
+                    closed.closedChannel?.Publish(closed, () => new MapClosedEventArgs(closed));
 
                     // 地图对象会被原版复用，下次打开换新包装器。摘订阅排在上面的 Closed 派发之后。
                     GameMap.Invalidate(map);
@@ -88,7 +78,7 @@ namespace CradleLoader.API
 
                 // 发布本身也排进队列：打开地图时先发的 MapOpened 派发出去、处理函数订阅了这个实例的事件之后，再决定发不发。
                 Infra.CallbackRuntime.Enqueue(
-                    () => target.actionInitializedChannel?.Publish(target, () => new MapActionInitializedCallbackData(target)));
+                    () => target.actionInitializedChannel?.Publish(target, () => new MapActionInitializedEventArgs(target)));
             }
             catch (Exception ex)
             {
@@ -102,7 +92,7 @@ namespace CradleLoader.API
             try
             {
                 GameMap target = GameMap.Peek(map);
-                target?.actionClosedChannel?.Publish(target, () => new MapActionClosedCallbackData(target));
+                target?.actionClosedChannel?.Publish(target, () => new MapActionClosedEventArgs(target));
             }
             catch (Exception ex)
             {
@@ -130,10 +120,10 @@ namespace CradleLoader.API
 
             string previousKey = SafeKey(previous);
             GameMap opened = GameMap.Wrap(next);
-            GameCallbackChannels.MapChanged.Publish(null, () => new MapChangedCallbackData(previousKey, opened));
+            GameCallbackChannels.MapChanged.Publish(null, () => new MapChangedEventArgs(previousKey, opened));
             if (opened != null)
             {
-                GameCallbackChannels.MapOpened.Publish(null, () => new MapOpenedCallbackData(opened));
+                GameCallbackChannels.MapOpened.Publish(null, () => new MapOpenedEventArgs(opened));
             }
         }
 

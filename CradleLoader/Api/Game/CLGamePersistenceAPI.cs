@@ -12,34 +12,21 @@ namespace CradleLoader
             public static class Save
             {
                 /// <summary>判断当前玩家与地图状态是否允许普通自动存档。</summary>
-                public static bool CanAutosave => Safe(static () => COOK.canSave(), false);
+                public static bool CanAutosave => GameCall.Read(static () => COOK.canSave(), false, "Game.Save.CanAutosave");
 
                 /// <summary>请求自动存档；Force 模式要求调用方先确认游戏状态安全。</summary>
                 public static bool RequestAutosave(GameAutosaveMode mode = GameAutosaveMode.Normal)
                 {
-                    if (!Enum.IsDefined(typeof(GameAutosaveMode), mode))
-                    {
-                        return false;
-                    }
-
                     NelM2DBase game = GameBinding.NelM2D;
-                    if (game == null)
+                    if (game == null || !Enum.IsDefined(typeof(GameAutosaveMode), mode))
                     {
                         return false;
                     }
 
-                    try
-                    {
-                        return COOK.autoSave(
-                            game,
-                            is_bench: mode == GameAutosaveMode.Bench,
-                            force: mode == GameAutosaveMode.Force) != null;
-                    }
-                    catch (Exception ex)
-                    {
-                        Errors.Report(ex, "Game.Save.RequestAutosave");
-                        return false;
-                    }
+                    return GameCall.Read(
+                        () => COOK.autoSave(game, is_bench: mode == GameAutosaveMode.Bench, force: mode == GameAutosaveMode.Force) != null,
+                        false,
+                        "Game.Save.RequestAutosave");
                 }
             }
 
@@ -47,7 +34,7 @@ namespace CradleLoader
             public static class Stores
             {
                 /// <summary>按稳定商店键取得实例；本版本没有该商店时返回 <c>null</c>。</summary>
-                public static GameStore Resolve(string storeKey) => GameStore.Resolve(storeKey);
+                public static GameStore Find(string storeKey) => GameStore.Resolve(storeKey);
             }
         }
     }

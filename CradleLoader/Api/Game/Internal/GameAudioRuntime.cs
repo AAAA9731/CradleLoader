@@ -52,13 +52,13 @@ namespace CradleLoader.API
                 var playback = new GameAudioPlayback(player, cue);
                 live.Add(playback);
 
-                GameCallbackChannels.SoundPlayed.Publish(null, () => new SoundPlayedCallbackData(cue, playback));
+                GameCallbackChannels.SoundPlayed.Publish(null, () => new SoundPlayedEventArgs(cue, playback));
 
                 return playback;
             }
             catch (Exception ex)
             {
-                CLAPI.Errors.Report(ex, "Game.Audio.Play");
+                GameCall.Fail(ex, "Game.Audio.Play");
                 return null;
             }
         }

@@ -1,0 +1,80 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CradleLoader 游戏内自动测试模组（.cmod 包 cltest.main）。
+
+    dotnet build                        编译，并在输出目录 cmod\ 下打出 CLTest.Main.cmod
+    dotnet build -t:DeployTests         再把 CLTest.Main.cmod 和 Fixtures\ 里的测试包放进游戏的 Mods\
+    dotnet build -t:RemoveTests         从游戏的 Mods\ 里删掉上面这些测试包
+
+    游戏目录与 CradleLoader 相同：仓库根目录的 aic_path.txt，或 -p:AicGameDir=...
+    CradleLoader 本体需另行用 deploy.ps1 部署。
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>CLTest</AssemblyName>
+    <RootNamespace>CLTest</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <!-- 测试要检查 CradleLoader 的内部状态（错误日志、设置注册表、版本守卫等）。 -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <AicPathFile Condition="'$(AicPathFile)' == ''">$([MSBuild]::GetPathOfFileAbove('aic_path.txt'))</AicPathFile>
+    <AicGameDirRaw Condition="'$(AicGameDir)' == '' And '$(AicPathFile)' != ''">$([System.IO.File]::ReadAllText($(AicPathFile)))</AicGameDirRaw>
+    <AicGameDir Condition="'$(AicGameDir)' == '' And '$(AicGameDirRaw)' != ''">$(AicGameDirRaw.Trim().Trim('"'))</AicGameDir>
+    <AicModsDir>$(AicGameDir)\Mods</AicModsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\CradleLoader\CradleLoader.csproj" Private="false" />
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="all" />
+    <Publicize Include="CradleLoader" />
+    <!-- 要重写的 protected 成员保持原样，否则重写时访问修饰符对不上。 -->
+    <DoNotPublicize Include="CradleLoader:CradleLoader.Loader.CLMod.OnDataLoaded" />
+  </ItemGroup>
+
+  <!-- Publicizer 生成的 IgnoresAccessChecksToAttribute 与公开化后的 CradleLoader 里那份重复，去掉生成的。 -->
+  <Target Name="DropDuplicateIgnoresAccessChecksTo" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Compile Remove="@(Compile)" Condition="'%(Filename)' == 'IgnoresAccessChecksToAttribute'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <None Remove="Package\**;Fixtures\**" />
+    <CmodContent Include="Package\**\*" />
+    <FixtureFile Include="Fixtures\**\*" />
+  </ItemGroup>
+
+  <!-- 打包：Package\ 的内容 + 编出来的 dll（放进 Assemblies\），压成 CLTest.Main.cmod。 -->
+  <Target Name="PackCmod" AfterTargets="Build">
+    <PropertyGroup>
+      <CmodStage>$(OutDir)cmod\CLTest.Main\</CmodStage>
+      <CmodFile>$(OutDir)cmod\CLTest.Main.cmod</CmodFile>
+    </PropertyGroup>
+    <RemoveDir Directories="$(CmodStage)" />
+    <Copy SourceFiles="@(CmodContent)" DestinationFiles="@(CmodContent->'$(CmodStage)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(CmodStage)Assemblies" />
+    <ZipDirectory SourceDirectory="$(CmodStage)" DestinationFile="$(CmodFile)" Overwrite="true" />
+  </Target>
+
+  <Target Name="RemoveTests">
+    <ItemGroup>
+      <_FixtureDirs Include="$([System.IO.Directory]::GetDirectories('$(MSBuildProjectDirectory)\Fixtures'))" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_FixtureDirs->'$(AicModsDir)\%(Filename)%(Extension)')" />
+    <Delete Files="$(AicModsDir)\CLTest.Main.cmod" />
+  </Target>
+
+  <Target Name="DeployTests" DependsOnTargets="Build;RemoveTests">
+    <Error Condition="!Exists('$(AicGameDir)\BepInEx')" Text="BepInEx not found under $(AicGameDir)." />
+    <MakeDir Directories="$(AicModsDir)" />
+    <Copy SourceFiles="$(OutDir)cmod\CLTest.Main.cmod" DestinationFolder="$(AicModsDir)" />
+    <Copy SourceFiles="@(FixtureFile)" DestinationFiles="@(FixtureFile->'$(AicModsDir)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Message Importance="high" Text="Deployed CLTest.Main.cmod and fixtures to $(AicModsDir)" />
+  </Target>
+
+</Project>

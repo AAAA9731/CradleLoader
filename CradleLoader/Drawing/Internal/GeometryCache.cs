@@ -59,6 +59,10 @@ namespace CradleLoader.Drawing.Internal
         internal Matrix4x4 LocalMatrix { get; }
 
         internal float Opacity { get; }
+
+        /// <summary>只换源矩形的副本。</summary>
+        internal BakedImageOp WithSourceRect(DrawRect? sourceRect)
+            => new(Image, Destination, sourceRect, TintArgb, LocalMatrix, Opacity);
     }
 
     /// <summary>

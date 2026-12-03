@@ -6,8 +6,9 @@ using BepInEx.Configuration;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 设置项的持久化，后端用 BepInEx 的 <see cref="ConfigFile"/>，每个模组一个文件。
-    /// 生命周期对齐原版 <c>UiCFG</c>：改动即时写内存/字段，<c>submitData</c> 时 <see cref="Commit"/> 落盘，<c>revertData</c> 时 <see cref="Revert"/> 回滚到快照；因此关闭 <see cref="ConfigFile.SaveOnConfigSet"/>，避免每次拖动都写盘且无法撤销。
+    /// 设置项的持久化，后端用 BepInEx 的 <see cref="ConfigFile"/>，每个模组一个文件。值的真身是模组的静态字段，配置条目只是存档：
+    /// 启动绑定时文件里的值灌进字段（<see cref="Bind"/>），<c>submitData</c> 时字段写回条目并落盘（<see cref="Commit"/>），
+    /// <c>revertData</c> 时字段回到打开设置界面那一刻的快照（<see cref="Revert"/>）。写盘时机全由 <see cref="Commit"/> 决定，所以关闭 <see cref="ConfigFile.SaveOnConfigSet"/>。
     /// </summary>
     internal static class SettingsStore
     {
@@ -19,7 +20,7 @@ namespace CradleLoader.Settings
         /// <summary>打开设置界面那一刻的值，用于"取消"回滚。</summary>
         static readonly Dictionary<ValueSettingDefinition, object> snapshot = [];
 
-        /// <summary>把一组设置项绑到它的配置文件上，并把存档里的值回灌回去（特性轨会写回模组的静态字段）。</summary>
+        /// <summary>把一组设置项绑到它的配置文件上，并把文件里存的值灌进模组的静态字段。</summary>
         internal static void Bind(SettingGroup group)
         {
             ConfigFile file;
@@ -44,8 +45,7 @@ namespace CradleLoader.Settings
                 try
                 {
                     value.Entry = value.BindTo(file, Section);
-                    // notify: false——加载不是玩家改值，不该触发变更回调。
-                    value.Apply(value.Entry.BoxedValue, notify: false);
+                    value.LoadFromConfig();
                 }
                 catch (Exception e)
                 {
@@ -74,9 +74,21 @@ namespace CradleLoader.Settings
             }
         }
 
-        /// <summary>落盘。对应原版 <c>UiCFG.submitData</c> 里的 <c>CFG.saveSdFile()</c>。</summary>
+        /// <summary>字段写回配置条目并落盘。对应原版 <c>UiCFG.submitData</c> 里的 <c>CFG.saveSdFile()</c>。</summary>
         internal static void Commit()
         {
+            foreach (ValueSettingDefinition v in CLAPI.Settings.AllValues)
+            {
+                try
+                {
+                    v.SaveToConfig();
+                }
+                catch (Exception e)
+                {
+                    Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to store {v.RowKey} into its config entry: {e}");
+                }
+            }
+
             foreach (KeyValuePair<string, ConfigFile> kv in files)
             {
                 try
@@ -93,13 +105,16 @@ namespace CradleLoader.Settings
             Snapshot();
         }
 
-        /// <summary>回滚到快照。对应原版 <c>UiCFG.revertData</c>；不落盘，磁盘上还是上次提交的内容。</summary>
+        /// <summary>字段回滚到快照。对应原版 <c>UiCFG.revertData</c>；不落盘，磁盘上还是上次提交的内容。</summary>
         internal static void Revert()
         {
             foreach (KeyValuePair<ValueSettingDefinition, object> kv in snapshot)
             {
-                // 只在值真正变化时通知，避免"进来就取消"触发所有 OnChanged；字段无论如何都要回写。
-                kv.Key.Apply(kv.Value, notify: !Equals(kv.Key.BoxedValue, kv.Value));
+                // 只回写真正变了的项，避免"进来就取消"触发所有 OnChanged。
+                if (!Equals(kv.Key.BoxedValue, kv.Value))
+                {
+                    kv.Key.Apply(kv.Value, notify: true);
+                }
             }
         }
 

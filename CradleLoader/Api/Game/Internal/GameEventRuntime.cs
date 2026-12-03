@@ -38,7 +38,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            GameCallbackChannels.EventOpened.Publish(null, () => new EventOpenedCallbackData(opened));
+            GameCallbackChannels.EventOpened.Publish(null, () => new EventOpenedEventArgs(opened));
         }
 
         /// <summary>由事件补丁调用：当前事件结束了。</summary>
@@ -60,7 +60,7 @@ namespace CradleLoader.API
             }
 
             closed.closedSent = true;
-            closed.closedChannel?.Publish(closed, () => new EventClosedCallbackData(closed, completed));
+            closed.closedChannel?.Publish(closed, () => new EventClosedEventArgs(closed, completed));
 
             // 摘订阅排在上面的 Closed 派发之后。
             GameEvent.Invalidate(key);
@@ -73,7 +73,7 @@ namespace CradleLoader.API
         internal static void CloseUnstarted(GameEvent ev)
         {
             ev.closedSent = true;
-            ev.closedChannel?.Publish(ev, () => new EventClosedCallbackData(ev, false));
+            ev.closedChannel?.Publish(ev, () => new EventClosedEventArgs(ev, false));
 
             // 同 OnClosed：摘订阅排在 Closed 派发之后。
             GameEvent.Invalidate(ev.Key);

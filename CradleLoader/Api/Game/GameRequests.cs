@@ -59,7 +59,7 @@ namespace CradleLoader.API
         {
             Quest = quest;
             Phase = phase;
-            Finished = finished;
+            IsFinished = finished;
         }
 
         /// <summary>对应的任务实例。</summary>
@@ -72,9 +72,9 @@ namespace CradleLoader.API
         public int Phase { get; }
 
         /// <summary>是否已经完成。</summary>
-        public bool Finished { get; }
+        public bool IsFinished { get; }
 
-        public override string ToString() => $"{Key} phase={Phase}{(Finished ? " (finished)" : string.Empty)}";
+        public override string ToString() => $"{Key} phase={Phase}{(IsFinished ? " (finished)" : string.Empty)}";
     }
 
     /// <summary>当前前台背景音乐的曲目信息。</summary>

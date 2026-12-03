@@ -3,10 +3,8 @@ using System;
 namespace CradleLoader.Content
 {
     /// <summary>
-    /// 通用的"扫描标了 <typeparamref name="TAttr"/> 的类 → 实例化 → 调用"流程，取代各模块各自实现的属性扫描
-    /// 注册样板（如 CradleLoader.Lang 的 PlangRegistryScanner、CradleLoader.AI 的 PnpcRegistry.ScanModules，两者曾是
-    /// 几乎逐行相同的独立实现）。只负责发现与调用，不规定 <typeparamref name="TRegistrar"/> 的注册协议本身
-    /// ——各模块已有的注册接口签名（含 CradleLoaderTools 生成代码依赖的签名）不受影响。
+    /// 扫描标了 <typeparamref name="TAttr"/> 的类，逐个实例化后交给回调。只管发现和调用，
+    /// 注册协议由 <typeparamref name="TRegistrar"/> 自己定。
     /// </summary>
     public static class ContentRegistrarScanner
     {

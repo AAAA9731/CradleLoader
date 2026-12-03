@@ -3,7 +3,8 @@ using System;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 标在静态字段上，把它变成一个设置项；字段本身就是值的真身，须配合类上的 <see cref="CLSettingGroupAttribute"/> 使用。
+    /// 标在静态字段上，把它变成一个设置项；字段本身就是值，须配合类上的 <see cref="CLSettingGroupAttribute"/> 使用。
+    /// 代码里直接读写字段即可，设置界面显示的就是字段的当前值；改完想立刻保存调 <c>CLAPI.Settings.Save()</c>，否则等玩家下次在设置界面确认时一起保存。
     /// 控件类型由字段类型推断（<c>bool</c>→开关，<c>float</c>/<c>double</c>→滑条，<c>int</c>→整数滑条或多选一，<c>enum</c>→选择器，<c>string</c>→文本输入），
     /// <see cref="Label"/>/<see cref="Desc"/>/<see cref="Choices"/> 遵守 <c>&amp;</c> 本地化键约定（见 <see cref="Localization.LocalizedString"/>）。
     /// </summary>
@@ -67,6 +68,7 @@ namespace CradleLoader.Settings
     /// <summary>
     /// 标在静态类上，声明这个类里所有 <see cref="CLSettingAttribute"/> 字段属于哪个模组分区。
     /// <see cref="SettingsAttributeScanner"/> 会在 <c>Plugin.Start</c> 阶段自动扫描并注册。
+    /// 设置界面第一页底部的"模组设置"按钮进入模组设置页：左侧按模组列出，右侧是选中模组的全部分区；分区按声明它的类所在的程序集归属到模组。
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class CLSettingGroupAttribute : Attribute
@@ -87,44 +89,8 @@ namespace CradleLoader.Settings
         public int Order { get; set; }
 
         /// <summary>
-        /// 分区放进设置界面的哪个分类页：原版分类 <c>general</c> / <c>sound</c> / <c>manipulate</c> / <c>ui</c> / <c>graphics</c> / <c>effects</c> / <c>effects_sp</c>，
-        /// 或用 <see cref="CLSettingCategoryAttribute"/> 声明的自定义分类 Id。缺省放进 CradleLoader 自带的"模组"分类。
-        /// 游戏版本没有分类页时（0.29 及更早）忽略，所有分区都追加在主设置页。
-        /// </summary>
-        public string Category { get; set; }
-
-        /// <summary>
         /// 该组值全部从配置文件加载完后调用的静态方法名（签名 <c>static void M()</c>）；调用时机在 <c>Plugin.Start</c>，此时所有字段已是上次退出时的值，可安全应用到运行状态。
         /// </summary>
         public string OnLoaded { get; set; }
-    }
-
-    /// <summary>
-    /// 标在类上，声明一个自定义的设置分类（设置界面顶部的一个分类页）；<see cref="CLSettingGroupAttribute.Category"/> 填同一个 Id 即可把分区放进去。
-    /// 不声明直接引用一个未知 Id 也会自动建出分类，只是标题就用 Id 本身。同一 Id 多处声明时以先扫描到的为准。
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
-    public sealed class CLSettingCategoryAttribute : Attribute
-    {
-        public CLSettingCategoryAttribute(string id, string displayName = null)
-        {
-            Id = id;
-            DisplayName = displayName;
-        }
-
-        /// <summary>分类标识，不区分大小写；不能与原版分类同名。</summary>
-        public string Id { get; }
-
-        /// <summary>分类标题，显示在分类页签上（未指定 <see cref="Icon"/> 时）和说明框里；<c>&amp;</c> 开头视为本地化键，缺省用 <see cref="Id"/>。</summary>
-        public string DisplayName { get; }
-
-        /// <summary>分类页签上的图标，填游戏内 mesh 名；缺省直接把标题文字画在页签上。</summary>
-        public string Icon { get; set; }
-
-        /// <summary>页签获得焦点时说明框里的文字；<c>&amp;</c> 开头视为本地化键，缺省用标题。</summary>
-        public string Description { get; set; }
-
-        /// <summary>自定义分类之间的排序权重，小的在前；自定义分类一律排在原版分类之后。</summary>
-        public int Order { get; set; }
     }
 }

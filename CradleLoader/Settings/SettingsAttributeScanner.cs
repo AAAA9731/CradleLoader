@@ -7,14 +7,13 @@ namespace CradleLoader.Settings
 {
     /// <summary>
     /// 扫描已加载模组里标了 <see cref="CLSettingGroupAttribute"/> 的类，把 <see cref="CLSettingAttribute"/> 字段注册成设置项。
-    /// 作用域是插件加 CradleLoader 组件（<see cref="Infra.TypesAPI.InModulesWith{TAttr}"/>），避免遍历整个 AppDomain；
-    /// 组件必须包含在内——它们不带 <c>BepInPlugin</c>，只看插件程序集会让 CradleLoader 自己的模块一个设置项都注册不上。
+    /// 作用域是已加载插件（<see cref="Infra.TypesAPI.InPluginsWith{TAttr}"/>，含 CradleLoader 自己），避免遍历整个 AppDomain。
     /// </summary>
     internal static class SettingsAttributeScanner
     {
         static bool scanned;
 
-        /// <summary>由 <c>Plugin.Start</c> 在全部组件 Start 之后调用一次（此时所有插件已 Awake，各组件的文案 resolver 也已注册）。</summary>
+        /// <summary>由 <c>Plugin.Start</c> 在各模块初始化之后调用一次（此时所有插件已 Awake，各模块的文案 resolver 也已注册）。</summary>
         internal static void ScanAll()
         {
             if (scanned)
@@ -24,24 +23,9 @@ namespace CradleLoader.Settings
 
             scanned = true;
 
-            // 分类先于分区扫描：分区引用分类时，声明过的分类须已在表里，否则会被当成未声明的自动分类。
-            foreach ((Type type, CLSettingCategoryAttribute categoryAttr)
-                     in CLAPI.Types.InModulesWith<CLSettingCategoryAttribute>())
-            {
-                try
-                {
-                    SettingsCategories.Declare(categoryAttr.Id, categoryAttr.DisplayName, categoryAttr.Icon,
-                        categoryAttr.Description, categoryAttr.Order, type);
-                }
-                catch (Exception e)
-                {
-                    Plugin.Logger.LogError($"[CradleLoader.Settings] The category declaration on {type.FullName} is invalid; skipped: {e.Message}");
-                }
-            }
-
             int typeCount = 0;
             foreach ((Type type, CLSettingGroupAttribute groupAttr)
-                     in CLAPI.Types.InModulesWith<CLSettingGroupAttribute>())
+                     in CLAPI.Types.InPluginsWith<CLSettingGroupAttribute>())
             {
                 if (ScanType(type, groupAttr))
                 {
@@ -80,7 +64,7 @@ namespace CradleLoader.Settings
             SettingGroup group;
             try
             {
-                group = CLAPI.Settings.BuildFor(groupAttr.ModId, groupAttr.DisplayName, groupAttr.Order, groupAttr.Category, type.Assembly);
+                group = CLAPI.Settings.BuildFor(groupAttr.ModId, groupAttr.DisplayName, groupAttr.Order, type.Assembly);
             }
             catch (Exception e)
             {
@@ -114,9 +98,12 @@ namespace CradleLoader.Settings
                     continue;
                 }
 
-                // 须在 Register 前挂好：Register 会立刻绑定配置并靠 FieldSetter 回灌上次存的值（notify: false，不触发 OnChanged）。
+                // 字段就是值本身，设置项的读写都直接落在字段上。须在 Register 前挂好：Register 会立刻把配置文件里存的值灌进字段。
                 Type fieldType = field.FieldType;
-                setting.FieldSetter = v => field.SetValue(null, ConvertTo(v, fieldType));
+                setting.ReadField = fieldType == typeof(double)
+                    ? () => Convert.ToSingle(field.GetValue(null))
+                    : () => field.GetValue(null);
+                setting.WriteField = v => field.SetValue(null, ConvertTo(v, fieldType));
 
                 if (!string.IsNullOrEmpty(attr.OnChanged))
                 {

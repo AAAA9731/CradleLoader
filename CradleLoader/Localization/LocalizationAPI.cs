@@ -66,18 +66,18 @@ namespace CradleLoader.Localization
             }
 
             // 兼容游戏自带 key；极早期 TX 的 family 表未建好时会抛异常，须接住避免拖垮整个设置界面。
-            // 置位 Bypass 让 Patch_TX_Get 放行：上面已经问过 resolver，不必再问一遍同一个 key。
+            // 置位 Bypass 让 Patch_TX_getTX 放行：上面已经问过 resolver，不必再问一遍同一个 key。
             try
             {
                 string vanilla;
-                Patch.Patch_TX_Get.Bypass = true;
+                Patch.Patch_TX_getTX.Bypass = true;
                 try
                 {
                     vanilla = XX.TX.Get(key);
                 }
                 finally
                 {
-                    Patch.Patch_TX_Get.Bypass = false;
+                    Patch.Patch_TX_getTX.Bypass = false;
                 }
 
                 if (!string.IsNullOrEmpty(vanilla))
@@ -110,12 +110,18 @@ namespace CradleLoader.Localization
             return result;
         }
 
-        /// <summary>供 <see cref="Patch.Patch_TX_Get"/> 调用；全部未命中返回 null。内置表先查，确保 CradleLoader 自身文案不被其它模组顶掉，且启动极早期（无 resolver 注册时）也能答出。</summary>
+        /// <summary>只查内置表；<paramref name="locale"/> 省略时取游戏当前语言。未登记返回 key 本身，便于发现漏登记的文案。</summary>
+        internal string Builtin(string key, string locale = null)
+        {
+            return key != null && builtin.TryGetValue(key, out LocalizedText text) ? text.Pick(locale ?? Locales.Current) : key;
+        }
+
+        /// <summary>供 <see cref="Patch.Patch_TX_getTX"/> 调用；全部未命中返回 null。内置表先查，确保 CradleLoader 自身文案不被其它模组顶掉，且启动极早期（无 resolver 注册时）也能答出。</summary>
         internal string Resolve(string key)
         {
             if (key != null && builtin.TryGetValue(key, out LocalizedText text))
             {
-                return text.Pick(CurrentLocale);
+                return text.Pick(Locales.Current);
             }
 
             foreach (Func<string, string> resolver in resolvers)
@@ -140,22 +146,6 @@ namespace CradleLoader.Localization
             }
 
             return null;
-        }
-
-        /// <summary>当前语言族；启动极早期 family 表未建好时读取会抛异常，按未知语言处理（返回 null）。</summary>
-        static string CurrentLocale
-        {
-            get
-            {
-                try
-                {
-                    return CLAPI.Game.Localization.CurrentLocale;
-                }
-                catch (Exception)
-                {
-                    return null;
-                }
-            }
         }
     }
 }

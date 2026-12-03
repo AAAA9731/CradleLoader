@@ -2,6 +2,7 @@ using System;
 using nel;
 using UnityEngine;
 using XX;
+using CradleLoader.EscMenu;
 
 namespace CradleLoader.API
 {
@@ -47,25 +48,25 @@ namespace CradleLoader.API
             {
                 if (isNight != lastNight)
                 {
-                    GameCallbackChannels.DayNightChanged.Publish(null, () => new DayNightChangedCallbackData(isNight));
+                    GameCallbackChannels.DayNightChanged.Publish(null, () => new DayNightChangedEventArgs(isNight));
                 }
 
                 if (!Mathf.Approximately(nightLevel, lastNightLevel))
                 {
                     float previous = lastNightLevel;
-                    GameCallbackChannels.NightLevelChanged.Publish(null, () => new NightLevelChangedCallbackData(previous, nightLevel));
+                    GameCallbackChannels.NightLevelChanged.Publish(null, () => new NightLevelChangedEventArgs(previous, nightLevel));
                 }
 
                 if (!Mathf.Approximately(dangerLevel, lastDangerLevel))
                 {
                     float previous = lastDangerLevel;
-                    GameCallbackChannels.DangerLevelChanged.Publish(null, () => new DangerLevelChangedCallbackData(previous, dangerLevel));
+                    GameCallbackChannels.DangerLevelChanged.Publish(null, () => new DangerLevelChangedEventArgs(previous, dangerLevel));
                 }
 
                 if (weatherBits != lastWeatherBits)
                 {
                     int previous = lastWeatherBits;
-                    GameCallbackChannels.WeatherChanged.Publish(null, () => new WeatherChangedCallbackData(previous, weatherBits));
+                    GameCallbackChannels.WeatherChanged.Publish(null, () => new WeatherChangedEventArgs(previous, weatherBits));
                 }
             }
 
@@ -90,12 +91,8 @@ namespace CradleLoader.API
 
         protected override bool Observe(bool publish)
         {
-            string locale;
-            try
-            {
-                locale = TX.getCurrentFamilyName();
-            }
-            catch (Exception)
+            string locale = TX.getCurrentFamily()?.key;
+            if (locale == null)
             {
                 return false;
             }
@@ -116,7 +113,7 @@ namespace CradleLoader.API
             Plugin.Logger.LogMessage($"[CradleLoader] Game language changed: {previous} -> {locale}.");
 
             // 同一次派发里，CradleLoader 自身的先行订阅者（GameCallbackChannel.AddEarly，例如 UI 重建文案）先于公开订阅者调用。
-            GameCallbackChannels.LocaleChanged.Publish(null, () => new LocaleChangedCallbackData(previous, locale));
+            GameCallbackChannels.LocaleChanged.Publish(null, () => new LocaleChangedEventArgs(previous, locale));
             return true;
         }
     }
@@ -124,9 +121,10 @@ namespace CradleLoader.API
     /// <summary>三种货币余额。写入方法是 <c>CoinEntry</c> 的各个改余额的方法。</summary>
     internal sealed class MoneyWatch : GameStateWatch
     {
-        internal static readonly MoneyWatch Instance = new();
-
+        // 静态字段按书写顺序初始化：Currencies 必须写在 Instance 前面，构造函数要用它。
         static readonly GameCurrency[] Currencies = (GameCurrency[])Enum.GetValues(typeof(GameCurrency));
+
+        internal static readonly MoneyWatch Instance = new();
 
         readonly uint[] last = new uint[Currencies.Length];
 
@@ -145,7 +143,7 @@ namespace CradleLoader.API
 
                 if (publish && amount != previous)
                 {
-                    GameCallbackChannels.MoneyChanged.Publish(null, () => new MoneyChangedCallbackData(currency, previous, amount));
+                    GameCallbackChannels.MoneyChanged.Publish(null, () => new MoneyChangedEventArgs(currency, previous, amount));
                 }
             }
 
@@ -167,15 +165,7 @@ namespace CradleLoader.API
         protected override bool Observe(bool publish)
         {
             // 下标与 GameVolumeChannel 的取值一一对应。
-            int[] volumes;
-            try
-            {
-                volumes = new[] { SND.master_volume, SND.volume, SND.voice_volume, SND.bgm_volume };
-            }
-            catch (Exception)
-            {
-                return false;
-            }
+            int[] volumes = { SND.master_volume, SND.volume, SND.voice_volume, SND.bgm_volume };
 
             for (int i = 0; i < volumes.Length; i++)
             {
@@ -186,7 +176,7 @@ namespace CradleLoader.API
                 if (publish && current != previous)
                 {
                     var channel = (GameVolumeChannel)i;
-                    GameCallbackChannels.VolumeChanged.Publish(null, () => new VolumeChangedCallbackData(channel, previous, current));
+                    GameCallbackChannels.VolumeChanged.Publish(null, () => new VolumeChangedEventArgs(channel, previous, current));
                 }
             }
 
@@ -212,30 +202,25 @@ namespace CradleLoader.API
 
         protected override bool Observe(bool publish)
         {
-            string timing;
-            string cue;
-            bool playing;
-            try
+            // initBgm 之前前台播放器还不存在。
+            if (BGM.CurPl == null)
             {
-                BGM.getFrontBgm(out timing, out cue);
-                playing = BGM.isFrontPlaying();
-            }
-            catch (Exception)
-            {
-                // initBgm 之前前台播放器还不存在。
                 return false;
             }
+
+            BGM.getFrontBgm(out string timing, out string cue);
+            bool playing = BGM.isFrontPlaying();
 
             if (publish && (cue != lastCue || timing != lastTiming))
             {
                 GameBgmTrack previous = string.IsNullOrEmpty(lastCue) ? null : new GameBgmTrack(lastTiming, lastCue);
                 GameBgmTrack current = string.IsNullOrEmpty(cue) ? null : new GameBgmTrack(timing, cue);
-                GameCallbackChannels.MusicChanged.Publish(null, () => new MusicChangedCallbackData(previous, current));
+                GameCallbackChannels.BgmChanged.Publish(null, () => new BgmChangedEventArgs(previous, current));
             }
 
             if (publish && playing != lastPlaying)
             {
-                GameCallbackChannels.MusicPlaybackChanged.Publish(null, () => new MusicPlaybackChangedCallbackData(playing));
+                GameCallbackChannels.BgmPlaybackChanged.Publish(null, () => new BgmPlaybackChangedEventArgs(playing));
             }
 
             lastTiming = timing;
@@ -283,7 +268,7 @@ namespace CradleLoader.API
             if (publish && key != previous)
             {
                 GameQuest quest = GameQuest.Wrap(key);
-                GameCallbackChannels.FocusedQuestChanged.Publish(null, () => new FocusedQuestChangedCallbackData(quest));
+                GameCallbackChannels.FocusedQuestChanged.Publish(null, () => new FocusedQuestChangedEventArgs(quest));
             }
 
             return true;

@@ -200,6 +200,8 @@ PublishScripts/
 **/[Pp]ackages/*
 # except build/, which is used as an MSBuild target.
 !**/[Pp]ackages/build/
+# 加载器自己的源码目录 Loader/Packages 不是 NuGet 包目录，不能被上面那条吞掉。
+!/Loader/Packages/*
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/[Pp]ackages/repositories.config
 # NuGet v3's project.json files produces more ignorable files

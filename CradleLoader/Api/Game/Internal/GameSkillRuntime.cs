@@ -20,19 +20,9 @@ namespace CradleLoader.API
                 return;
             }
 
-            bool obtained;
-            bool enabled;
-            byte manipBits;
-            try
-            {
-                obtained = skill.IsObtained;
-                enabled = skill.IsEnabled;
-                manipBits = skill.Native?.manip_bits ?? 0;
-            }
-            catch (Exception)
-            {
-                return;
-            }
+            bool obtained = skill.IsObtained;
+            bool enabled = skill.IsEnabled;
+            byte manipBits = skill.RawNative.manip_bits;
 
             bool previousObtained = skill.LastObtained;
             bool previousEnabled = skill.LastEnabled;
@@ -92,42 +82,21 @@ namespace CradleLoader.API
 
                 bool before = (previous & mask) != 0;
                 bool after = (current & mask) != 0;
-                skill.manipulationChangedChannel?.Publish(skill, () => new SkillManipulationChangedCallbackData(skill, option, before, after));
+                skill.manipulationChangedChannel?.Publish(skill, () => new SkillManipulationChangedEventArgs(skill, option, before, after));
             }
         }
 
         static void PublishObtained(GameSkill skill, bool previous, bool current)
-            => skill.obtainedChangedChannel?.Publish(skill, () => new SkillObtainedChangedCallbackData(skill, previous, current));
+            => skill.obtainedChangedChannel?.Publish(skill, () => new SkillObtainedChangedEventArgs(skill, previous, current));
 
         static void PublishEnabled(GameSkill skill, bool previous, bool current)
-            => skill.enabledChangedChannel?.Publish(skill, () => new SkillEnabledChangedCallbackData(skill, previous, current));
+            => skill.enabledChangedChannel?.Publish(skill, () => new SkillEnabledChangedEventArgs(skill, previous, current));
 
         /// <summary>技能连接重算。必须在回调入队之前跑完。</summary>
-        internal static bool Recalculate()
-        {
-            try
-            {
-                M2PrSkill.resetSkillConnectionWhole();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "GameSkill.Recalculate");
-                return false;
-            }
-        }
+        internal static bool Recalculate() => GameCall.Act(static () => M2PrSkill.resetSkillConnectionWhole(), "GameSkill.Recalculate");
 
         /// <summary>原版菜单/事件当前是否禁止改动技能，与 <c>UiSkillManageBox.fnClickCheckboxEnable</c> 的第一道闸同源。</summary>
         internal static bool IsEditingBlocked()
-        {
-            try
-            {
-                return evt.EV.isStoppingGameHandle();
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
+            => GameCall.Read(evt.EV.isStoppingGameHandle, false, "GameSkill.IsEditingBlocked");
     }
 }

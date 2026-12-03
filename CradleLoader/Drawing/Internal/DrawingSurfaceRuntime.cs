@@ -4,63 +4,13 @@ using System.Collections.Generic;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// 两个后端（Screen/Map）共用的最小契约。<see cref="DrawingSurfaceRuntime"/> 只认这套接口，
-    /// 不知道也不关心 ver029 类型；契约里的 <c>nodeId</c> 就是节点在本 Surface 内的序号。
-    /// </summary>
-    internal interface IDrawingBackend : IDisposable
-    {
-        void CreateNode(int nodeId);
-
-        /// <summary>
-        /// 用新录制的命令重建这个节点的几何/文本缓存。实现必须在结束前用自己已经保存的
-        /// Transform/Opacity/Visible/Order 重新应用一遍（<see cref="DrawingSurfaceRuntime"/> 不会在
-        /// 重建后再补发一次），这样节点在 Invalidate 前后的可见状态才是连续的。
-        /// </summary>
-        void RebuildNode(int nodeId, IReadOnlyList<DrawOp> ops);
-
-        void SetTransform(int nodeId, DrawTransform transform);
-
-        void SetOpacity(int nodeId, float opacity);
-
-        void SetVisible(int nodeId, bool visible);
-
-        void SetOrder(int nodeId, int order);
-
-        void DestroyNode(int nodeId);
-
-        /// <summary>节点的 Order/Visible/存在性发生变化后调用一次，重新计算整个 Surface 的提交顺序。</summary>
-        void Relayout(IReadOnlyList<int> nodeIdsInOrder);
-
-        /// <summary>游戏切换当前地图的那一刻由 <see cref="DrawingRuntime"/> 调用；Screen 不关心，Map 改挂到新地图上。</summary>
-        void OnCurrentMapChanged(m2d.Map2d current);
-
-        DrawingDebugStats.BackendStats GetStats();
-
-        void SetSurfacePosition(DrawPoint position);
-
-        void SetSurfaceVisible(bool visible);
-    }
-
-    /// <summary>
-    /// 一个 Surface 的完整生命周期管理：节点表、构建回调的重放、Order/Visible 变化触发的重新排布，
-    /// 以及（仅 Map）跟随目标的驱动。<see cref="DrawingSurface"/>/<see cref="DrawNode"/> 都只是薄包装，
-    /// 真正的状态都在这里。
+    /// 一个 Surface 的完整生命周期管理：构建回调的重放、Order/Visible 变化触发的重新排布，
+    /// 以及（仅 Map）跟随目标的驱动。节点表和节点状态在后端（<see cref="DrawingBackend"/>）里，
+    /// <see cref="DrawingSurface"/>/<see cref="DrawNode"/> 都只是薄包装。
     /// </summary>
     internal sealed class DrawingSurfaceRuntime : IDisposable
     {
-        sealed class NodeRecord
-        {
-            internal int Id;
-            internal Action<DrawContext> Build;
-            internal DrawTransform Transform = DrawTransform.Identity;
-            internal float Opacity = 1f;
-            internal bool Visible = true;
-            internal int Order;
-        }
-
-        readonly Dictionary<int, NodeRecord> nodes = new();
-        readonly List<int> nodeIds = new();
-        readonly IDrawingBackend backend;
+        readonly DrawingBackend backend;
         int nextNodeId;
         readonly string debugName;
         DrawPoint position;
@@ -162,20 +112,14 @@ namespace CradleLoader.Drawing.Internal
             }
 
             int id = nextNodeId++;
-            var record = new NodeRecord { Id = id, Build = build };
-            nodes[id] = record;
-            nodeIds.Add(id);
-
-            backend.CreateNode(id);
+            DrawingNode node = backend.CreateNode(id, build);
             try
             {
-                RunBuild(record);
+                RunBuild(node);
             }
             catch (Exception)
             {
                 // 构建回调抛异常：撤回刚登记的节点，不留下没有内容的残留节点。
-                nodes.Remove(id);
-                nodeIds.Remove(id);
                 backend.DestroyNode(id);
                 throw;
             }
@@ -240,7 +184,6 @@ namespace CradleLoader.Drawing.Internal
                     ApplyVisible();
                 }
             }
-
         }
 
         internal void OnCurrentMapChanged(m2d.Map2d current)
@@ -254,67 +197,65 @@ namespace CradleLoader.Drawing.Internal
         internal void InvalidateAll()
         {
             EnsureNotDisposed();
-            foreach (int id in nodeIds)
+            foreach (int id in backend.NodeIds)
             {
-                if (nodes.TryGetValue(id, out NodeRecord record))
-                {
-                    RunBuild(record);
-                }
+                RunBuild(backend.Node(id));
             }
         }
 
         internal void InvalidateNode(int id)
         {
             EnsureNotDisposed();
-            RunBuild(nodes[id]);
+            RunBuild(backend.Node(id));
         }
 
-        internal DrawTransform GetNodeTransform(int id) => nodes[id].Transform;
+        internal bool SetNodeImageSource(int id, int imageIndex, DrawRect sourcePixelRect)
+        {
+            EnsureNotDisposed();
+            return backend.SetImageSource(id, imageIndex, sourcePixelRect);
+        }
+
+        internal DrawTransform GetNodeTransform(int id) => backend.Node(id).Transform;
 
         internal void SetNodeTransform(int id, DrawTransform value)
         {
             EnsureNotDisposed();
-            nodes[id].Transform = value;
             backend.SetTransform(id, value);
         }
 
-        internal float GetNodeOpacity(int id) => nodes[id].Opacity;
+        internal float GetNodeOpacity(int id) => backend.Node(id).Opacity;
 
         internal void SetNodeOpacity(int id, float value)
         {
             EnsureNotDisposed();
-            nodes[id].Opacity = value;
             backend.SetOpacity(id, value);
         }
 
-        internal bool GetNodeVisible(int id) => nodes[id].Visible;
+        internal bool GetNodeVisible(int id) => backend.Node(id).Visible;
 
         internal void SetNodeVisible(int id, bool value)
         {
             EnsureNotDisposed();
-            nodes[id].Visible = value;
             backend.SetVisible(id, value);
             Relayout();
         }
 
-        internal int GetNodeOrder(int id) => nodes[id].Order;
+        internal int GetNodeOrder(int id) => backend.Node(id).Order;
 
         internal void SetNodeOrder(int id, int value)
         {
             EnsureNotDisposed();
-            nodes[id].Order = value;
             backend.SetOrder(id, value);
             Relayout();
         }
 
         internal void RemoveNode(int id)
         {
-            if (disposed || !nodes.Remove(id))
+            if (disposed || !backend.TryGetNode(id, out _))
             {
                 return;
             }
 
-            nodeIds.Remove(id);
             backend.DestroyNode(id);
             Relayout();
         }
@@ -330,14 +271,12 @@ namespace CradleLoader.Drawing.Internal
             activeFollow = null;
             ResetFollowVisible();
             backend.Dispose();
-            nodes.Clear();
-            nodeIds.Clear();
         }
 
-        void RunBuild(NodeRecord record)
+        void RunBuild(DrawingNode node)
         {
             var buffer = new DrawCommandBuffer();
-            record.Build(buffer);
+            node.Build(buffer);
             buffer.Seal();
             IReadOnlyList<DrawOp> ops = buffer.Ops;
 
@@ -348,11 +287,11 @@ namespace CradleLoader.Drawing.Internal
             bool synchronous = true;
             CradleLoader.API.GameSessionRuntime.WhenReady(() =>
             {
-                if (disposed || !nodes.ContainsKey(record.Id))
+                if (disposed || !backend.TryGetNode(node.Id, out DrawingNode current) || current != node)
                 {
                     return;
                 }
-                backend.RebuildNode(record.Id, ops);
+                backend.RebuildNode(node.Id, ops);
                 if (!synchronous)
                 {
                     Relayout();
@@ -362,7 +301,7 @@ namespace CradleLoader.Drawing.Internal
             rebuildCount++;
         }
 
-        void Relayout() => backend.Relayout(nodeIds);
+        void Relayout() => backend.Relayout();
 
         void EnsureNotDisposed()
         {

@@ -108,32 +108,13 @@ namespace CradleLoader.API
             {
                 try
                 {
-                    // 面包屑：下游模组"就绪后要做的重活"，最容易卡住，方便看门狗定位。
-                    using (CLAPI.Health.Activity(
-                        $"WhenReady callback ({Describe(action)})", action.Method?.DeclaringType?.Assembly))
-                    {
-                        action();
-                    }
+                    action();
                 }
                 catch (Exception ex)
                 {
                     CLAPI.Errors.Report(ex, "WhenReady callback", action.Method?.DeclaringType?.Assembly);
-                    Plugin.Logger.LogError("[CradleLoader] A WhenReady callback threw an exception; ignored.");
                 }
             }
-        }
-
-        /// <summary>面包屑用的一句话："类型.方法"；委托本身没有方法信息时给个占位。</summary>
-        static string Describe(Delegate callback)
-        {
-            MethodInfo method = callback?.Method;
-            if (method == null)
-            {
-                return "?";
-            }
-
-            string owner = method.DeclaringType?.Name ?? method.DeclaringType?.FullName;
-            return owner != null ? $"{owner}.{method.Name}" : method.Name;
         }
     }
 }

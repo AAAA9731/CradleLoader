@@ -24,7 +24,7 @@ namespace CradleLoader.API
             return i >= 0 && i < lastHeld.Length ? lastHeld[i] : 0;
         }
 
-        /// <summary>取某个动作的原始 mv 值；键位对象不可用时返回 0（视为未按下）而不抛异常。</summary>
+        /// <summary>取某个动作的原始 mv 值；键位对象不可用时返回 0（视为未按下）。</summary>
         internal static float Value(GameInputAction action)
         {
             XX.KEY ka = GameBinding.KeyAssign;
@@ -33,37 +33,30 @@ namespace CradleLoader.API
                 return 0f;
             }
 
-            try
+            switch (action)
             {
-                switch (action)
-                {
-                    case GameInputAction.Left: return ka.mvLA;
-                    case GameInputAction.Right: return ka.mvRA;
-                    case GameInputAction.Up: return ka.mvTA;
-                    case GameInputAction.Down: return ka.mvBA;
-                    case GameInputAction.Jump: return ka.mvJUMP;
-                    case GameInputAction.Run: return ka.mvRUN;
-                    case GameInputAction.Check: return ka.mvCHECK;
-                    case GameInputAction.Menu: return ka.mvMENU;
-                    case GameInputAction.Submit: return ka.mvSUBMIT;
-                    case GameInputAction.Cancel: return ka.mvCANCEL;
-                    case GameInputAction.TabLeft: return ka.mvLTAB;
-                    case GameInputAction.TabRight: return ka.mvRTAB;
-                    case GameInputAction.Add: return ka.mvADD;
-                    case GameInputAction.Remove: return ka.mvREM;
-                    case GameInputAction.ButtonZ: return ka.mvZ;
-                    case GameInputAction.ButtonX: return ka.mvX;
-                    case GameInputAction.ButtonC: return ka.mvC;
-                    case GameInputAction.ButtonA: return ka.mvA;
-                    case GameInputAction.ButtonS: return ka.mvS;
-                    case GameInputAction.ButtonD: return ka.mvD;
-                    case GameInputAction.Shift: return ka.mvLSH;
-                    default: return 0f;
-                }
-            }
-            catch (Exception)
-            {
-                return 0f;
+                case GameInputAction.Left: return ka.mvLA;
+                case GameInputAction.Right: return ka.mvRA;
+                case GameInputAction.Up: return ka.mvTA;
+                case GameInputAction.Down: return ka.mvBA;
+                case GameInputAction.Jump: return ka.mvJUMP;
+                case GameInputAction.Run: return ka.mvRUN;
+                case GameInputAction.Check: return ka.mvCHECK;
+                case GameInputAction.Menu: return ka.mvMENU;
+                case GameInputAction.Submit: return ka.mvSUBMIT;
+                case GameInputAction.Cancel: return ka.mvCANCEL;
+                case GameInputAction.TabLeft: return ka.mvLTAB;
+                case GameInputAction.TabRight: return ka.mvRTAB;
+                case GameInputAction.Add: return ka.mvADD;
+                case GameInputAction.Remove: return ka.mvREM;
+                case GameInputAction.ButtonZ: return ka.mvZ;
+                case GameInputAction.ButtonX: return ka.mvX;
+                case GameInputAction.ButtonC: return ka.mvC;
+                case GameInputAction.ButtonA: return ka.mvA;
+                case GameInputAction.ButtonS: return ka.mvS;
+                case GameInputAction.ButtonD: return ka.mvD;
+                case GameInputAction.Shift: return ka.mvLSH;
+                default: return 0f;
             }
         }
 
@@ -101,7 +94,7 @@ namespace CradleLoader.API
                 {
                     if (publish)
                     {
-                        GameCallbackChannels.ActionPressed.Publish(null, () => new ActionPressedCallbackData(action));
+                        GameCallbackChannels.ActionPressed.Publish(null, () => new ActionPressedEventArgs(action));
                     }
                 }
                 else
@@ -111,7 +104,7 @@ namespace CradleLoader.API
                     currentHeld[i] = 0;
                     if (publish)
                     {
-                        GameCallbackChannels.ActionReleased.Publish(null, () => new ActionReleasedCallbackData(action, held));
+                        GameCallbackChannels.ActionReleased.Publish(null, () => new ActionReleasedEventArgs(action, held));
                     }
                 }
             }

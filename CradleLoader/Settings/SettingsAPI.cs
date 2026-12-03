@@ -5,9 +5,11 @@ using System.Linq;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 设置项 API，从 <see cref="CLAPI.Settings"/> 取；声明设置项只有一条途径：给静态字段标 <see cref="CLSettingAttribute"/>（类上再标 <see cref="CLSettingGroupAttribute"/>），
-    /// 统一由 <see cref="SettingsAttributeScanner.ScanAll"/> 在 <c>Plugin.Start</c>（全部组件 Start 之后）扫描注册，避免注册晚于设置界面构造导致本局不生效。
-    /// 声明后的设置项自动渲染到原版设置界面并持久化到 <c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>。
+    /// 设置项 API，从 <see cref="CLAPI.Settings"/> 取。声明设置项只有一条途径：给静态字段标 <see cref="CLSettingAttribute"/>（类上再标 <see cref="CLSettingGroupAttribute"/>），
+    /// 统一由 <see cref="SettingsAttributeScanner.ScanAll"/> 在 <c>Plugin.Start</c>（各模块初始化之后）扫描注册，避免注册晚于设置界面构造导致本局不生效。
+    /// 声明后的设置项自动渲染到原版设置界面，并持久化到 <c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>。
+    /// 字段就是值本身：代码里直接读写字段，设置界面显示的就是字段的当前值。配置文件在启动时灌进字段，
+    /// 玩家在设置界面确认时（或调 <see cref="Save"/>）再把字段写回文件；玩家点取消时，字段回到打开设置界面那一刻的值。
     /// </summary>
     public class SettingsAPI
     {
@@ -29,9 +31,8 @@ namespace CradleLoader.Settings
         /// <param name="modId">模组标识，直接用作配置文件名，不能含非法文件名字符</param>
         /// <param name="displayName">分区标题，缺省用 <paramref name="modId"/></param>
         /// <param name="order">分区排序权重，小的在前</param>
-        /// <param name="category">所属分类 Id，缺省为 CradleLoader 自带的"模组"分类</param>
         /// <param name="owner">声明分区的类所在的程序集，用于区分加载器自己的分区与第三方模组的分区</param>
-        internal SettingGroup BuildFor(string modId, string displayName = null, int order = 0, string category = null,
+        internal SettingGroup BuildFor(string modId, string displayName = null, int order = 0,
                                        System.Reflection.Assembly owner = null)
         {
             if (byModId.TryGetValue(modId, out SettingGroup existing))
@@ -42,12 +43,6 @@ namespace CradleLoader.Settings
                     existing.DisplayName = displayName;
                 }
 
-                // 分类同 order：先声明者说了算，后来的类不填就不改。
-                if (!string.IsNullOrEmpty(category))
-                {
-                    existing.Category = SettingsCategories.Normalize(category);
-                }
-
                 // order 不覆盖，避免后来类的默认权重 0 打乱先声明者设定的排序。
                 return existing;
             }
@@ -55,7 +50,6 @@ namespace CradleLoader.Settings
             return new SettingGroup(modId, displayName)
             {
                 Order = order,
-                Category = SettingsCategories.Normalize(category),
                 OwnerAssembly = owner,
             };
         }
@@ -89,21 +83,10 @@ namespace CradleLoader.Settings
         internal IEnumerable<ValueSettingDefinition> AllValues
             => groups.SelectMany(g => g.Settings).OfType<ValueSettingDefinition>();
 
-        /// <summary>取某个模组的设置读写作用域；很轻，无需缓存；模组未声明过设置时仍可取到，<see cref="SettingsScope.Exists"/> 为 false。</summary>
-        public SettingsScope For(string modId)
-        {
-            if (string.IsNullOrEmpty(modId))
-            {
-                throw new ArgumentException("modId cannot be empty.", nameof(modId));
-            }
-
-            return new SettingsScope(this, modId);
-        }
-
-        internal SettingGroup FindGroup(string modId)
-            => modId != null && byModId.TryGetValue(modId, out SettingGroup g) ? g : null;
-
-        /// <summary>把所有已注册模组的设置立刻写盘。界面提交时会自动调用，一般不需要手动调。</summary>
+        /// <summary>
+        /// 把所有模组设置字段的当前值写进配置文件。玩家在设置界面确认时会自动调用；
+        /// 模组在代码里改了设置字段、又想立刻保存（而不是等玩家下次确认设置）时调它。
+        /// </summary>
         public void Save() => SettingsStore.Commit();
     }
 }

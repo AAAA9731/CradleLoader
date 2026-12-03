@@ -68,32 +68,18 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>
-        /// 执行单个订阅者：统一处理耗时统计与异常隔离，异常只归因该订阅者，不影响其它订阅者。
-        /// </summary>
-        /// <param name="context">诊断统计用的事件名，例如 <c>MapOpened</c>。</param>
-        /// <param name="label">面包屑与异常报告里显示的名字，由调用方预先拼好（例如 <c>Callback: MapOpened</c>）。</param>
-        internal static void Invoke<TData>(EventHandler<TData> handler, object sender, TData data, string context, string label)
+        /// <summary>执行单个订阅者：异常记在该订阅者所在的模组头上，不影响其它订阅者。</summary>
+        /// <param name="label">错误记录里显示的名字，由调用方预先拼好（例如 <c>Callback: MapOpened</c>）。</param>
+        internal static void Invoke<TData>(EventHandler<TData> handler, object sender, TData data, string label)
         {
-            Assembly ownerAssembly = handler.Method?.DeclaringType?.Assembly;
-            string ownerGuid = CallbackOwnerResolver.ResolveGuid(ownerAssembly);
-            long start = Stopwatch.GetTimestamp();
-
-            using (Diagnostics.DiagnosticsHost.Activity(label, ownerAssembly))
+            try
             {
-                try
-                {
-                    handler(sender, data);
-                }
-                catch (Exception ex)
-                {
-                    CLAPI.Errors.Report(ex, label, ownerAssembly);
-                    Diagnostics.DiagnosticsHost.RecordCallbackException(ownerGuid, context);
-                }
+                handler(sender, data);
             }
-
-            double elapsedMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
-            Diagnostics.DiagnosticsHost.RecordCallbackInvocation(ownerGuid, context, elapsedMs);
+            catch (Exception ex)
+            {
+                CLAPI.Errors.Report(ex, label, handler.Method?.DeclaringType?.Assembly);
+            }
         }
 
     }

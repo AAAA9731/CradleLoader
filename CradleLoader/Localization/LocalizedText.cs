@@ -30,36 +30,7 @@ namespace CradleLoader.Localization
             }
         }
 
-        /// <summary>
-        /// 按语言代码取文案：精确匹配 → 按 <c>-</c> 退一级（<c>"zh-cn"</c>→<c>"zh"</c>）→ 游戏默认语言 <c>"_"</c> 视同日文 → <see cref="Neutral"/>。
-        /// </summary>
-        internal string Pick(string locale)
-        {
-            if (string.IsNullOrEmpty(locale) || values.Count == 0)
-            {
-                return Neutral;
-            }
-
-            if (values.TryGetValue(locale, out string exact))
-            {
-                return exact;
-            }
-
-            int dash = locale.IndexOf('-');
-            if (dash > 0 && values.TryGetValue(locale.Substring(0, dash), out string baseLang))
-            {
-                return baseLang;
-            }
-
-            if (locale == DefaultFamily && values.TryGetValue("ja", out string japanese))
-            {
-                return japanese;
-            }
-
-            return Neutral;
-        }
-
-        /// <summary>游戏默认语言（日文）的 family key，见 <c>localization/___family__.txt</c>。</summary>
-        internal const string DefaultFamily = "_";
+        /// <summary>按语言代码取文案，回退规则见 <see cref="Locales.Pick"/>；都没有时返回 <see cref="Neutral"/>。</summary>
+        internal string Pick(string locale) => Locales.Pick(values, locale) ?? Neutral;
     }
 }

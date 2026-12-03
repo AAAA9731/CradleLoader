@@ -6,7 +6,7 @@ namespace CradleLoader.Drawing
     /// <summary>
     /// 一次 <c>DrawingSurface.Add(...)</c> 得到的节点句柄。节点首次构建或 <see cref="Invalidate"/> 时才
     /// 重新跑一次构建回调、重做几何/字形缓存；<see cref="Transform"/>/<see cref="Opacity"/>/
-    /// <see cref="Visible"/>/<see cref="Order"/> 只更新运行状态，不触发重建。
+    /// <see cref="Visible"/>/<see cref="Order"/> 与 <see cref="SetImageSource"/> 只更新运行状态，不触发重建。
     /// </summary>
     public sealed class DrawNode : IDisposable
     {
@@ -90,6 +90,18 @@ namespace CradleLoader.Drawing
         {
             EnsureUsable();
             owner.InvalidateNode(id);
+        }
+
+        /// <summary>
+        /// 只换这个节点里一张图片的取样矩形（贴图像素，含义同 <see cref="DrawImageStyle.SourcePixelRect"/>），不重跑构建回调，
+        /// 适合精灵表逐帧换画面。图片按构建回调里 <c>DrawImage</c> 的调用顺序从 0 编号。
+        /// 节点还没构建出内容（游戏资源就绪前构建会推迟）或没有这一张图片时返回 <c>false</c>，这时改用 <see cref="Invalidate"/>。
+        /// 之后再 <see cref="Invalidate"/> 时，以构建回调画出来的为准。
+        /// </summary>
+        public bool SetImageSource(int imageIndex, DrawRect sourcePixelRect)
+        {
+            EnsureUsable();
+            return owner.SetNodeImageSource(id, imageIndex, sourcePixelRect);
         }
 
         public void Dispose()

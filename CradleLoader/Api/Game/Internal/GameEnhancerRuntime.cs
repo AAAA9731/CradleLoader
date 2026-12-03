@@ -22,17 +22,8 @@ namespace CradleLoader.API
                 return;
             }
 
-            bool obtained;
-            bool active;
-            try
-            {
-                obtained = enhancer.IsObtained;
-                active = enhancer.IsActive;
-            }
-            catch (Exception)
-            {
-                return;
-            }
+            bool obtained = enhancer.IsObtained;
+            bool active = enhancer.IsActive;
 
             bool previousObtained = enhancer.LastObtained;
             bool previousActive = enhancer.LastActive;
@@ -68,10 +59,10 @@ namespace CradleLoader.API
         }
 
         static void PublishObtained(GameEnhancer enhancer, bool previous, bool current)
-            => enhancer.obtainedChangedChannel?.Publish(enhancer, () => new EnhancerObtainedChangedCallbackData(enhancer, previous, current));
+            => enhancer.obtainedChangedChannel?.Publish(enhancer, () => new EnhancerObtainedChangedEventArgs(enhancer, previous, current));
 
         static void PublishActive(GameEnhancer enhancer, bool previous, bool current)
-            => enhancer.activeChangedChannel?.Publish(enhancer, () => new EnhancerActiveChangedCallbackData(enhancer, previous, current));
+            => enhancer.activeChangedChannel?.Publish(enhancer, () => new EnhancerActiveChangedEventArgs(enhancer, previous, current));
 
         /// <summary>
         /// 状态写入后的原版重算：<c>fineEnhancerStorage</c> 会修正超出槽位的非法启用项并重建
@@ -80,24 +71,18 @@ namespace CradleLoader.API
         /// </summary>
         internal static bool Recalculate()
         {
-            try
+            ItemStorage precious = GameBinding.PreciousStorage;
+            ItemStorage enhancerStorage = GameBinding.EnhancerStorage;
+            if (precious == null || enhancerStorage == null)
             {
-                ItemStorage precious = GameBinding.PreciousStorage;
-                ItemStorage enhancerStorage = GameBinding.EnhancerStorage;
-                if (precious == null || enhancerStorage == null)
-                {
-                    return false;
-                }
-
-                ENHA.fineEnhancerStorage(precious, enhancerStorage);
-                M2PrSkill.resetSkillConnectionWhole();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                CLAPI.Errors.Report(ex, "GameEnhancer.Recalculate");
                 return false;
             }
+
+            return GameCall.Act(() =>
+            {
+                ENHA.fineEnhancerStorage(precious, enhancerStorage);
+                M2PrSkill.resetSkillConnectionWhole();
+            }, "GameEnhancer.Recalculate");
         }
     }
 }
