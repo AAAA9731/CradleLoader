@@ -87,8 +87,5 @@ namespace CradleLoader.Content
             value = default;
             return false;
         }
-
-        /// <summary>清空目录。</summary>
-        public void Clear() => entries.Clear();
     }
 }

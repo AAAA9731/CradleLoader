@@ -1,23 +1,39 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CradleLoader.AI.Authoring;
 
+/// <summary>.cai 的读写，用 Newtonsoft.Json（游戏里是游戏自带的那份）。文档里有不认识的属性时报错。</summary>
 public static class CaiJson
 {
-    static readonly JsonSerializerOptions ReadOptions = CreateOptions(false);
-    static readonly JsonSerializerOptions WriteOptions = CreateOptions(true);
+    // JsonSerializer.Create 不套用 JsonConvert.DefaultSettings。
+    static readonly JsonSerializer Serializer = JsonSerializer.Create(new JsonSerializerSettings
+    {
+        MissingMemberHandling = MissingMemberHandling.Error,
+        NullValueHandling = NullValueHandling.Ignore,
+        ObjectCreationHandling = ObjectCreationHandling.Replace,
+        // 端口值里像日期的字符串保持字符串。
+        DateParseHandling = DateParseHandling.None,
+        MaxDepth = 128,
+        CheckAdditionalContent = true,
+    });
 
     public static CaiDocument Parse(string json)
     {
         if (json == null) throw new ArgumentNullException(nameof(json));
-        CaiDocument? document = JsonSerializer.Deserialize<CaiDocument>(json, ReadOptions);
-        if (document == null) throw new JsonException("The .cai document is empty.");
+        CaiDocument? document;
+        using (var reader = new JsonTextReader(new StringReader(json)))
+        {
+            document = Serializer.Deserialize<CaiDocument>(reader);
+        }
+
+        if (document == null) throw new JsonSerializationException("The .cai document is empty.");
         Normalize(document);
         return document;
     }
@@ -32,7 +48,13 @@ public static class CaiJson
     {
         if (document == null) throw new ArgumentNullException(nameof(document));
         Normalize(document);
-        return JsonSerializer.Serialize(document, WriteOptions) + Environment.NewLine;
+        var text = new StringWriter(CultureInfo.InvariantCulture);
+        using (var writer = new JsonTextWriter(text) { Formatting = Formatting.Indented })
+        {
+            Serializer.Serialize(writer, document);
+        }
+
+        return text + Environment.NewLine;
     }
 
     public static void Save(string path, CaiDocument document)
@@ -55,25 +77,13 @@ public static class CaiJson
         }
     }
 
-    static JsonSerializerOptions CreateOptions(bool indented)
-        => new JsonSerializerOptions
-        {
-            AllowTrailingCommas = false,
-            ReadCommentHandling = JsonCommentHandling.Disallow,
-            PropertyNameCaseInsensitive = false,
-            WriteIndented = indented,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-            MaxDepth = 128,
-        };
-
     static void Normalize(CaiDocument document)
     {
         document.Imports ??= new List<string>();
         document.BehaviorAttributes ??= new Dictionary<string, CaiBehaviorAttribute>(StringComparer.Ordinal);
         document.Trees ??= new List<CaiTree>();
         document.Editor ??= new CaiEditorState();
-        document.Extensions ??= new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        document.Extensions ??= new Dictionary<string, JToken>(StringComparer.Ordinal);
         document.Editor.Nodes ??= new Dictionary<string, CaiNodeLayout>(StringComparer.Ordinal);
         document.Editor.Viewport ??= new CaiViewport();
         foreach (CaiTree tree in document.Trees)
@@ -81,7 +91,7 @@ public static class CaiJson
             tree.Nodes ??= new List<CaiNode>();
             foreach (CaiNode node in tree.Nodes)
             {
-                node.Ports ??= new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                node.Ports ??= new Dictionary<string, JToken>(StringComparer.Ordinal);
                 node.Children ??= new List<string>();
             }
         }

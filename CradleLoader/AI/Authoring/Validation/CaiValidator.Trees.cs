@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CradleLoader.AI.Authoring;
 
@@ -110,7 +110,7 @@ public static partial class CaiValidator
             if (!descriptor.Ports.Any(x => x.Name == port))
                 result.Add(Error("CAI0209", $"Unknown port '{port}'.", tree.Id, node.Id));
         foreach (CaiPortDescriptor port in descriptor.Ports)
-            if (node.Ports.TryGetValue(port.Name, out JsonElement value) && !PortMatches(port.Type, value))
+            if (node.Ports.TryGetValue(port.Name, out JToken? value) && !PortMatches(port.Type, value))
                 result.Add(Error("CAI0216", $"Port '{port.Name}' must be {port.Type} or a behavior binding.", tree.Id, node.Id));
     }
 

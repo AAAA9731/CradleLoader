@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using CradleLoader.AI.Authoring;
 using CradleLoader.API;
 using m2d;
@@ -75,9 +75,9 @@ internal static class BehaviorCompiler
 
     static Func<BehaviorContext, double> Number(CaiNode node, string key, double fallback)
     {
-        if (!node.Ports.TryGetValue(key, out JsonElement value)) return _ => fallback;
-        if (value.ValueKind == JsonValueKind.Number) { double number = value.GetDouble(); return _ => number; }
-        if (value.ValueKind == JsonValueKind.String && TryBinding(value.GetString(), out string attribute))
+        if (!node.Ports.TryGetValue(key, out JToken? value)) return _ => fallback;
+        if (value?.Type == JTokenType.Integer || value?.Type == JTokenType.Float) { double number = (double)value!; return _ => number; }
+        if (value?.Type == JTokenType.String && TryBinding((string?)value, out string attribute))
             return c => c.Attributes.TryGetValue(attribute, out object? raw) ? Convert.ToDouble(raw, CultureInfo.InvariantCulture) : fallback;
         throw new InvalidOperationException($"Port '{node.Id}.{key}' must be numeric or a behavior binding.");
     }
@@ -90,9 +90,9 @@ internal static class BehaviorCompiler
 
     static string String(CaiNode node, string key)
     {
-        if (!node.Ports.TryGetValue(key, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+        if (!node.Ports.TryGetValue(key, out JToken? value) || value?.Type != JTokenType.String)
             throw new InvalidOperationException($"Port '{node.Id}.{key}' must be a string.");
-        return value.GetString()!;
+        return (string)value!;
     }
 
     static bool TryBinding(string? value, out string key)

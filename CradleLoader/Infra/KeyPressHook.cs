@@ -8,14 +8,14 @@ namespace CradleLoader.Infra
     /// 键盘按键"按下那一刻"的回调。挂在 Input System 的按钮动作上：原版在 <c>IN.run</c> 里调
     /// <c>InputSystem.Update()</c> 处理输入事件时当场触发，不用每帧查 <c>wasPressedThisFrame</c>/<c>GetKeyDown</c>。
     /// 处理函数排进回调队列，在统一的派发点执行。只在 Unity 主线程使用。
+    /// 原版输入框有焦点时（<see cref="InputFocus.IsTyping"/>）按键不算，与原版 <c>IN.getKD</c> 挡热键的规则相同。
     /// </summary>
     internal static class KeyPressHook
     {
         /// <param name="key">要听的键。</param>
         /// <param name="onPressed">按下时排进回调队列的处理函数。</param>
-        /// <param name="skipWhileTyping">有原版输入框正在获得焦点时（<see cref="InputFocus.IsTyping"/>）不算，与原版 <c>IN.getKD</c> 挡热键的规则相同。</param>
         /// <returns>释放即停止监听。</returns>
-        internal static IDisposable Subscribe(Key key, Action onPressed, bool skipWhileTyping = true)
+        internal static IDisposable Subscribe(Key key, Action onPressed)
         {
             if (onPressed == null)
             {
@@ -25,7 +25,7 @@ namespace CradleLoader.Infra
             var action = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/" + ControlName(key));
             action.performed += _ =>
             {
-                if (skipWhileTyping && InputFocus.IsTyping)
+                if (InputFocus.IsTyping)
                 {
                     return;
                 }

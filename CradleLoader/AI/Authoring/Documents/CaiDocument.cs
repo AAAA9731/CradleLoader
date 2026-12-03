@@ -1,8 +1,8 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CradleLoader.AI.Authoring;
 
@@ -11,112 +11,113 @@ public sealed class CaiDocument
     public const string FormatName = "cl.ai.behavior";
     public const int CurrentVersion = 1;
 
-    [JsonPropertyName("format")]
+    [JsonProperty("format")]
     public string Format { get; set; } = FormatName;
 
-    [JsonPropertyName("version")]
+    [JsonProperty("version")]
     public int Version { get; set; } = CurrentVersion;
 
-    [JsonPropertyName("id")]
+    [JsonProperty("id")]
     public string Id { get; set; } = string.Empty;
 
-    [JsonPropertyName("mainTree")]
+    [JsonProperty("mainTree")]
     public string MainTree { get; set; } = "main";
 
-    [JsonPropertyName("imports")]
+    [JsonProperty("imports")]
     public List<string> Imports { get; set; } = new List<string>();
 
-    [JsonPropertyName("behaviorAttributes")]
+    [JsonProperty("behaviorAttributes")]
     public Dictionary<string, CaiBehaviorAttribute> BehaviorAttributes { get; set; } =
         new Dictionary<string, CaiBehaviorAttribute>(StringComparer.Ordinal);
 
-    [JsonPropertyName("trees")]
+    [JsonProperty("trees")]
     public List<CaiTree> Trees { get; set; } = new List<CaiTree>();
 
-    [JsonPropertyName("editor")]
+    [JsonProperty("editor")]
     public CaiEditorState Editor { get; set; } = new CaiEditorState();
 
-    [JsonPropertyName("extensions")]
-    public Dictionary<string, JsonElement> Extensions { get; set; } =
-        new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+    [JsonProperty("extensions")]
+    public Dictionary<string, JToken> Extensions { get; set; } =
+        new Dictionary<string, JToken>(StringComparer.Ordinal);
 }
 
 public sealed class CaiBehaviorAttribute
 {
-    [JsonPropertyName("type")]
+    [JsonProperty("type")]
     public string Type { get; set; } = "string";
 
-    [JsonPropertyName("default")]
-    public JsonElement Default { get; set; }
+    [JsonProperty("default")]
+    /// <summary>文档里没写 default 时为 <c>null</c>。</summary>
+    public JToken? Default { get; set; }
 
-    [JsonPropertyName("description")]
+    [JsonProperty("description")]
     public string? Description { get; set; }
 }
 
 public sealed class CaiTree
 {
-    [JsonPropertyName("id")]
+    [JsonProperty("id")]
     public string Id { get; set; } = string.Empty;
 
-    [JsonPropertyName("root")]
+    [JsonProperty("root")]
     public string Root { get; set; } = string.Empty;
 
-    [JsonPropertyName("nodes")]
+    [JsonProperty("nodes")]
     public List<CaiNode> Nodes { get; set; } = new List<CaiNode>();
 }
 
 public sealed class CaiNode
 {
-    [JsonPropertyName("id")]
+    [JsonProperty("id")]
     public string Id { get; set; } = string.Empty;
 
-    [JsonPropertyName("type")]
+    [JsonProperty("type")]
     public string Type { get; set; } = string.Empty;
 
-    [JsonPropertyName("name")]
+    [JsonProperty("name")]
     public string? Name { get; set; }
 
-    [JsonPropertyName("description")]
+    [JsonProperty("description")]
     public string? Description { get; set; }
 
-    [JsonPropertyName("ports")]
-    public Dictionary<string, JsonElement> Ports { get; set; } =
-        new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+    [JsonProperty("ports")]
+    public Dictionary<string, JToken> Ports { get; set; } =
+        new Dictionary<string, JToken>(StringComparer.Ordinal);
 
-    [JsonPropertyName("children")]
+    [JsonProperty("children")]
     public List<string> Children { get; set; } = new List<string>();
 }
 
 public sealed class CaiEditorState
 {
-    [JsonPropertyName("viewport")]
+    [JsonProperty("viewport")]
     public CaiViewport Viewport { get; set; } = new CaiViewport();
 
-    [JsonPropertyName("nodes")]
+    [JsonProperty("nodes")]
     public Dictionary<string, CaiNodeLayout> Nodes { get; set; } =
         new Dictionary<string, CaiNodeLayout>(StringComparer.Ordinal);
 }
 
 public sealed class CaiViewport
 {
-    [JsonPropertyName("x")]
+    [JsonProperty("x")]
     public double X { get; set; }
 
-    [JsonPropertyName("y")]
+    [JsonProperty("y")]
     public double Y { get; set; }
 
-    [JsonPropertyName("zoom")]
+    [JsonProperty("zoom")]
     public double Zoom { get; set; } = 1d;
 }
 
 public sealed class CaiNodeLayout
 {
-    [JsonPropertyName("x")]
+    [JsonProperty("x")]
     public double X { get; set; }
 
-    [JsonPropertyName("y")]
+    [JsonProperty("y")]
     public double Y { get; set; }
 
-    [JsonPropertyName("collapsed")]
+    [JsonProperty("collapsed")]
     public bool Collapsed { get; set; }
 }

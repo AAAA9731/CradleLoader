@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CradleLoader.AI.Authoring;
 
@@ -17,18 +17,18 @@ public static partial class CaiValidator
             string type = attribute?.Type ?? string.Empty;
             if (type != "string" && type != "boolean" && type != "integer" && type != "number")
                 result.Add(Error("CAI0402", $"Behavior attribute '{pair.Key}' has unsupported type '{type}'."));
-            else if (attribute == null || attribute.Default.ValueKind == JsonValueKind.Undefined ||
+            else if (attribute == null || attribute.Default == null ||
                      !ScalarMatches(type, attribute.Default))
                 result.Add(Error("CAI0403", $"Behavior attribute '{pair.Key}' default does not match type '{type}'."));
         }
     }
 
     /// <summary>端口取值：要么是声明类型的标量，要么是 <c>{behavior.xxx}</c> 形式的行为属性绑定。</summary>
-    static bool PortMatches(string type, JsonElement value)
+    static bool PortMatches(string type, JToken? value)
     {
-        if (value.ValueKind == JsonValueKind.String)
+        if (value?.Type == JTokenType.String)
         {
-            string? text = value.GetString();
+            string? text = (string?)value;
             if (text != null && text.StartsWith("{behavior.", StringComparison.Ordinal) &&
                 text.EndsWith("}", StringComparison.Ordinal))
                 return text.Length > "{behavior.}".Length;
@@ -37,13 +37,13 @@ public static partial class CaiValidator
     }
 
     /// <summary>JSON 标量与 .cai 声明类型是否一致；类型名不认识时不在这里报错（由 CAI0402 负责）。</summary>
-    static bool ScalarMatches(string type, JsonElement value)
+    static bool ScalarMatches(string type, JToken? value)
         => type switch
         {
-            "string" => value.ValueKind == JsonValueKind.String,
-            "boolean" => value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False,
-            "integer" => value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out _),
-            "number" => value.ValueKind == JsonValueKind.Number,
+            "string" => value?.Type == JTokenType.String,
+            "boolean" => value?.Type == JTokenType.Boolean,
+            "integer" => value?.Type == JTokenType.Integer,
+            "number" => value?.Type == JTokenType.Integer || value?.Type == JTokenType.Float,
             _ => true,
         };
 }

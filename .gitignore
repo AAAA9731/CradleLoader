@@ -370,3 +370,6 @@ aic_path.txt
 .codex/
 .codex-work/
 .agents/
+
+# deploy.ps1 -Package 打出的发布包
+/dist/

@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CradleLoader.AI.Authoring;
 
@@ -18,12 +18,12 @@ public static partial class CaiValidator
             references[tree.Id] = targets;
             foreach (CaiNode node in tree.Nodes.Where(x => x.Type == "SubTree"))
             {
-                if (!node.Ports.TryGetValue("tree", out JsonElement value) || value.ValueKind != JsonValueKind.String)
+                if (!node.Ports.TryGetValue("tree", out JToken? value) || value?.Type != JTokenType.String)
                 {
                     result.Add(Error("CAI0301", "SubTree.tree must be a string.", tree.Id, node.Id));
                     continue;
                 }
-                string? target = value.GetString();
+                string? target = (string?)value;
                 if (string.IsNullOrEmpty(target) || !trees.ContainsKey(target!))
                     result.Add(Error("CAI0302", $"Referenced tree '{target}' does not exist.", tree.Id, node.Id));
                 else targets.Add(target!);

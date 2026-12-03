@@ -26,8 +26,6 @@ internal static class CnpcRegistry
     internal static bool TryGet(string id, out CnpcSubmission definition)
         => Definitions.TryGet(id ?? string.Empty, out definition!);
 
-    internal static void Clear() => Definitions.Clear();
-
     static void Add(CnpcSubmission submission)
     {
         string id = submission.Definition.Id;

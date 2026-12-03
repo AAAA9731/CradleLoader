@@ -5,10 +5,10 @@
 .DESCRIPTION
     部署布局：
       BepInEx\plugins\CradleLoader\CradleLoader.dll            加载器本体（唯一的 BepInEx 插件）
-      BepInEx\plugins\CradleLoader\libs\                        第三方运行时依赖（NVorbis、System.Text.Json 等）
+      BepInEx\plugins\CradleLoader\libs\                        第三方运行时依赖（NVorbis 等）
       BepInEx\plugins\CradleLoader\cl_icon.png                  标题画面用的图标
       BepInEx\patchers\CradleLoader\CradleLoader.Preloader.dll  预加载器：BepInEx 扫描插件之前整理 Mods\ 里的模组包
-    libs\ 归 CradleLoader 所有，每次部署先清空再放，旧版本留下的 DLL 不会残留。
+    libs\ 归 CradleLoader 所有，每次部署先清空再放；构建前也先清空输出目录，去掉的依赖不会被带进 libs\ 或发布包。
     发布包（-Package）里是 plugins\ 和 patchers\ 两个目录，解压到游戏的 BepInEx\ 下。
 
     游戏目录默认读仓库根目录的 aic_path.txt（与构建用的是同一份）；-AicPath 临时覆盖，用于部署到另一份游戏安装。
@@ -82,18 +82,26 @@ try {
 
     $msbuildArgs = @("-p:Configuration=$Configuration", "-p:AicGameDir=$AicPath")
 
+    # 输出目录、游戏版本、版本号都问 MSBuild，不在脚本里重复项目文件的规则。
+    $props = (& dotnet msbuild $Project -nologo -getProperty:OutDir -getProperty:AicGameVersion -getProperty:AicGameMinor -getProperty:Version @msbuildArgs | Out-String | ConvertFrom-Json).Properties
+    # 只问一个属性时 MSBuild 直接输出值本身（不是 JSON）。
+    $preloaderOutDir = (& dotnet msbuild $PreloaderProject -nologo -getProperty:OutDir @msbuildArgs | Out-String).Trim()
+    if ($props.OutDir -notlike 'bin\*' -or $preloaderOutDir -notlike 'bin\*') {
+        throw "Unexpected OutDir from MSBuild: '$($props.OutDir)', '$preloaderOutDir'."
+    }
+    $OutputDir = Join-Path $ProjectDir $props.OutDir
+    $PreloaderOutputDir = Join-Path $PreloaderDir $preloaderOutDir
+
+    # Copy-Build 会带走输出目录里的全部 DLL，先清空，免得上次构建留下的、已经不用的依赖混进去。
+    foreach ($dir in $OutputDir, $PreloaderOutputDir) {
+        if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+    }
+
     Write-Step "[1/2] Building CradleLoader and CradleLoader.Preloader ($Configuration)"
     & dotnet build $Project --nologo @msbuildArgs
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
     & dotnet build $PreloaderProject --nologo @msbuildArgs
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
-
-    # 输出目录、游戏版本、版本号都问 MSBuild，不在脚本里重复项目文件的规则。
-    $props = (& dotnet msbuild $Project -nologo -getProperty:OutDir -getProperty:AicGameVersion -getProperty:AicGameMinor -getProperty:Version @msbuildArgs | Out-String | ConvertFrom-Json).Properties
-    $OutputDir = Join-Path $ProjectDir $props.OutDir
-    # 只问一个属性时 MSBuild 直接输出值本身（不是 JSON）。
-    $preloaderOutDir = (& dotnet msbuild $PreloaderProject -nologo -getProperty:OutDir @msbuildArgs | Out-String).Trim()
-    $PreloaderOutputDir = Join-Path $PreloaderDir $preloaderOutDir
 
     if ($Package) {
         Write-Step "[2/2] Packaging (AliceInCradle $($props.AicGameVersion))"
