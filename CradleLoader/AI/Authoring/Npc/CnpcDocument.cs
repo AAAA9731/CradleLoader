@@ -54,9 +54,9 @@ public static class CnpcXml
         catch (XmlException ex) { throw new FormatException($"Invalid .cnpc XML: {ex.Message}", ex); }
 
         XElement root = source.Root ?? throw new FormatException("The .cnpc document is empty.");
-        if (root.Name.NamespaceName.Length != 0 || root.Name.LocalName != "PNpc")
-            throw new FormatException("The .cnpc root element must be <PNpc> without a namespace.");
-        if (root.Elements().Any()) throw new FormatException("<PNpc> cannot contain child elements in version 1.");
+        if (root.Name.NamespaceName.Length != 0 || root.Name.LocalName != "CNpc")
+            throw new FormatException("The .cnpc root element must be <CNpc> without a namespace.");
+        if (root.Elements().Any()) throw new FormatException("<CNpc> cannot contain child elements in version 1.");
         foreach (XAttribute attribute in root.Attributes())
             if (!attribute.IsNamespaceDeclaration && !Attributes.Contains(attribute.Name.LocalName))
                 throw new FormatException($"Unknown .cnpc attribute '{attribute.Name.LocalName}'.");
@@ -104,7 +104,7 @@ public static class CnpcXml
     public static string Serialize(CnpcDocument document)
     {
         if (document == null) throw new ArgumentNullException(nameof(document));
-        var root = new XElement("PNpc",
+        var root = new XElement("CNpc",
             new XAttribute("Version", document.Version),
             new XAttribute("Id", document.Id),
             new XAttribute("CharacterResource", document.CharacterResource),

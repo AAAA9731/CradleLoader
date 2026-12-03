@@ -166,7 +166,7 @@ namespace CradleLoader.Addons.Authoring
 
     public sealed class ItemDefinitionDocument : AddonDefinitionDocument
     {
-        public const string RootElementName = "PItem";
+        public const string RootElementName = "CItem";
 
         public override AddonDocumentKind Kind => AddonDocumentKind.Item;
 
@@ -222,7 +222,7 @@ namespace CradleLoader.Addons.Authoring
 
     public sealed class PluginDefinitionDocument : AddonDefinitionDocument
     {
-        public const string RootElementName = "PPlugin";
+        public const string RootElementName = "CPlugin";
 
         public override AddonDocumentKind Kind => AddonDocumentKind.Plugin;
 
@@ -275,7 +275,7 @@ namespace CradleLoader.Addons.Authoring
 
     public sealed class SkillDefinitionDocument : AddonDefinitionDocument
     {
-        public const string RootElementName = "PSkill";
+        public const string RootElementName = "CSkill";
 
         public override AddonDocumentKind Kind => AddonDocumentKind.Skill;
 
