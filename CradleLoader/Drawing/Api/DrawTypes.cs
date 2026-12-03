@@ -20,7 +20,7 @@ namespace CradleLoader.Drawing
     /// </summary>
     /// <remarks>
     /// Screen 三个平面从后往前依次是 <see cref="Background"/>、<see cref="Hud"/>、<see cref="Overlay"/>；
-    /// CradleLoader 自己的窗口（模组管理页、PUI 窗口）在 <see cref="Hud"/> 之前、<see cref="Overlay"/> 之后。
+    /// CradleLoader 自己的窗口（模组管理页、CUI 窗口）在 <see cref="Hud"/> 之前、<see cref="Overlay"/> 之后。
     /// 同一平面上的多个 Surface 各占一段深度、互不穿插，先后见 <c>DrawingSurfaceOptions.ScreenOrder</c>。
     /// </remarks>
     public enum DrawPlane

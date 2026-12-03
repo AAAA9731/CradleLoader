@@ -23,23 +23,23 @@ internal sealed class CompiledBehavior
 
 internal static class BehaviorCompiler
 {
-    internal static CompiledBehavior Compile(PaiDocument document)
+    internal static CompiledBehavior Compile(CaiDocument document)
     {
-        IReadOnlyList<PaiDiagnostic> diagnostics = PaiValidator.Validate(document, PaiNodeCatalog.CreateBuiltIn());
-        if (PaiValidator.HasErrors(diagnostics)) throw new InvalidOperationException(string.Join(Environment.NewLine, diagnostics));
+        IReadOnlyList<CaiDiagnostic> diagnostics = CaiValidator.Validate(document, CaiNodeCatalog.CreateBuiltIn());
+        if (CaiValidator.HasErrors(diagnostics)) throw new InvalidOperationException(string.Join(Environment.NewLine, diagnostics));
         var trees = document.Trees.ToDictionary(x => x.Id, StringComparer.Ordinal);
         var defaults = document.BehaviorAttributes.ToDictionary(x => x.Key, x => BehaviorValues.FromJson(x.Value.Default), StringComparer.Ordinal);
         var types = document.BehaviorAttributes.ToDictionary(x => x.Key, x => x.Value.Type, StringComparer.Ordinal);
         return new CompiledBehavior(document.Id, () => CompileTree(trees[document.MainTree], trees, new HashSet<string>(StringComparer.Ordinal)), defaults, types);
     }
 
-    static BehaviorNode CompileTree(PaiTree tree, Dictionary<string, PaiTree> trees, HashSet<string> stack)
+    static BehaviorNode CompileTree(CaiTree tree, Dictionary<string, CaiTree> trees, HashSet<string> stack)
     {
         if (!stack.Add(tree.Id)) throw new InvalidOperationException($"Recursive SubTree reference at '{tree.Id}'.");
         var nodes = tree.Nodes.ToDictionary(x => x.Id, StringComparer.Ordinal);
         BehaviorNode CompileNode(string id)
         {
-            PaiNode node = nodes[id];
+            CaiNode node = nodes[id];
             var children = node.Children.Select(CompileNode).ToArray();
             return node.Type switch
             {
@@ -73,7 +73,7 @@ internal static class BehaviorCompiler
         return root;
     }
 
-    static Func<BehaviorContext, double> Number(PaiNode node, string key, double fallback)
+    static Func<BehaviorContext, double> Number(CaiNode node, string key, double fallback)
     {
         if (!node.Ports.TryGetValue(key, out JsonElement value)) return _ => fallback;
         if (value.ValueKind == JsonValueKind.Number) { double number = value.GetDouble(); return _ => number; }
@@ -82,13 +82,13 @@ internal static class BehaviorCompiler
         throw new InvalidOperationException($"Port '{node.Id}.{key}' must be numeric or a behavior binding.");
     }
 
-    static Func<BehaviorContext, int> Integer(PaiNode node, string key, int fallback)
+    static Func<BehaviorContext, int> Integer(CaiNode node, string key, int fallback)
     {
         Func<BehaviorContext, double> number = Number(node, key, fallback);
         return c => checked((int)number(c));
     }
 
-    static string String(PaiNode node, string key)
+    static string String(CaiNode node, string key)
     {
         if (!node.Ports.TryGetValue(key, out JsonElement value) || value.ValueKind != JsonValueKind.String)
             throw new InvalidOperationException($"Port '{node.Id}.{key}' must be a string.");

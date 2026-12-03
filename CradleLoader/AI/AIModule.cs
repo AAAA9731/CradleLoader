@@ -16,7 +16,7 @@ internal static class AIModule
 
         BehaviorRepository.LoadEmbedded(typeof(AIModule).Assembly);
         LoadTrees(Path.Combine(CLAPI.Paths.ConfigDir, "AI", "trees"));
-        PnpcRegistry.ScanModules();
+        CnpcRegistry.ScanModules();
         AIActorRegistry.Initialize();
     }
 

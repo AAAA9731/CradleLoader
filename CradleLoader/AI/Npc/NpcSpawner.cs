@@ -35,7 +35,7 @@ internal static class NpcSpawner
 {
     static readonly List<INpcBodyProvider> Providers = new List<INpcBodyProvider>
     {
-        new PnpcNpcProvider(),
+        new CnpcNpcProvider(),
         new CustomNpcProvider(),
         new ShadowNoelNpcProvider(),
         new CityCasterNpcProvider(),

@@ -29,10 +29,10 @@ namespace CradleLoader.Particles
                 if (snapshot.Files.Count != 0)
                 {
 #if AIC_030_OR_GREATER
-                    // 0.30 起多了 MTI 与资源路径；传 null 时走 getParticleScript(key)，即 PEffectParticleScriptPatch 拦截的路径。
-                    EfParticleManager.addAdditionalFile(PEffectParticleScriptPatch.ProductionRuntimeFile, null, null);
+                    // 0.30 起多了 MTI 与资源路径；传 null 时走 getParticleScript(key)，即 CEffectParticleScriptPatch 拦截的路径。
+                    EfParticleManager.addAdditionalFile(CEffectParticleScriptPatch.ProductionRuntimeFile, null, null);
 #else
-                    EfParticleManager.addAdditionalFile(PEffectParticleScriptPatch.ProductionRuntimeFile);
+                    EfParticleManager.addAdditionalFile(CEffectParticleScriptPatch.ProductionRuntimeFile);
 #endif
                     if (EfParticleManager.initted)
                         EfParticleManager.reloadParticleCsv(true);
@@ -41,13 +41,13 @@ namespace CradleLoader.Particles
             }, "CradleLoader.Particles .ceffect registration");
 
             bool enabled = CLAPI.Modules.PluginAssemblies.Any(HasDebugMarker);
-            PEffectDebugRuntime.Start(enabled);
+            CEffectDebugRuntime.Start(enabled);
         }
 
         private static bool HasDebugMarker(Assembly assembly)
         {
             return assembly != null
-                && CLAPI.Types.Of(assembly).Any(type => type.GetCustomAttribute<PEffectDebugEnabledAttribute>() != null);
+                && CLAPI.Types.Of(assembly).Any(type => type.GetCustomAttribute<CEffectDebugEnabledAttribute>() != null);
         }
     }
 }

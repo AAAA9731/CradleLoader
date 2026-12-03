@@ -89,7 +89,7 @@ namespace CradleLoader
         {
             CLAPI.Errors.Guard(Save.SaveRuntime.ScanAll, "registering [CLSaveData] classes");
             CLAPI.Errors.Guard(Res.ResModule.Initialize, "initializing Res");
-            CLAPI.Errors.Guard(Localization.PlangRegistryScanner.ScanAll, "registering .clang texts");
+            CLAPI.Errors.Guard(Localization.ClangRegistryScanner.ScanAll, "registering .clang texts");
             CLAPI.Errors.Guard(UI.UiModule.Initialize, "initializing UI");
             CLAPI.Errors.Guard(Addons.AddonsModule.Initialize, "initializing Addons");
             CLAPI.Errors.Guard(Magic.MagicModule.Initialize, "initializing Magic");
@@ -110,7 +110,7 @@ namespace CradleLoader
             Step(Magic.MagicModule.Update, "Magic.Update");
             Step(Map.MapModule.Update, "Map.Update");
             Step(AI.AIModule.Update, "AI.Update");
-            Step(UI.PUISolutionCancelKeys.Poll, "PUI cancel key");
+            Step(UI.CUISolutionCancelKeys.Poll, "CUI cancel key");
         }
 
         /// <summary>所有 Update 跑完之后再泵一次，此时读相机位置、角色坐标等"别人算完的结果"才准。</summary>

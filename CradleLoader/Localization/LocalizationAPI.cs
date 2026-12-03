@@ -7,7 +7,7 @@ namespace CradleLoader.Localization
     /// <summary>
     /// 显示用字符串的求值入口，从 <see cref="CLAPI.Localization"/> 取。约定与原版一致：<c>&amp;&amp;key</c> 是本地化键，其余原样显示（见 <see cref="LocalizedString"/>）。
     /// 查 key 时原版优先：游戏自己的文本表（当前语言 → 英文 → 默认语言）有这个 key 就用原版的，都没有才查 CradleLoader 的文案表。
-    /// 文案表只有一张：CradleLoader 自己的内置文案（<c>Plugin.Awake</c> 时登记）、模组 <c>.clang</c> 的文案（<see cref="PlangRuntime"/>）
+    /// 文案表只有一张：CradleLoader 自己的内置文案（<c>Plugin.Awake</c> 时登记）、模组 <c>.clang</c> 的文案（<see cref="ClangRuntime"/>）
     /// 和自定义魔法的菜单名都在里面；模组提供译文只走 <c>.clang</c>。
     /// </summary>
     public sealed class LocalizationAPI
@@ -116,7 +116,7 @@ namespace CradleLoader.Localization
             return key != null && texts.TryGetValue(key, out LocalizedText text) ? text.Pick(locale ?? Locales.Current) : key;
         }
 
-        /// <summary>按游戏当前语言查文案表（裸 key），不看原版表。供 <see cref="Patch.Patch_TX_getTX"/> 与 <see cref="PlangRuntime.Get"/> 使用。</summary>
+        /// <summary>按游戏当前语言查文案表（裸 key），不看原版表。供 <see cref="Patch.Patch_TX_getTX"/> 与 <see cref="ClangRuntime.Get"/> 使用。</summary>
         internal bool TryResolve(string key, out string text)
         {
             if (key != null && texts.TryGetValue(key, out LocalizedText entry))

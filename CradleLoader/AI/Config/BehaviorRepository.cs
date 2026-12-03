@@ -37,7 +37,7 @@ internal static class BehaviorRepository
     {
         try
         {
-            PaiDocument document = LoadWithImports(Path.GetFullPath(path), new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            CaiDocument document = LoadWithImports(Path.GetFullPath(path), new HashSet<string>(StringComparer.OrdinalIgnoreCase));
             CompiledBehavior compiled = BehaviorCompiler.Compile(document);
             // 必须先检测 id 冲突，再移除旧 id 的注册。顺序颠倒时，抢占了别人 id 的文件会先丢掉自己原来的注册，
             // 随后新注册又失败，白白丢失一份本来可用的行为。
@@ -68,30 +68,30 @@ internal static class BehaviorRepository
                 using Stream? stream = assembly.GetManifestResourceStream(name);
                 if (stream == null) continue;
                 using var reader = new StreamReader(stream);
-                CompiledBehavior behavior = BehaviorCompiler.Compile(PaiJson.Parse(reader.ReadToEnd()));
+                CompiledBehavior behavior = BehaviorCompiler.Compile(CaiJson.Parse(reader.ReadToEnd()));
                 Behaviors.TryRegister(behavior.Id, behavior, assembly.FullName);
             }
             catch (Exception ex) { CLAPI.Errors.Report(ex, $"Loading embedded .cai '{name}'"); }
         }
     }
 
-    static PaiDocument LoadWithImports(string path, HashSet<string> stack)
+    static CaiDocument LoadWithImports(string path, HashSet<string> stack)
     {
         if (!stack.Add(path)) throw new InvalidOperationException($"Circular .cai import at '{path}'.");
-        PaiDocument root = PaiJson.Load(path);
+        CaiDocument root = CaiJson.Load(path);
         string directory = Path.GetDirectoryName(path)!;
         foreach (string import in root.Imports.ToArray())
         {
             string importedPath = Path.GetFullPath(Path.Combine(directory, import));
             if (!importedPath.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Import escapes its document directory: '{import}'.");
-            PaiDocument imported = LoadWithImports(importedPath, stack);
-            foreach (PaiTree tree in imported.Trees)
+            CaiDocument imported = LoadWithImports(importedPath, stack);
+            foreach (CaiTree tree in imported.Trees)
             {
                 if (root.Trees.Any(x => x.Id == tree.Id)) throw new InvalidOperationException($"Imported tree id '{tree.Id}' is duplicated.");
                 root.Trees.Add(tree);
             }
-            foreach (KeyValuePair<string, PaiBehaviorAttribute> attribute in imported.BehaviorAttributes)
+            foreach (KeyValuePair<string, CaiBehaviorAttribute> attribute in imported.BehaviorAttributes)
                 if (!root.BehaviorAttributes.ContainsKey(attribute.Key)) root.BehaviorAttributes.Add(attribute.Key, attribute.Value);
         }
         root.Imports.Clear();

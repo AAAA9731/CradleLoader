@@ -14,7 +14,7 @@ namespace CradleLoader.UI
     /// </remarks>
     internal static class UiDepth
     {
-        /// <summary>CradleLoader 自建窗口（模组管理页、PUI 窗口）在标题场景里的宿主 z；-0.5 盖住常驻 UI 又不越过全屏覆盖层，与原版 <c>UiGMC.BxR</c> 取值一致。</summary>
+        /// <summary>CradleLoader 自建窗口（模组管理页、CUI 窗口）在标题场景里的宿主 z；-0.5 盖住常驻 UI 又不越过全屏覆盖层，与原版 <c>UiGMC.BxR</c> 取值一致。</summary>
         internal const float Window = -0.5f;
 
         /// <summary>Drawing Screen <see cref="DrawPlane.Background"/> 平面 z 带的后沿：在常驻文本之前、标题按钮之后。</summary>
@@ -32,7 +32,7 @@ namespace CradleLoader.UI
         /// <summary>钉住深度的 Screen Surface（见 <c>DrawingSurface.PinScreenDepth</c>）占的 z 带长度；小于窗口族的窗口间距 0.008。</summary>
         internal const float PinnedSurfaceDepth = 0.001f;
 
-        /// <summary>PUI 自定义控件的内容比它的占位控件再往前多少，盖住占位控件又不越过叠在上面的下一个窗口。</summary>
+        /// <summary>CUI 自定义控件的内容比它的占位控件再往前多少，盖住占位控件又不越过叠在上面的下一个窗口。</summary>
         internal const float CustomControlLift = 0.002f;
 
         /// <summary>Screen 平面 z 带的后沿。</summary>

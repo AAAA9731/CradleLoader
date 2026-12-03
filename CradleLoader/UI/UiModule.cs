@@ -2,7 +2,7 @@ using CradleLoader.Loader;
 
 namespace CradleLoader.UI
 {
-    /// <summary>模组管理入口按钮与 PUI。</summary>
+    /// <summary>模组管理入口按钮与 CUI。</summary>
     internal static class UiModule
     {
         static bool initialized;
@@ -13,7 +13,7 @@ namespace CradleLoader.UI
             initialized = true;
 
             CLManagementUI.RegisterButton();
-            PUIManager.Init();
+            CUIManager.Init();
         }
     }
 }

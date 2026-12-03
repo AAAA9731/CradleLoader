@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace CradleLoader.Map.Internal
 {
     /// <summary>
-    /// TMAP v4 在公开模型与原版对象之间共享的数值规则。<see cref="Authoring.PmapDocument.Validate"/>（XML 编写层）
+    /// TMAP v4 在公开模型与原版对象之间共享的数值规则。<see cref="Authoring.CmapDocument.Validate"/>（XML 编写层）
     /// 与 <see cref="MapDraftValidator"/>（编译草稿层）各自校验一份几乎相同的规则集，这里是两边共用的唯一出处，
     /// 避免正则、字节上限这类常量各写一份、悄悄失步。
     /// </summary>

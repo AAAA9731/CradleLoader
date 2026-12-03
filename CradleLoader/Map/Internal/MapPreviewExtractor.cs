@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace CradleLoader.Map.Internal
 {
-    /// <summary>把当前游戏图集里 PMAP 实际引用的原版 MapChip 临时裁成 PNG，供 CradleLoaderTools 内嵌预览。</summary>
+    /// <summary>把当前游戏图集里 CMAP 实际引用的原版 MapChip 临时裁成 PNG，供 CradleLoaderTools 内嵌预览。</summary>
     internal static class MapPreviewExtractor
     {
         static string activeDirectory;
@@ -26,7 +26,7 @@ namespace CradleLoader.Map.Internal
                 .OrderBy(id => id)
                 .ToArray();
             if (ids.Length == 0)
-                throw new InvalidDataException("This PMAP does not contain any original map-chip image ids.");
+                throw new InvalidDataException("This CMAP does not contain any original map-chip image ids.");
 
             Clear();
             string root = Path.Combine(Path.GetTempPath(), "CradleLoaderTools", "MapPreview");
@@ -59,7 +59,7 @@ namespace CradleLoader.Map.Internal
             }
 
             if (exported == 0)
-                throw new InvalidDataException("None of this PMAP's original map chips are present in the loaded game atlas.");
+                throw new InvalidDataException("None of this CMAP's original map chips are present in the loaded game atlas.");
 
             File.WriteAllText(Path.Combine(destination, "PREVIEW-ONLY.txt"),
                 "Temporarily rendered from this user's local game installation for private preview.\r\n"

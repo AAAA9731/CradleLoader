@@ -40,7 +40,7 @@ namespace CradleLoader.Map.Internal
             string declaredDirectory = directorySlash < 0 ? null : pathForDirectory.Substring(0, directorySlash + 1);
             if (images != null && declaredDirectory != null)
             {
-                // Get/GetById 只查已经展开的目录；转换来的 PMAP 可能是本局尚未用过的图集。
+                // Get/GetById 只查已经展开的目录；转换来的 CMAP 可能是本局尚未用过的图集。
                 images.initializeChipsDirectory(declaredDirectory, -1, no_make_dir: true);
             }
             if (hash > 0 && uint.TryParse(source.Substring(hash + 1), NumberStyles.None,

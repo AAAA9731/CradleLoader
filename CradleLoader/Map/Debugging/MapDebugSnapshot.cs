@@ -17,7 +17,7 @@ namespace CradleLoader.Map.Debugging
         internal string Key;
         internal string Owner;
         internal string Xml;
-        internal PmapDocument Document;
+        internal CmapDocument Document;
         internal bool IsCurrent;
         internal bool IsLoading;
     }

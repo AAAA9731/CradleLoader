@@ -30,7 +30,7 @@ namespace CradleLoader.Map.Internal
         {
             internal Assembly Owner;
             internal string SourceXml;
-            internal PmapDocument Document;
+            internal CmapDocument Document;
         }
 
         static readonly List<PendingTransition> Pending = new();
@@ -103,7 +103,7 @@ namespace CradleLoader.Map.Internal
             return transition;
         }
 
-        internal static MapTransition LoadAndEnterPmap(PmapDocument document, Type ownerType, string sourceXml)
+        internal static MapTransition LoadAndEnterCmap(CmapDocument document, Type ownerType, string sourceXml)
         {
             EnsureMainThread();
             if (document == null) throw new ArgumentNullException(nameof(document));
@@ -123,13 +123,13 @@ namespace CradleLoader.Map.Internal
             {
                 Owner = owner,
                 SourceXml = xml,
-                Document = PmapDocument.Parse(xml, document.Key + ".cmap"),
+                Document = CmapDocument.Parse(xml, document.Key + ".cmap"),
             };
             lastActivity = $"Loading {document.Key} from .cmap.";
             return transition;
         }
 
-        static MapTransition InstallOwnedAndEnter(PmapDocument document)
+        static MapTransition InstallOwnedAndEnter(CmapDocument document)
         {
             M2DBase m2d = M2DBase.Instance;
             if (m2d == null)
@@ -137,7 +137,7 @@ namespace CradleLoader.Map.Internal
             if (Pending.Any(item => item.Transition.TargetKey == document.Key))
                 throw new InvalidOperationException($"Map '{document.Key}' is already being loaded.");
 
-            MapDraft draft = PmapCompiler.Compile(document);
+            MapDraft draft = CmapCompiler.Compile(document);
             byte[] body = TmapWriter.Build(draft, m2d);
             string path = MapPersistence.PersistOwned(document.Key, body);
             var maps = m2d.getMapObject();

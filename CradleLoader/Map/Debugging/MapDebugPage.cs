@@ -13,10 +13,10 @@ namespace CradleLoader.Map.Debugging
     /// <summary>Minimal, default-skin IMGUI controls for map reload and PNG export.</summary>
     internal static class MapDebugPage
     {
-        const string InputFlag = "__PMAP_DBG";
+        const string InputFlag = "__CMAP_DBG";
         const int WindowId = 0x504D4150;
         const BindingFlags InstancePrivate = BindingFlags.Instance | BindingFlags.NonPublic;
-        static readonly string[] Tabs = { "Map Export", "PMap Debug" };
+        static readonly string[] Tabs = { "Map Export", "CMap Debug" };
 
         static readonly FieldInfo CameraMeshes = typeof(M2Camera).GetField("MMRD", InstancePrivate)
             ?? throw new MissingFieldException(typeof(M2Camera).FullName, "MMRD");
@@ -87,7 +87,7 @@ namespace CradleLoader.Map.Debugging
                 GUILayout.Space(6f);
 
                 if (tab == 0) DrawExportPage();
-                else DrawPmapDebugPage(snapshot);
+                else DrawCmapDebugPage(snapshot);
 
                 GUILayout.FlexibleSpace();
                 GUILayout.BeginHorizontal();
@@ -151,7 +151,7 @@ namespace CradleLoader.Map.Debugging
             GUILayout.EndHorizontal();
         }
 
-        static void DrawPmapDebugPage(MapDebugSnapshot snapshot)
+        static void DrawCmapDebugPage(MapDebugSnapshot snapshot)
         {
             GUILayout.Label("Loaded CradleLoader.Map maps");
             mapScroll = GUILayout.BeginScrollView(mapScroll, GUILayout.Height(360f));

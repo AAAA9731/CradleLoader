@@ -91,7 +91,7 @@ namespace CradleLoader.Loader
             {
                 host = new GameObject("CradleLoader.ModuleManager");
                 UnityEngine.Object.DontDestroyOnLoad(host);
-                // 提到盖住标题画面常驻 UI 的层级，否则版本号文本会糊在面板上（同 UiDepth 用于 PUI 窗口）。
+                // 提到盖住标题画面常驻 UI 的层级，否则版本号文本会糊在面板上（同 UiDepth 用于 CUI 窗口）。
                 IN.setZ(host.transform, UiDepth.Window);
                 family = host.AddComponent<UiBoxDesignerFamily>();
                 family.slip_z = DesignerSlipZ; // 必须赶在下面这些 Create 之前设
@@ -381,7 +381,7 @@ namespace CradleLoader.Loader
             HrGap(box, 6f, 6f);
         }
 
-        /// <summary>页面最上方居中的 CradleLoader logo；图片取不到就整行跳过。换算交给 <see cref="UI.PuiImage.Assign"/>，与 PUI 的 Image 元素共用实现。</summary>
+        /// <summary>页面最上方居中的 CradleLoader logo；图片取不到就整行跳过。换算交给 <see cref="UI.CuiImage.Assign"/>，与 CUI 的 Image 元素共用实现。</summary>
         static void Logo(UiBoxDesigner box)
         {
             MImage image = CLBrandImages.Logo;
@@ -397,7 +397,7 @@ namespace CradleLoader.Loader
                 swidth = box.use_w,
                 sheight = sheight,
             };
-            UI.PuiImage.Assign(data, image, 0f, 0f, 1f, 1f, sheight, sheight, 1f);
+            UI.CuiImage.Assign(data, image, 0f, 0f, 1f, 1f, sheight, sheight, 1f);
 
             box.addImg(data);
             box.Br();

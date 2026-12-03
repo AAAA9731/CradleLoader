@@ -15,18 +15,18 @@ namespace CradleLoader.Map
             => MapRuntime.CreateAndEnter(draft);
 
         /// <summary>解析 .cmap XML。</summary>
-        public static PmapDocument ParsePmap(string xml, string sourceName = ".cmap")
-            => PmapDocument.Parse(xml, sourceName);
+        public static CmapDocument ParseCmap(string xml, string sourceName = ".cmap")
+            => CmapDocument.Parse(xml, sourceName);
 
         /// <summary>编译并进入 .cmap；<paramref name="ownerType"/> 用于确认所有权。</summary>
-        public static MapTransition LoadAndEnterPmap(PmapDocument document, Type ownerType)
-            => MapRuntime.LoadAndEnterPmap(document, ownerType, document?.ToXml());
+        public static MapTransition LoadAndEnterCmap(CmapDocument document, Type ownerType)
+            => MapRuntime.LoadAndEnterCmap(document, ownerType, document?.ToXml());
 
         /// <summary>从 XML 文本加载并进入 .cmap。</summary>
-        public static MapTransition LoadAndEnterPmap(string xml, Type ownerType, string sourceName = ".cmap")
+        public static MapTransition LoadAndEnterCmap(string xml, Type ownerType, string sourceName = ".cmap")
         {
-            PmapDocument document = PmapDocument.Parse(xml, sourceName);
-            return MapRuntime.LoadAndEnterPmap(document, ownerType, xml);
+            CmapDocument document = CmapDocument.Parse(xml, sourceName);
+            return MapRuntime.LoadAndEnterCmap(document, ownerType, xml);
         }
 
         /// <summary>
