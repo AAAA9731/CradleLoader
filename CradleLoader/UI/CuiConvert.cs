@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using UnityEngine;
 
 namespace CradleLoader.UI
 {
@@ -20,6 +21,24 @@ namespace CradleLoader.UI
             return value is IFormattable formattable
                 ? formattable.ToString(null, CultureInfo.InvariantCulture)
                 : value.ToString();
+        }
+
+        /// <summary>颜色：Color32、Color 原样；字符串按 RRGGBBAA（可带 #，6 位时不透明）；null、空串或解析不了为 null（用控件默认色）。</summary>
+        public static Color32? ToColor<T>(T value)
+        {
+            switch (value)
+            {
+                case null:
+                    return null;
+                case Color32 color:
+                    return color;
+                case Color color:
+                    return color;
+                case string text:
+                    return ParseColor(text);
+                default:
+                    return null;
+            }
         }
 
         /// <summary>null 为 false；数字非 0 为 true；字符串按 <see cref="bool.TryParse"/>，解析不了为 false。</summary>
@@ -63,7 +82,13 @@ namespace CradleLoader.UI
         {
             try
             {
-                return value == null ? 0 : Convert.ToInt32(value, CultureInfo.InvariantCulture);
+                return value switch
+                {
+                    null => 0,
+                    float single => Convert.ToInt32(Math.Round(single, MidpointRounding.AwayFromZero)),
+                    double number => Convert.ToInt32(Math.Round(number, MidpointRounding.AwayFromZero)),
+                    _ => Convert.ToInt32(value, CultureInfo.InvariantCulture),
+                };
             }
             catch (Exception ex) when (ex is InvalidCastException or FormatException or OverflowException)
             {
@@ -90,7 +115,7 @@ namespace CradleLoader.UI
                 // 小数写回整数属性时四舍五入，不截断。
                 if (value is float single && IsInteger(target))
                 {
-                    value = Math.Round(single);
+                    value = Math.Round(single, MidpointRounding.AwayFromZero);
                 }
 
                 return (T)Convert.ChangeType(value, target, CultureInfo.InvariantCulture);
@@ -103,6 +128,28 @@ namespace CradleLoader.UI
 
         /// <summary>输入框的文字换成属性的类型；字符串属性原样返回，解析不了时返回 <paramref name="current"/>。</summary>
         public static T FromText<T>(T current, string text) => typeof(T) == typeof(string) ? (T)(object)(text ?? "") : To(current, text);
+
+        // 只认十六进制：AllowHexSpecifier 不吃空白和正负号，写错的串直接当成没给颜色。
+        static Color32? ParseColor(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return null;
+            }
+
+            string hex = text[0] == '#' ? text.Substring(1) : text;
+            if ((hex.Length != 6 && hex.Length != 8) || !uint.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint value))
+            {
+                return null;
+            }
+
+            if (hex.Length == 6)
+            {
+                value = (value << 8) | 0xFFu;
+            }
+
+            return new Color32((byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value);
+        }
 
         static bool IsInteger(Type type) => type == typeof(int) || type == typeof(long) || type == typeof(short)
             || type == typeof(byte) || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort) || type == typeof(sbyte);

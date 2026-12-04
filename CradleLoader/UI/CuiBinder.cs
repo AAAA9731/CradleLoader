@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
-using CradleLoader.Infra;
 using nel;
 using UnityEngine;
 using XX;
@@ -26,8 +25,18 @@ namespace CradleLoader.UI
         readonly UiBoxDesigner designer;
         readonly List<Action> releases = new List<Action>();
 
+        // 说明浮窗要的文字和颜色按按钮存着：DescriptionColor 可能比 Description 晚绑，悬停和变化时各自按按钮取。
+        readonly Dictionary<aBtn, Func<string>> descriptionTexts = new Dictionary<aBtn, Func<string>>();
+        readonly Dictionary<aBtn, Func<Color32?>> descriptionColors = new Dictionary<aBtn, Func<Color32?>>();
+
         // 构建期间块还没放完，不能重排行；显隐先记下，Complete 时一起应用。为 null 表示已经 Complete。
         List<Action> deferred = new List<Action>();
+
+        // Complete 应用显隐时改过的面板，应用完立即重排；不在 Complete 里时为 null。
+        HashSet<Designer> completing;
+
+        // 显隐改过的面板，退订时交还给 CuiBlockVisibility。
+        readonly HashSet<Designer> visibilityOwners = new HashSet<Designer>();
 
         bool disposed;
         bool rebuildQueued;
@@ -87,21 +96,23 @@ namespace CradleLoader.UI
 
             List<Action> pending = deferred;
             deferred = null;
-            if (pending.Count == 0)
-            {
-                return;
-            }
-
+            completing = new HashSet<Designer>();
             foreach (Action apply in pending)
             {
                 Run(apply);
             }
 
-            Run(() => designer.rowRemakeCheck(force: true));
+            // 不等 LateUpdate：调用方接着就按排好的尺寸显示（CUIRuntime.Show、原地重建）。
+            foreach (Designer owner in completing)
+            {
+                Run(() => owner.rowRemakeCheck());
+            }
+
+            completing = null;
         }
 
-        /// <summary>通用绑定：现在调一次 <paramref name="apply"/>，之后 <paramref name="source"/> 的 <paramref name="property"/> 每次变化再调。</summary>
-        public void On(object source, string property, Action apply)
+        /// <summary>现在调一次 <paramref name="apply"/>，之后 <paramref name="source"/> 的 <paramref name="property"/> 每次变化再调。</summary>
+        void On(object source, string property, Action apply)
         {
             if (apply == null)
             {
@@ -187,11 +198,12 @@ namespace CradleLoader.UI
         public void Description(aBtn button, object source, string property, Func<string> get)
         {
             Require(button, get);
+            descriptionTexts[button] = get;
             button.addHoverFn(hovered =>
             {
                 if (!disposed)
                 {
-                    Run(() => CuiDetailPopup.For(designer)?.Show(designer, hovered, get()));
+                    Run(() => CuiDetailPopup.For(designer)?.Show(designer, hovered, get(), ColorOf(hovered)));
                 }
 
                 return true;
@@ -202,7 +214,24 @@ namespace CradleLoader.UI
                 CuiDetailPopup popup = CuiDetailPopup.Find(designer);
                 if (popup != null && popup.Current == button)
                 {
-                    popup.Refresh(get());
+                    popup.Refresh(get(), ColorOf(button));
+                }
+            });
+        }
+
+        /// <summary>
+        /// 说明文字的颜色（RRGGBBAA 或 Color32，null 用默认色），和 <see cref="Description"/> 配对用：浮窗正显示这个按钮的说明时颜色变了就地更新。
+        /// </summary>
+        public void DescriptionColor(aBtn button, object source, string property, Func<Color32?> get)
+        {
+            Require(button, get);
+            descriptionColors[button] = get;
+            Watch(source, property, () =>
+            {
+                CuiDetailPopup popup = CuiDetailPopup.Find(designer);
+                if (popup != null && popup.Current == button && descriptionTexts.TryGetValue(button, out Func<string> text))
+                {
+                    popup.Refresh(text(), get());
                 }
             });
         }
@@ -221,44 +250,62 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 点击执行 <paramref name="command"/>；<see cref="ICommand.CanExecute"/> 为 false 时按钮锁住，
-        /// <see cref="ICommand.CanExecuteChanged"/> 时刷新。<paramref name="parameter"/> 原样传给命令（列表行一般传这一行的数据项）。
+        /// 点击执行 <paramref name="get"/> 取到的命令；<see cref="ICommand.CanExecute"/> 为 false 时按钮锁住，
+        /// <see cref="ICommand.CanExecuteChanged"/> 时刷新。<paramref name="source"/> 的 <paramref name="property"/> 换了命令时跟着换；
+        /// 命令为 null 时按钮不锁、点了什么都不做。<paramref name="parameter"/> 原样传给命令（列表行一般传这一行的数据项）。
         /// </summary>
-        public void Command(aBtn button, ICommand command, object parameter = null)
+        public void Command(aBtn button, object source, string property, Func<ICommand> get, object parameter = null)
         {
-            if (button == null)
-            {
-                throw new ArgumentNullException(nameof(button));
-            }
-
-            if (command == null)
-            {
-                return;
-            }
-
+            Require(button, get);
+            ICommand current = null;
+            EventHandler onCanExecuteChanged = null;
             Action refresh = () =>
             {
                 if (button != null)
                 {
-                    SetLocked(button, !command.CanExecute(parameter));
+                    SetLocked(button, current != null && !current.CanExecute(parameter));
                 }
             };
-            Run(refresh);
-
-            EventHandler onCanExecuteChanged = (sender, e) =>
+            onCanExecuteChanged = (sender, e) =>
             {
                 if (!disposed)
                 {
                     Run(refresh);
                 }
             };
-            command.CanExecuteChanged += onCanExecuteChanged;
-            releases.Add(() => command.CanExecuteChanged -= onCanExecuteChanged);
+
+            On(source, property, () =>
+            {
+                ICommand next = get();
+                if (!ReferenceEquals(next, current))
+                {
+                    if (current != null)
+                    {
+                        current.CanExecuteChanged -= onCanExecuteChanged;
+                    }
+
+                    current = next;
+                    if (current != null)
+                    {
+                        current.CanExecuteChanged += onCanExecuteChanged;
+                    }
+                }
+
+                refresh();
+            });
+            releases.Add(() =>
+            {
+                if (current != null)
+                {
+                    current.CanExecuteChanged -= onCanExecuteChanged;
+                }
+            });
 
             button.addClickFn(clicked =>
             {
                 // 锁住的按钮有的皮肤点了照样回调；命令也不一定自己查 CanExecute（WPF 的按钮也是先查再执行）。
-                if (!disposed && !clicked.isLocked())
+                ICommand command = current;
+                if (!disposed && command != null && !clicked.isLocked())
                 {
                     Run(() =>
                     {
@@ -274,8 +321,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 块（文字、按钮、输入框、滑条、图片）显示与否。藏起来的块不占位置，同一行后面的块往前挪；
-        /// 按钮藏起来时方向键也走不到。
+        /// 块（文字、按钮、输入框、滑条、图片、按钮组、画布、面板）显示与否。藏起来的块不占位置，同一行后面的块往前挪；
+        /// 里面的按钮方向键走不到。滑条连数值框一起藏。
         /// </summary>
         public void Visible(IDesignerBlock block, object source, string property, Func<bool> get)
         {
@@ -287,18 +334,16 @@ namespace CradleLoader.UI
                     return;
                 }
 
-                DesignerRowMem.DsnMem mem = designer.getRowManager().getBlockMemory(block);
-                bool visible = get();
-                if (mem == null || mem.active == visible)
+                Designer owner = CuiBlockVisibility.Set(block, get(), designer);
+                if (owner == null)
                 {
                     return;
                 }
 
-                CLSearchRow.SetVisible(mem, visible);
-                if (deferred == null)
-                {
-                    designer.rowRemakeCheck(force: true);
-                }
+                // 原版 Designer.LateUpdate 按这个标记重排：同一帧里多个块变了（搜索筛选列表）只排一次。
+                owner.row_remake_flag = true;
+                visibilityOwners.Add(owner);
+                completing?.Add(owner);
             };
 
             if (deferred != null)
@@ -314,13 +359,26 @@ namespace CradleLoader.UI
             {
                 if (deferred != null)
                 {
-                    deferred.Add(apply);
+                    // apply 执行时才取值，记一次就够；BuildUI 中途抛异常时 Complete 不会来，不能越攒越多。
+                    if (!deferred.Contains(apply))
+                    {
+                        deferred.Add(apply);
+                    }
                 }
                 else
                 {
                     apply();
                 }
             });
+        }
+
+        /// <summary>搜索栏整行的显隐：标签、输入框、说明文字一起藏、一起现。</summary>
+        public void Visible(CuiSearchBar bar, object source, string property, Func<bool> get)
+        {
+            Require(bar, get);
+            Visible(bar.Label, source, property, get);
+            Visible(bar.Field, source, property, get);
+            Visible(bar.Status, source, property, get);
         }
 
         /// <summary>滑条的值。给了 <paramref name="set"/> 就是双向的：玩家拖动后写回去。</summary>
@@ -340,26 +398,46 @@ namespace CradleLoader.UI
             {
                 slider.addChangedFn((meter, previous, current) =>
                 {
+                    bool accepted = true;
                     if (!disposed)
                     {
-                        Run(() => set(current));
+                        Run(() =>
+                        {
+                            set(current);
+
+                            // 视图模型没照收（钳制、取整）：返回 false 原版不挪滑条，再摆到视图模型的值（它不发通知时也对）。
+                            float value = get();
+                            if (value != current)
+                            {
+                                accepted = false;
+                                meter.setValue(value);
+                            }
+                        });
                     }
 
-                    return true;
+                    return accepted;
                 });
             }
         }
 
         /// <summary>
         /// 输入框的内容。给了 <paramref name="set"/> 就是双向的：玩家停手 <c>DsnDataInput.changed_delay_maxt</c> 帧（默认 60）
-        /// 之后写回去，和原版 fnChangedDelay 的时机一样。
+        /// 之后写回去，和原版 fnChangedDelay 的时机一样。视图模型的值没变时不动输入框（玩家打到一半、还没写回去的字不会被冲掉）。
         /// </summary>
         public void Text(LabeledInputField field, object source, string property, Func<string> get, Action<string> set = null)
         {
             Require(field, get);
+            string shown = null;
             On(source, property, () =>
             {
                 string value = get() ?? "";
+                // 比如"所有属性都变了"的通知：这一项的值没变就不动。
+                if (value == shown)
+                {
+                    return;
+                }
+
+                shown = value;
                 if (field != null && field.text != value)
                 {
                     // 程序改的值不必再触发 fnChangedDelay。
@@ -465,15 +543,30 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>在原窗口里重跑 BuildUI：清空内容再建，窗口尺寸不动。</summary>
+        /// <summary>在原窗口里重跑 BuildUI：清空内容再建，窗口尺寸不动。键盘选中的按钮在窗口里时，重建后选中同一位置的按钮。</summary>
         internal static void RebuildInPlace(ICUI owner, UiBoxDesigner designer)
         {
+            // 按钮跟着旧内容一起销毁，只能按"窗口里第几个能选的按钮"对回去。
+            aBtn selected = aBtn.PreSelected;
+            int selectedIndex = selected != null && designer.isContainElement(selected)
+                ? CuiBlockVisibility.Selectable(designer).IndexOf(selected)
+                : -1;
+
             designer.Clear();
             designer.init();
             owner.BuildUI(designer);
 
             // UiBoxDesigner.Clear 会让窗口从零尺寸重新展开一次；原地刷新内容时不要这个动画。
             designer.getBox().wh_animZero(true, true, 1f);
+
+            if (selectedIndex >= 0)
+            {
+                List<aBtn> buttons = CuiBlockVisibility.Selectable(designer);
+                if (buttons.Count != 0)
+                {
+                    buttons[Math.Min(selectedIndex, buttons.Count - 1)].Select();
+                }
+            }
         }
 
         internal void Dispose()
@@ -491,6 +584,7 @@ namespace CradleLoader.UI
             }
 
             releases.Clear();
+            CuiBlockVisibility.Forget(visibilityOwners);
 
             // 说明浮窗显示的是这个窗口的按钮时收起来：按钮要么被重建、要么跟窗口一起没了。
             try
@@ -520,6 +614,9 @@ namespace CradleLoader.UI
             notifier.PropertyChanged += onPropertyChanged;
             releases.Add(() => notifier.PropertyChanged -= onPropertyChanged);
         }
+
+        /// <summary>按钮说明的颜色；没绑 DescriptionColor 时为 null（用默认色）。</summary>
+        Color32? ColorOf(aBtn button) => descriptionColors.TryGetValue(button, out Func<Color32?> get) ? get() : null;
 
         static void SetLocked(aBtn button, bool locked)
         {

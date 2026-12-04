@@ -34,6 +34,15 @@ namespace CradleLoader.EscMenu
             return true;
         }
 
+        // 离开这个分类：原版接着用同一个 BxR 建别的分类。模组界面留下的绑定和画布登记要拿掉，
+        // 不然视图模型一通知就把模组界面重建进原版分类，画布补丁也会接管原版分类的布局。
+        public override void quitAppear()
+        {
+            base.quitAppear();
+            UI.CuiBinder.Release(BxR);
+            UI.CuiCanvas.Forget(BxR);
+        }
+
         public override bool canInitEdit() => reg.CanEnter();
         public override void initEdit() { }
         public override void quitEdit() { }

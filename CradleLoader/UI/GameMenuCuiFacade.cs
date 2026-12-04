@@ -26,16 +26,16 @@ namespace CradleLoader.UI
             return CLAPI.Game.Menu.AddCategory(displayName, cui.BuildUI, canEnter, insertIndex);
         }
 
-        /// <summary>同上，CUI 按名字取。</summary>
+        /// <summary>同上，CUI 按名字（<c>模组 Id/文件名</c>）取；第一次打开这个分类时才取（自动注册的这时才创建）。</summary>
         /// <exception cref="ArgumentException"><paramref name="cuiName"/> 没有注册。</exception>
         public int AddCategory(string displayName, string cuiName, Func<bool> canEnter = null, int insertIndex = -1)
         {
-            if (!UIAPI.Cui.TryGet(cuiName ?? string.Empty, out CUIRuntime runtime))
+            if (!CUIManager.IsRegistered(cuiName))
             {
-                throw new ArgumentException($"\"{cuiName}\" is not a registered CUI", nameof(cuiName));
+                throw new ArgumentException(CUIManager.NotRegistered(cuiName), nameof(cuiName));
             }
 
-            return AddCategory(displayName, runtime.Handler, canEnter, insertIndex);
+            return CLAPI.Game.Menu.AddCategory(displayName, designer => CUIManager.Get(cuiName).Handler.BuildUI(designer), canEnter, insertIndex);
         }
     }
 }

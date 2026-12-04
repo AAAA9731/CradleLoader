@@ -10,9 +10,8 @@ namespace CradleLoader.UI
     public interface ICuiCustomControl
     {
         /// <summary>
-        /// 首次构建、以及每次 <see cref="DrawNode.Invalidate"/> 时调用一次。<paramref name="ctx"/>
-        /// 只在本次调用期间有效，不要跨帧持有；需要动态刷新时保存 <see cref="CuiCustomControl.Attach"/>
-        /// 返回的 <see cref="DrawNode"/>，改变状态后调用它的 Invalidate()。
+        /// 首次构建时调用一次，之后每次 <see cref="CuiCustomControl.Invalidate"/>（状态变了要重画时控件自己调）再调一次。
+        /// <paramref name="ctx"/> 只在本次调用期间有效，不要跨帧持有。
         /// </summary>
         void Draw(DrawContext ctx, CuiCustomControlBounds bounds);
     }

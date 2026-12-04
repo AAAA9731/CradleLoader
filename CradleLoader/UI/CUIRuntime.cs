@@ -25,24 +25,9 @@ namespace CradleLoader.UI
         private GameObject host;
         private UiBoxDesignerFamily family;
         private UiBoxDesigner window;
-        private int layer;
 
         /// <summary>构建出来的窗口；没构建时为 null。</summary>
         internal UiBoxDesigner Window => window;
-
-        /// <summary>
-        /// 叠放层级，0 到 4，默认 0：层级高的窗口画在前面，盖住层级低的（比如确认框盖住它所属的页面）。
-        /// 同一层级的两个 CUI 谁在前面不确定。超出范围的值按边界算；显示中改了立即生效。
-        /// </summary>
-        public int Layer
-        {
-            get => layer;
-            set
-            {
-                layer = Mathf.Clamp(value, 0, UiDepth.CuiMaxLayer);
-                ApplyLayer();
-            }
-        }
 
         /// <exception cref="ArgumentException">这个 <paramref name="handler"/> 已经有运行时实例。</exception>
         public CUIRuntime(ICUI handler)
@@ -138,7 +123,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>销毁，之后不能再显示。</summary>
+        /// <summary>销毁，之后不能再显示。按名字注册过的同时注销名字，之后可以用这个名字再注册。</summary>
         /// <exception cref="InvalidOperationException">已销毁。</exception>
         public void Destroy()
         {
@@ -149,12 +134,13 @@ namespace CradleLoader.UI
             }
 
             State = CUIState.Destroyed;
+            CUIManager.Unregister(this);
         }
 
-        /// <summary>让这个 CUI 拿到原版的输入焦点；没构建时什么都不做。</summary>
+        /// <summary>让这个 CUI 拿到原版的输入焦点；没在显示时什么都不做。</summary>
         public void Focus()
         {
-            if (window == null)
+            if (State != CUIState.Shown)
             {
                 return;
             }
@@ -183,8 +169,6 @@ namespace CradleLoader.UI
                 host.transform.SetParent(CUIManager.Root.transform, false);
             }
 
-            ApplyLayer();
-
             try
             {
                 family = host.AddComponent<UiBoxDesignerFamily>();
@@ -196,18 +180,6 @@ namespace CradleLoader.UI
                 Teardown();
                 throw;
             }
-        }
-
-        private void ApplyLayer()
-        {
-            if (host == null)
-            {
-                return;
-            }
-
-            Vector3 position = host.transform.localPosition;
-            position.z = -layer * UiDepth.CuiLayerStep;
-            host.transform.localPosition = position;
         }
 
         private void Teardown()
@@ -260,33 +232,16 @@ namespace CradleLoader.UI
             return affected;
         }
 
-        /// <summary>显示中的立即重建并恢复显示和焦点；隐藏的只拆掉，下次 Show 时再建。重建失败时回到未构建。</summary>
+        /// <summary>显示中的原地重建（同 <see cref="Rebuild"/>）；隐藏的只拆掉，下次 Show 时再建。重建失败时回到未构建。</summary>
         private bool RefreshForLocaleChange()
         {
-            switch (State)
+            if (State != CUIState.Shown && State != CUIState.Hidden)
             {
-                case CUIState.Shown:
-                    bool wasFocused = IsFocused;
-                    Teardown();
-                    State = CUIState.Unbuilt;
-                    Build();
-                    family.activate();
-                    State = CUIState.Shown;
-                    if (wasFocused)
-                    {
-                        Focus();
-                    }
-
-                    return true;
-
-                case CUIState.Hidden:
-                    Teardown();
-                    State = CUIState.Unbuilt;
-                    return true;
-
-                default:
-                    return false;
+                return false;
             }
+
+            Rebuild();
+            return true;
         }
     }
 }

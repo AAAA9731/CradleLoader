@@ -5,8 +5,8 @@ using XX;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 一行搜索栏：标签 + 输入框 + 右侧状态文字，被设置界面与模组管理页共用同一份实现，输入走 <c>fnChangedDelay</c> 防抖。
-    /// 过滤回调里不要重建所在 designer，会把正在输入的控件销毁；只应就地改动：模组管理页拨块显隐（见 <see cref="SetVisible"/>），设置界面把条目划去（标签变灰、控件锁定）。
+    /// 设置界面的一行搜索栏：标签 + 输入框 + 右侧状态文字，输入走 <c>fnChangedDelay</c> 防抖。外观同 CUI 的 <see cref="UI.CuiSearchBar"/>。
+    /// 过滤回调里不要重建所在 designer，会把正在输入的控件销毁；只就地改动（设置界面把条目划去：标签变灰、控件锁定）。
     /// </summary>
     internal sealed class CLSearchRow
     {
@@ -16,8 +16,11 @@ namespace CradleLoader.Infra
         const float LabelSize = 14f;
         const float StatusSize = 12f;
 
-        /// <summary>标签与输入框、输入框与状态文字之间的留白。</summary>
-        const float Gap = 6f;
+        /// <summary>
+        /// 原版输入框（LabeledInputField）实际占的宽度比给它的 w 多这么多（游戏里实测：标签为空时多 10 像素）。
+        /// 搜索栏按"标签 + 间隔 + 输入框 + 间隔 + 状态文字 = 一整行"算输入框宽度时要扣掉它，不然状态文字会被挤到下一行。
+        /// </summary>
+        internal const float InputExtraWidth = 10f;
 
         /// <summary>输入框再挤也不小于这个宽度；框窄到放不下时宁可让状态文字被挤出去。</summary>
         const float MinFieldWidth = 120f;
@@ -76,7 +79,9 @@ namespace CradleLoader.Infra
                 sheight = FieldHeight,
             });
 
-            float width = Math.Max(MinFieldWidth, inner - LabelWidth - StatusWidth - Gap * 2f);
+            // 块之间的间隔用这个面板实际的间隔（原版窗口默认 14），再扣掉输入框多出来的宽度，留 1 像素防浮点误差。
+            float gap = UI.CuiCanvas.ItemGap(box);
+            float width = Math.Max(MinFieldWidth, inner - LabelWidth - StatusWidth - gap * 2f - InputExtraWidth - 1f);
 
             field = box.addInput(new DsnDataInput
             {
@@ -164,35 +169,6 @@ namespace CradleLoader.Infra
             }
 
             return string.Format(CLAPI.Localization.Text(SearchStrings.Result), matchCount);
-        }
-
-        /// <summary>拨一个块的显隐（搜索过滤收起一行的统一做法）；按钮还需额外 hide()/bind()，否则方向键导航仍会走进看不见的行。</summary>
-        internal static void SetVisible(DesignerRowMem.DsnMem mem, bool visible)
-        {
-            if (mem == null || mem.active == visible)
-            {
-                return;
-            }
-
-            aBtn button = mem.Blk as aBtn;
-            if (button == null)
-            {
-                mem.active = visible;
-                return;
-            }
-
-            // 收起时先 hide、放回时反过来：让 hide/bind 操作 Skin 与焦点时对象还活着。
-            if (!visible)
-            {
-                button.hide();
-            }
-
-            mem.active = visible;
-
-            if (visible)
-            {
-                button.bind();
-            }
         }
     }
 }

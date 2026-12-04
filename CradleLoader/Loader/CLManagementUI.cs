@@ -1,17 +1,15 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
-using nel;
-using CradleLoader.Localization;
-using UnityEngine;
-using XX;
 using CradleLoader.Infra;
-using CradleLoader.Title;
+using CradleLoader.Localization;
 using CradleLoader.Loader.Packages;
+using CradleLoader.Title;
+using CradleLoader.UI;
+using nel;
+using XX;
 
 namespace CradleLoader.Loader
 {
-    /// <summary>标题菜单"设置"按钮后的"CradleLoader"模组管理页：列出 <c>Mods/</c> 下各模组包的启停状态并可切换。启停改动只缓存在内存里，点"确定"才改名落盘并重启游戏；"取消"始终无条件放弃改动。</summary>
+    /// <summary>标题菜单"设置"按钮后的"CradleLoader"模组管理页：列出 <c>Mods/</c> 下各模组包的启停状态并可切换。界面由 <c>ModManager.cui</c> 描述（生成类 <see cref="MODMANAGER"/>），数据和逻辑在 <see cref="ModManagerViewModel"/>。启停改动只缓存在内存里，点"确定"才改名落盘并重启游戏；"取消"放弃改动。</summary>
     internal static class CLManagementUI
     {
         /// <summary>按钮键就是产品名的 <c>&amp;&amp;key</c>：原版按钮经 <c>TX.getTX</c> 查表，由 <see cref="Localization.Patch.Patch_TX_getTX"/> 按当前语言给出产品名（中文为"摇篮模组"）。</summary>
@@ -21,45 +19,16 @@ namespace CradleLoader.Loader
         static string PromptHint =>
             $"{KeyHint.Cancel} {CLAPI.Localization.Text(ModManagerStrings.CmdBack)}";
 
-        const float WindowW = 500f;
-        const float WindowH = 320f; // 视口高度，比内容矮，靠滚动查看
+        /// <summary>页面实例，第一次打开时建出来，之后复用（视图模型跟着留着）。</summary>
+        static MODMANAGER cui;
 
-        /// <summary>同族内每个 <c>Create</c> 之间的 z 间隔；默认值会导致相邻窗口在 z 上打平，拉开到 0.05 让三层各自分明。</summary>
-        const float DesignerSlipZ = 0.05f;
+        /// <summary>页面的运行时：显示、隐藏、构建都经它。</summary>
+        static CUIRuntime runtime;
 
-        static readonly Color32 TitleColor = new Color32(56, 56, 56, 255);
+        /// <summary>"需要重启"确认框；没弹过或已经关掉时为 null 或 <see cref="CuiDialogHandle.IsOpen"/> 为 false。</summary>
+        static CuiDialogHandle prompt;
 
-        static GameObject host;
-        static UiBoxDesignerFamily family;
-        static UiBoxDesigner designer;
         static bool isOpen;
-
-        /// <summary>本次打开页面期间缓存的启停改动，按模组包对象（引用相等）记；只记与包现状不同的项，<c>Count == 0</c> 即无待应用改动。</summary>
-        static readonly Dictionary<ModPackage, bool> pending = new Dictionary<ModPackage, bool>();
-
-        /// <summary>上一次启停失败的原因，按模组包对象记。</summary>
-        static readonly Dictionary<ModPackage, string> lastErrors = new Dictionary<ModPackage, string>();
-
-        /// <summary>一条模组行：它在行管理器里的显隐开关，以及这一行代表的模组包。</summary>
-        readonly struct ModRow
-        {
-            internal ModRow(DesignerRowMem.DsnMem mem, ModPackage package)
-            {
-                Mem = mem;
-                Package = package;
-            }
-
-            internal DesignerRowMem.DsnMem Mem { get; }
-
-            internal ModPackage Package { get; }
-        }
-
-        /// <summary>本次 <see cref="Rebuild"/> 画出来的模组行，供 <see cref="Filter"/> 收放。</summary>
-        static readonly List<ModRow> rowMems = new List<ModRow>();
-
-        /// <summary>列表上方那条搜索栏。栏本身的画法与设置界面那条共用，见 <see cref="CLSearchRow"/>。</summary>
-        static readonly CLSearchRow search = new CLSearchRow(
-            "plrs:manager:search", Infra.SearchStrings.HintMods, Filter);
 
         /// <summary>登记标题菜单入口按钮；<c>insertIndex: 3</c> 把它放在"设置"后面，与其它模组何时注册按钮无关。</summary>
         internal static void RegisterButton()
@@ -76,51 +45,34 @@ namespace CradleLoader.Loader
         /// <summary>取消键与底部"取消"按钮。确认窗弹着时只作用于确认窗本身（此时底部按钮条已收起，只可能是取消键），不越过它去关页面。</summary>
         static void OnCancel()
         {
-            if (CLRestartPrompt.IsOpen)
+            if (prompt?.IsOpen == true)
             {
-                DismissRestartPrompt();
+                prompt.Close();
+                BackToList();
                 return;
             }
 
             CancelAll();
         }
 
+        /// <summary>第一次打开时建出页面；每次打开都从磁盘现状重新开始，不继承上次被放弃的改动。</summary>
         static void Open()
         {
-            if (host == null)
+            if (cui == null)
             {
-                host = new GameObject("CradleLoader.ModuleManager");
-                UnityEngine.Object.DontDestroyOnLoad(host);
-                // 提到盖住标题画面常驻 UI 的层级，否则版本号文本会糊在面板上（同 UiDepth 用于 CUI 窗口）。
-                IN.setZ(host.transform, UiDepth.Window);
-                family = host.AddComponent<UiBoxDesignerFamily>();
-                family.slip_z = DesignerSlipZ; // 必须赶在下面这些 Create 之前设
-                designer = family.Create(
-                    "CLModuleManager", 0f, 0f, WindowW, WindowH,
-                    -1, 30f, UiBoxDesignerFamily.MASKTYPE.BOX);
-                designer.use_scroll = true;
-                designer.getBox().frametype = UiBox.FRAMETYPE.MAIN;
-
-                // 建在主面板之后才会画在其上层；初始隐藏，首次悬停模组行时才亮起。
-                CLModDetailPopup.Ensure(family, designer);
-
-                // 最后建，拿到这一族最靠前的 z，盖住主面板和详情浮窗。
-                CLRestartPrompt.Ensure(family);
+                cui = new MODMANAGER();
+                runtime = new CUIRuntime(cui);
             }
 
-            // 每次打开都从磁盘现状重新开始缓存，不继承上次被放弃的改动。
-            pending.Clear();
-            lastErrors.Clear();
-
-            Rebuild();
-            family.activate();
+            cui.ViewModel.Reset();
+            runtime.Show();
             isOpen = true;
         }
 
-        /// <summary>底部"确定"：有缓存改动就弹确认窗，否则直接关页面。</summary>
+        /// <summary>底部"确定"：有要重启才生效的改动（含之前确定时已经改好名的）就弹确认窗，否则直接关页面。</summary>
         static void RequestApply()
         {
-            if (pending.Count == 0)
+            if (cui.ViewModel.RestartCount == 0)
             {
                 Close();
                 return;
@@ -132,124 +84,45 @@ namespace CradleLoader.Loader
         /// <summary>底部"取消"（以及取消键）：无条件放弃本次全部改动并关页面，不反问。</summary>
         static void CancelAll()
         {
-            pending.Clear();
-            lastErrors.Clear();
+            cui.ViewModel.Reset();
             Close();
         }
 
         static void Close()
         {
-            CLRestartPrompt.Hide();
-            // 搜索留到下次打开会让玩家对着半过滤的列表发懵；须在 deactivate 前做，控件还得活着。
-            search.Reset();
-            // 须先清掉浮窗记住的当前项，否则下次 Open 的 Rebuild 会抢在主面板之前点亮它。
-            CLModDetailPopup.Reset();
-            family?.deactivate();
+            prompt?.Close();
+            prompt = null;
+
+            // 搜索留到下次打开会让玩家对着半过滤的列表发懵。
+            cui.ViewModel.Query = "";
+            if (runtime.State == CUIState.Shown)
+            {
+                runtime.Hide();
+            }
+
             isOpen = false;
+
             // 不必通知主菜单：它每帧探测 IsOpen，isOpen 变 false 后自动归位（按钮条也随之恢复）。
         }
 
-        static void Rebuild()
-        {
-            designer.Clear();
-            designer.init();
-            rowMems.Clear();
-
-            // 包列表在本次启动扫描登记好且对象稳定（改名后就地更新），不再重扫磁盘；列表与浮窗共用同一份。
-            IReadOnlyList<ModPackage> packages = ModPackageRegistry.All;
-            BuildContent(designer, packages);
-
-            // 重建后搜索过滤需要重新过一遍；不走 search.Apply()，避免重复刷新状态文字。
-            Filter(search.Query);
-
-            // 重建后按钮全是新实例，旧悬停状态失效，主动刷新一次浮窗内容。
-            CLModDetailPopup.Refresh(packages, TargetEnabled, lastErrors);
-        }
-
-        /// <summary>按查询串收放模组行，返回命中条数。不重建页面（会打断玩家正在输入的搜索框），只就地切换显隐。</summary>
-        static int Filter(string query)
-        {
-            if (designer == null)
-            {
-                return 0;
-            }
-
-            string[] tokens = Infra.SearchQuery.Tokenize(query);
-            int matched = 0;
-
-            try
-            {
-                foreach (ModRow row in rowMems)
-                {
-                    ModPackage package = row.Package;
-
-                    // 匹配文件名、Name、Id、作者、简介。
-                    bool hit = Infra.SearchQuery.MatchesAny(
-                        tokens, Path.GetFileName(package.SourcePath),
-                        package.Name, package.Id, package.Author, package.Description);
-
-                    if (hit)
-                    {
-                        matched++;
-                    }
-
-                    CLSearchRow.SetVisible(row.Mem, hit);
-                }
-
-                designer.rowRemakeCheck(force: true);
-            }
-            catch (Exception e)
-            {
-                // 从输入框回调里跑，异常不能顺手掀掉整个管理页；最坏是列表停在半过滤状态。
-                CLAPI.Errors.Report(e, "filtering the mod manager list");
-                Plugin.Logger.LogError($"[CradleLoader] Failed to apply the mod manager search filter \"{query}\".");
-            }
-
-            return matched;
-        }
-
-        // ================== 启停改动的缓存与应用 ==================
-
-        /// <summary>玩家期望的启停状态：有缓存改动就用缓存值，否则就是包现状。</summary>
-        static bool TargetEnabled(ModPackage package)
-        {
-            return pending.TryGetValue(package, out bool target) ? target : package.Enabled;
-        }
-
-        /// <summary>翻转一个包的期望状态；翻回包现状时把这条改动从缓存里撤销掉。</summary>
-        static void Toggle(ModPackage package)
-        {
-            bool target = !TargetEnabled(package);
-            if (target == package.Enabled)
-            {
-                pending.Remove(package);
-            }
-            else
-            {
-                pending[package] = target;
-            }
-
-            // 上一轮失败提示只对那次操作有意义，重新改动后应消失。
-            lastErrors.Remove(package);
-        }
-
+        /// <summary>弹出确认框前收起主列表（确认框只拦住自己，下面的按钮仍能点），并把底部按钮条收起，只留确认框自己的两个按钮。</summary>
         static void ShowRestartPrompt()
         {
-            // 确认窗弹出期间收起主列表：同族窗口没有遮挡关系，否则鼠标仍能点到下面的按钮。
-            CLModDetailPopup.Reset();
-            designer.deactivate();
-            SetPageChromeVisible(false);
+            runtime.Hide();
+            CLAPI.MainMenu.SuppressCommandBar(PromptHint);
 
-            CLRestartPrompt.Show(
-                string.Format(CLAPI.Localization.Text(ModManagerStrings.PromptMessage), pending.Count),
+            prompt = CuiDialog.Confirm(
+                string.Format(CLAPI.Localization.Text(ModManagerStrings.PromptMessage), cui.ViewModel.RestartCount),
                 ConfirmRestartPrompt,
-                DismissRestartPrompt);
+                BackToList,
+                ModManagerStrings.PromptConfirm,
+                ModManagerStrings.PromptCancel);
         }
 
-        /// <summary>确认窗"确定"：把缓存的改动落到磁盘，成功就关页面并退出游戏。</summary>
+        /// <summary>确认框"确定"：把缓存的改动落到磁盘，成功就关页面并退出游戏。</summary>
         static void ConfirmRestartPrompt()
         {
-            if (!ApplyPending())
+            if (!cui.ViewModel.ApplyPending())
             {
                 // 有改名失败的：不能吞掉错误退出游戏，退回列表把失败原因展示出来，让玩家能重试。
                 BackToList();
@@ -260,181 +133,14 @@ namespace CradleLoader.Loader
             CLAPI.MainMenu.QuitGame();
         }
 
-        /// <summary>确认窗"取消"：只收起确认窗、退回列表，缓存的改动原样留着（放弃改动是底部"取消"按钮的职责）。</summary>
-        static void DismissRestartPrompt()
-        {
-            BackToList();
-        }
-
-        /// <summary>收起确认窗、把主列表和底部按钮条放回来。</summary>
+        /// <summary>收起确认框之后把主列表和底部按钮条放回来（确认框"取消"也走这里，缓存的改动原样留着）。</summary>
         static void BackToList()
         {
-            CLRestartPrompt.Hide();
-            SetPageChromeVisible(true);
-            // 先重建再 activate：Clear() 会触发尺寸归零动画，面板已亮着时做会先塌一下再撑开。
-            Rebuild();
-            designer.activate();
+            CLAPI.MainMenu.RestoreCommandBar();
+            runtime.Show();
         }
 
-        /// <summary>切换页面自身外壳（确定/取消按钮条与提示行）的显隐；确认窗弹出期间要收起，避免两对按钮并排混淆。</summary>
-        static void SetPageChromeVisible(bool visible)
-        {
-            if (visible)
-            {
-                CLAPI.MainMenu.RestoreCommandBar();
-            }
-            else
-            {
-                CLAPI.MainMenu.SuppressCommandBar(PromptHint);
-            }
-        }
-
-        /// <summary>把缓存的改动逐条落到磁盘，之后 <see cref="pending"/> 里只剩改名失败的项；返回是否全部应用完毕。</summary>
-        static bool ApplyPending()
-        {
-            // 包对象在本次启动内稳定，直接按缓存逐个落盘，不再重扫磁盘。
-            foreach (ModPackage package in new List<ModPackage>(pending.Keys))
-            {
-                bool target = pending[package];
-
-                // 包已被外部删改：留在缓存里只会让确认窗反复弹，记日志后直接丢掉。
-                if (!File.Exists(package.SourcePath) && !Directory.Exists(package.SourcePath))
-                {
-                    lastErrors.Remove(package);
-                    pending.Remove(package);
-                    Plugin.Logger.LogWarning($"[CradleLoader] Mod package \"{package.Name}\" is no longer in the Mods folder; skipping its enable/disable change.");
-                    continue;
-                }
-
-                if (ModPackageToggle.SetEnabled(package, target, out string error))
-                {
-                    lastErrors.Remove(package);
-                    pending.Remove(package);
-                }
-                else
-                {
-                    // 改名失败的留在 pending 里，回到列表后玩家可以重试。
-                    lastErrors[package] = error;
-                }
-            }
-
-            return pending.Count == 0;
-        }
-
-        static void BuildContent(UiBoxDesigner box, IReadOnlyList<ModPackage> packages)
-        {
-            Logo(box);
-            Title(box, CLAPI.Localization.Text(ModManagerStrings.Title));
-            HrGap(box, 6f, 6f);
-
-            Section(box, CLAPI.Localization.Text(ModManagerStrings.SectionMods));
-
-            if (packages.Count == 0)
-            {
-                Muted(box, CLAPI.Localization.Text(ModManagerStrings.Empty));
-            }
-            else
-            {
-                // 一个模组包都没有时不画搜索栏，摆一个搜不出东西的框只是碍事。
-                search.Build(box);
-
-                foreach (ModPackage package in packages)
-                {
-                    bool target = TargetEnabled(package);
-                    string prefix = target ? "[✓] " : "[ ] ";
-                    string dirtyMark = target != package.Enabled ? "  *" : "";
-                    lastErrors.TryGetValue(package, out string error);
-                    string problemMark = HasProblem(package) ? CLAPI.Localization.Text(ModManagerStrings.RowProblem) : "";
-                    aBtnNel rowButton = box.addButtonT<aBtnNel>(new DsnDataButton
-                    {
-                        name = Path.GetFileName(package.SourcePath),
-                        title = prefix + Headline(package) + dirtyMark
-                                + (error != null ? CLAPI.Localization.Text(ModManagerStrings.RowFailed) : "")
-                                + problemMark,
-                        w = box.use_w,
-                        h = 26f,
-                        fnClick = _ =>
-                        {
-                            Toggle(package);
-                            Rebuild();
-                            return true;
-                        },
-                        fnHover = button =>
-                        {
-                            lastErrors.TryGetValue(package, out string hoverError);
-                            CLModDetailPopup.Show(button, package, TargetEnabled(package), hoverError);
-                            return true;
-                        }
-                    });
-
-                    // 登记这一行的显隐开关；搜索过滤就是拨它，而不是重建页面（理由见 Filter）。
-                    rowMems.Add(new ModRow(box.getRowManager().getBlockMemory(rowButton), package));
-                }
-            }
-
-            if (pending.Count > 0)
-            {
-                Muted(box, string.Format(
-                    CLAPI.Localization.Text(ModManagerStrings.PendingNote), pending.Count));
-            }
-
-            HrGap(box, 6f, 6f);
-        }
-
-        /// <summary>页面最上方居中的 CradleLoader logo；图片取不到就整行跳过。换算交给 <see cref="UI.CuiImage.Assign"/>，与 CUI 的 Image 元素共用实现。</summary>
-        static void Logo(UiBoxDesigner box)
-        {
-            MImage image = CLBrandImages.Logo;
-            if (image == null)
-            {
-                return;
-            }
-
-            const float sheight = 72f;
-            var data = new DsnDataImg
-            {
-                name = "logo",
-                swidth = box.use_w,
-                sheight = sheight,
-            };
-            UI.CuiImage.Assign(data, image, 0f, 0f, 1f, 1f, sheight, sheight, 1f);
-
-            box.addImg(data);
-            box.Br();
-        }
-
-        // 标题：整行居中、字号加大。
-        static void Title(UiBoxDesigner box, string text)
-        {
-            const float sheight = 30f;
-            box.addP(new DsnDataP(text, false)
-            {
-                swidth = box.use_w,
-                sheight = sheight,
-                size = 20f,
-                alignx = ALIGN.CENTER,
-                TxCol = TitleColor,
-            });
-            box.Br();
-        }
-
-        // 分区小标题：整行底色条 + 不透明文字，保证在任意面板背景上都看得清。
-        static void Section(UiBoxDesigner box, string text)
-        {
-            const float sheight = 24f;
-            box.addP(new DsnDataP(text, false)
-            {
-                swidth = box.use_w,
-                sheight = sheight,
-                size = 16f,
-                radius = 4f,
-                TxCol = TitleColor,
-                text_margin_x = 12f,
-            });
-            box.Br();
-        }
-
-        /// <summary>标题行与详情浮窗共用的标题：展示名，有版本号时后缀 <c>  v版本</c>。</summary>
+        /// <summary>列表行与详情浮窗共用的标题：展示名，有版本号时后缀 <c>  v版本</c>。</summary>
         internal static string Headline(ModPackage package)
         {
             return package.Version == null ? package.Name : $"{package.Name}  v{package.Version}";
@@ -445,28 +151,6 @@ namespace CradleLoader.Loader
         {
             return package.State is ModPackageState.Invalid
                 or ModPackageState.Failed or ModPackageState.NotLoaded;
-        }
-
-        // 只读说明文字：缩进 + 淡底色条，和分区标题、可交互勾选行区分层级。
-        static void Muted(UiBoxDesigner box, string text)
-        {
-            const float sheight = 20f;
-            box.addP(new DsnDataP(text, false)
-            {
-                swidth = box.use_w,
-                sheight = sheight,
-                size = 13f,
-                radius = 3f,
-                TxCol = TitleColor,
-                text_margin_x = 18f,
-            });
-            box.Br();
-        }
-
-        // 一条分隔线，上下各留一段空白。
-        static void HrGap(UiBoxDesigner box, float marginT, float marginB, float widthRatio = 0.94f)
-        {
-            box.Hr(widthRatio, marginT, marginB);
         }
     }
 }

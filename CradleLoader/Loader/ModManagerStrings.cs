@@ -3,7 +3,7 @@ using CradleLoader.Localization;
 namespace CradleLoader.Loader
 {
     /// <summary>
-    /// 模组管理页（<see cref="CLManagementUI"/>、<see cref="CLModDetailPopup"/>、<see cref="CLRestartPrompt"/>）全部界面文案的内置翻译。写法见 <see cref="BuiltinTexts"/>。
+    /// 模组管理页（<see cref="CLManagementUI"/>、<see cref="ModManagerViewModel"/>，界面是 <c>ModManager.cui</c>）全部界面文案的内置翻译。写法见 <see cref="BuiltinTexts"/>。
     /// 走内置表而非 <c>.clang</c>，确保玩家在此关闭出问题的模组时该页文案不会被那个模组顶掉。
     /// </summary>
     internal static class ModManagerStrings
@@ -90,7 +90,7 @@ namespace CradleLoader.Loader
                 zhTc: "返回",
                 ja: "戻る");
 
-            // 窗口高度 CLRestartPrompt.PromptH 按此处最长译文定的，大幅加长需同步调整。
+            // 确认框（CuiDialog）窗口高 300、正文区 170，按此处最长译文定的，大幅加长需同步调整。
             loc.Register(PromptMessage,
                 "{0} mod enable/disable change(s) are not applied yet.\n"
                 + "They take effect on the next launch — they cannot be applied while the game is running.\n\n"

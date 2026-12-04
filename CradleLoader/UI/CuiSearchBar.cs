@@ -16,7 +16,6 @@ namespace CradleLoader.UI
         const float FieldHeight = 24f;
         const float LabelSize = 14f;
         const float StatusSize = 12f;
-        const float Gap = 6f;
         const float MinFieldWidth = 120f;
 
         /// <summary>停手 8 帧（约 0.13 秒）就算输入完，连打时不会每个字都触发一次。</summary>
@@ -28,11 +27,15 @@ namespace CradleLoader.UI
         /// <summary>说明文字用浅一档的灰（原版置灰标签的颜色）。</summary>
         const uint MutedColor = 4288057994u;
 
-        CuiSearchBar(LabeledInputField field, FillBlock status)
+        CuiSearchBar(FillBlock label, LabeledInputField field, FillBlock status)
         {
+            Label = label;
             Field = field;
             Status = status;
         }
+
+        /// <summary>左边的"搜索"标签。</summary>
+        public FillBlock Label { get; }
 
         /// <summary>输入框。</summary>
         public LabeledInputField Field { get; }
@@ -53,13 +56,14 @@ namespace CradleLoader.UI
             }
 
             designer.Br();
-            designer.alignx = ALIGN.LEFT;
+            // 在面板里时改面板自己的对齐（原版 alignx 只改调用者那一行，不转给 CurTab）。
+            designer.CurrentAttachTarget.alignx = ALIGN.LEFT;
 
             // 要在放第一个块之前取：当前行有内容后 use_w 是剩余宽度。
             float inner = designer.use_w;
 
             bool named = !string.IsNullOrEmpty(name);
-            designer.addP(new DsnDataP(CLAPI.Localization.Text(SearchStrings.Label), false)
+            FillBlock label = designer.addP(new DsnDataP(CLAPI.Localization.Text(SearchStrings.Label), false)
             {
                 name = named ? name + ":label" : "",
                 size = LabelSize,
@@ -71,7 +75,12 @@ namespace CradleLoader.UI
                 sheight = FieldHeight,
             });
 
-            float width = fieldWidth > 0f ? fieldWidth : Math.Max(MinFieldWidth, inner - LabelWidth - StatusWidth - Gap * 2f);
+            // 三个块之间的间隔用窗口（或画布、面板）实际的间隔；输入框实际比给的宽度多 InputExtraWidth。
+            // 少算任何一点，说明文字都会被原版挤到下一行；再留 1 像素防浮点误差。
+            float gap = CuiCanvas.ItemGap(designer);
+            float width = fieldWidth > 0f
+                ? fieldWidth
+                : Math.Max(MinFieldWidth, inner - LabelWidth - StatusWidth - gap * 2f - CLSearchRow.InputExtraWidth - 1f);
             LabeledInputField field = designer.addInput(new DsnDataInput
             {
                 name = name ?? "",
@@ -98,7 +107,7 @@ namespace CradleLoader.UI
             });
 
             designer.Br();
-            return new CuiSearchBar(field, status);
+            return new CuiSearchBar(label, field, status);
         }
     }
 }

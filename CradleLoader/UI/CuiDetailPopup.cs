@@ -66,8 +66,8 @@ namespace CradleLoader.UI
             return popup;
         }
 
-        /// <summary>显示 <paramref name="button"/> 的说明，浮窗移到它那一行的右边。说明为空时收起。</summary>
-        internal void Show(UiBoxDesigner window, aBtn button, string text)
+        /// <summary>显示 <paramref name="button"/> 的说明，浮窗移到它那一行的右边。说明为空时收起。<paramref name="color"/> 为 null 时用默认文字色。</summary>
+        internal void Show(UiBoxDesigner window, aBtn button, string text, Color32? color = null)
         {
             if (string.IsNullOrEmpty(text))
             {
@@ -78,7 +78,7 @@ namespace CradleLoader.UI
             Ensure(window);
             owner = window;
             Current = button;
-            SetText(text);
+            SetText(text, color);
 
             UiBox ownerBox = owner.getBox();
             float x = owner.swidth / 2f + PopupW / 2f + GapX + ownerBox.get_deperture_x();
@@ -94,8 +94,8 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>只换文字，不动位置（显示中的那个按钮的说明变了时用）。</summary>
-        internal void Refresh(string text)
+        /// <summary>只换文字和颜色，不动位置（显示中的那个按钮的说明变了时用）。</summary>
+        internal void Refresh(string text, Color32? color = null)
         {
             if (popup == null || Current == null)
             {
@@ -108,7 +108,7 @@ namespace CradleLoader.UI
                 return;
             }
 
-            SetText(text);
+            SetText(text, color);
         }
 
         internal void Hide()
@@ -147,11 +147,13 @@ namespace CradleLoader.UI
             popup.deactivate();
         }
 
-        void SetText(string text)
+        void SetText(string text, Color32? color)
         {
             float lineSpacing = CountLines(text) >= DenseLineThreshold ? LineSpacingDense : LineSpacingLoose;
             if (textBlock != null)
             {
+                // FillBlock.TxCol 的 setter 直接改文字颜色，所以换色和换字一样不用重建块。
+                textBlock.TxCol = color ?? TextColor;
                 textBlock.lineSpacing = lineSpacing;
                 textBlock.Txt(text);
                 return;
@@ -170,7 +172,7 @@ namespace CradleLoader.UI
                 size = TextSize,
                 alignx = ALIGN.LEFT,
                 aligny = ALIGNY.MIDDLE,
-                TxCol = TextColor,
+                TxCol = color ?? TextColor,
                 swidth = popup.use_w,
                 sheight = popup.use_h,
                 text_auto_wrap = true,

@@ -51,9 +51,8 @@ namespace CradleLoader.UI
                 host.transform.SetParent(CUIManager.Root.transform, false);
             }
 
-            // 比最高的 CUI 层级再往前一级。
             Vector3 position = host.transform.localPosition;
-            position.z = -(UiDepth.CuiMaxLayer + 1) * UiDepth.CuiLayerStep;
+            position.z = -UiDepth.CuiDialogLift;
             host.transform.localPosition = position;
 
             var handle = new CuiDialogHandle(host, previousFocus, previousSelection);
@@ -166,7 +165,9 @@ namespace CradleLoader.UI
             UiBoxDesignerFamily family = host.GetComponent<UiBoxDesignerFamily>();
             if (family != null && host.activeInHierarchy)
             {
-                // 窗口族放完收起动画会自己停用宿主，停用时销毁。
+                // 放收起动画，过 CloseFramesMax 帧销毁。窗口族默认在动画放完时停用宿主（runIRD），
+                // 停用过程中不能销毁（Unity 报 "Cannot destroy GameObject while it is being activated or deactivated"），所以关掉自动停用。
+                family.auto_deactive_gameobject = false;
                 host.AddComponent<CuiDialogReaper>().Arm(CloseFramesMax);
                 family.deactivate();
             }
@@ -200,7 +201,7 @@ namespace CradleLoader.UI
         }
     }
 
-    /// <summary>挂在正在收起的确认框上：宿主被停用（收起动画放完）或等满帧数时销毁宿主。</summary>
+    /// <summary>挂在正在收起的确认框上：等满帧数（收起动画放完）销毁宿主。</summary>
     internal sealed class CuiDialogReaper : MonoBehaviour
     {
         int framesLeft = -1;
@@ -211,15 +212,6 @@ namespace CradleLoader.UI
         {
             if (framesLeft >= 0 && --framesLeft < 0)
             {
-                Destroy(gameObject);
-            }
-        }
-
-        void OnDisable()
-        {
-            if (framesLeft >= 0)
-            {
-                framesLeft = -1;
                 Destroy(gameObject);
             }
         }
