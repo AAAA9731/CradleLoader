@@ -18,6 +18,8 @@ namespace CradleLoader.Addons.Adapters
         private static bool Prefix(
             NelItem __instance,
             int grade,
+            PR Pr,
+            NelItem.IItemUser Usr,
             ref int __result,
             out NativeItemUseInvocation __state)
         {
@@ -27,13 +29,20 @@ namespace CradleLoader.Addons.Adapters
                 return true;
             }
 
-            if (AddonRuntime.TryExecuteCustomItem(__instance.key, grade, out int customResult))
+            // 菜单探测可用性时不传 Usr（UiItemManageBox、UseItemSelector），图鉴传 Pr == null（UiFieldGuide）；两者都非 null 才是实际使用。
+            bool probe = Pr == null || Usr == null;
+            if (AddonRuntime.TryExecuteCustomItem(__instance.key, grade, probe, out int customResult))
             {
                 __result = customResult;
                 return false;
             }
 
-            __state = AddonRuntime.BeginNativeItemUse(__instance.key, grade);
+            // 探测时原版照常执行，挂在原版物品上的 Overlay 只在实际使用时执行。
+            if (!probe)
+            {
+                __state = AddonRuntime.BeginNativeItemUse(__instance.key, grade);
+            }
+
             return true;
         }
 

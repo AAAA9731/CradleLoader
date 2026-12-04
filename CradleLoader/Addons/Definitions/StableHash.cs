@@ -3,8 +3,7 @@ using System.Text;
 namespace CradleLoader.Addons.Definitions
 {
     /// <summary>
-    /// FNV-1a 32 位散列。用于在原版 key 与 Addons id 之间生成稳定后缀：同一输入在任意进程、
-    /// 任意版本下都得到同一结果，因此可以进存档和生成代码。
+    /// FNV-1a 32 位散列，给 Addons id 生成原版 key 的稳定后缀（见 <c>AdapterKey</c>）。结果与进程和版本无关，可以写进存档和生成代码。
     /// </summary>
     internal static class StableHash
     {

@@ -79,8 +79,8 @@ namespace CradleLoader.Addons.Runtime
         }
 
         /// <summary>
-        /// 求值顺序固定为 Add → Multiply → Override，与贡献的注册顺序无关；同一档内按
-        /// <see cref="Snapshot"/> 的确定性排序依次应用，因此结果可复现。
+        /// 求值顺序固定为 Add → Multiply → Override，与注册顺序无关。同一操作内按 priority、SourceId 排序后依次应用，
+        /// 所以 Override 以排序最后的一个为准。
         /// </summary>
         public double Evaluate(string statId, double baseValue)
         {

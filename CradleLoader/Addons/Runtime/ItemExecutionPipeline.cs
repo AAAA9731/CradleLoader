@@ -92,10 +92,7 @@ namespace CradleLoader.Addons.Runtime
             catch (Exception ex)
             {
                 result = ItemUseResult.Failed;
-                AddonDiagnostics.Report(
-                    ex,
-                    "executing Addons item " + itemId,
-                    registration.Item.ProviderAssembly);
+                AddonDiagnostics.Report(ex, "executing Addons item " + itemId);
             }
 
             InvokeAfter(sessions, itemId, grade, ContentOrigin.Addon, result, 0);
@@ -172,7 +169,7 @@ namespace CradleLoader.Addons.Runtime
                 }
                 catch (Exception ex)
                 {
-                    AddonDiagnostics.Report(ex, "creating Addons Overlay " + overlay.Id, overlay.ProviderAssembly);
+                    AddonDiagnostics.Report(ex, "creating Addons Overlay " + overlay.Id);
                 }
             }
 
@@ -202,8 +199,7 @@ namespace CradleLoader.Addons.Runtime
                 }
                 catch (Exception ex)
                 {
-                    AddonDiagnostics.Report(ex, "running BeforeUse for Overlay " + session.Definition.Id,
-                        session.Definition.ProviderAssembly);
+                    AddonDiagnostics.Report(ex, "running BeforeUse for Overlay " + session.Definition.Id);
                 }
             }
         }
@@ -225,8 +221,7 @@ namespace CradleLoader.Addons.Runtime
                 }
                 catch (Exception ex)
                 {
-                    AddonDiagnostics.Report(ex, "running AfterUse for Overlay " + session.Definition.Id,
-                        session.Definition.ProviderAssembly);
+                    AddonDiagnostics.Report(ex, "running AfterUse for Overlay " + session.Definition.Id);
                 }
             }
         }

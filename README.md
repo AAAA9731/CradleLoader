@@ -32,6 +32,8 @@ CradleLoader 是 Alice in Cradle 的模组加载器，本体是一个 BepInEx 6 
 - **模组管理**：模组是 `.cmod` 模组包，放在 `游戏目录\Mods\`，格式见 [模组包](doc/Cmod/README.md)。标题画面的 CradleLoader 入口列出已安装的模组，可以启用、禁用，重启后生效。`CLAPI.Modules` 查询已加载的插件。
 - **错误上报**：上报的异常和后台线程、其它插件日志里的异常写进日志，并在标题画面告知本次启动出过的错误（设置"拦截原版错误弹窗"默认开，拦掉原版每次启动都弹的"上次运行出过错误"告知）。
   `CLAPI.Errors` 用于主动上报（`Report`、`Guard`）。
+- **自定义物品、插件和技能**：CradleToolkit 里写 `.citem`、`.cplugin`、`.cskill`，玩法写在旁边的 `X.citem.cs` 里（使用、装上、开启、按键触发），图标可以用 Res 里的图；`CLAddonsAPI` 在代码里开关插件和技能。见 [Addons](doc/Addons/README.md)。
+- **模组控制台**：设置里打开"模组控制台"后按 `` ` `` 呼出，输入命令测试内容（给物品、装插件、学技能、读写任意静态成员、执行命令文件）；模组用 `[CLCommand]` 加命令。见 [模组控制台](doc/DevConsole/README.md)。
 - **本地化**：显示用字符串和原版一样写 `&&key`（单个 `&` 就是字面的 `&`），设置项的名字和说明、主菜单按钮与底部按钮条、ESC 菜单分类名都在显示时按当前语言求值，`CLAPI.Localization.Text` 是同一个求值入口。
   查 key 时原版文本表优先，原版没有才查 CradleLoader 的文案表；模组的译文写在 `.clang` 里，同样进这张表，原版控件里的 `&&key` 也查得到。
   key 只用字母、数字和下划线（原版解析 `&&key` 只认这三种字符），并带上模组名前缀，如 `mymod_ok`。

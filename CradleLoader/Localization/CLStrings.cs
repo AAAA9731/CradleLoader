@@ -25,6 +25,16 @@ namespace CradleLoader.Localization
         internal const string ModsPageDesc = "&&cl_settings_mods_page_desc";
         internal const string ModsPageBack = "&&cl_settings_mods_page_back";
         internal const string ResetLoader = "&&cl_settings_reset_loader";
+        internal const string DevConsole = "&&cl_settings_dev_console";
+        internal const string DevConsoleDesc = "&&cl_settings_dev_console_desc";
+        internal const string DevConsoleKey = "&&cl_settings_dev_console_key";
+        internal const string DevConsoleKeyDesc = "&&cl_settings_dev_console_key_desc";
+        internal const string DevConsoleLog = "&&cl_settings_dev_console_log";
+        internal const string DevConsoleLogDesc = "&&cl_settings_dev_console_log_desc";
+        internal const string DevConsoleLogOff = "&&cl_settings_dev_console_log_off";
+        internal const string DevConsoleLogErrors = "&&cl_settings_dev_console_log_errors";
+        internal const string DevConsoleLogWarnings = "&&cl_settings_dev_console_log_warnings";
+        internal const string DevConsoleLogAll = "&&cl_settings_dev_console_log_all";
         internal const string ResetMods = "&&cl_settings_reset_mods";
 
         /// <summary>按当前游戏语言求值后的产品名。</summary>
@@ -125,6 +135,47 @@ namespace CradleLoader.Localization
                     + "這是給模組作者用的，平時遊玩請保持關閉。",
                 ja: "MODの素材が見つからないとき、エラー記録と代替表示ではなく例外を投げます。\n"
                     + "MOD制作者向けです。通常プレイではオフのままに。");
+
+            loc.Register(DevConsole, "Mod console",
+                zh: "模组控制台",
+                zhTc: "模組控制台",
+                ja: "MODコンソール");
+
+            loc.Register(DevConsoleDesc,
+                "Press the console key to open a command console for testing mods: give items, equip plugins, "
+                + "read and change values, run command files. Type help in it for the list.\nFor mod authors; "
+                + "game input pauses while it's open.",
+                zh: "按控制台键呼出命令控制台，用来测试模组：给物品、装插件、读写数值、执行命令文件等。在里面输入 help 查看全部命令。\n"
+                    + "这是给模组作者用的；控制台开着时游戏不接收按键。",
+                zhTc: "按下控制台鍵呼出命令控制台，用來測試模組：給予物品、裝備插件、讀寫數值、執行命令檔等。在裡面輸入 help 查看全部命令。\n"
+                    + "這是給模組作者用的；控制台開啟時遊戲不接收按鍵。",
+                ja: "コンソールキーでMODテスト用のコマンドコンソールを開きます（アイテム付与、プラグイン装備、値の読み書き、コマンドファイルの実行など）。"
+                    + "中で help と入力するとコマンド一覧が出ます。\nMOD制作者向けです。開いている間ゲームはキー入力を受け付けません。");
+
+            loc.Register(DevConsoleKey, "Console key",
+                zh: "控制台键",
+                zhTc: "控制台鍵",
+                ja: "コンソールキー");
+
+            loc.Register(DevConsoleKeyDesc, "The key that opens and closes the mod console. Esc also closes it.",
+                zh: "打开和关闭模组控制台的键。Esc 也能关闭。",
+                zhTc: "開啟和關閉模組控制台的鍵。Esc 也能關閉。",
+                ja: "MODコンソールを開閉するキーです。Esc でも閉じられます。");
+
+            loc.Register(DevConsoleLog, "Log in console",
+                zh: "控制台显示日志",
+                zhTc: "控制台顯示日誌",
+                ja: "コンソールにログを表示");
+
+            loc.Register(DevConsoleLogDesc, "Which messages from BepInEx/LogOutput.log also show up in the mod console.",
+                zh: "BepInEx/LogOutput.log 里哪些消息也显示在模组控制台里。",
+                zhTc: "BepInEx/LogOutput.log 裡哪些訊息也顯示在模組控制台中。",
+                ja: "BepInEx/LogOutput.log のどのメッセージをMODコンソールにも表示するか。");
+
+            loc.Register(DevConsoleLogOff, "None", zh: "不显示", zhTc: "不顯示", ja: "表示しない");
+            loc.Register(DevConsoleLogErrors, "Errors", zh: "错误", zhTc: "錯誤", ja: "エラー");
+            loc.Register(DevConsoleLogWarnings, "Warnings and errors", zh: "警告和错误", zhTc: "警告和錯誤", ja: "警告とエラー");
+            loc.Register(DevConsoleLogAll, "Everything", zh: "全部", zhTc: "全部", ja: "すべて");
 
             loc.Register(ResFrameBudget, "Resource loading budget per frame (ms)",
                 zh: "每帧资源加载预算（毫秒）",

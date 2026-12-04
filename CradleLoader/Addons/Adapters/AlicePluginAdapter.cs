@@ -13,7 +13,7 @@ namespace CradleLoader.Addons.Adapters
     /// 插件（原版 Enhancer）的目录与 UI 镜像：只负责把定义投影成原版对象、把原版状态同步回
     /// <see cref="FacetRuntime"/>。玩法状态与效果本身归 FacetRuntime。
     /// </summary>
-    internal sealed class AlicePluginAdapter : IDisposable
+    internal sealed class AlicePluginAdapter
     {
         private readonly AddonCatalog catalog;
         private readonly FacetRuntime runtime;
@@ -108,7 +108,9 @@ namespace CradleLoader.Addons.Adapters
             }
 
             ObserveEnhancers(preciousStorage, enhancerStorage, true);
-            return true;
+
+            // 原版 fineEnhancerStorage 在插槽不够时把"已装配"位清掉：装不上要如实返回 false。
+            return !enabled || (info.top_grade & 2) == 2;
         }
 
         internal bool SetPluginObtained(string id, bool obtained)
@@ -144,12 +146,6 @@ namespace CradleLoader.Addons.Adapters
             return AdapterText.Resolve(
                 description ? binding.Definition.DescriptionKey : binding.Definition.TitleKey,
                 id);
-        }
-
-        public void Dispose()
-        {
-            plugins.Clear();
-            pluginIdsByKey.Clear();
         }
 
         /// <summary>原版重跑 initScript 后旧对象作废；重新安装前先丢掉指向它们的绑定。</summary>
@@ -195,8 +191,10 @@ namespace CradleLoader.Addons.Adapters
         {
             foreach (PluginDefinition definition in catalog.Plugins.OrderBy(x => x.Id, StringComparer.Ordinal))
             {
-                if (plugins.ContainsKey(definition.Id))
+                if (plugins.TryGetValue(definition.Id, out PluginBinding existing))
                 {
+                    // 首次安装时图标图集可能还没好，之后每次都再试（已放好的直接返回）。
+                    ApplyCustomIcon(definition, existing.Enhancer, existing.Item);
                     continue;
                 }
 
@@ -206,6 +204,7 @@ namespace CradleLoader.Addons.Adapters
                     string itemKey = ENHA.enhancer_item_header + key;
                     ENHA.Enhancer enhancer = ENHA.Get(key) ?? CreateEnhancer(key, definition);
                     NelItem item = NelItem.GetById(itemKey, true) ?? CreateEnhancerItem(itemKey);
+                    ApplyCustomIcon(definition, enhancer, item);
                     item.value = definition.Cost;
                     plugins.Add(definition.Id, new PluginBinding(definition, enhancer, item));
                     pluginIdsByKey[key] = definition.Id;
@@ -258,14 +257,41 @@ namespace CradleLoader.Addons.Adapters
                 }
             }
 
+            // 原版 fineEnhancerStorage 会清掉装不下的插件的装配位，并重新统计 ENHA.using_slot。
+            if (preciousStorage != null)
+            {
+                ENHA.fineEnhancerStorage(preciousStorage, storage);
+            }
+
             ObserveEnhancers(preciousStorage, storage, false);
         }
 
-        /// <summary>原版用 top_grade 的第 2 位表示"已装配"。</summary>
+        /// <summary>原版用 top_grade 的第 2 位（<c>&amp; 2</c>）表示已装配。</summary>
         private static int WithActiveBit(int grade, bool active) => active ? grade | 2 : grade & ~2;
 
         private static ItemStorage.ObtainInfo FindInfo(ItemStorage storage, NelItem item) =>
             storage.getWholeInfoDictionary().TryGetValue(item, out ItemStorage.ObtainInfo info) ? info : null;
+
+        /// <summary>Res 里的图：插件列表里用追加到 enhancer_icon 的帧，背包里的插件物品用追加到物品图标的编号。</summary>
+        private static void ApplyCustomIcon(PluginDefinition definition, ENHA.Enhancer enhancer, NelItem item)
+        {
+            if (definition.IconImage == null)
+            {
+                return;
+            }
+
+            PxlFrame frame = AliceIconAtlas.EnhancerFrame("plugin:" + definition.Id, definition.IconImage);
+            if (frame != null)
+            {
+                enhancer.PF = frame;
+            }
+
+            if (AliceIconAtlas.TryItemIcon("plugin:" + definition.Id, definition.IconImage, out int index))
+            {
+                item.specific_icon_id = index;
+                item.SpecificColor = new UnityEngine.Color32(255, 255, 255, 255);
+            }
+        }
 
         private static PxlFrame ResolveEnhancerFrame(string icon)
         {

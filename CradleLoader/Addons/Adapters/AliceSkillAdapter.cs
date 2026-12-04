@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using nel;
 using CradleLoader.API;
+using CradleLoader.Addons.Authoring;
 using CradleLoader.Addons.Catalog;
 using CradleLoader.Addons.Definitions;
 using CradleLoader.Addons.Runtime;
@@ -13,7 +15,7 @@ namespace CradleLoader.Addons.Adapters
     /// 技能（原版 PrSkill 与技能书物品）的目录与 UI 镜像：只负责把定义投影成原版对象、把原版状态
     /// 同步回 <see cref="FacetRuntime"/>。玩法状态与效果本身归 FacetRuntime。
     /// </summary>
-    internal sealed class AliceSkillAdapter : IDisposable
+    internal sealed class AliceSkillAdapter
     {
         private const int DefaultSkillBookIcon = 18;
 
@@ -28,6 +30,7 @@ namespace CradleLoader.Addons.Adapters
 
         private readonly Dictionary<string, string> skillIdsByBookKey =
             new Dictionary<string, string>(StringComparer.Ordinal);
+
 
         internal AliceSkillAdapter(AddonCatalog catalog, FacetRuntime runtime)
         {
@@ -75,6 +78,12 @@ namespace CradleLoader.Addons.Adapters
 
         internal bool SetSkillEnabled(string id, bool enabled)
         {
+            // 原版 PrSkill 的启用/获得要取玩家对象，标题画面没有，这时不能动。
+            if (API.GameBinding.Player == null)
+            {
+                return false;
+            }
+
             if (!skills.TryGetValue(id, out SkillBinding binding) || !binding.Skill.visible)
             {
                 return false;
@@ -87,6 +96,12 @@ namespace CradleLoader.Addons.Adapters
 
         internal bool SetSkillObtained(string id, bool obtained)
         {
+            // 原版 PrSkill.Obtain/ReleaseObtain 要取玩家对象，标题画面没有，这时不能动。
+            if (API.GameBinding.Player == null)
+            {
+                return false;
+            }
+
             if (!skills.TryGetValue(id, out SkillBinding binding))
             {
                 return false;
@@ -105,8 +120,11 @@ namespace CradleLoader.Addons.Adapters
             return binding.Skill.visible == obtained;
         }
 
-        /// <summary>使用自定义技能书：解锁对应技能，原版返回码固定为 1（已消费）。</summary>
-        internal bool TryUseSkillBook(string nativeKey, out int result)
+        /// <summary>
+        /// 使用自定义技能书：解锁对应技能，原版返回码为 1（已消费）；已经学过的书不消费，返回 0。
+        /// 探测（菜单查能不能用）只报告结果、不改状态：没学过返回 1，学过返回 0。
+        /// </summary>
+        internal bool TryUseSkillBook(string nativeKey, bool probe, out int result)
         {
             result = 0;
             if (!skillIdsByBookKey.TryGetValue(nativeKey, out string id))
@@ -114,8 +132,21 @@ namespace CradleLoader.Addons.Adapters
                 return false;
             }
 
+            bool learned = skills.TryGetValue(id, out SkillBinding binding) && binding.Skill.visible;
+            if (probe)
+            {
+                result = learned ? 0 : 1;
+                return true;
+            }
+
+            if (learned)
+            {
+                result = 0;
+                return true;
+            }
+
             runtime.SyncSkill(id, true, true, true);
-            if (skills.TryGetValue(id, out SkillBinding binding))
+            if (skills.TryGetValue(id, out binding))
             {
                 binding.Skill.Obtain(false);
             }
@@ -137,7 +168,9 @@ namespace CradleLoader.Addons.Adapters
                 binding.Definition.Id);
         }
 
-        /// <summary>原版存档只认自己的技能表，写盘期间先把自定义技能隐藏起来。</summary>
+        /// <summary>
+        /// <c>SkillManager.writeBinaryTo</c> 只写 visible 或 first_visible 的技能 id，自定义技能不在原版技能表里，写盘期间先隐藏，写完由 <see cref="RestoreCustomSkills"/> 恢复。
+        /// </summary>
         internal List<SkillSerializationState> SuppressCustomSkills()
         {
             var states = new List<SkillSerializationState>(skills.Count);
@@ -164,20 +197,9 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        public void Dispose()
-        {
-            foreach (SkillBinding binding in skills.Values)
-            {
-                Unwatch(binding);
-            }
-
-            skills.Clear();
-            skillIdsByBookKey.Clear();
-        }
-
         /// <summary>
-        /// 原版菜单、事件指令、技能书把自定义技能获得/移除/开关之后，跟着把状态记进 Addons 自己的存档。
-        /// 新游戏/读档时不会收到这两条回调，那时走存档替换的 <see cref="ApplySavedState"/>。
+        /// 原版菜单、事件指令、技能书改变自定义技能的获得、移除或开关后，把状态记进 Addons 存档。
+        /// 新游戏或读档时不会收到这个回调，那时由 <see cref="ApplySavedState"/> 同步。
         /// </summary>
         private void Watch(SkillBinding binding)
         {
@@ -284,8 +306,11 @@ namespace CradleLoader.Addons.Adapters
         {
             foreach (SkillDefinition definition in catalog.Skills.OrderBy(x => x.Id, StringComparer.Ordinal))
             {
-                if (skills.ContainsKey(definition.Id))
+                if (skills.TryGetValue(definition.Id, out SkillBinding existing))
                 {
+                    // 首次安装时图标图集可能还没好，之后每次都再试（已放好的直接返回）。
+                    ApplyCustomIcon(definition, existing.Book);
+                    ApplyMenuEntry(definition, existing.Skill, existing.Book);
                     continue;
                 }
 
@@ -301,6 +326,12 @@ namespace CradleLoader.Addons.Adapters
                     }
 
                     NelItem book = NelItem.GetById(bookKey, true) ?? CreateSkillBook(bookKey, definition);
+                    ApplyCustomIcon(definition, book);
+                    ApplyMenuEntry(definition, skill, book);
+                    if (!string.IsNullOrEmpty(definition.TriggerKey))
+                    {
+                        AliceSkillTriggers.Register(definition.Id, definition.TriggerKey);
+                    }
                     book.value = ushort.MaxValue;
                     var binding = new SkillBinding(definition, skill, book);
                     skills.Add(definition.Id, binding);
@@ -314,11 +345,42 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
+        /// <summary>Res 里有图时，技能书用它的物品图标编号，颜色取白色（不染色）。</summary>
+        private static void ApplyCustomIcon(SkillDefinition definition, NelItem book)
+        {
+            if (AliceIconAtlas.TryItemIcon("skill:" + definition.Id, definition.IconImage, out int customIcon))
+            {
+                book.specific_icon_id = customIcon;
+                book.SpecificColor = new UnityEngine.Color32(255, 255, 255, 255);
+            }
+        }
+
         private static PrSkill CreateSkill(string key) => new PrSkill(key, ushort.MaxValue)
         {
-            category = SkillManager.SKILL_CTG.SPECIAL,
             desc_key_replace = key,
         };
+
+        /// <summary>
+        /// 技能菜单按分类位分页（攻击、魔法、防御、HP、MP），只有带其中一位的技能才列得出来。
+        /// 操作说明那一栏写触发键；被动技能写空串，避免原版去查不存在的 Skill_manipulate_ 文案。
+        /// 技能菜单的大图按 desc_key 找帧（<c>UiSkillManageBox</c> 交给 <c>FillImageBlock</c>），帧为 null 时 FillImageBlock 把整张 <c>_icons_l</c> 画出来，所以每个技能都补一帧。
+        /// </summary>
+        private static void ApplyMenuEntry(SkillDefinition definition, PrSkill skill, NelItem book)
+        {
+            AliceIconAtlas.SkillPicture("skill:" + definition.Id, skill.desc_key, definition.IconImage,
+                book != null && book.specific_icon_id >= 0 ? book.specific_icon_id : DefaultSkillBookIcon);
+            skill.category = definition.Tab switch
+            {
+                AddonSkillTab.Magic => SkillManager.SKILL_CTG.MAGIC,
+                AddonSkillTab.Defense => SkillManager.SKILL_CTG.GUARD,
+                AddonSkillTab.HP => SkillManager.SKILL_CTG.HP,
+                AddonSkillTab.MP => SkillManager.SKILL_CTG.MP,
+                _ => SkillManager.SKILL_CTG.PUNCH,
+            };
+            skill.kd_manip_replace = string.IsNullOrEmpty(definition.TriggerKey)
+                ? string.Empty
+                : AddonSkillKeys.GameText(definition.TriggerKey);
+        }
 
         private static NelItem CreateSkillBook(string bookKey, SkillDefinition definition) =>
             NelItem.CreateItemEntry(
@@ -403,6 +465,46 @@ namespace CradleLoader.Addons.Adapters
         {
             skill.visible = visible;
             skill.first_visible = firstVisible;
+        }
+    }
+
+    /// <summary>
+    /// 技能菜单按分类记下最后选中的技能（<c>UiSkillManageBox.ASelected</c>），存盘时写每格的 id。
+    /// 自定义技能的 id 是 <c>ushort.MaxValue</c>，不在原版技能表里，写盘时先当作空位，写完再放回去。
+    /// </summary>
+    [HarmonyPatch(typeof(UiSkillManageBox), nameof(UiSkillManageBox.writeBinaryTo))]
+    internal static class Patch_UiSkillManageBox_WriteBinaryTo_Addons
+    {
+        [HarmonyPrefix]
+        private static void Prefix(out PrSkill[] __state)
+        {
+            __state = null;
+            PrSkill[] selected = UiSkillManageBox.ASelected;
+            if (selected == null)
+            {
+                return;
+            }
+
+            __state = (PrSkill[])selected.Clone();
+            for (int i = 0; i < selected.Length; i++)
+            {
+                if (selected[i] != null && selected[i].id == ushort.MaxValue)
+                {
+                    selected[i] = null;
+                }
+            }
+        }
+
+        [HarmonyFinalizer]
+        private static Exception Finalizer(Exception __exception, PrSkill[] __state)
+        {
+            PrSkill[] selected = UiSkillManageBox.ASelected;
+            if (selected != null && __state != null)
+            {
+                Array.Copy(__state, selected, Math.Min(__state.Length, selected.Length));
+            }
+
+            return __exception;
         }
     }
 }

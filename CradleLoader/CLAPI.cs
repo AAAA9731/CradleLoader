@@ -40,5 +40,8 @@ namespace CradleLoader
 
         /// <summary>错误上报：写进日志并在标题画面告知玩家。见 <see cref="Errors.ErrorsAPI"/>。</summary>
         public static Errors.ErrorsAPI Errors { get; } = new();
+
+        /// <summary>游戏内的模组控制台（设置里打开后按热键呼出）：打印、执行命令，用 <see cref="DevConsole.CLCommandAttribute"/> 加命令。</summary>
+        public static DevConsole.DevConsoleAPI DevConsole { get; } = new();
     }
 }

@@ -12,14 +12,6 @@ namespace CradleLoader.Addons.Runtime
         Failed,
     }
 
-    public enum SkillExecutionResult
-    {
-        Rejected,
-        Succeeded,
-        Failed,
-        Cancelled,
-    }
-
     public interface IItemUseContext
     {
         string ItemId { get; }
@@ -41,6 +33,7 @@ namespace CradleLoader.Addons.Runtime
         string SkillId { get; }
     }
 
+    /// <summary>行为的生命周期句柄。会话结束时只释放 Track 过的资源，Behavior 本身即使实现了 IDisposable 也不会被 Dispose。</summary>
     public interface IBehaviorLifetime : IDisposable
     {
         bool IsDisposed { get; }
@@ -55,22 +48,22 @@ namespace CradleLoader.Addons.Runtime
             CancellationToken cancellationToken);
     }
 
-    /// <summary>游戏内插件（Enhancer）的玩法代码。实例默认按当前存档会话创建。</summary>
+    /// <summary>游戏内插件（Enhancer）的玩法代码。每次新游戏或读档后重新创建实例并调用 Activate；上一个实例的 lifetime 先被释放。</summary>
     public interface IPluginBehavior
     {
         void Activate(IPluginContext context, IBehaviorLifetime lifetime);
     }
 
+    /// <summary>技能的玩法代码。每次新游戏或读档后重新创建实例并调用 Enable；上一个实例的 lifetime 先被释放。</summary>
     public interface ISkillBehavior
     {
         void Enable(ISkillContext context, IBehaviorLifetime lifetime);
     }
 
-    public interface IActiveSkillBehavior : ISkillBehavior
+    /// <summary>能按键触发的技能：技能开着时，玩家按下定义里的触发键（或代码调 <c>CLAddonsAPI.TriggerSkill</c>）就调 <see cref="Trigger"/>。</summary>
+    public interface ISkillTriggerBehavior : ISkillBehavior
     {
-        ValueTask<SkillExecutionResult> ExecuteAsync(
-            ISkillContext context,
-            CancellationToken cancellationToken);
+        void Trigger(ISkillContext context);
     }
 
     public sealed class BehaviorLifetime : IBehaviorLifetime

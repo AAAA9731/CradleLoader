@@ -28,7 +28,7 @@ namespace CradleLoader.Addons.Catalog
         public IReadOnlyList<SkillDefinition> Skills { get; }
     }
 
-    /// <summary>启动时构建一次的不可变目录；插件和技能通过 ItemId 反向挂回物品。</summary>
+    /// <summary>启动时构建的扩展定义目录，构建后不变；原版镜像由 <c>ReplaceNative*</c> 刷新。插件和技能通过 ItemId 挂回物品。</summary>
     public sealed class AddonCatalog
     {
         private readonly IReadOnlyDictionary<string, ItemRegistration> items;

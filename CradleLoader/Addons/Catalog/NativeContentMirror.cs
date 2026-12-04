@@ -7,8 +7,8 @@ using CradleLoader.Addons.Definitions;
 namespace CradleLoader.Addons.Catalog
 {
     /// <summary>
-    /// 原版内容的只读镜像。Adapter 侧按类别整批替换，查询侧拿到的永远是一份已发布、不再变化的快照，
-    /// 所以只有替换与取快照需要持锁，之后的过滤与排序都在锁外完成。
+    /// 原版内容的只读镜像。Adapter 按类别整批替换，读取方拿到的是已发布、之后不变的快照，
+    /// 因此只有替换和取快照时持锁，过滤与排序在锁外进行。
     /// </summary>
     internal sealed class NativeContentMirror
     {

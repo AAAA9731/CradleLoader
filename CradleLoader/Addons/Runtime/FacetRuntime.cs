@@ -1,25 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using CradleLoader.Addons.Authoring;
 using CradleLoader.Addons.Catalog;
 using CradleLoader.Addons.Definitions;
 
 namespace CradleLoader.Addons.Runtime
 {
-    internal sealed class FacetRuntime : IDisposable
+    internal sealed class FacetRuntime
     {
         private readonly AddonCatalog catalog;
         private readonly AddonStateStore state;
         private readonly Dictionary<string, PluginSession> plugins = new Dictionary<string, PluginSession>(StringComparer.Ordinal);
         private readonly Dictionary<string, SkillSession> skills = new Dictionary<string, SkillSession>(StringComparer.Ordinal);
-        private readonly Dictionary<string, CancellationTokenSource> executions =
-            new Dictionary<string, CancellationTokenSource>(StringComparer.Ordinal);
-        private readonly Dictionary<string, DateTime> cooldowns =
-            new Dictionary<string, DateTime>(StringComparer.Ordinal);
-        private bool disposed;
+        /// <summary>激活失败的插件/技能 id；卸下或换存档前不重试，避免每次同步都重复上报。</summary>
+        private readonly HashSet<string> failed = new HashSet<string>(StringComparer.Ordinal);
 
         internal FacetRuntime(AddonCatalog catalog, AddonStateStore state)
         {
@@ -34,11 +29,6 @@ namespace CradleLoader.Addons.Runtime
 
         internal void SyncPlugin(string id, bool obtained, bool enabled, bool persist)
         {
-            if (disposed)
-            {
-                return;
-            }
-
             PluginDefinition definition = catalog.GetPlugin(id);
             if (definition == null)
             {
@@ -52,7 +42,12 @@ namespace CradleLoader.Addons.Runtime
                 state.SetEnabled(id, enabled);
             }
 
-            if (enabled && !plugins.ContainsKey(id))
+            if (!enabled)
+            {
+                failed.Remove(id);
+            }
+
+            if (enabled && !plugins.ContainsKey(id) && !failed.Contains(id))
             {
                 ActivatePlugin(definition);
             }
@@ -65,11 +60,6 @@ namespace CradleLoader.Addons.Runtime
 
         internal void SyncSkill(string id, bool obtained, bool enabled, bool persist)
         {
-            if (disposed)
-            {
-                return;
-            }
-
             SkillDefinition definition = catalog.GetSkill(id);
             if (definition == null)
             {
@@ -83,67 +73,39 @@ namespace CradleLoader.Addons.Runtime
                 state.SetEnabled(id, enabled);
             }
 
-            if (enabled && !skills.ContainsKey(id))
+            if (!enabled)
+            {
+                failed.Remove(id);
+            }
+
+            if (enabled && !skills.ContainsKey(id) && !failed.Contains(id))
             {
                 EnableSkill(definition);
             }
             else if (!enabled && skills.TryGetValue(id, out SkillSession session))
             {
-                CancelExecution(session.Definition);
                 skills.Remove(id);
                 session.Dispose();
             }
         }
 
-        internal async ValueTask<SkillExecutionResult> ExecuteSkillAsync(
-            string id,
-            CancellationToken cancellationToken)
+        /// <summary>技能开着且 Behavior 实现了 <c>ISkillTriggerBehavior</c> 时调用其 Trigger，调用成功返回 true；Trigger 抛异常时报错并返回 false。</summary>
+        internal bool TriggerSkill(string id)
         {
-            if (disposed || !state.IsObtained(id) || !state.IsEnabled(id) ||
-                !skills.TryGetValue(id, out SkillSession session) ||
-                !(session.Behavior is IActiveSkillBehavior active))
+            if (!skills.TryGetValue(id, out SkillSession session) || !(session.Behavior is ISkillTriggerBehavior trigger))
             {
-                return SkillExecutionResult.Rejected;
-            }
-
-            CancellationTokenSource execution;
-            string group = ExecutionGroupOf(session.Definition);
-            lock (executions)
-            {
-                if (executions.ContainsKey(group) ||
-                    (cooldowns.TryGetValue(id, out DateTime until) && DateTime.UtcNow < until))
-                {
-                    return SkillExecutionResult.Rejected;
-                }
-
-                execution = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                executions.Add(group, execution);
-                if (session.Definition.CooldownSeconds > 0)
-                {
-                    cooldowns[id] = DateTime.UtcNow.AddSeconds(session.Definition.CooldownSeconds);
-                }
+                return false;
             }
 
             try
             {
-                return await active.ExecuteAsync(session.Context, execution.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (execution.IsCancellationRequested)
-            {
-                return SkillExecutionResult.Cancelled;
+                trigger.Trigger(session.Context);
+                return true;
             }
             catch (Exception ex)
             {
-                AddonDiagnostics.Report(ex, "executing Addons skill " + id, session.Definition.ProviderAssembly);
-                return SkillExecutionResult.Failed;
-            }
-            finally
-            {
-                lock (executions)
-                {
-                    executions.Remove(group);
-                }
-                execution.Dispose();
+                AddonDiagnostics.Report(ex, "triggering Addons skill " + id);
+                return false;
             }
         }
 
@@ -159,32 +121,18 @@ namespace CradleLoader.Addons.Runtime
                 (x.Unlock == AddonSkillUnlockPolicy.OwnItem ||
                  (consumed && x.Unlock == AddonSkillUnlockPolicy.ConsumeOwnerItem))))
             {
-                state.SetObtained(skill.Id, true);
-                state.SetEnabled(skill.Id, true);
+                // 只在第一次解锁时开启；之后再拿到物品不能把玩家关掉的技能重新打开。
+                if (!state.IsObtained(skill.Id))
+                {
+                    state.SetObtained(skill.Id, true);
+                    state.SetEnabled(skill.Id, true);
+                }
             }
         }
 
-        internal void CancelExecutions()
+        /// <summary>结束所有插件和技能会话；换存档时调用，之后按新存档状态重新创建 Behavior。</summary>
+        internal void EndSessions()
         {
-            CancellationTokenSource[] active;
-            lock (executions)
-            {
-                active = executions.Values.ToArray();
-            }
-            foreach (CancellationTokenSource execution in active)
-            {
-                execution.Cancel();
-            }
-        }
-
-        public void Dispose()
-        {
-            if (disposed)
-            {
-                return;
-            }
-            disposed = true;
-            CancelExecutions();
             foreach (PluginSession session in plugins.Values.Reverse())
             {
                 session.Dispose();
@@ -197,6 +145,7 @@ namespace CradleLoader.Addons.Runtime
 
             plugins.Clear();
             skills.Clear();
+            failed.Clear();
         }
 
         private void ActivatePlugin(PluginDefinition definition)
@@ -216,10 +165,8 @@ namespace CradleLoader.Addons.Runtime
             }
             catch (Exception ex)
             {
-                AddonDiagnostics.Report(
-                    ex,
-                    "activating Addons plugin " + definition.Id,
-                    definition.ProviderAssembly);
+                failed.Add(definition.Id);
+                AddonDiagnostics.Report(AddonDiagnostics.Unwrap(ex), "activating Addons plugin " + definition.Id);
             }
             finally
             {
@@ -244,31 +191,14 @@ namespace CradleLoader.Addons.Runtime
             }
             catch (Exception ex)
             {
-                AddonDiagnostics.Report(
-                    ex,
-                    "enabling Addons skill " + definition.Id,
-                    definition.ProviderAssembly);
+                failed.Add(definition.Id);
+                AddonDiagnostics.Report(AddonDiagnostics.Unwrap(ex), "enabling Addons skill " + definition.Id);
             }
             finally
             {
                 session?.Dispose();
             }
         }
-
-        private void CancelExecution(SkillDefinition definition)
-        {
-            CancellationTokenSource execution;
-            lock (executions)
-            {
-                executions.TryGetValue(ExecutionGroupOf(definition), out execution);
-            }
-
-            execution?.Cancel();
-        }
-
-        /// <summary>没有声明互斥组的技能以自身 id 独占一组。</summary>
-        private static string ExecutionGroupOf(SkillDefinition definition) =>
-            string.IsNullOrEmpty(definition.ConcurrencyGroup) ? definition.Id : definition.ConcurrencyGroup;
 
         private sealed class PluginSession : IDisposable
         {

@@ -153,14 +153,17 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary>物品使用的唯一入口（菜单/快捷栏/事件脚本均经此）；<c>__result</c> 为结果码，0 表示未发生任何效果。</summary>
+    /// <summary>
+    /// 物品使用的唯一入口（菜单/快捷栏/事件脚本均经此）；<c>__result</c> 为结果码，0 表示未发生任何效果。
+    /// 菜单构建时探测可用性不传 <c>Usr</c>（图鉴还传 <c>Pr == null</c>），这种探测不算使用，只报告 <c>Pr</c>、<c>Usr</c> 都在的真实使用。
+    /// </summary>
     [HarmonyPatch(typeof(NelItem), nameof(NelItem.Use))]
     internal static class Patch_NelItem_Use_Callbacks
     {
         [HarmonyPostfix]
-        static void Postfix(NelItem __instance, int grade, int __result)
+        static void Postfix(NelItem __instance, int grade, PR Pr, NelItem.IItemUser Usr, int __result)
         {
-            if (__result != 0)
+            if (__result != 0 && Pr != null && Usr != null)
             {
                 GameCallbackChannels.ItemUsed.Publish(() => new ItemUsedEventArgs(__instance, grade, __result));
             }

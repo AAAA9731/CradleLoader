@@ -19,6 +19,12 @@ namespace CradleLoader.Addons.Definitions
         public Type BehaviorType { get; }
 
         public Assembly ProviderAssembly { get; }
+
+        /// <summary>
+        /// 模组 Res 里的图片当图标（生成代码写成 <c>() =&gt; Icons.Potion</c> 这样的 <c>[CLResource]</c> 字段）。
+        /// 装进游戏时才取；取到 null（文件没加载）或放不进图集时，退回 Icon 文本和默认图标的规则（见各 Adapter）。
+        /// </summary>
+        public Func<XX.MImage> IconImage { get; internal set; }
     }
 
     public sealed class ItemDefinition : AddonDefinition, IItemDescriptor
@@ -28,6 +34,7 @@ namespace CradleLoader.Addons.Definitions
             string nameKey,
             string descriptionKey,
             string icon,
+            string color,
             int price,
             int stackLimit,
             string category,
@@ -38,6 +45,7 @@ namespace CradleLoader.Addons.Definitions
             NameKey = nameKey;
             DescriptionKey = descriptionKey;
             Icon = icon;
+            Color = color;
             Price = price;
             StackLimit = stackLimit;
             Category = category;
@@ -48,6 +56,9 @@ namespace CradleLoader.Addons.Definitions
         public string DescriptionKey { get; }
 
         public string Icon { get; }
+
+        /// <summary>图标颜色（见 <see cref="AddonColor"/>），空串时用原版按图标给的颜色。</summary>
+        public string Color { get; }
 
         public int Price { get; }
 
@@ -107,10 +118,9 @@ namespace CradleLoader.Addons.Definitions
             string titleKey,
             string descriptionKey,
             string icon,
-            AddonSkillMode mode,
             AddonSkillUnlockPolicy unlock,
-            double cooldownSeconds,
-            string concurrencyGroup,
+            AddonSkillTab tab,
+            string triggerKey,
             Type behaviorType,
             Assembly providerAssembly)
             : base(id, behaviorType, providerAssembly)
@@ -119,11 +129,16 @@ namespace CradleLoader.Addons.Definitions
             TitleKey = titleKey;
             DescriptionKey = descriptionKey;
             Icon = icon;
-            Mode = mode;
             Unlock = unlock;
-            CooldownSeconds = cooldownSeconds;
-            ConcurrencyGroup = concurrencyGroup;
+            Tab = tab;
+            TriggerKey = triggerKey;
         }
+
+        /// <summary>触发键组合（格式见 <see cref="AddonSkillKeys"/>），空串表示不能按键触发。</summary>
+        public string TriggerKey { get; }
+
+        /// <summary>技能菜单里列在哪个分页。</summary>
+        public AddonSkillTab Tab { get; }
 
         public string ItemId { get; }
 
@@ -133,13 +148,7 @@ namespace CradleLoader.Addons.Definitions
 
         public string Icon { get; }
 
-        public AddonSkillMode Mode { get; }
-
         public AddonSkillUnlockPolicy Unlock { get; }
-
-        public double CooldownSeconds { get; }
-
-        public string ConcurrencyGroup { get; }
 
         public ContentOrigin Origin => ContentOrigin.Addon;
         public string NativeKey => null;
@@ -152,11 +161,13 @@ namespace CradleLoader.Addons.Definitions
         private string nameKey = string.Empty;
         private string descriptionKey = string.Empty;
         private string icon = string.Empty;
+        private string color = string.Empty;
         private int price;
         private int stackLimit = 1;
         private string category = "Other";
         private Type behaviorType;
         private Assembly providerAssembly;
+        private Func<XX.MImage> iconImage;
 
         public ItemDefinitionBuilder(string id) => this.id = id;
 
@@ -174,11 +185,25 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
+        /// <summary>图标颜色，<c>#RRGGBB</c> 或 <c>#AARRGGBB</c>；空串用原版按图标给的颜色。</summary>
+        public ItemDefinitionBuilder SetColor(string value)
+        {
+            color = value ?? string.Empty;
+            return this;
+        }
+
         public ItemDefinitionBuilder SetInventory(int price, int stackLimit, string category)
         {
             this.price = price;
             this.stackLimit = stackLimit;
             this.category = category ?? string.Empty;
+            return this;
+        }
+
+        /// <summary>用模组 Res 里的图片当图标，见 <see cref="AddonDefinition.IconImage"/>。</summary>
+        public ItemDefinitionBuilder SetIconImage(Func<XX.MImage> image)
+        {
+            iconImage = image;
             return this;
         }
 
@@ -196,8 +221,15 @@ namespace CradleLoader.Addons.Definitions
                 throw new AddonDefinitionException("Item '" + id + "' has invalid inventory values.");
             }
 
-            return new ItemDefinition(
-                id, nameKey, descriptionKey, icon, price, stackLimit, category, behaviorType, providerAssembly);
+            if (!AddonColor.IsValidOptional(color))
+            {
+                throw new AddonDefinitionException("Item '" + id + "' has an invalid color '" + color + "'.");
+            }
+
+            var definition = new ItemDefinition(
+                id, nameKey, descriptionKey, icon, color, price, stackLimit, category, behaviorType, providerAssembly);
+            definition.IconImage = iconImage;
+            return definition;
         }
     }
 
@@ -239,6 +271,7 @@ namespace CradleLoader.Addons.Definitions
         private int cost = 1;
         private Type behaviorType;
         private Assembly providerAssembly;
+        private Func<XX.MImage> iconImage;
 
         public PluginDefinitionBuilder(string id) => this.id = id;
 
@@ -268,6 +301,13 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
+        /// <summary>用模组 Res 里的图片当图标，见 <see cref="AddonDefinition.IconImage"/>。</summary>
+        public PluginDefinitionBuilder SetIconImage(Func<XX.MImage> image)
+        {
+            iconImage = image;
+            return this;
+        }
+
         public PluginDefinitionBuilder SetBehavior(Type type)
         {
             behaviorType = type;
@@ -287,8 +327,10 @@ namespace CradleLoader.Addons.Definitions
                 throw new AddonDefinitionException("Plugin '" + id + "' has a negative slot cost.");
             }
 
-            return new PluginDefinition(
+            var definition = new PluginDefinition(
                 id, itemId, titleKey, descriptionKey, icon, cost, behaviorType, providerAssembly);
+            definition.IconImage = iconImage;
+            return definition;
         }
     }
 
@@ -299,12 +341,12 @@ namespace CradleLoader.Addons.Definitions
         private string titleKey = string.Empty;
         private string descriptionKey = string.Empty;
         private string icon = string.Empty;
-        private AddonSkillMode mode;
         private AddonSkillUnlockPolicy unlock = AddonSkillUnlockPolicy.ConsumeOwnerItem;
-        private double cooldownSeconds;
-        private string concurrencyGroup = string.Empty;
+        private AddonSkillTab tab = AddonSkillTab.Attack;
+        private string triggerKey = string.Empty;
         private Type behaviorType;
         private Assembly providerAssembly;
+        private Func<XX.MImage> iconImage;
 
         public SkillDefinitionBuilder(string id) => this.id = id;
 
@@ -328,10 +370,30 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
-        public SkillDefinitionBuilder SetPolicy(AddonSkillMode value, AddonSkillUnlockPolicy unlockPolicy)
+        public SkillDefinitionBuilder SetUnlock(AddonSkillUnlockPolicy value)
         {
-            mode = value;
-            unlock = unlockPolicy;
+            unlock = value;
+            return this;
+        }
+
+        /// <summary>技能菜单里列在哪个分页，默认 Attack。</summary>
+        public SkillDefinitionBuilder SetTab(AddonSkillTab value)
+        {
+            tab = value;
+            return this;
+        }
+
+        /// <summary>按这个键触发（见 <see cref="AddonSkillKeys"/>）；Behavior 要实现 <see cref="ISkillTriggerBehavior"/>。</summary>
+        public SkillDefinitionBuilder SetTriggerKey(string value)
+        {
+            triggerKey = (value ?? string.Empty).Trim();
+            return this;
+        }
+
+        /// <summary>用模组 Res 里的图片当图标，见 <see cref="AddonDefinition.IconImage"/>。</summary>
+        public SkillDefinitionBuilder SetIconImage(Func<XX.MImage> image)
+        {
+            iconImage = image;
             return this;
         }
 
@@ -341,34 +403,39 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
-        public SkillDefinitionBuilder SetExecutionPolicy(double cooldown, string group = null)
-        {
-            cooldownSeconds = cooldown;
-            concurrencyGroup = group ?? string.Empty;
-            return this;
-        }
-
         public SkillDefinition Build()
         {
-            Type contract = mode == AddonSkillMode.Active ? typeof(IActiveSkillBehavior) : typeof(ISkillBehavior);
-            AddonDefinitionGuard.Validate(id, providerAssembly, behaviorType, contract);
+            AddonDefinitionGuard.Validate(id, providerAssembly, behaviorType,
+                triggerKey.Length > 0 ? typeof(ISkillTriggerBehavior) : typeof(ISkillBehavior));
+            if (!AddonSkillKeys.IsValidOptional(triggerKey))
+            {
+                throw new AddonDefinitionException("Skill '" + id + "' has an unknown trigger key '" + triggerKey + "'.");
+            }
+
+            if (triggerKey.Length > 0 && behaviorType == null)
+            {
+                throw new AddonDefinitionException("Skill '" + id + "' has a trigger key but no behavior with Trigger.");
+            }
+
             if (!AddonIdentifier.IsValidId(itemId))
             {
                 throw new AddonDefinitionException("Skill '" + id + "' has an invalid owner item id.");
             }
 
-            if (cooldownSeconds < 0 || double.IsNaN(cooldownSeconds) || double.IsInfinity(cooldownSeconds))
+            if (!Enum.IsDefined(typeof(AddonSkillUnlockPolicy), unlock))
             {
-                throw new AddonDefinitionException("Skill '" + id + "' has an invalid cooldown.");
-            }
-            if (!string.IsNullOrEmpty(concurrencyGroup) && !AddonIdentifier.IsValidId(concurrencyGroup))
-            {
-                throw new AddonDefinitionException("Skill '" + id + "' has an invalid concurrency group.");
+                throw new AddonDefinitionException("Skill '" + id + "' has an unknown unlock policy.");
             }
 
-            return new SkillDefinition(
-                id, itemId, titleKey, descriptionKey, icon, mode, unlock,
-                cooldownSeconds, concurrencyGroup, behaviorType, providerAssembly);
+            if (!Enum.IsDefined(typeof(AddonSkillTab), tab))
+            {
+                throw new AddonDefinitionException("Skill '" + id + "' has an unknown Skills menu tab.");
+            }
+
+            var definition = new SkillDefinition(
+                id, itemId, titleKey, descriptionKey, icon, unlock, tab, triggerKey, behaviorType, providerAssembly);
+            definition.IconImage = iconImage;
+            return definition;
         }
     }
 

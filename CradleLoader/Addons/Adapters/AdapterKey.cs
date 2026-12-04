@@ -3,7 +3,7 @@ using CradleLoader.Addons.Definitions;
 
 namespace CradleLoader.Addons.Adapters
 {
-    /// <summary>Addons id → 原版字符串 key。可读的 slug 便于排查，尾部散列保证唯一且稳定。</summary>
+    /// <summary>Addons id → 原版字符串 key。可读的 slug 便于排查，尾部散列区分不同的 id 并保持稳定。</summary>
     internal static class AdapterKey
     {
         private const int MaxSlugLength = 64;

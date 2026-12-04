@@ -95,7 +95,7 @@ public class HatMod : CLMod
 
 包里的 `Res/` 是素材目录，路径相对 `Res/` 写。装好后在 `BepInEx\CradleLoader\content\Res\<Id>\`，`Package.ResDirectory` 就是这个目录。
 
-- 标了 `[CLResourceFolder("pics")]` 的静态类会自动绑定，`pics` 指 `Res/pics`。
+- 标了 `[CLResourceFolder("pics")]` 的静态类会自动绑定，`pics` 指 `Res/pics`。CradleToolkit 里在 `Res\pics\` 放一个 `.cres` 资源清单，保存时就生成这样的类。
 - 需要手动取用时，用 `CLAPI.Res.For(...)` 取得 `ModResources`，在模组自己的代码里直接调用 `MountDefault()`，挂载的就是包的素材目录。这个调用不能包一层转发，否则拿到的不是模组自己的目录。
 
 普通 BepInEx 插件（不在包里的）仍是：dll 所在目录下，与 dll 同名的文件夹。

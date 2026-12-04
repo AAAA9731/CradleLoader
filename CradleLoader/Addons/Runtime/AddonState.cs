@@ -85,7 +85,7 @@ namespace CradleLoader.Addons.Runtime
                 return original;
             }
 
-            // 只有迁移完整成功后才提交；异常时原 payload 与版本保持不变，可只读恢复。
+            // 只在迁移成功后才写回；迁移抛异常时 payload 和版本都保持不变。
             byte[] migrated = migrate(storedVersion, original == null ? null : (byte[])original.Clone());
             WritePayload(ownerId, targetSchemaVersion, migrated);
             return migrated == null ? null : (byte[])migrated.Clone();

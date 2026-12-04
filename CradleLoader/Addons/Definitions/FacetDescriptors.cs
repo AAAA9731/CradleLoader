@@ -24,10 +24,7 @@ namespace CradleLoader.Addons.Definitions
         string TitleKey { get; }
         string DescriptionKey { get; }
         string Icon { get; }
-        AddonSkillMode Mode { get; }
         AddonSkillUnlockPolicy Unlock { get; }
-        double CooldownSeconds { get; }
-        string ConcurrencyGroup { get; }
         string NativeKey { get; }
         bool IsReadOnly { get; }
     }
@@ -72,10 +69,7 @@ namespace CradleLoader.Addons.Definitions
         public string TitleKey { get; }
         public string DescriptionKey { get; }
         public string Icon { get; }
-        public AddonSkillMode Mode => AddonSkillMode.Passive;
         public AddonSkillUnlockPolicy Unlock => AddonSkillUnlockPolicy.External;
-        public double CooldownSeconds => 0;
-        public string ConcurrencyGroup => string.Empty;
         public string NativeKey { get; }
         public bool IsReadOnly => true;
     }

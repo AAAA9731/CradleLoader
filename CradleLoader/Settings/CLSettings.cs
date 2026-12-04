@@ -1,9 +1,10 @@
+using CradleLoader.DevConsole;
 using CradleLoader.Localization;
 
 namespace CradleLoader.Settings
 {
     /// <summary>CradleLoader 自己的设置项。</summary>
-    [CLSettingGroup("cl", CLStrings.Name, Order = -100)]
+    [CLSettingGroup("cl", CLStrings.Name, Order = -100, OnLoaded = nameof(ApplyConsole))]
     internal static class CLSettings
     {
         [CLSetting(CLStrings.TitleVersionLine, Desc = CLStrings.TitleVersionLineDesc,
@@ -25,5 +26,21 @@ namespace CradleLoader.Settings
         [CLSetting(CLStrings.ResFrameBudget, Min = 0.5, Max = 16, Step = 0.5, Desc = CLStrings.ResFrameBudgetDesc,
             Comment = "每帧用在后台加载模组素材（纹理、PXLS 等）上的毫秒数，没做完的留到下一帧。")]
         public static float ResFrameBudgetMilliseconds = 2.0f;
+
+        [CLSetting(CLStrings.DevConsole, Desc = CLStrings.DevConsoleDesc, OnChanged = nameof(ApplyConsole),
+            Comment = "模组控制台：打开后按热键呼出，输入命令测试模组内容（给物品、开关插件和技能、读写成员……）。")]
+        public static bool DevConsole = false;
+
+        [CLSetting(CLStrings.DevConsoleKey, Desc = CLStrings.DevConsoleKeyDesc, OnChanged = nameof(ApplyConsole),
+            Choices = new[] { "`", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Insert" },
+            Comment = "呼出模组控制台的键。")]
+        public static ConsoleHotkey DevConsoleKey = ConsoleHotkey.BackQuote;
+
+        [CLSetting(CLStrings.DevConsoleLog, Desc = CLStrings.DevConsoleLogDesc, OnChanged = nameof(ApplyConsole),
+            Choices = new[] { CLStrings.DevConsoleLogOff, CLStrings.DevConsoleLogErrors, CLStrings.DevConsoleLogWarnings, CLStrings.DevConsoleLogAll },
+            Comment = "模组控制台里显示哪些 BepInEx 日志。")]
+        public static ConsoleLogLevel DevConsoleLog = ConsoleLogLevel.Warnings;
+
+        private static void ApplyConsole() => ConsoleRuntime.Apply();
     }
 }

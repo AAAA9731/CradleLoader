@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using System.Threading;
-using System.Threading.Tasks;
 using nel;
 using CradleLoader.Addons.Adapters;
 using CradleLoader.Addons.Catalog;
@@ -70,7 +68,7 @@ namespace CradleLoader.Addons
             InstallSkills();
         }
 
-        internal static void InstallEnhancers()
+        private static void InstallEnhancers()
         {
             try
             {
@@ -82,7 +80,7 @@ namespace CradleLoader.Addons
             }
         }
 
-        internal static void InstallSkills()
+        private static void InstallSkills()
         {
             try
             {
@@ -97,15 +95,16 @@ namespace CradleLoader.Addons
         internal static void ObserveEnhancers(ItemStorage precious, ItemStorage enhancer) =>
             pluginAdapter?.ObserveEnhancers(precious, enhancer, true);
 
-        internal static bool TryExecuteCustomItem(string nativeKey, int grade, out int result)
+        /// <summary><paramref name="probe"/> 为真时只回答能不能用，不执行、不通知。</summary>
+        internal static bool TryExecuteCustomItem(string nativeKey, int grade, bool probe, out int result)
         {
             result = 0;
-            if (items != null && items.TryExecuteCustom(nativeKey, grade, out result))
+            if (items != null && items.TryExecuteCustom(nativeKey, grade, probe, out result))
             {
                 return true;
             }
 
-            return skillAdapter != null && skillAdapter.TryUseSkillBook(nativeKey, out result);
+            return skillAdapter != null && skillAdapter.TryUseSkillBook(nativeKey, probe, out result);
         }
 
         internal static NativeItemUseInvocation BeginNativeItemUse(string nativeKey, int grade) =>
@@ -151,10 +150,7 @@ namespace CradleLoader.Addons
         internal static bool SetSkillObtained(string id, bool obtained) =>
             skillAdapter != null && skillAdapter.SetSkillObtained(id, obtained);
 
-        internal static ValueTask<SkillExecutionResult> ExecuteSkillAsync(string id, CancellationToken token) =>
-            facets == null
-                ? new ValueTask<SkillExecutionResult>(SkillExecutionResult.Rejected)
-                : facets.ExecuteSkillAsync(id, token);
+        internal static bool TriggerSkill(string id) => facets != null && facets.TriggerSkill(id);
 
         /// <summary>存档换档或物品解锁后，把两侧投影重新对齐到存档状态。</summary>
         private static void ApplySavedState()
@@ -165,19 +161,23 @@ namespace CradleLoader.Addons
 
         private static void RegisterCallbacks()
         {
-            CLAPI.Game.Callbacks.MapChanged += OnMapChanged;
             CLAPI.Game.Callbacks.ItemObtained += OnItemObtained;
             CLAPI.Game.Callbacks.WorldStarted += OnWorldStarted;
+            CLAPI.Game.Callbacks.WorldEnded += OnWorldEnded;
         }
+
+        /// <summary>回标题或读档前结束这一局的插件与技能行为，免得旧会话留到下一局。</summary>
+        private static void OnWorldEnded(object sender, WorldEndedEventArgs data) => Infra.CallbackRuntime.Enqueue(() => facets?.EndSessions());
 
         /// <summary>新游戏或读档换了存档数据：把这一局的状态套回原版对象。</summary>
         private static void OnWorldStarted(object sender, WorldStartedEventArgs data)
-            => Infra.CallbackRuntime.Enqueue(ApplySavedState);
+            => Infra.CallbackRuntime.Enqueue(() =>
+            {
+                facets?.EndSessions();
+                ApplySavedState();
+            });
 
         // 游戏回调都在原版调用栈里同步发；这里的活会回写原版状态，排到 CradleLoader 的下一次每帧派发再做。
-
-        private static void OnMapChanged(object sender, MapChangedEventArgs data)
-            => Infra.CallbackRuntime.Enqueue(() => facets?.CancelExecutions());
 
         private static void OnItemObtained(object sender, ItemObtainedEventArgs data)
         {

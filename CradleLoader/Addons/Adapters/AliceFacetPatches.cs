@@ -9,14 +9,14 @@ namespace CradleLoader.Addons.Adapters
     internal static class Patch_ENHA_InitScript_Addons
     {
         [HarmonyPostfix]
-        private static void Postfix() => AddonRuntime.InstallEnhancers();
+        private static void Postfix() => AddonRuntime.TryInstallGameAdapter();
     }
 
     [HarmonyPatch(typeof(SkillManager), nameof(SkillManager.initScript))]
     internal static class Patch_SkillManager_InitScript_Addons
     {
         [HarmonyPostfix]
-        private static void Postfix() => AddonRuntime.InstallSkills();
+        private static void Postfix() => AddonRuntime.TryInstallGameAdapter();
     }
 
     [HarmonyPatch(typeof(ENHA), nameof(ENHA.fineEnhancerStorage))]

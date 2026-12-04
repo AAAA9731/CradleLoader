@@ -1,5 +1,3 @@
-using System.Threading;
-using System.Threading.Tasks;
 using CradleLoader.Addons.Catalog;
 using CradleLoader.Addons.Runtime;
 
@@ -17,21 +15,23 @@ namespace CradleLoader.Addons
 
         public static IAddonStateStore State => AddonRuntime.State;
 
+        /// <summary>需要已进入游戏（存档已载入）；否则返回 false。</summary>
         public static bool SetPluginEnabled(string pluginId, bool enabled) =>
             AddonRuntime.SetPluginEnabled(pluginId, enabled);
 
+        /// <summary>需要已进入游戏（存档已载入）；否则返回 false。</summary>
         public static bool SetPluginObtained(string pluginId, bool obtained) =>
             AddonRuntime.SetPluginObtained(pluginId, obtained);
 
+        /// <summary>需要已载入游戏（标题画面等没有玩家时）；否则返回 false。</summary>
         public static bool SetSkillEnabled(string skillId, bool enabled) =>
             AddonRuntime.SetSkillEnabled(skillId, enabled);
 
+        /// <summary>需要已载入游戏（标题画面等没有玩家时）；否则返回 false。</summary>
         public static bool SetSkillObtained(string skillId, bool obtained) =>
             AddonRuntime.SetSkillObtained(skillId, obtained);
 
-        public static ValueTask<SkillExecutionResult> ExecuteSkillAsync(
-            string skillId,
-            CancellationToken cancellationToken = default) =>
-            AddonRuntime.ExecuteSkillAsync(skillId, cancellationToken);
+        /// <summary>技能开着且 Behavior 实现了 <see cref="ISkillTriggerBehavior"/> 时调用其 Trigger 并返回 true；效果同玩家按下触发键，但不看玩家能否操作。</summary>
+        public static bool TriggerSkill(string skillId) => AddonRuntime.TriggerSkill(skillId);
     }
 }

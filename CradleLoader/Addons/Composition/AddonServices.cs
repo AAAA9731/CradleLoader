@@ -34,6 +34,7 @@ namespace CradleLoader.Addons.Composition
             Add(new AddonServiceDescriptor(typeof(TService), instance.GetType(), AddonServiceLifetime.Singleton, instance));
         }
 
+        /// <summary>只有按 TService 取服务才拿到同一个实例；构造参数写的是 TImplementation 时会另建一个新实例。</summary>
         public void AddSingleton<TService, TImplementation>()
             where TImplementation : class, TService =>
             Add(new AddonServiceDescriptor(
@@ -43,6 +44,29 @@ namespace CradleLoader.Addons.Composition
             where TImplementation : class, TService =>
             Add(new AddonServiceDescriptor(
                 typeof(TService), typeof(TImplementation), AddonServiceLifetime.Transient, null));
+
+        /// <summary>整份并入另一份登记；有一个服务已登记过就整份不并入并抛出。</summary>
+        internal void AddRange(AddonServiceCollection other)
+        {
+            if (other == null)
+            {
+                throw new ArgumentNullException(nameof(other));
+            }
+
+            foreach (Type serviceType in other.descriptors.Keys)
+            {
+                if (descriptors.ContainsKey(serviceType))
+                {
+                    throw new InvalidOperationException(
+                        "Service '" + serviceType.FullName + "' is already registered.");
+                }
+            }
+
+            foreach (AddonServiceDescriptor descriptor in other.descriptors.Values)
+            {
+                Add(descriptor);
+            }
+        }
 
         private void Add(AddonServiceDescriptor descriptor)
         {
@@ -98,10 +122,21 @@ namespace CradleLoader.Addons.Composition
                 throw new ArgumentNullException(nameof(implementationType));
             }
 
-            return Resolve(implementationType, new Stack<Type>());
+            return Resolve(implementationType, new Stack<Type>(), true);
         }
 
-        private object Resolve(Type requestedType, Stack<Type> chain)
+        /// <summary>按 Create 的规则走一遍依赖但不构造对象，构造不出来时抛出和 Create 相同的异常。</summary>
+        internal void Validate(Type implementationType)
+        {
+            if (implementationType == null)
+            {
+                throw new ArgumentNullException(nameof(implementationType));
+            }
+
+            Resolve(implementationType, new Stack<Type>(), false);
+        }
+
+        private object Resolve(Type requestedType, Stack<Type> chain, bool construct)
         {
             if (chain.Contains(requestedType))
             {
@@ -127,24 +162,32 @@ namespace CradleLoader.Addons.Composition
 
             if (descriptor.Lifetime == AddonServiceLifetime.Singleton)
             {
+                if (!construct)
+                {
+                    return descriptor.Instance != null
+                        ? null
+                        : Construct(requestedType, descriptor.ImplementationType, chain, false);
+                }
+
                 lock (gate)
                 {
-                    return descriptor.Instance ??= Construct(requestedType, descriptor.ImplementationType, chain);
+                    return descriptor.Instance ??= Construct(requestedType, descriptor.ImplementationType, chain, true);
                 }
             }
 
-            return Construct(requestedType, descriptor.ImplementationType, chain);
+            return Construct(requestedType, descriptor.ImplementationType, chain, construct);
         }
 
-        private object Construct(Type requestedType, Type implementationType, Stack<Type> chain)
+        private object Construct(Type requestedType, Type implementationType, Stack<Type> chain, bool construct)
         {
             chain.Push(requestedType);
             try
             {
                 ConstructorInfo constructor = SelectConstructor(implementationType);
-                return constructor.Invoke(constructor.GetParameters()
-                    .Select(parameter => Resolve(parameter.ParameterType, chain))
-                    .ToArray());
+                object[] arguments = constructor.GetParameters()
+                    .Select(parameter => Resolve(parameter.ParameterType, chain, construct))
+                    .ToArray();
+                return construct ? constructor.Invoke(arguments) : null;
             }
             finally
             {
@@ -154,6 +197,12 @@ namespace CradleLoader.Addons.Composition
 
         private static ConstructorInfo SelectConstructor(Type type)
         {
+            if (type.IsAbstract || type.IsInterface || type.ContainsGenericParameters)
+            {
+                throw new InvalidOperationException(
+                    "Addons type '" + type.FullName + "' cannot be constructed.");
+            }
+
             ConstructorInfo[] constructors = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
             if (constructors.Length != 1)
             {

@@ -45,6 +45,12 @@ namespace CradleLoader.Addons.Catalog
                 }
             }
 
+            RemoveSkillsSharingPluginIds(skills, plugins);
+            ValidateBehaviors(items, services, x => x.Id, x => x.BehaviorType);
+            ValidateBehaviors(plugins, services, x => x.Id, x => x.BehaviorType);
+            ValidateBehaviors(skills, services, x => x.Id, x => x.BehaviorType);
+            ValidateBehaviors(overlays, services, x => x.Id, x => x.BehaviorType);
+
             Dictionary<string, ItemRegistration> registrations = LinkFacetsToItems(items, plugins, skills);
             RemoveOrphans(plugins, "Plugin", x => x.ItemId, registrations);
             RemoveOrphans(skills, "Skill", x => x.ItemId, registrations);
@@ -77,12 +83,14 @@ namespace CradleLoader.Addons.Catalog
 
                     try
                     {
-                        var module = (IAddonModule)Activator.CreateInstance(type);
-                        module.Configure(collection);
+                        var module = (IAddonModule)Activator.CreateInstance(type, nonPublic: true);
+                        var staged = new AddonServiceCollection();
+                        module.Configure(staged);
+                        collection.AddRange(staged);
                     }
                     catch (Exception ex)
                     {
-                        AddonDiagnostics.Report(ex, "configuring Addons module " + type.FullName, assembly);
+                        AddonDiagnostics.Report(ex, "configuring Addons module " + type.FullName);
                     }
                 }
             }
@@ -104,23 +112,21 @@ namespace CradleLoader.Addons.Catalog
             try
             {
                 TDefinition definition = InvokeFactory<TDefinition>(providerType, DefinitionFactoryMethodName);
-                if (definitions.TryRegister(definition.Id, definition, definition.ProviderAssembly.FullName))
+                if (definitions.TryGet(definition.Id, out TDefinition existing))
                 {
-                    return;
+                    throw new AddonDefinitionException(
+                        "Definition id '" + definition.Id + "' is declared twice by " +
+                        existing.ProviderAssembly.GetName().Name + " and " +
+                        definition.ProviderAssembly.GetName().Name + ".");
                 }
 
-                definitions.TryGet(definition.Id, out TDefinition existing);
-                throw new AddonDefinitionException(
-                    "Definition id '" + definition.Id + "' is declared twice by " +
-                    existing.ProviderAssembly.GetName().Name + " and " +
-                    definition.ProviderAssembly.GetName().Name + ".");
+                definitions.TryRegister(definition.Id, definition, definition.ProviderAssembly.FullName);
             }
             catch (Exception ex)
             {
                 AddonDiagnostics.Report(
                     AddonDiagnostics.Unwrap(ex),
-                    "registering Addons provider " + providerType.FullName,
-                    providerType.Assembly);
+                    "registering Addons provider " + providerType.FullName);
             }
         }
 
@@ -136,17 +142,18 @@ namespace CradleLoader.Addons.Catalog
                 ItemOverlay overlay = InvokeFactory<ItemOverlay>(
                     providerType,
                     ItemOverlayProviderAttribute.FactoryMethodName);
-                if (!overlays.TryRegister(overlay.Id, overlay, providerType.Assembly.FullName))
+                if (overlays.TryGet(overlay.Id, out _))
                 {
                     throw new AddonDefinitionException("Overlay id '" + overlay.Id + "' is declared twice.");
                 }
+
+                overlays.TryRegister(overlay.Id, overlay, providerType.Assembly.FullName);
             }
             catch (Exception ex)
             {
                 AddonDiagnostics.Report(
                     AddonDiagnostics.Unwrap(ex),
-                    "registering Addons Overlay provider " + providerType.FullName,
-                    providerType.Assembly);
+                    "registering Addons Overlay provider " + providerType.FullName);
             }
         }
 
@@ -166,6 +173,56 @@ namespace CradleLoader.Addons.Catalog
             return (TResult)factory.Invoke(null, null)
                 ?? throw new AddonDefinitionException(
                     providerType.FullName + "." + methodName + "() returned null.");
+        }
+
+        /// <summary>插件和技能共用一张获得/启用状态表，同 id 时技能让位给插件。</summary>
+        private static void RemoveSkillsSharingPluginIds(
+            ContentCatalog<string, SkillDefinition> skills,
+            ContentCatalog<string, PluginDefinition> plugins)
+        {
+            IReadOnlyDictionary<string, PluginDefinition> declaredPlugins = plugins.Snapshot;
+            foreach (string id in skills.Snapshot.Keys.ToArray())
+            {
+                if (!declaredPlugins.ContainsKey(id))
+                {
+                    continue;
+                }
+
+                AddonDiagnostics.Report(
+                    new AddonDefinitionException(
+                        "Skill '" + id + "' uses the same id as a plugin; plugins and skills share one state table."),
+                    "linking Addons skill " + id);
+                skills.Remove(id);
+            }
+        }
+
+        /// <summary>建目录时校验行为类型能否由服务容器构造；不能构造的定义单独报告并移除。</summary>
+        private static void ValidateBehaviors<TDefinition>(
+            ContentCatalog<string, TDefinition> definitions,
+            AddonServiceProvider services,
+            Func<TDefinition, string> idOf,
+            Func<TDefinition, Type> behaviorTypeOf)
+        {
+            foreach (KeyValuePair<string, TDefinition> entry in definitions.Snapshot.ToArray())
+            {
+                Type behaviorType = behaviorTypeOf(entry.Value);
+                if (behaviorType == null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    services.Validate(behaviorType);
+                }
+                catch (Exception ex)
+                {
+                    AddonDiagnostics.Report(
+                        AddonDiagnostics.Unwrap(ex),
+                        "validating Addons behavior for " + idOf(entry.Value));
+                    definitions.Remove(entry.Key);
+                }
+            }
         }
 
         /// <summary>特性本身都加载不了（依赖缺失、类型加载失败）时，只能整体跳过这个类型。</summary>
@@ -228,8 +285,7 @@ namespace CradleLoader.Addons.Catalog
                 AddonDiagnostics.Report(
                     new AddonDefinitionException(
                         kind + " '" + facet.Id + "' targets missing item '" + ownerItemId + "'."),
-                    "linking Addons " + kind.ToLowerInvariant() + " " + facet.Id,
-                    facet.ProviderAssembly);
+                    "linking Addons " + kind.ToLowerInvariant() + " " + facet.Id);
                 facets.Remove(facet.Id);
             }
         }
