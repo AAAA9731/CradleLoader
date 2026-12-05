@@ -61,31 +61,8 @@ namespace CradleLoader.DevConsole
         }
 
         /// <summary>Addons 的物品、插件、技能 id 对应的原版物品 key（插件是插件物品，技能是技能书）；不是 Addons id 时为 null。</summary>
-        internal static string AddonItemKey(string id)
-        {
-            var catalog = CLAddonsAPI.Catalog;
-            if (catalog == null)
-            {
-                return null;
-            }
-
-            if (catalog.GetItem(id) != null)
-            {
-                return AdapterKey.For("item", id);
-            }
-
-            if (catalog.GetPlugin(id) != null)
-            {
-                return ENHA.enhancer_item_header + AdapterKey.For("plugin", id);
-            }
-
-            if (catalog.GetSkill(id) != null)
-            {
-                return SkillManager.skillbook_item_header + AdapterKey.For("skill", id);
-            }
-
-            return null;
-        }
+        internal static string AddonItemKey(string id) =>
+            AliceItemCatalogAdapter.NativeKeyOfAddonId(CLAddonsAPI.Catalog, id);
 
         internal static string Name(NelItem item)
         {

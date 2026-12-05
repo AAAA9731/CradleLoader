@@ -9,7 +9,7 @@ namespace CradleLoader.DevConsole
 {
     /// <summary>
     /// 控制台窗口（IMGUI，盖住屏幕上方约 46%）：输出区、输入行、历史（↑↓，最多 200 条，存盘）、Tab 补全。
-    /// 开着时占住原版的键盘输入（同原版输入框获得焦点时），打字不会触发游戏操作。
+    /// 开着时占住原版的键盘输入（同原版输入框获得焦点时），打字不会触发游戏操作；同时显示鼠标指针和调试窗口（<see cref="DebugWindow"/>）。
     /// </summary>
     internal static class ConsoleView
     {
@@ -27,6 +27,10 @@ namespace CradleLoader.DevConsole
         private static bool stickToBottom = true;
         private static bool caretToEnd;
         private static bool greeted;
+
+        // 打开前的鼠标状态，关掉时还原。
+        private static bool cursorVisibleBefore;
+        private static CursorLockMode cursorLockBefore;
 
         // 补全：连按 Tab 在候选里轮换，输入被改过就重新算。
         private static List<string> completions = new List<string>();
@@ -51,10 +55,10 @@ namespace CradleLoader.DevConsole
 
         internal static bool IsOpen => open;
 
-        /// <summary>开着，或刚关掉、关窗口的那个键还没松开：原版按键要清掉（见 <see cref="Patch_KEY_UpdatePressing_DevConsole"/>）。</summary>
+        /// <summary>开着，或关闭后保护还没结束：原版按键被清掉（见 <see cref="Patch_KEY_UpdatePressing_DevConsole"/>）。</summary>
         internal static bool BlocksGameInput => open || releaseGuard > 0;
 
-        // 关掉后还要挡几帧：按键全部松开为止，最多 120 帧。
+        // 关闭后的保护：等所有按键松开，最多 120 帧。
         private static int releaseGuard;
 
         private static string HistoryPath => Path.Combine(BepInEx.Paths.ConfigPath, "CradleLoader", "console_history.txt");
@@ -72,6 +76,9 @@ namespace CradleLoader.DevConsole
             historyIndex = history.Count;
             stickToBottom = true;
             IN.FlgUiUse.Add(InputFlag);
+            cursorVisibleBefore = Cursor.visible;
+            cursorLockBefore = Cursor.lockState;
+            ApplyCursor();
             if (!greeted)
             {
                 greeted = true;
@@ -89,9 +96,12 @@ namespace CradleLoader.DevConsole
             open = false;
             releaseGuard = 120;
             IN.FlgUiUse.Rem(InputFlag);
+            Cursor.visible = cursorVisibleBefore;
+            Cursor.lockState = cursorLockBefore;
+            DebugWindow.Closed();
             // 让 IMGUI 文本框放掉焦点。
             GUIUtility.keyboardControl = 0;
-            // 关掉那一下的按键（Esc 等）不能漏给游戏：原版输入框失焦后也留几帧余量。
+            // 关闭那一下的按键（如 Esc）不漏给游戏：把原版输入框的 focus_exist_t 抬到至少 3。
             LabeledInputField.focus_exist_t = Mathf.Max(LabeledInputField.focus_exist_t, 3f);
         }
 
@@ -117,6 +127,8 @@ namespace CradleLoader.DevConsole
                 return;
             }
 
+            // 每次 OnGUI 都设回去：原版 CURS 会改 Cursor.visible。
+            ApplyCursor();
             EnsureStyles();
             GUI.depth = -2000;
             if (HandleKeys())
@@ -125,7 +137,7 @@ namespace CradleLoader.DevConsole
             }
 
             float margin = Mathf.Round(8f * Scale);
-            var panel = new Rect(0f, 0f, Screen.width, Mathf.Round(Screen.height * 0.46f));
+            var panel = new Rect(0f, 0f, Screen.width, PanelHeight);
             GUI.Box(panel, GUIContent.none, panelStyle);
 
             float inputHeight = Mathf.Round(lineStyle.lineHeight * 1.6f);
@@ -141,7 +153,8 @@ namespace CradleLoader.DevConsole
                 input = edited;
             }
 
-            if (GUI.GetNameOfFocusedControl() != InputName)
+            // 调试窗口的文本框有焦点时不抢回来。
+            if (GUI.GetNameOfFocusedControl() != InputName && !DebugWindow.OwnsKeyboard)
             {
                 GUI.FocusControl(InputName);
             }
@@ -163,6 +176,18 @@ namespace CradleLoader.DevConsole
                 var hintRect = new Rect(margin, inputRect.yMax + Mathf.Round(margin * 0.5f), panel.width - margin * 2f, hintHeight);
                 GUI.Label(hintRect, Hint(), hintStyle);
             }
+
+            DebugWindow.Draw();
+        }
+
+        /// <summary>控制台面板盖住的屏幕高度（像素）。</summary>
+        internal static float PanelHeight => Mathf.Round(Screen.height * 0.46f);
+
+        /// <summary>控制台开着时显示鼠标指针，并解开锁定。</summary>
+        private static void ApplyCursor()
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
         }
 
         private static float Scale => Mathf.Clamp(Screen.height / 1080f, 0.75f, 2.5f);
@@ -195,13 +220,20 @@ namespace CradleLoader.DevConsole
                 return false;
             }
 
-            // Esc 总是关。热键是 ` 时，输入为空才关，有字就照常打进输入框；热键是其它键时，按它总是关。
+            // Esc 总是关。热键是 ` 时，输入为空且调试窗口没有焦点才关，有字就照常打进输入框；热键是其它键时，按它总是关。
+            bool typingInDebug = DebugWindow.OwnsKeyboard;
             bool consoleKey = e.keyCode == close || (close == KeyCode.BackQuote && (e.character == '`' || e.character == '~'));
-            if (e.keyCode == KeyCode.Escape || (consoleKey && (close != KeyCode.BackQuote || input.Length == 0)))
+            if (e.keyCode == KeyCode.Escape || (consoleKey && (close != KeyCode.BackQuote || (input.Length == 0 && !typingInDebug))))
             {
                 e.Use();
                 Close();
                 return true;
+            }
+
+            // 调试窗口的文本框有焦点：其余按键留给文本框。
+            if (typingInDebug)
+            {
+                return false;
             }
 
             switch (e.keyCode)
@@ -562,7 +594,7 @@ namespace CradleLoader.DevConsole
             layoutFont = -1f;
         }
 
-        private static Texture2D Solid(Color color)
+        internal static Texture2D Solid(Color color)
         {
             var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
             texture.SetPixel(0, 0, color);

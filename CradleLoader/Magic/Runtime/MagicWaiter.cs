@@ -17,11 +17,8 @@ namespace CradleLoader.Magic.Runtime
     }
 
     /// <summary>
-    /// 一个挂起的等待。到期与取消的判定全部在游戏主线程的 Tick 里做，因此不需要注册
-    /// <see cref="CancellationTokenRegistration"/>，也不会有"回调在别的线程上跑"的窗口。
-    ///
-    /// 完成用 <see cref="TaskCompletionSource{TResult}"/>：完成时 <c>await</c> 的续体会被
-    /// <see cref="MagicSynchronizationContext"/> 接住排队，而不是在这里就地重入 Tick 循环。
+    /// 一个挂起的等待。到期和取消都在主线程的 Tick 里判定，所以不注册 <see cref="CancellationTokenRegistration"/>。
+    /// 完成后 <c>await</c> 的续体由 <see cref="MagicSynchronizationContext"/> 排队，不在这里重入 Tick。
     /// </summary>
     internal sealed class MagicWaiter
     {
@@ -42,7 +39,7 @@ namespace CradleLoader.Magic.Runtime
 
         internal Func<bool> Predicate { get; }
 
-        /// <summary>作者传进来的令牌。实例自己的令牌由实例统一检查，这里只管额外的那一个。</summary>
+        /// <summary>作者传入的令牌。实例自己的令牌由 <see cref="MagicRuntimeInstance"/> 统一检查。</summary>
         internal CancellationToken CallerToken { get; }
 
         internal ValueTask Task => new ValueTask(source.Task);

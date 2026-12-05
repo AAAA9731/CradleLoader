@@ -4,10 +4,8 @@ using CradleLoader.Magic.Definitions;
 namespace CradleLoader.Magic.Game
 {
     /// <summary>
-    /// 一种自定义魔法在原版侧的全部登记信息：定义、分配到的数字 kind，以及那一份显式 Notifier 模板。
-    ///
-    /// 集中成一条记录是有意的：数字 Id、名称解析、MKind、holder、Notifier 与初始化如果各自散落，
-    /// 就会出现"注册了一半"的魔法——能被选中却没有 handler，或者有 handler 却读档时被跳过。
+    /// 一种自定义魔法在原版侧的登记信息：定义、数字 kind、<see cref="EnumName"/> 和 Notifier 模板。
+    /// 集中在一条记录里，避免各部分分散登记后出现"注册了一半"的魔法（能选中却没有 holder，或有 holder 却读档时被跳过）。
     /// </summary>
     internal sealed class MagicRegistration
     {
@@ -27,11 +25,9 @@ namespace CradleLoader.Magic.Game
         internal string EnumName { get; }
 
         /// <summary>
-        /// 显式 Notifier 模板，必须自带一份：<c>MagicNotifiearData</c> 的构造器只硬编码复制原版模板，
-        /// 且在 <c>MGContainer</c> 构造时就已封板，自定义魔法只能走 <c>GetForCaster(Mg, 模板)</c>
-        /// 这个显式重载。模板里放一个 <c>no_draw</c> 的空 hit，因为自定义魔法的表现和判定都由作者
-        /// Task 自己做，但 <c>Mn</c> 必须非 null 且 <c>_0</c> 可用，否则原版 <c>MagicItem.run</c>
-        /// 会直接 NRE。
+        /// 显式 Notifier 模板。<c>MagicNotifiearData</c> 在 <c>MGContainer</c> 构造时就已封板，只认原版的几种 kind，
+        /// 所以自定义魔法要用 <c>GetForCaster(Mg, 模板)</c> 这个重载。模板里有一个不绘制、不碰墙和其它物体的空 hit：
+        /// 原版 <c>MagicItem.getAimInitPos</c> 在 <c>Mn</c> 非空时会读 <c>_0</c>。
         /// </summary>
         internal MagicNotifiear NotifierTemplate { get; }
 

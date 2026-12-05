@@ -6,16 +6,13 @@ using CradleLoader.Magic.Runtime;
 namespace CradleLoader.Magic.Game
 {
     /// <summary>
-    /// 往每个 <c>MGContainer</c> 的 holder 字典里装自定义 holder；原版没有公开注册入口，
-    /// <c>OHoldFD</c> 是 private 字典，公开的 <c>initFunc</c>/<c>GetHoldFD</c> 都假定键已存在。
-    /// 这里靠 Krafs.Publicizer 直接写那张原字典而非自建旁路字典，这样 <c>MGContainer.destruct</c>、
-    /// 再次施法和销毁路径都不需要额外处理。
+    /// 往每个 <c>MGContainer</c> 的 <c>OHoldFD</c> 里装自定义 holder。<c>OHoldFD</c> 是 private 字典，
+    /// 原版没有写入方法，这里用 Krafs.Publicizer 直接写原字典（不另建旁路字典），
+    /// 所以 <c>MGContainer.destruct</c> 会逐个调用这些 holder 的 <c>destruct</c>。
     /// </summary>
     internal static class MagicHolderInstaller
     {
-        /// <summary>
-        /// 已经装过 holder 的容器。用弱表：容器随地图销毁，这张表不能成为让它们活下来的唯一引用。
-        /// </summary>
+        /// <summary>已装过 holder 的容器。用弱表，不让这张表延长容器的生命周期。</summary>
         private static readonly ConditionalWeakTable<MGContainer, object> Installed =
             new ConditionalWeakTable<MGContainer, object>();
 

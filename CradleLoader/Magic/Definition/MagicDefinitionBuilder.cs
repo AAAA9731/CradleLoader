@@ -14,8 +14,7 @@ namespace CradleLoader.Magic.Definitions
     }
 
     /// <summary>
-    /// 生成代码唯一的组装入口。生成器只调这几个方法，因此"生成文本长什么样"和"运行时怎么建对象"
-    /// 之间只有这一处耦合；以后加字段只要同时改这里和发射器，不必改已生成的旧文件之外的东西。
+    /// 生成代码的组装入口，生成器只调这里的方法。加字段时同时改这里和 <c>MagicCSharpEmitter</c>。
     /// </summary>
     public sealed class MagicDefinitionBuilder
     {
@@ -33,6 +32,9 @@ namespace CradleLoader.Magic.Definitions
         private float shotgunRatio = MagicDefinitionDocument.DefaultShotgunRatio;
         private float superArmorTiredTime = MagicDefinitionDocument.DefaultSuperArmorTiredTime;
         private Assembly providerAssembly;
+        private string name = "";
+        private string description = "";
+        private Func<XX.MImage> iconImage;
         private Func<MagicTaskCallback> behaviorFactory;
 
         public MagicDefinitionBuilder(string id)
@@ -40,13 +42,14 @@ namespace CradleLoader.Magic.Definitions
             this.id = id;
         }
 
+        /// <summary>定义所属的模组程序集，<see cref="Build"/> 前必须设置。</summary>
         public MagicDefinitionBuilder SetProviderAssembly(Assembly assembly)
         {
             providerAssembly = assembly;
             return this;
         }
 
-        /// <summary>四个必需的基本数值。生成器按 <c>.cmagic</c> 的字段顺序传入。</summary>
+        /// <summary>四个必需的基本数值，按 <c>.cmagic</c> 的字段顺序传入。</summary>
         public MagicDefinitionBuilder SetCost(
             int mpCost,
             float castTime,
@@ -60,7 +63,7 @@ namespace CradleLoader.Magic.Definitions
             return this;
         }
 
-        /// <summary>五个可选的基本数值；生成文件总是写出，因此这里不再区分"没写"和"写了默认值"。</summary>
+        /// <summary>五个可选的基本数值。生成文件总是写出，这里不区分未写与写了默认值。</summary>
         public MagicDefinitionBuilder SetTuning(
             float prepareTime,
             float manaDrainLock,
@@ -76,6 +79,22 @@ namespace CradleLoader.Magic.Definitions
             return this;
         }
 
+        /// <summary>显示名与说明，见 <see cref="MagicDefinition.Name"/>；传 null 时存为空串。</summary>
+        public MagicDefinitionBuilder SetText(string name, string description)
+        {
+            this.name = name ?? "";
+            this.description = description ?? "";
+            return this;
+        }
+
+        /// <summary>图标图片工厂，见 <see cref="MagicDefinition.IconImage"/>。</summary>
+        public MagicDefinitionBuilder SetIconImage(Func<XX.MImage> image)
+        {
+            iconImage = image;
+            return this;
+        }
+
+        /// <summary>登记一条自定义属性。名字不是合法 C# 标识符、值与类型不符或重名时抛 <see cref="MagicDefinitionException"/>。</summary>
         public MagicDefinitionBuilder AddProperty(string name, MagicPropertyType type, object value)
         {
             if (!MagicIdentifier.IsValidName(name))
@@ -101,13 +120,14 @@ namespace CradleLoader.Magic.Definitions
             return this;
         }
 
-        /// <summary>每次施法造一个新的 code-behind 实例，并交出它那一个回调。</summary>
+        /// <summary>设置回调工厂。每次施法调用一次，创建新的 code-behind 实例并取出它的回调。</summary>
         public MagicDefinitionBuilder SetBehaviorFactory(Func<MagicTaskCallback> factory)
         {
             behaviorFactory = factory;
             return this;
         }
 
+        /// <summary>校验并生成 <see cref="MagicDefinition"/>，任一项不合法时抛 <see cref="MagicDefinitionException"/>。</summary>
         public MagicDefinition Build()
         {
             if (!MagicIdentifier.IsValidMagicId(id))
@@ -140,6 +160,8 @@ namespace CradleLoader.Magic.Definitions
 
             return new MagicDefinition(
                 id,
+                name,
+                description,
                 mpCost,
                 castTime,
                 mpCrystalizeRatio,
@@ -151,7 +173,8 @@ namespace CradleLoader.Magic.Definitions
                 superArmorTiredTime,
                 properties.Count == 0 ? MagicPropertySet.Empty : new MagicPropertySet(properties),
                 providerAssembly,
-                behaviorFactory);
+                behaviorFactory,
+                iconImage);
         }
 
         private static bool IsFiniteNonNegative(float value) =>

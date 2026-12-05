@@ -13,11 +13,13 @@ namespace CradleLoader.Addons.Runtime
         internal NativeItemUseInvocation(
             string itemId,
             int grade,
-            IReadOnlyList<ItemOverlaySession> overlays)
+            IReadOnlyList<ItemOverlaySession> overlays,
+            ContentOrigin origin)
         {
             ItemId = itemId;
             Grade = grade;
             Overlays = overlays;
+            Origin = origin;
         }
 
         internal string ItemId { get; }
@@ -25,6 +27,8 @@ namespace CradleLoader.Addons.Runtime
         internal int Grade { get; }
 
         internal IReadOnlyList<ItemOverlaySession> Overlays { get; }
+
+        internal ContentOrigin Origin { get; }
     }
 
     internal sealed class ItemOverlaySession : IDisposable
@@ -70,36 +74,54 @@ namespace CradleLoader.Addons.Runtime
             IReadOnlyList<ItemOverlaySession> sessions = GetOverlays(itemId);
             InvokeBefore(sessions, itemId, grade, ContentOrigin.Addon);
 
-            ItemUseResult result = ItemUseResult.Rejected;
-            try
-            {
-                if (registration.Item.BehaviorType != null)
-                {
-                    var behavior = (IItemBehavior)catalog.CreateBehavior(registration.Item);
-                    ValueTask<ItemUseResult> pending = behavior.UseAsync(
-                        new ItemUseContext(itemId, grade),
-                        CancellationToken.None);
-                    if (!pending.IsCompleted)
-                    {
-                        throw new InvalidOperationException(
-                            "Item behavior '" + registration.Item.BehaviorType.FullName +
-                            "' yielded asynchronously. NelItem.Use is synchronous; complete the ValueTask inline.");
-                    }
-
-                    result = pending.GetAwaiter().GetResult();
-                }
-            }
-            catch (Exception ex)
-            {
-                result = ItemUseResult.Failed;
-                AddonDiagnostics.Report(ex, "executing Addons item " + itemId);
-            }
-
+            ItemUseResult result = RunBehavior(registration, itemId, grade);
             InvokeAfter(sessions, itemId, grade, ContentOrigin.Addon, result, 0);
             return result;
         }
 
-        internal NativeItemUseInvocation BeginNative(string itemId, int grade)
+        /// <summary>只执行 OnUse，不调 Overlay：用了原版效果的扩展物品在原版 Use 成功后调，Overlay 由 BeginNative/CompleteNative 包住整次使用。</summary>
+        internal ItemUseResult RunBehavior(string itemId, int grade)
+        {
+            ThrowIfDisposed();
+            ItemRegistration registration = catalog.GetItem(itemId);
+            return registration == null ? ItemUseResult.Rejected : RunBehavior(registration, itemId, grade);
+        }
+
+        private ItemUseResult RunBehavior(ItemRegistration registration, string itemId, int grade)
+        {
+            try
+            {
+                if (registration.Item.BehaviorType == null)
+                {
+                    return ItemUseResult.Rejected;
+                }
+
+                // 手雷、食物的行为不是 IItemBehavior（OnExplode、OnEat），这种物品被"使用"时什么也不做。
+                if (!(catalog.CreateBehavior(registration.Item) is IItemBehavior behavior))
+                {
+                    return ItemUseResult.Rejected;
+                }
+
+                ValueTask<ItemUseResult> pending = behavior.UseAsync(
+                    new ItemUseContext(itemId, grade),
+                    CancellationToken.None);
+                if (!pending.IsCompleted)
+                {
+                    throw new InvalidOperationException(
+                        "Item behavior '" + registration.Item.BehaviorType.FullName +
+                        "' yielded asynchronously. NelItem.Use is synchronous; complete the ValueTask inline.");
+                }
+
+                return pending.GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                AddonDiagnostics.Report(ex, "executing Addons item " + itemId);
+                return ItemUseResult.Failed;
+            }
+        }
+
+        internal NativeItemUseInvocation BeginNative(string itemId, int grade, ContentOrigin origin = ContentOrigin.Native)
         {
             ThrowIfDisposed();
             IReadOnlyList<ItemOverlaySession> sessions = GetOverlays(itemId);
@@ -108,8 +130,8 @@ namespace CradleLoader.Addons.Runtime
                 return null;
             }
 
-            InvokeBefore(sessions, itemId, grade, ContentOrigin.Native);
-            return new NativeItemUseInvocation(itemId, grade, sessions);
+            InvokeBefore(sessions, itemId, grade, origin);
+            return new NativeItemUseInvocation(itemId, grade, sessions, origin);
         }
 
         internal void CompleteNative(NativeItemUseInvocation invocation, int nativeResult)
@@ -124,7 +146,7 @@ namespace CradleLoader.Addons.Runtime
                 invocation.Overlays,
                 invocation.ItemId,
                 invocation.Grade,
-                ContentOrigin.Native,
+                invocation.Origin,
                 result,
                 nativeResult);
         }

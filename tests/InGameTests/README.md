@@ -8,7 +8,7 @@
 
 在 `Src\` 里新建一个文件，给静态方法标 `[Test(Stage.Startup 或 Stage.World, "名字")]`。Startup 在标题画面跑；World 等玩家读档或开始新游戏后跑，没有 World 测试时 Startup 跑完就结束。
 
-方法可以返回 `void`，也可以返回 `IEnumerator` 跨帧等待（`yield return null` 等一帧，`yield return Wait.Until(...)` 等条件）。用 `Check.*` 断言，用 `Check.Skip` 跳过；改动了游戏状态的，在 `finally` 里还原。需要玩家操作时给 `TestMod.Hint` 赋值，面板上会显示。
+方法可以返回 `void`，也可以返回 `IEnumerator` 跨帧等待（`yield return null` 等一个游戏帧，`yield return Wait.Until(...)` 等条件）。帧都是游戏的逻辑帧（`IN.totalframe`）：开了垂直同步时它比渲染帧少，`Wait.Frames`、`Wait.Until` 和 `TimeoutFrames` 都按它数。用 `Check.*` 断言，用 `Check.Skip` 跳过；改动了游戏状态的，在 `finally` 里还原。需要玩家操作时给 `TestMod.Hint` 赋值，面板上会显示。
 
 测试能访问 CradleLoader 的 internal 成员（项目里用 Publicizer 公开了 CradleLoader）。
 

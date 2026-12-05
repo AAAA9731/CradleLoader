@@ -9,16 +9,13 @@ using CradleLoader.Magic.Definitions;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 一次施法的中间层实例：拥有时钟、同步上下文、等待表、取消源、Context 和作者 Task。
-    ///
-    /// 生命周期只有一条主线：
+    /// 一次施法的中间层实例：拥有时钟、同步上下文、等待表、取消源、Context 和作者 Task。生命周期：
     /// <list type="number">
-    ///   <item>正式魔法实体建立时 <see cref="Start"/> 一次，且仅一次调用作者回调。</item>
-    ///   <item>holder 每 Tick 调 <see cref="Tick"/>：推进时钟、完成到期等待、在主线程执行续体。</item>
-    ///   <item>Task 未完成时 <see cref="Tick"/> 返回 true，原版实体继续存活。</item>
-    ///   <item>Task 完成、取消或异常时返回 false，原版实体立即结束。</item>
-    ///   <item>外部结束时 <see cref="RequestCancel"/> 取消 Token；取消泵继续 Tick 驱动 <c>finally</c>，
-    ///         完成后 <see cref="Release"/>。</item>
+    ///   <item><see cref="Start"/> 调用一次作者回调。</item>
+    ///   <item>holder 每 Tick 调 <see cref="Tick"/>：推进时钟、完成到期等待、在主线程执行续体。Task 未结束时返回 true；
+    ///         结束（完成、取消或异常）后返回 false，原版实体随之结束。</item>
+    ///   <item>原版实体被外部结束时 <see cref="RequestCancel"/> 取消 Token，交给取消泵继续 Tick 驱动 <c>finally</c>，
+    ///         最后 <see cref="Release"/>。</item>
     /// </list>
     /// </summary>
     internal sealed class MagicRuntimeInstance
@@ -72,10 +69,7 @@ namespace CradleLoader.Magic.Runtime
         /// <summary>绑定的原版实体是否还是这一次施法的那一个。</summary>
         internal bool OwnsItem(MagicItem candidate) => ReferenceEquals(candidate, item) && candidate.id == itemId;
 
-        /// <summary>
-        /// 调用作者回调，且只调用一次。回调同步抛出的异常与 Task 内抛出的异常同等处理：
-        /// 都只结束这一个实例。
-        /// </summary>
+        /// <summary>调用一次作者回调。回调同步抛出的异常和 Task 异常一样处理，只结束这一个实例。</summary>
         internal void Start()
         {
             if (rootTask != null)
@@ -158,15 +152,14 @@ namespace CradleLoader.Magic.Runtime
             }
             catch (ObjectDisposedException)
             {
-                // 已经释放过；取消这件事已经没有意义了。
+                // CTS 已 Dispose（Release 之后）时无需再取消。
             }
         }
 
         /// <summary>
-        /// 最终清理，只在 Task 走完之后调用：取消剩余等待、丢弃排队续体、释放这次施法创建的全部
-        /// 对象与资源租约，幂等。无论 Task 正常完成、被取消还是抛异常都会取消 Token，因为正常完成
-        /// 时作者未必取消过它，可能已经交给了别的东西（后台任务、外部注册），不取消就会留下永远
-        /// 不会被通知的引用。
+        /// 最终清理，幂等：取消 Token 和剩余等待，丢弃排队续体，释放这次施法创建的对象与资源租约。
+        /// 取消泵超时后 Task 可能还没结束，也会走到这里。Token 总会被取消，因为正常完成时
+        /// 作者可能已把它交给了别处（后台任务、外部注册）。
         /// </summary>
         internal void Release()
         {
@@ -205,8 +198,7 @@ namespace CradleLoader.Magic.Runtime
 
             var waiter = new MagicWaiter(kind, targetFrames, predicate, callerToken);
 
-            // 正常路径上等待都在主线程注册（续体总被同步上下文接回主线程），但作者用了
-            // ConfigureAwait(false) 之后就可能从线程池线程进来，所以这里仍然加锁。
+            // 等待一般在主线程注册。作者用 ConfigureAwait(false) 时可能从线程池线程注册，所以这里加锁。
             lock (waitGate)
             {
                 waiters.Add(waiter);
@@ -256,8 +248,7 @@ namespace CradleLoader.Magic.Runtime
                 return;
             }
 
-            // 完成动作放在锁外：TrySetResult 会让 await 的续体排进同步上下文，
-            // 而作者续体里可能同步地再注册新的等待——那需要重新拿这把锁。
+            // 完成动作放在锁外：TrySetResult 会把 await 的续体排进同步上下文，续体里再调用 Wait 时需要这把锁。
             foreach (MagicWaiter waiter in resolved)
             {
                 if (cancellation.IsCancellationRequested)

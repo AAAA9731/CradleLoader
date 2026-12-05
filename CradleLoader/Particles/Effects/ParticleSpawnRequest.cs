@@ -22,8 +22,8 @@ namespace CradleLoader.Particles.Effects
         public EffectLayer Layer { get; private set; } = EffectLayer.World;
 
         /// <summary>
-        /// 显式覆盖寿命帧数。只有模板本身声明了 <c>time maxt</c>（原版 rep_time）才会真正生效；
-        /// 不设置时按模板自身的 <c>maxt</c> 播放。
+        /// 显式覆盖寿命帧数（至少 1，否则抛 ArgumentOutOfRangeException）。只有模板声明了 <c>time maxt</c>（原版 rep_time）才会生效；
+        /// 不设置时按模板的 <c>maxt</c> 播放。
         /// </summary>
         public ParticleSpawnRequest WithLife(int frames)
         {
@@ -33,6 +33,7 @@ namespace CradleLoader.Particles.Effects
             return this;
         }
 
+        /// <summary>延迟 frames 帧起播（不能为负）。与 WithStartAge 共用起播偏移，后调用的覆盖前一个。</summary>
         public ParticleSpawnRequest WithDelay(int frames)
         {
             if (frames < 0)
@@ -41,6 +42,7 @@ namespace CradleLoader.Particles.Effects
             return this;
         }
 
+        /// <summary>起播时视为已经过去 frames 帧（不能为负）。与 WithDelay 共用起播偏移，后调用的覆盖前一个。</summary>
         public ParticleSpawnRequest WithStartAge(int frames)
         {
             if (frames < 0)

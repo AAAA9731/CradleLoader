@@ -10,10 +10,8 @@ using CradleLoader.Magic.Runtime;
 namespace CradleLoader.Magic.Game
 {
     /// <summary>
-    /// 自定义魔法的注册表。启动时扫描一次，之后只读。
-    ///
-    /// 映射文件无法读取时拒绝整批注册；单个提供器的定义有误时只跳过该定义，
-    /// 不影响其它彼此独立的魔法。
+    /// 自定义魔法的注册表，由 <see cref="Discover"/> 在启动时填充一次。
+    /// 映射文件无法读取时整批不注册；单个提供器的定义有误时只跳过它。
     /// </summary>
     internal static class MagicRegistry
     {
@@ -24,15 +22,15 @@ namespace CradleLoader.Magic.Game
             new Dictionary<string, MagicRegistration>(StringComparer.Ordinal);
 
         /// <summary>
-        /// <c>MGKIND</c> 的扩展登记表。玩家存档里存的是数字 <c>ushort</c>（<c>MagicSelector.writeBinaryTo</c>），重新编号会让
-        /// 存档里的魔法错位或被丢弃，所以从 30000 起往上分配并持久化（<c>BepInEx/CradleLoader/enums/nel.MGKIND.txt</c>），只增不改。
-        /// 该区间落在原版枚举的空档内且不超过存档要求的 65535；除原版枚举外还要避开原版或其它模组已放进 <c>MKind</c> 表的值。
+        /// <c>MGKIND</c> 的扩展值。存档按 <c>ushort</c> 写 MGKIND（<c>MagicSelector.writeBinaryTo</c>），数字一旦分配就不能改。
+        /// 分配参数：起点 30000，上限 65535，持久化到 <c>BepInEx/CradleLoader/enums/nel.MGKIND.txt</c>。
+        /// 30000 在原版 MGKIND 的空档内（0.29、0.30 均无 2 万到 4 万之间的值）；另外避开已放进 <c>MKind</c> 表的值。
         /// </summary>
         private static readonly EnumAllocation KindRange = EnumAllocation.Persistent(30000, max: ushort.MaxValue, isTaken: IsTakenByGame);
 
         private static EnumExtender<MGKIND> Kinds => CLAPI.Enums.For<MGKIND>(KindRange);
 
-        /// <summary>用返回引用的重载：out 版本在 MKind 表还没加载时会直接对 null 字典解引用。</summary>
+        /// <summary>用返回值的 <c>MKind.Get</c> 重载：out 重载在 MKind 表未加载时会对 null 字典取值。</summary>
         private static bool IsTakenByGame(long value) => MKind.Get((MGKIND)value) != null;
 
         internal static bool IsReady { get; private set; }
@@ -48,10 +46,8 @@ namespace CradleLoader.Magic.Game
         internal static bool IsCustom(MGKIND kind) => ByKind.ContainsKey(kind);
 
         /// <summary>
-        /// 扫描全部已加载程序集里带 <see cref="MagicDefinitionProviderAttribute"/> 的提供器，
-        /// 建立定义、分配数字 Id 并登记名称。
-        ///
-        /// 一个提供器坏掉只丢掉它自己那一条，其余魔法照常注册；映射文件整体无法读取时才放弃本轮注册。
+        /// 扫描已加载程序集里带 <see cref="MagicDefinitionProviderAttribute"/> 的提供器，建立定义、分配数字 Id 并登记名称。
+        /// 单个提供器出错只丢掉它自己；映射文件无法读取时整批放弃。
         /// </summary>
         internal static void Discover(IEnumerable<Assembly> assemblies)
         {
@@ -138,7 +134,7 @@ namespace CradleLoader.Magic.Game
                 }
             }
 
-            // 分配并持久化数字 Id，同时把名字写进原版 FEnum<MGKIND>（菜单、事件命令按名字解析魔法）。
+            // 分配数字 Id 并登记名字，让 FEnum<MGKIND> 能按名字双向解析。
             MGKIND kind = Kinds.Add(definition.Id, definition, enumName).Value;
             if (ByKind.ContainsKey(kind))
             {
@@ -152,8 +148,7 @@ namespace CradleLoader.Magic.Game
         }
 
         /// <summary>
-        /// <c>mymod.fire_ball</c> → <c>MYMOD_FIRE_BALL</c>。原版的事件命令与菜单都用大写下划线名，
-        /// 点号在那些解析器里没有意义。
+        /// <c>mymod.fire_ball</c> → <c>MYMOD_FIRE_BALL</c>：点换成下划线，再全部大写。
         /// </summary>
         private static string ToEnumName(string magicId) =>
             magicId.Replace('.', '_').ToUpper(CultureInfo.InvariantCulture);

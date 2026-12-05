@@ -1,24 +1,24 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using CradleLoader.DevConsole;
+using CradleLoader.Particles.Effects;
 using UnityEngine;
 using XX;
 using m2d;
 
 namespace CradleLoader.Particles.Debugging
 {
+    /// <summary>Debug 窗口的 Particles 页：列出已加载模组登记的 .ceffect，在隔离的离屏画面里预览其中的分节，查看源码。</summary>
     internal static class CEffectDebugPage
     {
-        private const string InputFlag = "__CEFFECT_DBG";
-        private const int WindowId = 0x50454658; // PEFX
         private const float ReplayDelaySeconds = 0.6f;
 
         private static readonly string[] Tabs = { "Preview", "Source" };
 
         private static GameObject _host;
         private static bool _stylesReady;
-        private static bool _open;
-        private static bool _inputHeld;
-        private static Rect _window = new Rect(36f, 36f, 1000f, 660f);
+        private static bool _open; // Particles 页是否可见（控制台开着且切到此页）
         private static Vector2 _fileScroll;
         private static Vector2 _definitionScroll;
         private static Vector2 _sourceScroll;
@@ -31,57 +31,35 @@ namespace CradleLoader.Particles.Debugging
         private static string _z = "0";
         private static string _time = "240";
         private static float _zoom = 1f;
-        private static bool _autoReplay = true;
         private static bool _loopPreview = true;
         private static bool _loopArmed;
         private static bool _loopObservedActive;
         private static float _replayAt = -1f;
 
-        /// <summary>文件列表与右侧面板共用的高度。</summary>
-        private static float PanelHeight => Mathf.Max(120f, _window.height - 86f);
+        /// <summary>文件列表与右侧面板的高度：窗口高度减 86，不低于 120。</summary>
+        private static float PanelHeight => Mathf.Max(120f, DebugWindow.Height - 86f);
 
-        internal static void Toggle()
+        /// <summary>Particles 页变为可见时调用：显示隔离预览。</summary>
+        private static void OnTabShown()
         {
             if (_open)
-                Close();
-            else
-                Open();
-        }
-
-        internal static void Open()
-        {
-            if (_open || !CEffectDebugRuntime.IsEnabled)
                 return;
             _open = true;
             EnsureHost();
             CEffectPreviewRenderer.Instance?.SetVisible(true);
-            ClampWindow();
-            HoldInput(true);
-            if (_autoReplay && SelectedSection(CEffectDebugStore.Current) != null)
-                PlaySelected();
         }
 
-        internal static void Close()
+        /// <summary>Particles 页隐藏时调用（切到别页或控制台关闭）：停止预览并隐藏预览渲染。</summary>
+        private static void OnTabHidden()
         {
             if (!_open)
                 return;
             StopPreview();
             CEffectPreviewRenderer.Instance?.SetVisible(false);
             _open = false;
-            HoldInput(false);
         }
 
-        internal static void OnSnapshotApplied(CEffectDebugSnapshot snapshot)
-        {
-            _selectedFile = ClampIndex(_selectedFile, snapshot.Documents.Count);
-            CEffectDebugDocument document = SelectedDocument(snapshot);
-            _selectedSection = document == null ? 0 : ClampIndex(_selectedSection, document.Sections.Count);
-            _notice = $"Generation {snapshot.Generation} loaded ({snapshot.Documents.Count} files).";
-            if (_autoReplay && SelectedSection(snapshot) != null && CanPreview())
-                PlaySelected();
-        }
-
-        internal static void StopPreview()
+        private static void StopPreview()
         {
             _loopArmed = false;
             _loopObservedActive = false;
@@ -91,7 +69,7 @@ namespace CradleLoader.Particles.Debugging
                 "stopping .ceffect debug preview");
         }
 
-        /// <summary>开启 Loop 时，等效果自然结束再延迟重播一次。</summary>
+        /// <summary>开启 Loop 时，效果自然结束后延迟 0.6 秒（ReplayDelaySeconds）再重播一次。</summary>
         internal static void Tick()
         {
             if (!_open || !_loopPreview || !_loopArmed)
@@ -120,74 +98,70 @@ namespace CradleLoader.Particles.Debugging
             PlaySelected();
         }
 
-        internal static void Draw()
+        private static void DrawBody()
         {
-            if (!_open)
-                return;
-
             EnsureStyles();
-            GUI.depth = -1100;
-            _window = GUI.Window(WindowId, _window, DrawWindow, ".ceffect Debug", Styles.Window);
-        }
-
-        private static void DrawWindow(int id)
-        {
-            CEffectDebugSnapshot snapshot = CEffectDebugStore.Current;
-            bool empty = snapshot.Documents.Count == 0;
+            IReadOnlyList<CEffectDebugDocument> documents = CEffectDebugCatalog.Documents;
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label(
-                empty
-                    ? "No snapshot received — click Debug in CradleLoaderTools."
-                    : $"Generation {snapshot.Generation} · {snapshot.Documents.Count} file(s) · {snapshot.UpdatedAt:HH:mm:ss}",
-                empty ? Styles.Warning : Styles.Dim);
+            if (!EffectFileRegistry.Instance.IsSealed)
+                GUILayout.Label("The .ceffect files could not be registered; see the BepInEx log.", Styles.Warning);
+            else if (documents.Count == 0)
+                GUILayout.Label("No loaded mod registers a .ceffect file. Add one to a mod project and restart the game.", Styles.Warning);
+            else
+                GUILayout.Label($"{documents.Count} .ceffect file(s) from loaded mods", Styles.Dim);
             GUILayout.FlexibleSpace();
-            _tab = GUILayout.Toolbar(_tab, Tabs, Styles.Button, GUILayout.Width(220f));
+            int next = GUILayout.Toolbar(_tab, Tabs, Styles.Button, GUILayout.Width(220f));
+            if (next != _tab)
+                DebugWindow.Later(() => _tab = next);
             GUILayout.EndHorizontal();
 
             GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
-            DrawFiles(snapshot);
+            DrawFiles(documents);
             GUILayout.Space(6f);
             if (_tab == 0)
-                DrawPreview(snapshot);
+                DrawPreview(documents);
             else
-                DrawSource(snapshot);
+                DrawSource(documents);
             GUILayout.EndHorizontal();
 
             GUILayout.Space(5f);
             DrawFooter();
-            GUI.DragWindow(new Rect(0f, 0f, _window.width, 22f));
         }
 
-        private static void DrawFiles(CEffectDebugSnapshot snapshot)
+        private static void DrawFiles(IReadOnlyList<CEffectDebugDocument> documents)
         {
             GUILayout.BeginVertical(Styles.Panel, GUILayout.Width(245f), GUILayout.Height(PanelHeight));
             GUILayout.Label("Files", Styles.Header);
             _fileScroll = GUILayout.BeginScrollView(_fileScroll);
-            for (int i = 0; i < snapshot.Documents.Count; i++)
+            for (int i = 0; i < documents.Count; i++)
             {
-                CEffectDebugDocument document = snapshot.Documents[i];
+                CEffectDebugDocument document = documents[i];
                 GUIStyle style = i == _selectedFile ? Styles.SelectedButton : Styles.Button;
                 if (GUILayout.Button(document.VirtualName + CEffectSyntax.Extension, style))
                 {
-                    _selectedFile = i;
-                    _selectedSection = 0;
-                    _sourceScroll = Vector2.zero;
+                    int file = i;
+                    DebugWindow.Later(() =>
+                    {
+                        _selectedFile = file;
+                        _selectedSection = 0;
+                        _sourceScroll = Vector2.zero;
+                    });
                 }
-                GUILayout.Label($"{document.Sections.Count} definitions", Styles.Dim);
+                GUILayout.Label($"{document.Sections.Count} definitions · {document.Owner}", Styles.Dim);
             }
             GUILayout.EndScrollView();
             GUILayout.EndVertical();
         }
 
-        private static void DrawPreview(CEffectDebugSnapshot snapshot)
+        private static void DrawPreview(IReadOnlyList<CEffectDebugDocument> documents)
         {
             GUILayout.BeginVertical(Styles.Panel, GUILayout.ExpandWidth(true), GUILayout.Height(PanelHeight));
-            CEffectDebugDocument document = SelectedDocument(snapshot);
+            CEffectDebugDocument document = SelectedDocument(documents);
             if (document == null)
             {
-                GUILayout.Label("Push a .ceffect snapshot from CradleLoaderTools first.", Styles.Dim);
+                GUILayout.Label("Nothing to preview.", Styles.Dim);
                 GUILayout.EndVertical();
                 return;
             }
@@ -215,7 +189,7 @@ namespace CradleLoader.Particles.Debugging
             CEffectPreviewRenderer.Instance?.SetZoom(_zoom);
             GUILayout.EndHorizontal();
 
-            DrawPlaybackControls(snapshot);
+            DrawPlaybackControls(documents);
             GUILayout.EndVertical();
         }
 
@@ -230,7 +204,10 @@ namespace CradleLoader.Particles.Debugging
                 GUILayout.Label(section.Label, Styles.Kind, GUILayout.Width(72f));
                 GUIStyle style = i == _selectedSection ? Styles.SelectedButton : Styles.Button;
                 if (GUILayout.Button(section.Key, style))
-                    _selectedSection = i;
+                {
+                    int picked = i;
+                    DebugWindow.Later(() => _selectedSection = picked);
+                }
                 GUILayout.Label("line " + section.Line, Styles.Dim, GUILayout.Width(70f));
                 GUILayout.EndHorizontal();
             }
@@ -239,33 +216,34 @@ namespace CradleLoader.Particles.Debugging
             GUILayout.EndScrollView();
         }
 
-        private static void DrawPlaybackControls(CEffectDebugSnapshot snapshot)
+        private static void DrawPlaybackControls(IReadOnlyList<CEffectDebugDocument> documents)
         {
             GUILayout.BeginHorizontal();
-            GUI.enabled = SelectedSection(snapshot) != null && CanPreview();
+            GUI.enabled = SelectedSection(documents) != null && CanPreview();
             if (GUILayout.Button("Play / restart", Styles.PrimaryButton, GUILayout.Width(140f)))
-                PlaySelected();
+                DebugWindow.Later(PlaySelected);
             GUI.enabled = true;
             if (GUILayout.Button("Stop", Styles.Button, GUILayout.Width(90f)))
-            {
-                StopPreview();
-                _notice = "Preview stopped.";
-            }
+                DebugWindow.Later(() =>
+                {
+                    StopPreview();
+                    _notice = "Preview stopped.";
+                });
             bool loop = GUILayout.Toggle(_loopPreview, "Loop", Styles.Toggle, GUILayout.Width(62f));
             if (loop != _loopPreview)
-            {
-                _loopPreview = loop;
-                _loopArmed = loop && CEffectPreviewRenderer.Instance?.IsPlaying == true;
-                _loopObservedActive = _loopArmed;
-                _replayAt = -1f;
-            }
-            _autoReplay = GUILayout.Toggle(_autoReplay, "Replay after editor push", Styles.Toggle);
+                DebugWindow.Later(() =>
+                {
+                    _loopPreview = loop;
+                    _loopArmed = loop && CEffectPreviewRenderer.Instance?.IsPlaying == true;
+                    _loopObservedActive = _loopArmed;
+                    _replayAt = -1f;
+                });
             GUILayout.EndHorizontal();
         }
 
         private static void DrawPreviewCanvas()
         {
-            float height = Mathf.Max(170f, _window.height - 390f);
+            float height = Mathf.Max(170f, DebugWindow.Height - 390f);
             Rect rect = GUILayoutUtility.GetRect(200f, height, GUILayout.ExpandWidth(true));
             GUI.Box(rect, GUIContent.none, Styles.PreviewCanvas);
 
@@ -283,10 +261,10 @@ namespace CradleLoader.Particles.Debugging
                 GUI.Label(rect, "Preview renderer is not ready.", Styles.PreviewMessage);
         }
 
-        private static void DrawSource(CEffectDebugSnapshot snapshot)
+        private static void DrawSource(IReadOnlyList<CEffectDebugDocument> documents)
         {
             GUILayout.BeginVertical(Styles.Panel, GUILayout.ExpandWidth(true), GUILayout.Height(PanelHeight));
-            CEffectDebugDocument document = SelectedDocument(snapshot);
+            CEffectDebugDocument document = SelectedDocument(documents);
             if (document == null)
             {
                 GUILayout.Label("No source loaded.", Styles.Dim);
@@ -296,31 +274,24 @@ namespace CradleLoader.Particles.Debugging
 
             GUILayout.Label(document.DisplayPath, Styles.Header);
             _sourceScroll = GUILayout.BeginScrollView(_sourceScroll);
+            DebugWindow.NameNext("ceffect_source");
             GUILayout.TextArea(document.Text, Styles.Source, GUILayout.ExpandHeight(true));
             GUILayout.EndScrollView();
             GUILayout.EndVertical();
         }
 
-        private static void DrawFooter()
-        {
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(string.IsNullOrEmpty(_notice) ? "F9 closes this page" : _notice,
-                string.IsNullOrEmpty(_notice) ? Styles.Dim : Styles.Warning);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close (F9)", Styles.Button, GUILayout.Width(100f)))
-                Close();
-            GUILayout.EndHorizontal();
-        }
+        private static void DrawFooter() => GUILayout.Label(_notice ?? string.Empty, Styles.Warning);
 
         private static void Field(string label, ref string value, float labelWidth)
         {
             GUILayout.Label(label, Styles.Dim, GUILayout.Width(labelWidth));
+            DebugWindow.NameNext("ceffect_" + label);
             value = GUILayout.TextField(value, Styles.Field, GUILayout.Width(62f));
         }
 
         private static void PlaySelected()
         {
-            CEffectSection section = SelectedSection(CEffectDebugStore.Current);
+            CEffectSection section = SelectedSection(CEffectDebugCatalog.Documents);
             if (section == null)
                 return;
 
@@ -381,7 +352,7 @@ namespace CradleLoader.Particles.Debugging
                 }
                 case CEffectSectionKind.Particle:
                     if (EfParticleManager.Get(section.Key, true, true) == null)
-                        throw new InvalidOperationException("The particle key is not present in the original particle registry after reload.");
+                        throw new InvalidOperationException("The particle key is not loaded in the original particle registry.");
                     if (preview.PlayParticle(section.Key, x, y, z, time) == null)
                         throw new InvalidOperationException("The isolated preview pool could not allocate the particle.");
                     return;
@@ -389,7 +360,7 @@ namespace CradleLoader.Particles.Debugging
                 {
                     AttackGhostDrawer drawer = EfParticleManager.GetAGD(section.Key);
                     if (drawer == null)
-                        throw new InvalidOperationException("The attack ghost definition was not found after reload.");
+                        throw new InvalidOperationException("The attack ghost is not loaded in the original particle registry.");
                     if (preview.PlayAttackGhost(section.Key, x, y, z, time, drawer) == null)
                         throw new InvalidOperationException("The isolated preview pool could not allocate the attack ghost.");
                     return;
@@ -404,32 +375,21 @@ namespace CradleLoader.Particles.Debugging
 
         private static int ClampIndex(int index, int count) => Math.Max(0, Math.Min(index, count - 1));
 
-        private static CEffectDebugDocument SelectedDocument(CEffectDebugSnapshot snapshot)
+        private static CEffectDebugDocument SelectedDocument(IReadOnlyList<CEffectDebugDocument> documents)
         {
-            if (snapshot.Documents.Count == 0)
+            if (documents.Count == 0)
                 return null;
-            _selectedFile = ClampIndex(_selectedFile, snapshot.Documents.Count);
-            return snapshot.Documents[_selectedFile];
+            _selectedFile = ClampIndex(_selectedFile, documents.Count);
+            return documents[_selectedFile];
         }
 
-        private static CEffectSection SelectedSection(CEffectDebugSnapshot snapshot)
+        private static CEffectSection SelectedSection(IReadOnlyList<CEffectDebugDocument> documents)
         {
-            CEffectDebugDocument document = SelectedDocument(snapshot);
+            CEffectDebugDocument document = SelectedDocument(documents);
             if (document == null || document.Sections.Count == 0)
                 return null;
             _selectedSection = ClampIndex(_selectedSection, document.Sections.Count);
             return document.Sections[_selectedSection];
-        }
-
-        private static void HoldInput(bool hold)
-        {
-            if (_inputHeld == hold)
-                return;
-            _inputHeld = hold;
-            if (hold)
-                IN.FlgUiUse.Add(InputFlag);
-            else
-                IN.FlgUiUse.Rem(InputFlag);
         }
 
         private static void EnsureHost()
@@ -442,17 +402,6 @@ namespace CradleLoader.Particles.Debugging
             _host.AddComponent<CEffectPreviewRenderer>();
         }
 
-        private static void ClampWindow()
-        {
-            float width = Mathf.Min(_window.width, Screen.width - 20f);
-            float height = Mathf.Min(_window.height, Screen.height - 20f);
-            _window = new Rect(
-                Mathf.Clamp(_window.x, 0f, Math.Max(0f, Screen.width - width)),
-                Mathf.Clamp(_window.y, 0f, Math.Max(0f, Screen.height - height)),
-                width,
-                height);
-        }
-
         private static void EnsureStyles()
         {
             if (_stylesReady)
@@ -461,7 +410,6 @@ namespace CradleLoader.Particles.Debugging
 
             Font font = CreateUiFont();
 
-            Styles.Window = new GUIStyle(GUI.skin.window) { padding = new RectOffset(8, 8, 22, 8) };
             Styles.Panel = new GUIStyle(GUI.skin.box) { padding = new RectOffset(7, 7, 7, 7) };
             Styles.Button = new GUIStyle(GUI.skin.button);
             Styles.SelectedButton = WithTextColor(new GUIStyle(Styles.Button), new Color(1f, 0.85f, 0.35f));
@@ -493,7 +441,7 @@ namespace CradleLoader.Particles.Debugging
             // PreviewCanvas 只画底色，不带文字，所以不必换字体。
             foreach (GUIStyle style in new[]
                      {
-                         Styles.Window, Styles.Panel, Styles.Button, Styles.SelectedButton, Styles.PrimaryButton,
+                         Styles.Panel, Styles.Button, Styles.SelectedButton, Styles.PrimaryButton,
                          Styles.Header, Styles.Dim, Styles.Warning, Styles.Kind, Styles.Field, Styles.Toggle, Styles.Source,
                          Styles.PreviewMessage,
                      })
@@ -523,9 +471,22 @@ namespace CradleLoader.Particles.Debugging
             return style;
         }
 
+        /// <summary>Particles 页。预览只在它可见时运行：Shown 显示预览画面，Hidden 停止预览并隐藏画面。</summary>
+        internal sealed class Tab : IDebugTab
+        {
+            public string Title => "Particles";
+
+            public bool Available => true;
+
+            public void Shown() => OnTabShown();
+
+            public void Hidden() => OnTabHidden();
+
+            public void Draw() => DrawBody();
+        }
+
         private static class Styles
         {
-            internal static GUIStyle Window;
             internal static GUIStyle Panel;
             internal static GUIStyle Button;
             internal static GUIStyle SelectedButton;

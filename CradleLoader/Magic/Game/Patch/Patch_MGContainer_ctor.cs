@@ -4,10 +4,8 @@ using nel;
 namespace CradleLoader.Magic.Game.Patch
 {
     /// <summary>
-    /// 每个 <c>MGContainer</c> 建好之后补装自定义 holder。
-    ///
-    /// 每个 <c>NelM2DBase</c> 构造时都会新建一个 <c>MGContainer</c>，而 holder 的字典是容器私有的，
-    /// 所以这是"每张地图都要做一次"的注册，不是全局一次性的。
+    /// 每个 <c>MGContainer</c> 建好后补装自定义 holder。每张地图都会新建一个 <c>MGContainer</c>，
+    /// holder 字典也是容器私有的，所以要每张地图都做一次。
     /// </summary>
     [HarmonyPatch(typeof(MGContainer), MethodType.Constructor, new[] { typeof(NelM2DBase) })]
     internal static class Patch_MGContainer_ctor

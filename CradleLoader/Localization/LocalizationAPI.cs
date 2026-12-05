@@ -20,6 +20,9 @@ namespace CradleLoader.Localization
         /// <summary>已经报过"和原版撞 key"的 key，每个只报一次。</summary>
         readonly HashSet<string> reportedCollisions = new(StringComparer.Ordinal);
 
+        /// <summary>当前线程正在解析别名时为 true，期间遇到的 <c>&amp;&amp;</c> 文本原样返回，防止 A→B→A 死循环。</summary>
+        [ThreadStatic] private static bool resolvingAlias;
+
         /// <summary>
         /// 把"显示用字符串"求值为最终文案：<c>&amp;&amp;</c> 开头的把后面整段当作 key 查表，其余原样返回；<paramref name="raw"/> 为 null 时返回 null。
         /// 查表顺序为原版文本表 → CradleLoader 文案表 → key 本身（兜底显示 key，便于定位漏登记的文案）。
@@ -116,12 +119,27 @@ namespace CradleLoader.Localization
             return key != null && texts.TryGetValue(key, out LocalizedText text) ? text.Pick(locale ?? Locales.Current) : key;
         }
 
-        /// <summary>按游戏当前语言查文案表（裸 key），不看原版表。供 <see cref="Patch.Patch_TX_getTX"/> 与 <see cref="ClangRuntime.Get"/> 使用。</summary>
+        /// <summary>按游戏当前语言查文案表（裸 key），不看原版表；文案是 <c>&amp;&amp;key</c> 时再经 <see cref="Text"/> 解析，这一步会查原版表。供 <see cref="Patch.Patch_TX_getTX"/> 与 <see cref="ClangRuntime.Get"/> 使用。</summary>
         internal bool TryResolve(string key, out string text)
         {
             if (key != null && texts.TryGetValue(key, out LocalizedText entry))
             {
                 text = entry.Pick(Locales.Current);
+
+                // 自定义魔法的名字写成 &&key 时要跟随游戏语言，所以这里多解析一层。
+                if (!resolvingAlias && LocalizedString.TryGetKey(text, out string other) && other != key)
+                {
+                    resolvingAlias = true;
+                    try
+                    {
+                        text = Text(text);
+                    }
+                    finally
+                    {
+                        resolvingAlias = false;
+                    }
+                }
+
                 return true;
             }
 

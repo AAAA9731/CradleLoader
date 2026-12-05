@@ -40,13 +40,15 @@ namespace CradleLoader.Particles.Effects
         }
 
         /// <summary>
-        /// 播放一个 SETTER 时间线。地图未加载或 key 不存在是可恢复失败，返回 false 而不抛异常。
+        /// 播放一个 SETTER 时间线。地图未加载、key 未注册等可恢复失败返回 false，原因在 failure 中。
+        /// key 为空或 request 为 null 时抛异常；PtcST 没返回线程时句柄为 Completed，仍返回 true。
         /// </summary>
         public bool TryPlayTimeline(TimelineKey key, EffectPlayRequest request, out EffectRuntime runtime, out EffectPlayFailure failure) =>
             TryPlayTimeline(key.Value, request, out runtime, out failure);
 
         /// <summary>
-        /// 播放一个 SETTER 时间线。地图未加载或 key 不存在是可恢复失败，返回 false 而不抛异常。
+        /// 播放一个 SETTER 时间线。地图未加载、key 未注册等可恢复失败返回 false，原因在 failure 中。
+        /// key 为空或 request 为 null 时抛异常；PtcST 没返回线程时句柄为 Completed，仍返回 true。
         /// </summary>
         public bool TryPlayTimeline(string key, EffectPlayRequest request, out EffectRuntime runtime, out EffectPlayFailure failure)
         {
@@ -69,13 +71,15 @@ namespace CradleLoader.Particles.Effects
         }
 
         /// <summary>
-        /// 生成一个单粒子。地图未加载、key 不存在或容器已满都是可恢复失败，返回 false 而不抛异常。
+        /// 生成一个单粒子。地图未加载、key 未注册或特效容器已满等可恢复失败返回 false，原因在 failure 中。
+        /// key 为空或 request 为 null 时抛异常。
         /// </summary>
         public bool TrySpawnParticle(ParticleKey key, ParticleSpawnRequest request, out EffectRuntime runtime, out EffectPlayFailure failure) =>
             TrySpawnParticle(key.Value, request, out runtime, out failure);
 
         /// <summary>
-        /// 生成一个单粒子。地图未加载、key 不存在或容器已满都是可恢复失败，返回 false 而不抛异常。
+        /// 生成一个单粒子。地图未加载、key 未注册或特效容器已满等可恢复失败返回 false，原因在 failure 中。
+        /// key 为空或 request 为 null 时抛异常。
         /// </summary>
         public bool TrySpawnParticle(string key, ParticleSpawnRequest request, out EffectRuntime runtime, out EffectPlayFailure failure)
         {

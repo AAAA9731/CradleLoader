@@ -4,19 +4,17 @@ using System.Collections.Generic;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 组件级的取消泵：原版实体被外部结束（击杀、切图、组件关闭）后就不再有 holder 的 Tick 了，
-    /// 但作者的 <c>finally</c> 里往往还有一段 <c>await</c> 之后才跑完的清理。这里接手继续每帧推进
-    /// 这些实例直到 Task 真正结束再释放，否则 <c>finally</c> 会永远停在某个 await 上，对象也就
-    /// 永远不会被回收。
+    /// 取消泵。原版实体被击杀或换图后，实例不再有 holder 的 Tick；但作者的 <c>finally</c> 里可能还有跨 <c>await</c> 的清理。
+    /// 泵每帧继续推进这些实例，直到 Task 结束才释放；否则 <c>finally</c> 会停在 <c>await</c> 上，对象永远不回收。
     /// </summary>
     internal sealed class MagicCancellationPump
     {
-        /// <summary>取消之后允许再泵多少帧。超时的实例强制释放，避免一个写坏的 finally 永久占住泵。</summary>
+        /// <summary>取消后最多泵 600 帧。超时的实例强制释放，防止写坏的 <c>finally</c> 永久占住泵。</summary>
         private const int GraceTicks = 600;
 
         private readonly List<Entry> draining = new List<Entry>();
 
-        /// <summary>接手一个已经请求取消的实例。已经结束的实例直接释放，不进泵。</summary>
+        /// <summary>接手一个已请求取消的实例。已结束或从未启动的实例直接释放，不进泵。</summary>
         internal void Adopt(MagicRuntimeInstance instance)
         {
             if (instance == null)
@@ -71,7 +69,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>组件关闭：不再等待，立刻释放全部在泵的实例。</summary>
+        /// <summary>立即释放泵中的全部实例，不等它们的 <c>finally</c> 结束。</summary>
         internal void Clear()
         {
             foreach (Entry entry in draining)

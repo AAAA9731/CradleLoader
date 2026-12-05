@@ -13,7 +13,7 @@ namespace CradleLoader.Magic.Authoring
     }
 
     /// <summary>
-    /// 自定义静态属性的文本值 ↔ 类型化值的唯一转换规则。
+    /// 自定义静态属性的文本值 ↔ 类型化值的转换规则。
     /// 全部使用 invariant culture：编辑器所在机器的区域设置不能影响文件内容。
     /// </summary>
     public static class MagicPropertyValue
@@ -31,6 +31,7 @@ namespace CradleLoader.Magic.Authoring
             }
         }
 
+        /// <summary>按 <c>.cmagic</c> 里的文本（Int、Float、Bool、String）解析类型。</summary>
         public static bool TryParseType(string text, out MagicPropertyType type)
         {
             switch (text)
@@ -45,7 +46,7 @@ namespace CradleLoader.Magic.Authoring
 
         public static string TypeToText(MagicPropertyType type) => type.ToString();
 
-        /// <summary>该文本对该类型是否合法。String 恒合法（含空串）。</summary>
+        /// <summary>该文本对该类型是否合法。String 只拒绝 null，空串合法。</summary>
         public static bool IsValid(MagicPropertyType type, string text)
         {
             switch (type)
@@ -73,7 +74,7 @@ namespace CradleLoader.Magic.Authoring
                 CultureInfo.InvariantCulture,
                 out value);
 
-        /// <summary>只认小写 <c>true</c>/<c>false</c>：文件里不允许出现 <c>True</c> 这种第二种写法。</summary>
+        /// <summary>只认小写 <c>true</c> 和 <c>false</c>。</summary>
         public static bool TryParseBool(string text, out bool value)
         {
             if (string.Equals(text, "true", StringComparison.Ordinal))
@@ -94,7 +95,7 @@ namespace CradleLoader.Magic.Authoring
 
         public static string FormatInt(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>R 格式：往返写出的浮点文本再读回来一定是同一个 float。</summary>
+        /// <summary>R 格式，写出的文本读回来是同一个 float。</summary>
         public static string FormatFloat(float value) => value.ToString("R", CultureInfo.InvariantCulture);
 
         public static string FormatBool(bool value) => value ? "true" : "false";

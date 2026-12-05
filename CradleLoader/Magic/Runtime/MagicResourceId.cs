@@ -5,21 +5,21 @@ using UnityEngine;
 
 namespace CradleLoader.Magic.Runtime
 {
-    /// <summary>资源 Id 解析不出东西时抛这个；只结束当前施法实例，不影响别的魔法。</summary>
+    /// <summary>资源 Id 解析或加载失败时抛出，结束当前施法，不影响其它魔法。</summary>
     public sealed class MagicResourceException : Exception
     {
         public MagicResourceException(string message, Exception inner = null) : base(message, inner) { }
     }
 
     /// <summary>
-    /// <c>AttachImage</c>/特效规格里那个 <c>resourceId</c> 的解析规则。
+    /// <c>AttachImage</c> 与特效规格里 <c>resourceId</c> 的解析规则。
     ///
     /// 两种写法：
     /// <list type="bullet">
-    ///   <item><c>"effects/fireball.png"</c>——挂在声明这条魔法的模组名下（程序集简名即 modId）。</item>
-    ///   <item><c>"othermod:shared/spark.png"</c>——显式指定 modId，用于借用别的模组已挂载的资源。</item>
+    ///   <item><c>"effects/fireball.png"</c>：挂在声明这条魔法的模组名下（程序集简名即 modId）。</item>
+    ///   <item><c>"othermod:shared/spark.png"</c>：显式指定 modId，用于借用别的模组已挂载的资源。</item>
     /// </list>
-    /// 真正的挂载点、导入设置与缓存都归 CradleLoader.Res；这里只做拆分和错误信息。
+    /// 挂载点、导入设置与缓存都归 CradleLoader.Res，这里只负责拆分和报错。
     /// </summary>
     internal static class MagicResourceId
     {

@@ -301,7 +301,7 @@ namespace CradleLoader.Map.Internal
             if (!Owned.TryGetValue(key, out OwnedMap owned))
                 throw new InvalidOperationException($".cmap is not loaded through CradleLoader.Map: {key}.");
             MapTransition transition = InstallOwnedAndEnter(owned.Document);
-            lastActivity = $"F11 requested a full reload for {key}.";
+            lastActivity = $"The debug window requested a full reload for {key}.";
             return transition;
         }
     }

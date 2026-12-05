@@ -6,9 +6,8 @@ using UnityEngine;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 挂在魔法对象上的一个精灵表特效。帧推进由中间层在每个 Tick 完成，用的是这次施法自己的
-    /// <see cref="MagicClock"/>——时停/慢放时特效跟着慢下来，而不是按真实时间自顾自播。
-    /// 换帧只换图片的取样矩形（<see cref="DrawNode.SetImageSource"/>），不重建节点。
+    /// 挂在 <see cref="MagicObject"/> 上的精灵表特效。帧按本次施法的 <see cref="MagicClock"/> 推进，时停、慢放时一起慢。
+    /// 换帧只改取样矩形（<see cref="DrawNode.SetImageSource"/>），不重建节点。
     /// </summary>
     public sealed class MagicEffectHandle : MagicVisualHandle
     {
@@ -45,8 +44,10 @@ namespace CradleLoader.Magic.Runtime
         /// <summary>是否继续推进帧。暂停时停在当前帧上，不隐藏。</summary>
         public bool Playing { get; set; } = true;
 
+        /// <summary>是否循环播放，初值来自 <see cref="MagicEffectSpec.Loop"/>。</summary>
         public bool Loop { get; set; }
 
+        /// <summary>ARGB 染色。</summary>
         public uint TintArgb
         {
             get => tintArgb;
@@ -65,7 +66,7 @@ namespace CradleLoader.Magic.Runtime
         /// <summary>非循环特效是否已经播完最后一帧。</summary>
         public bool IsFinished => !Loop && elapsedFrames >= frameCount * StepFrames;
 
-        /// <summary>一帧画面持续多少游戏帧。下限保证 0 或负的 <c>FramesPerStep</c> 不会让帧号除零或倒退。</summary>
+        /// <summary>一帧持续的游戏帧数，下限保证 <c>FramesPerStep</c> 为 0 或负数时不会除零。</summary>
         private float StepFrames => Math.Max(0.0001f, spec.FramesPerStep);
 
         /// <summary>回到第一帧重新播。</summary>
@@ -111,7 +112,7 @@ namespace CradleLoader.Magic.Runtime
 
             currentFrame = frame;
 
-            // 节点里只有这一张图：换帧只换取样矩形。还没构建出图片（资源就绪前构建会推迟）时退回整节点重建。
+            // 节点里只有这一张图，换帧只改取样矩形。SetImageSource 失败时整节点重建。
             DrawNode node = Node;
             if (node != null && !node.SetImageSource(0, FrameSource(frame)))
             {
@@ -135,7 +136,7 @@ namespace CradleLoader.Magic.Runtime
                 });
         }
 
-        /// <summary>第 <paramref name="frame"/> 帧在贴图上的取样矩形：从帧的角点加半帧偏移换成中心点。</summary>
+        /// <summary>第 <paramref name="frame"/> 帧在贴图上的取样矩形（中心点格式）。</summary>
         private DrawRect FrameSource(int frame)
         {
             int column = frame % columns;

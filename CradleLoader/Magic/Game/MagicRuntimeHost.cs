@@ -7,10 +7,9 @@ using CradleLoader.Magic.Runtime;
 namespace CradleLoader.Magic.Game
 {
     /// <summary>
-    /// 施法实例的总表：把原版 <c>MagicItem</c> 映射到中间层实例，并驱动它们的 Tick；
-    /// <c>MagicItem</c> 是池化对象，换地图后会被下一代施法复用，而 <c>MGContainer.clear</c> 还会把
-    /// <c>id</c> 计数器归零。所以身份判定用"同一个对象引用 + 同一个 id"两条一起（见
-    /// <see cref="MagicRuntimeInstance.OwnsItem"/>），只认引用会把复用后的新实例当成旧实例。
+    /// 施法实例的总表：把原版 <c>MagicItem</c> 映射到中间层实例，并驱动它们的 Tick。
+    /// <c>MagicItem</c> 是池对象，会被后续施法复用，<c>MGContainer.clear</c> 还会把 <c>id</c> 归零。
+    /// 因此身份要同时比对引用和 <c>id</c>（见 <see cref="MagicRuntimeInstance.OwnsItem"/>），只比引用会把复用的对象当成旧实例。
     /// </summary>
     internal static class MagicRuntimeHost
     {
@@ -29,7 +28,7 @@ namespace CradleLoader.Magic.Game
         }
 
         /// <summary>
-        /// holder 的每 Tick 入口。第一次见到某个正式实体时创建中间层实例并调用一次作者回调，
+        /// holder 每 Tick 的入口。首次见到某个正式态的 <c>MagicItem</c> 时创建中间层实例并调用一次作者回调，
         /// 之后只推进它。返回 false 时原版实体立即结束。
         /// </summary>
         internal static bool Run(MagicRegistration registration, MagicItem item, float fcnt)
@@ -69,9 +68,8 @@ namespace CradleLoader.Magic.Game
         }
 
         /// <summary>
-        /// 原版实体被结束（击杀、切图、原版自己回收）时，Task 可能还停在某个 await 上，
-        /// <c>finally</c> 还没跑。这里请求取消并把实例交给取消泵，之后不再有 holder 的 Tick，
-        /// 只有泵能把 <c>finally</c> 推完并释放资源。
+        /// 原版 <c>MagicItem.kill</c> 之后调用：请求取消，把实例交给取消泵。之后只由泵推进，holder 停止 Tick；
+        /// 作者 Task 的 <c>finally</c> 由泵推完。重复调用无效果。
         /// </summary>
         internal static void OnKilled(MagicItem item)
         {
@@ -85,7 +83,7 @@ namespace CradleLoader.Magic.Game
             Pump.Adopt(instance);
         }
 
-        /// <summary>某个容器整体销毁：它名下的实例一个都不能留到下一张地图。</summary>
+        /// <summary>容器销毁（换图）时，取消它名下的全部实例，交给取消泵。</summary>
         internal static void DropContainer(MGContainer container)
         {
             if (container == null)
@@ -116,10 +114,10 @@ namespace CradleLoader.Magic.Game
             }
         }
 
-        /// <summary>组件每帧调用：只驱动取消泵。存活实例由原版的魔法循环驱动，不在这里重复推进。</summary>
+        /// <summary>每帧由 Plugin 调用，只驱动取消泵。存活实例由原版的魔法循环驱动。</summary>
         internal static void Update()
         {
-            // 泵里的实例已经脱离原版魔法循环，拿不到原版的 fcnt 了；按标准速度 1 帧推进。
+            // 泵里的实例已脱离原版魔法循环，拿不到 fcnt，固定按 1 帧推进。
             Pump.Update(1f);
         }
 
@@ -132,7 +130,7 @@ namespace CradleLoader.Magic.Game
                     return existing;
                 }
 
-                // 池对象已经被下一代施法复用，而上一代的 kill 没走到我们这儿。上一代交给泵收尾。
+                // 池对象已被新一代施法复用，但上一代没有经过 kill。上一代交给泵收尾。
                 Active.Remove(item);
                 existing.RequestCancel("the pooled MagicItem was reused by a newer cast");
                 Pump.Adopt(existing);

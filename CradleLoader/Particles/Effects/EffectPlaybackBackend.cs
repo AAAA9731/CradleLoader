@@ -90,8 +90,8 @@ namespace CradleLoader.Particles.Effects
         };
 
         /// <summary>
-        /// 决定谁当这条时间线的 listener：原生 owner（支持骨骼 follow 点）、CradleLoader 侧可追踪目标（只有中心坐标，包一层动态 anchor）、
-        /// 固定坐标，三者互斥。后两条都用 NO_FOLLOW，因为对应的 anchor 无条件汇报坐标，不看 follow 参数。
+        /// 按顺序取第一个可用的 listener：原生 owner（可用骨骼 follow 点）、可追踪目标（只有中心坐标，由 EffectDrawTargetAnchor 每次读取）、固定坐标。
+        /// 后两者用 NO_FOLLOW，它们自己报告坐标。
         /// </summary>
         private static bool TryResolveListener(
             EffectPlayRequest request,
@@ -110,7 +110,7 @@ namespace CradleLoader.Particles.Effects
 
             if (request.DrawTarget != null)
             {
-                // 起播就取不到坐标的目标不值得开一条线程：它要么已经失效，要么还没进地图。
+                // 起播时取不到坐标就直接失败，不开线程。
                 if (!request.DrawTarget.TryGetMapPosition(out DrawPoint position))
                 {
                     listener = null;

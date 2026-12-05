@@ -9,7 +9,7 @@ using XX;
 namespace CradleLoader.Addons.Adapters
 {
     /// <summary>
-    /// 把图片画进原版图集，作为自定义物品、技能书、插件的图标，或技能菜单里的大图。
+    /// 把图片画进原版图集，作为自定义物品、技能书、插件的图标，或技能菜单里的大图；魔法的大图标（转盘、魔法说明）和小图标（菜单、施法 HUD）也走这里。
     /// <para>
     /// 原版绘制只换 UV 不换材质（<c>MeshDrawer.RotaPF</c> 用网格当前绑定的图集材质），很多地方只传编号（<c>MTR.AItemIcon[n]</c>），
     /// 所以新图必须和原图放在同一张图集里。图集下方各有一大截空白：<c>_icons</c>（1024×2048，上部约 1330 行有图，放物品和插件图标）、
@@ -28,6 +28,8 @@ namespace CradleLoader.Addons.Adapters
         private static readonly Dictionary<string, int> itemIcons = new Dictionary<string, int>(StringComparer.Ordinal);
         private static readonly Dictionary<string, PxlFrame> enhancerFrames = new Dictionary<string, PxlFrame>(StringComparer.Ordinal);
         private static readonly Dictionary<string, PxlFrame> skillPictures = new Dictionary<string, PxlFrame>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, int> magicIconsLarge = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, PxlFrame> magicIconsSmall = new Dictionary<string, PxlFrame>(StringComparer.Ordinal);
         private static readonly Dictionary<string, PxlImage> placed = new Dictionary<string, PxlImage>(StringComparer.Ordinal);
         private static readonly Dictionary<PxlsImgAtlas, AtlasSpace> spaces = new Dictionary<PxlsImgAtlas, AtlasSpace>();
         private static readonly HashSet<PxlsImgAtlas> unusable = new HashSet<PxlsImgAtlas>();
@@ -70,6 +72,14 @@ namespace CradleLoader.Addons.Adapters
             internal string Key => Texture.GetInstanceID() + ":" + Uv + ":" + (Tint?.ToString() ?? "");
         }
 
+        /// <summary>图片尺寸的算法，分别是 <see cref="FitSize"/>、<see cref="PictureSize"/>、<see cref="IconSize"/>。</summary>
+        private enum Sizing
+        {
+            Fit,
+            Picture,
+            Icon
+        }
+
         /// <summary>物品（含技能书）图标，返回 <c>MTR.AItemIcon</c> 中的编号。同一 <paramref name="owner"/> 只放一次，之后直接返回缓存的编号。</summary>
         internal static bool TryItemIcon(string owner, Func<MImage> image, out int index)
         {
@@ -86,7 +96,7 @@ namespace CradleLoader.Addons.Adapters
 
             PxlSequence sequence = MTR.AItemIcon;
             Source? source = FromImage(owner, image);
-            PxlImage placedImage = sequence == null || source == null ? null : Place(owner, source.Value, sequence, picture: false);
+            PxlImage placedImage = sequence == null || source == null ? null : Place(owner, source.Value, sequence, Sizing.Fit);
             if (placedImage == null)
             {
                 return false;
@@ -115,7 +125,7 @@ namespace CradleLoader.Addons.Adapters
 
             PxlSequence sequence = ENHA.SqImgIcon;
             Source? source = FromImage(owner, image);
-            PxlImage placedImage = sequence == null || source == null ? null : Place(owner, source.Value, sequence, picture: false);
+            PxlImage placedImage = sequence == null || source == null ? null : Place(owner, source.Value, sequence, Sizing.Fit);
             if (placedImage == null)
             {
                 return null;
@@ -158,7 +168,7 @@ namespace CradleLoader.Addons.Adapters
                 source = new Source(texture, icon.RectIUv, icon.width, icon.height, Ink);
             }
 
-            PxlImage placedImage = Place(owner, source.Value, sequence, picture: true);
+            PxlImage placedImage = Place(owner, source.Value, sequence, Sizing.Picture);
             if (placedImage == null)
             {
                 return null;
@@ -186,6 +196,59 @@ namespace CradleLoader.Addons.Adapters
                 skillPictures[owner] = frame;
             }
 
+            return frame;
+        }
+
+        /// <summary>魔法大图标，返回新帧在 <c>MTR.AMagicIconL</c> 中的下标（即 <c>icon_index</c>）。同一 <paramref name="owner"/> 只放一次。图未载入或图集放不下时返回 -1，且不缓存，下次调用重试。</summary>
+        internal static int MagicIconLarge(string owner, Func<MImage> image)
+        {
+            if (image == null)
+            {
+                return -1;
+            }
+
+            if (magicIconsLarge.TryGetValue(owner, out int index))
+            {
+                return index;
+            }
+
+            PxlSequence sequence = MTR.AMagicIconL;
+            Source? source = FromImage(owner, image);
+            PxlImage placedImage = sequence == null || source == null ? null : Place(owner, source.Value, sequence, Sizing.Icon);
+            if (placedImage == null)
+            {
+                return -1;
+            }
+
+            index = sequence.countFrames();
+            Append(sequence, placedImage, "cradleloader_" + owner);
+            magicIconsLarge[owner] = index;
+            return index;
+        }
+
+        /// <summary>魔法小图标，返回追加到 <c>MTR.AMagicIconS</c> 的帧（菜单行和施法 HUD 用，对应 <c>MKind.PFSmallIcon</c>）。同一 <paramref name="owner"/> 只放一次。图未载入或图集放不下时返回 null，且不缓存。</summary>
+        internal static PxlFrame MagicIconSmall(string owner, Func<MImage> image)
+        {
+            if (image == null)
+            {
+                return null;
+            }
+
+            if (magicIconsSmall.TryGetValue(owner, out PxlFrame frame))
+            {
+                return frame;
+            }
+
+            PxlSequence sequence = MTR.AMagicIconS;
+            Source? source = FromImage(owner, image);
+            PxlImage placedImage = sequence == null || source == null ? null : Place(owner, source.Value, sequence, Sizing.Icon);
+            if (placedImage == null)
+            {
+                return null;
+            }
+
+            frame = Append(sequence, placedImage, "cradleloader_" + owner);
+            magicIconsSmall[owner] = frame;
             return frame;
         }
 
@@ -231,7 +294,7 @@ namespace CradleLoader.Addons.Adapters
             return new Source(texture, new Rect(0f, 0f, 1f, 1f), texture.width, texture.height, null);
         }
 
-        private static PxlImage Place(string owner, Source source, PxlSequence sizeReference, bool picture)
+        private static PxlImage Place(string owner, Source source, PxlSequence sizeReference, Sizing sizing)
         {
             PxlsImgAtlas atlas = sizeReference.getFrame(0)?.getLayer(0)?.Img?.AtlasI;
             AtlasSpace space = atlas == null ? null : SpaceOf(atlas);
@@ -240,9 +303,12 @@ namespace CradleLoader.Addons.Adapters
                 return null;
             }
 
-            (int width, int height) = picture
-                ? PictureSize(source.Width, source.Height, sizeReference)
-                : FitSize(source.Width, source.Height, sizeReference);
+            (int width, int height) = sizing switch
+            {
+                Sizing.Picture => PictureSize(source.Width, source.Height, sizeReference),
+                Sizing.Icon => IconSize(source.Width, source.Height, sizeReference),
+                _ => FitSize(source.Width, source.Height, sizeReference),
+            };
             string key = source.Key + ":" + width + "x" + height + "@" + atlas.GetHashCode();
             if (placed.TryGetValue(key, out PxlImage existing))
             {
@@ -414,6 +480,19 @@ namespace CradleLoader.Addons.Adapters
             }
 
             int factor = Math.Max(1, Math.Min(maxWidth / 2 / Math.Max(1, width), maxHeight / 2 / Math.Max(1, height)));
+            return (width * factor, height * factor);
+        }
+
+        /// <summary>图标：像素图按整数倍放大，填满原版图标尺寸。</summary>
+        private static (int Width, int Height) IconSize(int width, int height, PxlSequence reference)
+        {
+            (int maxWidth, int maxHeight) = LargestIn(reference);
+            if (maxWidth <= 0 || maxHeight <= 0 || width <= 0 || height <= 0 || width > maxWidth || height > maxHeight)
+            {
+                return FitSize(width, height, reference);
+            }
+
+            int factor = Math.Max(1, Math.Min(maxWidth / width, maxHeight / height));
             return (width * factor, height * factor);
         }
 

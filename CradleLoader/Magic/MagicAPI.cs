@@ -6,18 +6,16 @@ using CradleLoader.Magic.Runtime;
 namespace CradleLoader.Magic
 {
     /// <summary>
-    /// CradleLoader.Magic 的公开门面：查注册结果、给玩家授予/收回自定义魔法、登记特效规格。
-    ///
-    /// 只有这一层是模组代码需要主动调用的东西。魔法本身的注册不走这里——它由生成的
-    /// <c>.cmagic.g.cs</c> 上的提供器特性完成，因为注册必须早于读档，不能依赖模组代码跑得够早。
+    /// CradleLoader.Magic 的公开门面：查注册结果、授予和收回自定义魔法、登记特效规格。
+    /// 魔法本身的注册不走这里，而是由生成的 <c>.cmagic.g.cs</c> 上的提供器特性完成（注册必须早于读档）。
     /// </summary>
     public static class MagicAPI
     {
-        /// <summary>特效规格注册表，见 <see cref="MagicEffects.Register"/>。</summary>
+        /// <summary>登记一个特效规格，见 <see cref="MagicEffects.Register"/>。应在施法前调用，一般放在模组启动时。</summary>
         public static void RegisterEffect(string effectId, MagicEffectSpec spec) =>
             MagicEffects.Register(effectId, spec);
 
-        /// <summary>这个字符串 Id 是否已经注册成功。注册失败的魔法不会出现在这里。</summary>
+        /// <summary>这个 Id 是否注册成功。注册失败的魔法返回 false。</summary>
         public static bool IsRegistered(string magicId) => MagicRegistry.TryGet(magicId, out _);
 
         /// <summary>取注册好的静态定义；未注册返回 <c>null</c>。</summary>
@@ -25,13 +23,12 @@ namespace CradleLoader.Magic
             MagicRegistry.TryGet(magicId, out MagicRegistration registration) ? registration.Definition : null;
 
         /// <summary>
-        /// 这个魔法分配到的数字 <c>MGKIND</c>，未注册返回 0。
-        /// 数字会写进玩家存档，因此一旦分配就不再变动；日志和迁移映射用得上。
+        /// 分配到的数字 <c>MGKIND</c>，未注册返回 0。分配后持久化，存档里存的就是它。
         /// </summary>
         public static int GetNumericId(string magicId) =>
             MagicRegistry.TryGet(magicId, out MagicRegistration registration) ? (int)registration.Kind : 0;
 
-        /// <summary>玩家是否已经学会这个自定义魔法。</summary>
+        /// <summary>玩家是否已学会这个自定义魔法。玩家不在场或魔法未注册时返回 false。</summary>
         public static bool IsGranted(string magicId)
         {
             if (!MagicRegistry.TryGet(magicId, out MagicRegistration registration))
@@ -44,10 +41,9 @@ namespace CradleLoader.Magic
         }
 
         /// <summary>
-        /// 授予玩家这个自定义魔法（等价于原版的"学会"）。玩家不在场或魔法未注册时返回 false。
-        ///
-        /// 故意做成显式调用：自定义魔法默认不解锁——注册了就自动出现在魔法菜单里，会让玩家在
-        /// 装了模组的存档里看到一堆自己没学过的东西，也让"什么时候学会"这件事脱离模组的剧情设计。
+        /// 授予玩家这个自定义魔法（即原版的"学会"）。玩家不在场或魔法未注册时返回 false。
+        /// 首次授予后等级为 <paramref name="maxGrade"/>；已学会时再次调用，等级按原版规则加 1，且不低于 <paramref name="maxGrade"/>。
+        /// 注册后不会自动解锁，需要显式调用。
         /// </summary>
         public static bool Grant(string magicId, int maxGrade = 0)
         {
@@ -63,14 +59,20 @@ namespace CradleLoader.Magic
                 return false;
             }
 
-            // 授予前先确认 MKind 已经在表里：setObtainFlag 内部同样是 MKind.Get 查不到就什么都不做。
+            // setObtainFlag 查不到 MKind 时什么都不做，所以先确保 MKind 已注入。
             MagicKindInjector.Inject();
 
+            // 首次授予时原版固定给 grade 0、忽略 max_grade，第二次调用才把等级提到 maxGrade。
+            bool wasAssigned = selector.isAssigned(registration.Kind);
             selector.setObtainFlag(registration.Kind, maxGrade);
+            if (!wasAssigned && maxGrade > 0)
+            {
+                selector.setObtainFlag(registration.Kind, maxGrade);
+            }
             return true;
         }
 
-        /// <summary>收回这个自定义魔法。</summary>
+        /// <summary>收回这个自定义魔法。魔法未注册或玩家不在场时返回 false。</summary>
         public static bool Revoke(string magicId)
         {
             if (!MagicRegistry.TryGet(magicId, out MagicRegistration registration))

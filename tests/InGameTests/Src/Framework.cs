@@ -13,7 +13,7 @@ namespace CLTest
         World,
     }
 
-    /// <summary>标在静态方法上即为一条测试。方法返回 void 或 IEnumerator（协程，yield null 等一帧，可 yield 另一个 IEnumerator）。</summary>
+    /// <summary>标在静态方法上即为一条测试。方法返回 void 或 IEnumerator（协程，yield null 等一个游戏帧，可 yield 另一个 IEnumerator）。</summary>
     [AttributeUsage(AttributeTargets.Method)]
     public sealed class TestAttribute : Attribute
     {
@@ -30,7 +30,7 @@ namespace CLTest
         /// <summary>同阶段内的顺序，小的先跑；相同时按名字。</summary>
         public int Order { get; set; }
 
-        /// <summary>超时帧数；协程跑超过这么多帧算失败。</summary>
+        /// <summary>超时帧数（游戏帧）；协程跑超过这么多帧算失败。</summary>
         public int TimeoutFrames { get; set; } = 1800;
     }
 
@@ -253,7 +253,14 @@ namespace CLTest
                     yield break;
                 }
 
-                yield return null;
+                // 每一步至少等一个游戏帧（原版逻辑帧 IN.totalframe 前进）。开了垂直同步时原版逻辑在 FixedUpdate 里跑，
+                // 高刷新率显示器上渲染帧比逻辑帧多，只数渲染帧会让按帧写的等待和超时提前到期。
+                int frame = XX.IN.totalframe;
+                do
+                {
+                    yield return null;
+                }
+                while (XX.IN.totalframe == frame);
             }
 
             result.Outcome = Outcome.Pass;

@@ -2,22 +2,26 @@ using System;
 using System.Globalization;
 using Better;
 using nel;
+using PixelLiner;
+using CradleLoader.Addons.Adapters;
 using CradleLoader.Localization;
 using CradleLoader.Magic.Runtime;
 
 namespace CradleLoader.Magic.Game
 {
     /// <summary>
-    /// 往原版 <c>MKind</c> 表里注入自定义魔法的基础数据，时机必须早于
-    /// <c>MagicSelector.readBinaryFrom</c>：读档时找不到对应记录会被<b>静默跳过</b>，玩家已学会的
-    /// 魔法会无声消失。因此注入挂在 <c>MKind.reloadKindDataScript</c> 的 Postfix 上（此时原字典和
-    /// 小图标序列已就绪），读档补丁再兜一次底。
+    /// 往原版 <c>MKind</c> 表里注入自定义魔法的基础数据。必须早于 <c>MagicSelector.readBinaryFrom</c>：
+    /// 读档时查不到的记录会被静默跳过，玩家已学会的魔法会消失。因此注入挂在
+    /// <c>MKind.reloadKindDataScript</c> 的 Postfix 上，读档补丁再兜一次底。
     /// </summary>
     internal static class MagicKindInjector
     {
         private static bool injected;
 
-        /// <summary>幂等注入。表还没加载时什么都不做，等 Postfix 再来。</summary>
+        /// <summary>两张图标都已换成自定义图标的魔法 Id，之后跳过。</summary>
+        private static readonly System.Collections.Generic.HashSet<string> iconsDone = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>幂等注入。表还没加载时什么都不做，等 Postfix 再来；每次调用都会补齐还没拿到自定义图标的魔法。</summary>
         internal static void Inject()
         {
             BDic<MGKIND, MKind> table = MKind.getAllKindObject();
@@ -46,6 +50,8 @@ namespace CradleLoader.Magic.Game
                 }
             }
 
+            ApplyIcons(table);
+
             if (!injected)
             {
                 injected = true;
@@ -53,10 +59,65 @@ namespace CradleLoader.Magic.Game
             }
         }
 
+        /// <summary>
+        /// 给表里的魔法换上自定义图标：大图写进 <c>icon_index</c>，小图写进 <c>PFSmallIcon</c>。两张互不影响，
+        /// 失败的那张保留建表时借来的图标，下次调用再试。两张都成功后才记入 <c>iconsDone</c>。
+        /// </summary>
+        private static void ApplyIcons(BDic<MGKIND, MKind> table)
+        {
+            foreach (MagicRegistration registration in MagicRegistry.All)
+            {
+                Definitions.MagicDefinition definition = registration.Definition;
+                if (iconsDone.Contains(definition.Id) || definition.IconImage == null
+                    || !table.TryGetValue(registration.Kind, out MKind kind))
+                {
+                    continue;
+                }
+
+                string owner = "magic:" + definition.Id;
+                var image = definition.IconImage;
+                bool largeDone = false;
+                bool smallDone = false;
+
+                try
+                {
+                    int large = AliceIconAtlas.MagicIconLarge(owner, image);
+                    if (large >= 0)
+                    {
+                        kind.icon_index = large;
+                        largeDone = true;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MagicLog.Warn("Failed to load the large icon for magic '" + definition.Id + "'; keeps the previous icon: " + ex.Message);
+                }
+
+                try
+                {
+                    PxlFrame small = AliceIconAtlas.MagicIconSmall(owner, image);
+                    if (small != null)
+                    {
+                        kind.PFSmallIcon = small;
+                        smallDone = true;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MagicLog.Warn("Failed to load the small icon for magic '" + definition.Id + "'; keeps the previous icon: " + ex.Message);
+                }
+
+                if (largeDone && smallDone)
+                {
+                    iconsDone.Add(definition.Id);
+                }
+            }
+        }
+
         private static MKind BuildKind(MagicRegistration registration, BDic<MGKIND, MKind> table)
         {
-            // index 参数会同时写进 icon_index：数字 kind 查不到自己的图标资源，因此借用原版条目的
-            // 下标，避免 MTR.AMagicIconL[icon_index] 越界崩溃。模组要专属图标需要另外扩展图标资源。
+            // MKind 构造器会把 index 同时写进 icon_index，而大图标按 icon_index 取 MTR.AMagicIconL。
+            // 数字 kind 作下标会越界，所以借用原版条目的下标。
             MKind donor = FindIconDonor(table);
             int iconIndex = donor?.icon_index ?? 0;
 
@@ -77,13 +138,13 @@ namespace CradleLoader.Magic.Game
             kind.shotgun_ratio = definition.ShotgunRatio;
             kind.tired_time_to_super_armor = definition.SuperArmorTiredTime;
 
-            // 这一版固定 NORMAL：瞄准方向的选择器树是原版硬编码的，自定义魔法不引入专用 Aim。
+            // def_aim 固定为 NORMAL。MAGA 的瞄准分支写死在原版代码里，自定义魔法不增加新的 MAGA 值。
             kind.def_aim = MagicSelector.MAGA.NORMAL;
 
             return kind;
         }
 
-        /// <summary>借图标的来源：优先火球，没有就随便挑一个已存在的条目。</summary>
+        /// <summary>借图标的来源：优先火球，否则取第一个非自定义条目；都没有时返回 null。</summary>
         private static MKind FindIconDonor(BDic<MGKIND, MKind> table)
         {
             if (table.TryGetValue(MGKIND.FIREBALL, out MKind fireball))
@@ -103,11 +164,11 @@ namespace CradleLoader.Magic.Game
         }
 
         /// <summary>
-        /// 菜单名与说明：原版按 <c>Mag_title_&lt;数字&gt;</c> / <c>Mag_desc_&lt;数字&gt;</c> 查表，但
-        /// <c>MKind.localized_title_</c> 字段会被 <c>refineAllLanguageCache</c> 和
-        /// <c>MagicSelector.newGame</c> 清掉，直接填字段留不住。因此把这两个 key 登记进 CradleLoader 的文案表
-        /// （<c>TX.getTX</c> 补丁在原版表查不到时会查它，语言刷新后仍在）：菜单名用魔法定义的 Id，说明为空。
-        /// 原版表重载后会再次注入，已登记过的 key 不重复登记。
+        /// 原版按 <c>Mag_title_&lt;数字&gt;</c>、<c>Mag_desc_&lt;数字&gt;</c> 取菜单文案。这两个 key 登记进 CradleLoader 的
+        /// 文案表，不写进 <c>MKind.localized_title_</c>：后者会被 <c>refineAllLanguageCache</c> 和
+        /// <c>MagicSelector.newGame</c> 清掉。<c>TX.getTX</c> 在原版表查不到时会查文案表。
+        /// 菜单名为 <c>Name</c>，空白时用 <c>Id</c>；<c>&amp;&amp;key</c> 形式由 <c>LocalizationAPI</c> 解析。
+        /// 已登记过的 key 不重复登记。
         /// </summary>
         private static void RegisterMenuText(MagicRegistration registration)
         {
@@ -115,15 +176,18 @@ namespace CradleLoader.Magic.Game
             string titleKey = "Mag_title_" + number;
             string descKey = "Mag_desc_" + number;
 
+            Definitions.MagicDefinition definition = registration.Definition;
+            string title = string.IsNullOrWhiteSpace(definition.Name) ? definition.Id : definition.Name;
+
             LocalizationAPI localization = CLAPI.Localization;
             if (!localization.Contains(titleKey))
             {
-                localization.Register(titleKey, new LocalizedText(registration.Definition.Id), "[CradleLoader.Magic]");
+                localization.Register(titleKey, new LocalizedText(title), "[CradleLoader.Magic]");
             }
 
             if (!localization.Contains(descKey))
             {
-                localization.Register(descKey, new LocalizedText(string.Empty), "[CradleLoader.Magic]");
+                localization.Register(descKey, new LocalizedText(definition.Description), "[CradleLoader.Magic]");
             }
         }
     }

@@ -5,13 +5,12 @@ using System.Threading;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 一次施法专属的同步上下文：作者 <c>await</c> 的续体全部落进这里排队，由 holder 在游戏主线程
-    /// 逐个执行，这就是"续体一定回到主线程"的实现方式，作者不需要自己 marshal。每个施法实例一个
-    /// 实例，并发施法的续体队列互不影响，一个魔法的续体抛异常也不会打断别人的。
+    /// 施法专属的同步上下文。作者 <c>await</c> 的续体排进这里的队列，由 Tick 在主线程逐个执行，作者无需自己切回主线程。
+    /// 每个施法实例一个，续体队列互不影响。
     /// </summary>
     internal sealed class MagicSynchronizationContext : SynchronizationContext
     {
-        /// <summary>一个 Tick 内最多执行多少个续体。防住"续体里同步地再排一个续体"变成死循环卡死整局游戏。</summary>
+        /// <summary>每个 Tick 最多执行 4096 个续体，防止续体不断排新续体时卡死主线程。</summary>
         private const int DrainBudget = 4096;
 
         private readonly object gate = new object();
@@ -37,8 +36,8 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 主线程上等价于直接执行；其它线程上无法满足"同步等到主线程跑完"而不冒死锁风险，
-        /// 因此直接拒绝——作者在后台线程要回主线程只能 <c>await</c>。
+        /// 主线程上直接执行；其它线程上抛 <see cref="NotSupportedException"/>，阻塞等待主线程会死锁。
+        /// 作者在后台线程回主线程请用 <c>await</c>。
         /// </summary>
         public override void Send(SendOrPostCallback d, object state)
         {
@@ -55,8 +54,8 @@ namespace CradleLoader.Magic.Runtime
         public override SynchronizationContext CreateCopy() => this;
 
         /// <summary>
-        /// 执行当前排队的续体。返回实际执行条数。
-        /// 续体自己再排队的部分留到下一轮循环，直到队列空或者预算用尽。
+        /// 执行排队的续体，返回执行条数。续体新排的续体在本次 Drain 里继续执行，直到队列空或用尽 <c>DrainBudget</c>；
+        /// 剩下的留到下一个 Tick。
         /// </summary>
         internal int Drain(Action<Exception> onError)
         {
@@ -82,8 +81,7 @@ namespace CradleLoader.Magic.Runtime
                 }
                 catch (Exception ex)
                 {
-                    // 续体异常正常情况下会被 async 状态机收进根 Task；能漏到这里的是 async void
-                    // 之类的失控路径，不能让它掀掉本帧其余魔法。
+                    // 续体异常一般被 async 状态机收进根 Task。能漏到这里的（如 async void）只记录，不中断 Drain 循环。
                     onError?.Invoke(ex);
                 }
             }
@@ -91,7 +89,7 @@ namespace CradleLoader.Magic.Runtime
             return executed;
         }
 
-        /// <summary>丢弃全部排队续体。实例已经彻底结束、不会再有 Tick 时调用。</summary>
+        /// <summary>丢弃全部排队续体。只在实例释放时调用。</summary>
         internal void Clear()
         {
             lock (gate)

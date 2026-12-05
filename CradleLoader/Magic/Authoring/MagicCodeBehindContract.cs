@@ -3,9 +3,9 @@ using System.Text;
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// <c>.cmagic.cs</c> 里作者回调的签名契约，以及首次创建时写入的骨架文本；生成的
-    /// <c>.cmagic.g.cs</c> 与工具侧都靠同一份签名判断方法是否有效（PMAG1302），两边必须字字一致。
-    /// 同样只依赖 BCL，因为这个文件会被 CradleLoaderTools 链接进 VS 扩展编译。
+    /// <c>.cmagic.cs</c> 里作者回调的签名契约，以及首次创建时写入的骨架文本。
+    /// CradleToolkit 的代码同步和生成器都引用这里的常量，两边必须一致。只依赖 BCL，
+    /// 因为 CradleToolkit 会把这个文件链接进 VSIX 编译。
     /// </summary>
     public static class MagicCodeBehindContract
     {
@@ -32,8 +32,7 @@ namespace CradleLoader.Magic.Authoring
         public const string FallbackNamespace = "CradleLoader.Generated";
 
         /// <summary>
-        /// 人可读的签名，用于诊断文本。不写 <c>async</c>：那是实现细节，签名检查也不看它——
-        /// 作者开始 <c>await</c> 之后自然会加上，那不算签名变了。
+        /// 诊断文本里显示的签名。不含 <c>async</c>：签名检查不看它，作者写上 <c>await</c> 后签名不变。
         /// </summary>
         public static string SignatureText =>
             Accessibility + " " + ReturnTypeName + " " + RunMethodName + "(" +
@@ -41,8 +40,7 @@ namespace CradleLoader.Magic.Authoring
             CancellationTypeName + " " + CancellationParameterName + ")";
 
         /// <summary>
-        /// 首次创建 <c>.cmagic.cs</c> 时写入的骨架。只在文件不存在时写一次，之后绝不整体覆盖。
-        /// 换行固定 CRLF，与生成器输出保持一致。
+        /// 首次创建 <c>.cmagic.cs</c> 时写入的骨架，文件已存在时不用它覆盖。换行固定 CRLF，与生成器输出一致。
         /// </summary>
         public static string BuildSkeleton(string namespaceName, string className)
         {
@@ -62,8 +60,8 @@ namespace CradleLoader.Magic.Authoring
         }
 
         /// <summary>
-        /// 作者回调的骨架：只有一个空白 Task，不写示例逻辑，避免作者需要先读懂再删掉。
-        /// 不写 <c>async</c>，因为空方法体会报 CS1998；作者写下第一个 <c>await</c> 时编译器会提示补上。
+        /// 作者回调的骨架：只返回 <c>Task.CompletedTask</c>，不带示例。不写 <c>async</c>（空方法体会报 CS1998），
+        /// 作者写下第一个 <c>await</c> 时再补上。
         /// </summary>
         public static string BuildRunMethod(string indent)
         {

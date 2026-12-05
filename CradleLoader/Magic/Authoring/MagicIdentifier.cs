@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// 名字规则的唯一出处：类名、命名空间段、自定义属性名与字符串魔法 Id。
+    /// 名字规则的定义处：类名、命名空间段、自定义属性名与字符串魔法 Id。
     /// 编辑器、生成器、游戏侧注册期共用同一批正则，不允许各自手写。
     /// </summary>
     public static class MagicIdentifier
@@ -16,7 +16,7 @@ namespace CradleLoader.Magic.Authoring
         private static readonly Regex MagicId =
             new Regex(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$", RegexOptions.CultureInvariant);
 
-        /// <summary>C# 关键字与上下文关键字；类名和命名空间段撞上就必须拒绝，否则生成的文件编译不过。</summary>
+        /// <summary>C# 关键字。类名、命名空间段、自定义属性名不能是关键字，否则生成的代码编译不过。</summary>
         private static readonly string[] ReservedWords =
         {
             "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked",

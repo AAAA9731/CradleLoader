@@ -120,11 +120,9 @@ namespace CradleLoader.DevConsole
 
         private sealed class ConsoleBehaviour : MonoBehaviour
         {
-            // 界面只用 GUI.*，不用 GUILayout，关掉每个事件的布局遍历
-            private void Awake() => useGUILayout = false;
-
             private void Update() => ConsoleView.Tick();
 
+            // 调试窗口的页用 GUILayout，所以这里保留默认的布局遍历（不要设 useGUILayout = false）。
             private void OnGUI() => ConsoleView.Draw();
         }
     }

@@ -6,9 +6,8 @@ using XX;
 namespace CradleLoader.Particles.Effects
 {
     /// <summary>
-    /// 把一个 <see cref="IMapDrawTarget"/> 包成 <see cref="IEfPInteractale"/>：每帧现读目标坐标（不缓存、不插值），
-    /// 而不是像 <see cref="EffectPositionAnchor"/> 那样钉死在构造时的那一点，让 SETTER 时间线可以跟着 CradleLoader 侧的可追踪物体跑。
-    /// 只有中心坐标：<see cref="IMapDrawTarget"/> 拿不到骨骼，因此 head/hip/magic-circle 这些 follow 点在这条路径上一律退化成中心点。
+    /// 把 <see cref="IMapDrawTarget"/> 包成 <see cref="IEfPInteractale"/>，让 SETTER 时间线跟着它走。每次读取现取坐标，不缓存、不插值；
+    /// 与 <see cref="EffectPositionAnchor"/> 不同，后者固定在构造时的位置。只有中心坐标，没有骨骼点。
     /// </summary>
     internal sealed class EffectDrawTargetAnchor : IEfPInteractale
     {
@@ -35,8 +34,7 @@ namespace CradleLoader.Particles.Effects
                 return true;
             }
 
-            // 目标没了：Freeze 沿用原版对"listener 不给坐标"的反应（本帧不重定位，时间线继续跑）；
-            // 另外两档要在这里主动 kill，因为 getEffectReposition 是目标失效时唯一能拿到 St 的收尾入口，且事后 stock 子粒子会被摘出线程而不是被 destruct。
+            // 目标没了：返回 false，原版本帧不重定位，时间线继续跑（Freeze）。StopTimeline、StopAll 在这里直接 kill St。
             switch (_onTargetLost)
             {
                 case EffectTargetLostBehavior.StopTimeline:
@@ -73,16 +71,15 @@ namespace CradleLoader.Particles.Effects
         public bool isSoundActive(SndPlayer S) => false;
 
 #if AIC_030_OR_GREATER
-        // 0.30 起多了触发这次回调的 EfParticle。
+        // 0.30 起 initSetEffect 多一个参数 EfParticle（触发本次回调的粒子）。
         public bool initSetEffect(PTCThread Thread, EffectItem Ef, EfParticle Ptc) => true;
 #else
         public bool initSetEffect(PTCThread Thread, EffectItem Ef) => true;
 #endif
 
         /// <summary>
-        /// 读一次目标坐标并记为"最后已知位置"。目标可以是第三方实现，抛异常只报一次就永久按失效处理：
-        /// 原版 <c>PTCThread.run</c> 外层是 <c>catch (Exception) { return false; }</c>，让异常漏上去
-        /// 只会让整条时间线无声消失，什么线索都不留。
+        /// 读一次目标坐标，成功则更新最后已知位置。目标可能是第三方实现：抛出的异常只上报一次，之后一直按失效处理。
+        /// 原版 <c>PTCThread.run</c> 会 catch 掉异常并返回 false，不在这里截住的话时间线会无声消失。
         /// </summary>
         private bool TryReadTarget()
         {

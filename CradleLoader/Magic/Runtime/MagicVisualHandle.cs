@@ -5,9 +5,8 @@ using UnityEngine;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 挂在 <see cref="MagicObject"/> 上的一个可视件的公共部分，句柄归当前施法所有：Task 结束时
-    /// 统一清理，也可以提前 <see cref="Dispose"/>。<see cref="Dispose"/> 是幂等的，取消后仍然
-    /// 允许调用，<c>finally</c> 里的清理不该因为"已经取消了"而失败。
+    /// <see cref="MagicObject"/> 挂载件（图片、特效）的公共基类。句柄归当前施法所有，Task 结束时统一释放，也可以提前 <see cref="Dispose"/>。
+    /// <see cref="Dispose"/> 幂等，取消后仍可调用，方便 <c>finally</c> 里清理。
     /// </summary>
     public abstract class MagicVisualHandle : IDisposable
     {
@@ -23,6 +22,7 @@ namespace CradleLoader.Magic.Runtime
             this.owner = owner;
         }
 
+        /// <summary>已释放后为 true。</summary>
         public bool IsDisposed => owner == null;
 
         /// <summary>相对所属对象原点的偏移（像素，Y 向上）。</summary>
@@ -36,6 +36,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
+        /// <summary>不透明度。</summary>
         public float Opacity
         {
             get => opacity;
@@ -49,6 +50,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
+        /// <summary>是否可见。</summary>
         public bool Visible
         {
             get => visible;
@@ -111,6 +113,7 @@ namespace CradleLoader.Magic.Runtime
         /// <summary>释放非绘制资源（纹理租约等）。</summary>
         internal virtual void ReleaseResources() { }
 
+        /// <summary>释放这个挂载件，从所属对象的列表中移除。可重复调用。</summary>
         public void Dispose()
         {
             if (owner == null)

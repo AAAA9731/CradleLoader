@@ -48,6 +48,47 @@ namespace CradleLoader.Addons.Runtime
             CancellationToken cancellationToken);
     }
 
+    /// <summary>手雷爆炸的那一刻。</summary>
+    public interface IGrenadeExplosion
+    {
+        string ItemId { get; }
+
+        /// <summary>品质，0–4。</summary>
+        int Grade { get; }
+
+        /// <summary>爆炸中心 X，地图坐标。</summary>
+        float X { get; }
+
+        /// <summary>爆炸中心 Y，地图坐标。</summary>
+        float Y { get; }
+
+        /// <summary>爆炸半径，地图坐标（格）。</summary>
+        float Radius { get; }
+    }
+
+    /// <summary>手雷的玩法代码：每颗手雷爆炸时调用一次 OnExplode。</summary>
+    public interface IGrenadeBehavior
+    {
+        void OnExplode(IGrenadeExplosion explosion);
+    }
+
+    /// <summary>玩家吃下或喝下一份食物。</summary>
+    public interface IFoodEaten
+    {
+        string ItemId { get; }
+
+        /// <summary>这一份有多少进了胃（0 到 1；胃快满时只吃进一部分）。</summary>
+        float Amount { get; }
+
+        bool Drink { get; }
+    }
+
+    /// <summary>食物的玩法代码：玩家吃下或喝下时调用一次 OnEat。</summary>
+    public interface IFoodBehavior
+    {
+        void OnEat(IFoodEaten food);
+    }
+
     /// <summary>游戏内插件（Enhancer）的玩法代码。每次新游戏或读档后重新创建实例并调用 Activate；上一个实例的 lifetime 先被释放。</summary>
     public interface IPluginBehavior
     {

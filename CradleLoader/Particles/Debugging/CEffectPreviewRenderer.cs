@@ -5,8 +5,7 @@ using XX;
 namespace CradleLoader.Particles.Debugging
 {
     /// <summary>
-    /// 使用独立 Effect、Camera 与 RenderTexture 承载预览。预览场景放在远离地图的位置，
-    /// 只对专用相机可见，最终纹理由 IMGUI 页面绘制。
+    /// 用独立的 Effect、Camera 和 RenderTexture 渲染预览。场景放在 (10000, 10000)，只由专用相机（层 31）渲染，纹理由 IMGUI 页面画出。
     /// </summary>
     internal sealed class CEffectPreviewRenderer : MonoBehaviour
     {
@@ -76,7 +75,7 @@ namespace CradleLoader.Particles.Debugging
             if (source == null)
                 return null;
 
-            // 调试页的 Life 字段应始终有效，不要求用户在模板里额外声明 `time maxt`。
+            // rep_time 固定为 maxt：预览的 Life 总是生效，不要求模板声明 `time maxt`。
             EfParticle preview = source.clone();
             preview.rep_time = "maxt";
             return _effect.PtcN(preview, x, y, z, time);
@@ -96,7 +95,7 @@ namespace CradleLoader.Particles.Debugging
         {
             Stop();
 #if AIC_030_OR_GREATER
-            // 0.30 起残影由已注册的绘制函数（AddGhostEfFunc 的键）经 IInjectRenderer 渲染，与 PTCThread 的 AGD 路径一致。
+            // 0.30 起残影经 getInjectRenderer(函数名, 序号) 取得 IInjectRenderer 渲染，函数名即 AddGhostEfFunc 的键。
             string function = PreviewGhostFunction();
             if (function == null)
                 return null;

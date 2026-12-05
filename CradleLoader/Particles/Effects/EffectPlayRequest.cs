@@ -6,9 +6,8 @@ using XX;
 namespace CradleLoader.Particles.Effects
 {
     /// <summary>
-    /// 一次 SETTER 时间线播放请求：位置或跟随目标、层与每次调用独立的变量。
-    /// 每次 <see cref="EffectAPI.PlayTimeline"/> 都会为请求单独创建一份 VariableP，不使用原版静态 PreVar，
-    /// 因此互不干扰。
+    /// 一次 SETTER 时间线播放请求：位置或跟随目标、层与变量。
+    /// 变量只存在于请求里，有变量时播放（<see cref="EffectAPI.PlayTimeline"/>）才新建一份 VariableP 交给 PtcST，不使用原版静态 PreVar，所以各次播放互不影响。
     /// </summary>
     public sealed class EffectPlayRequest
     {
@@ -20,13 +19,12 @@ namespace CradleLoader.Particles.Effects
             Y = y;
         }
 
-        /// <summary>在固定地图坐标播放；不跟随任何 owner 时使用这份坐标。</summary>
+        /// <summary>固定地图坐标（格）。没有 Follow 或 Following 时用这份坐标。</summary>
         public static EffectPlayRequest At(float x, float y) => new EffectPlayRequest(x, y);
 
         /// <summary>
-        /// 跟着一个 CradleLoader 侧的可追踪目标播放（魔法对象、魔法实体、<see cref="MapDrawTargets.Of"/> 接上的原版角色等 <see cref="IMapDrawTarget"/> 实现），
-        /// 调用方不需要碰原生类型，用于轨迹/拖尾这类"发射源跟着东西跑"的特效。
-        /// 跟随只驱动发射位置，不传递旋转与缩放；目标此刻不可用时坐标留 (0, 0)，由 <c>TryPlayTimeline</c> 报 <see cref="EffectPlayFailure.TargetUnavailable"/>。
+        /// 跟随一个 <see cref="IMapDrawTarget"/>（如魔法对象、魔法实体，或 <see cref="MapDrawTargets.Of"/> 取得的原版角色）。只驱动位置，不传递旋转和缩放。
+        /// 起播时取不到坐标，<c>TryPlayTimeline</c> 返回 <see cref="EffectPlayFailure.TargetUnavailable"/>；播放中失效按 onTargetLost 处理。
         /// </summary>
         public static EffectPlayRequest Following(
             IMapDrawTarget target,
@@ -60,8 +58,7 @@ namespace CradleLoader.Particles.Effects
         internal IReadOnlyList<EffectParameter> Parameters => _parameters;
 
         /// <summary>
-        /// 跟随一个原生游戏对象。owner 必须实现 <see cref="IEfPInteractale"/>（角色、怪物等原版可交互对象）；
-        /// 无法解析到原生对象时不要冒充跟随，改用不带 Follow 的固定坐标播放。
+        /// 跟随原版的角色或怪物（owner 实现 <see cref="IEfPInteractale"/>），point 指定锚点。与 Following 不能同用，同用时抛 InvalidOperationException。
         /// </summary>
         public EffectPlayRequest Follow(IEfPInteractale owner, EffectFollowPoint point)
         {

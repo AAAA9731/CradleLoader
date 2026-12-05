@@ -6,8 +6,7 @@ using XX;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 挂在魔法对象上的一张静态图片。纹理由 CradleLoader.Res 解析并持有租约，句柄释放时归还租约——
-    /// 同一张图被多个施法同时用到时，底层只解码一次。
+    /// 挂在 <see cref="MagicObject"/> 上的静态图片。纹理经 CradleLoader.Res 取得租约（引用计数），句柄释放时归还。
     /// </summary>
     public sealed class MagicImageHandle : MagicVisualHandle
     {
@@ -66,17 +65,19 @@ namespace CradleLoader.Magic.Runtime
 
         internal override float LocalScaleX => flipX ? -1f : 1f;
 
+        /// <summary>原图宽度（像素）。</summary>
         public int PixelWidth => image.PixelWidth;
 
+        /// <summary>原图高度（像素）。</summary>
         public int PixelHeight => image.PixelHeight;
 
-        /// <summary>绘制回调：以对象原点为中心。节点变换由基类按对象旋转/缩放写入。</summary>
+        /// <summary>绘制回调。节点的旋转和缩放由基类写入。</summary>
         internal void Draw(DrawContext context)
         {
             float width = image.PixelWidth * pixelScale;
             float height = image.PixelHeight * pixelScale;
 
-            // DrawRect 的 X/Y 是中心点，以对象原点为中心就是中心放在 (0, 0)。
+            // DrawRect 的 X/Y 是中心点，所以 (0, 0) 即对象原点。
             context.DrawImage(
                 image,
                 new DrawRect(0f, 0f, width, height),

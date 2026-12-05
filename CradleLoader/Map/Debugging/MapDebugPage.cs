@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using m2d;
+using CradleLoader.DevConsole;
 using CradleLoader.Map.Internal;
 using UnityEngine;
 using XX;
@@ -13,8 +14,6 @@ namespace CradleLoader.Map.Debugging
     /// <summary>Minimal, default-skin IMGUI controls for map reload and PNG export.</summary>
     internal static class MapDebugPage
     {
-        const string InputFlag = "__CMAP_DBG";
-        const int WindowId = 0x504D4150;
         const BindingFlags InstancePrivate = BindingFlags.Instance | BindingFlags.NonPublic;
         static readonly string[] Tabs = { "Map Export", "CMap Debug" };
 
@@ -30,11 +29,8 @@ namespace CradleLoader.Map.Debugging
         static Material shadowFreeCameraCompositeMaterial;
         static Map2d cameraCompositeMap;
 
-        static Rect window = new Rect(40f, 40f, 620f, 610f);
         static Vector2 mapScroll;
         static Vector2 layerScroll;
-        static bool open;
-        static bool inputHeld;
         static int tab;
         static string selectedKey;
         static string notice = "Ready.";
@@ -48,62 +44,37 @@ namespace CradleLoader.Map.Debugging
         static M2MapLayer[] analyzedLayers = Array.Empty<M2MapLayer>();
         static bool[] exportLayerEnabled = Array.Empty<bool>();
 
-        internal static void Toggle()
+        /// <summary>每次 OnGUI（由 <see cref="MapDebugOverlay"/> 调用）：按 Export 页的开关改相机阴影，窗口关着时也生效。</summary>
+        internal static void Tick() => ApplyCameraBorderShadowSwitch();
+
+        static void DrawBody()
         {
-            if (open) Close();
-            else Open();
+            MapDebugSnapshot snapshot = MapRuntime.GetDebugSnapshot();
+            InitializeFields(snapshot);
+            int next = GUILayout.Toolbar(tab, Tabs);
+            if (next != tab)
+                DebugWindow.Later(() => tab = next);
+            GUILayout.Space(6f);
+
+            if (tab == 0) DrawExportPage();
+            else DrawCmapDebugPage(snapshot);
+
+            GUILayout.Space(5f);
+            GUILayout.Label(notice ?? string.Empty);
         }
 
-        internal static void Open()
+        /// <summary>调试窗口的 Map 页。</summary>
+        internal sealed class Tab : IDebugTab
         {
-            if (open || !MapDebugRuntime.IsEnabled) return;
-            open = true;
-            ClampWindow();
-            HoldInput(true);
-        }
+            public string Title => "Map";
 
-        internal static void Close()
-        {
-            if (!open) return;
-            open = false;
-            HoldInput(false);
-        }
+            public bool Available => MapDebugRuntime.IsEnabled;
 
-        internal static void Draw()
-        {
-            ApplyCameraBorderShadowSwitch();
-            if (!open) return;
-            GUI.depth = -1090;
-            window = GUI.Window(WindowId, window, DrawWindow, "CradleLoader.Map Debug (F11)");
-        }
+            public void Shown() { }
 
-        static void DrawWindow(int id)
-        {
-            try
-            {
-                MapDebugSnapshot snapshot = MapRuntime.GetDebugSnapshot();
-                InitializeFields(snapshot);
-                tab = GUILayout.Toolbar(tab, Tabs);
-                GUILayout.Space(6f);
+            public void Hidden() { }
 
-                if (tab == 0) DrawExportPage();
-                else DrawCmapDebugPage(snapshot);
-
-                GUILayout.FlexibleSpace();
-                GUILayout.BeginHorizontal();
-                GUILayout.FlexibleSpace();
-                if (GUILayout.Button("Close", GUILayout.Width(80f))) Close();
-                GUILayout.EndHorizontal();
-
-                GUILayout.Space(5f);
-                GUILayout.Label(notice ?? string.Empty);
-            }
-            catch (Exception ex)
-            {
-                GUILayout.Label(ex.ToString());
-            }
-
-            GUI.DragWindow(new Rect(0f, 0f, window.width, 22f));
+            public void Draw() => DrawBody();
         }
 
         static void DrawExportPage()
@@ -115,16 +86,21 @@ namespace CradleLoader.Map.Debugging
                 hideCameraBorderShadow,
                 "Remove main_rendered camera shadow");
             if (hideBorder != hideCameraBorderShadow)
-            {
-                hideCameraBorderShadow = hideBorder;
-                ApplyCameraBorderShadowSwitch();
-            }
+                DebugWindow.Later(() =>
+                {
+                    hideCameraBorderShadow = hideBorder;
+                    ApplyCameraBorderShadowSwitch();
+                });
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("Output PNG", GUILayout.Width(70f));
+            DebugWindow.NameNext("map_export_path");
             exportPath = GUILayout.TextField(exportPath ?? string.Empty);
             if (GUILayout.Button("Default", GUILayout.Width(90f)))
-                exportPath = DefaultExportPath(exportMapId);
+            {
+                string defaultPath = DefaultExportPath(exportMapId);
+                DebugWindow.Later(() => exportPath = defaultPath);
+            }
             GUILayout.EndHorizontal();
 
             exportEntities = GUILayout.Toggle(exportEntities, "Include player, NPCs and enemies");
@@ -146,7 +122,7 @@ namespace CradleLoader.Map.Debugging
             GUI.enabled = wasEnabled
                 && !string.IsNullOrWhiteSpace(exportMapId)
                 && (exportJob == null || exportJob.IsFinished);
-            if (GUILayout.Button("Export PNG", GUILayout.Width(100f))) StartPngExport();
+            if (GUILayout.Button("Export PNG", GUILayout.Width(100f))) DebugWindow.Later(StartPngExport);
             GUI.enabled = wasEnabled;
             GUILayout.EndHorizontal();
         }
@@ -165,7 +141,12 @@ namespace CradleLoader.Map.Debugging
                 {
                     GUILayout.BeginHorizontal();
                     bool selected = string.Equals(selectedKey, entry.Key, StringComparison.Ordinal);
-                    if (GUILayout.Toggle(selected, entry.Key, "Button")) selectedKey = entry.Key;
+                    bool picked = GUILayout.Toggle(selected, entry.Key, "Button");
+                    if (picked != selected)
+                    {
+                        string key = entry.Key;
+                        DebugWindow.Later(() => selectedKey = key);
+                    }
                     GUILayout.Label(entry.IsCurrent ? "current" : entry.IsLoading ? "loading" : "", GUILayout.Width(55f));
                     GUILayout.EndHorizontal();
                 }
@@ -176,11 +157,16 @@ namespace CradleLoader.Map.Debugging
             MapDebugEntry selectedEntry = Selected(snapshot);
             bool oldEnabled = GUI.enabled;
             GUI.enabled = oldEnabled && selectedEntry != null && !selectedEntry.IsLoading;
-            if (GUILayout.Button("Reload and enter")) Reload(selectedEntry);
+            if (GUILayout.Button("Reload and enter")) DebugWindow.Later(() => Reload(selectedEntry));
             if (GUILayout.Button("Copy XML"))
             {
-                GUIUtility.systemCopyBuffer = selectedEntry.Xml;
-                notice = "XML copied for " + selectedEntry.Key + ".";
+                string xml = selectedEntry.Xml;
+                string xmlKey = selectedEntry.Key;
+                DebugWindow.Later(() =>
+                {
+                    GUIUtility.systemCopyBuffer = xml;
+                    notice = "XML copied for " + xmlKey + ".";
+                });
             }
             GUI.enabled = oldEnabled;
             GUILayout.EndHorizontal();
@@ -261,14 +247,6 @@ namespace CradleLoader.Map.Debugging
             string safe = string.IsNullOrWhiteSpace(mapId) ? "map" : mapId.Trim();
             foreach (char invalid in Path.GetInvalidFileNameChars()) safe = safe.Replace(invalid, '_');
             return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "CLCaptures", safe + ".png"));
-        }
-
-        static void HoldInput(bool hold)
-        {
-            if (inputHeld == hold) return;
-            inputHeld = hold;
-            if (hold) IN.FlgUiUse.Add(InputFlag);
-            else IN.FlgUiUse.Rem(InputFlag);
         }
 
         static void ApplyCameraBorderShadowSwitch()
@@ -419,9 +397,9 @@ namespace CradleLoader.Map.Debugging
             bool oldEnabled = GUI.enabled;
             GUI.enabled = oldEnabled && analyzedLayers.Length != 0;
             if (GUILayout.Button("All", GUILayout.Width(48f)))
-                for (int i = 0; i < exportLayerEnabled.Length; i++) exportLayerEnabled[i] = true;
+                DebugWindow.Later(() => SetAllLayers(true));
             if (GUILayout.Button("None", GUILayout.Width(48f)))
-                for (int i = 0; i < exportLayerEnabled.Length; i++) exportLayerEnabled[i] = false;
+                DebugWindow.Later(() => SetAllLayers(false));
             GUI.enabled = oldEnabled;
             GUILayout.EndHorizontal();
 
@@ -445,23 +423,17 @@ namespace CradleLoader.Map.Debugging
             GUILayout.EndScrollView();
         }
 
+        static void SetAllLayers(bool enabled)
+        {
+            for (int i = 0; i < exportLayerEnabled.Length; i++) exportLayerEnabled[i] = enabled;
+        }
+
         static int[] EnabledLayerIndices()
         {
             var enabled = new List<int>(exportLayerEnabled.Length);
             for (int i = 0; i < exportLayerEnabled.Length; i++)
                 if (exportLayerEnabled[i]) enabled.Add(i);
             return enabled.ToArray();
-        }
-
-        static void ClampWindow()
-        {
-            float width = Mathf.Min(window.width, Mathf.Max(260f, Screen.width - 20f));
-            float height = Mathf.Min(window.height, Mathf.Max(220f, Screen.height - 20f));
-            window = new Rect(
-                Mathf.Clamp(window.x, 0f, Math.Max(0f, Screen.width - width)),
-                Mathf.Clamp(window.y, 0f, Math.Max(0f, Screen.height - height)),
-                width,
-                height);
         }
 
     }

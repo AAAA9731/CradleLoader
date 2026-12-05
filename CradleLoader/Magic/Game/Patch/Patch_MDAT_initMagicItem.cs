@@ -6,10 +6,9 @@ using XX;
 namespace CradleLoader.Magic.Game.Patch
 {
     /// <summary>
-    /// 自定义魔法的初始化必须整段接管 <c>MDAT.initMagicItem</c>，不能只往 MKind/选择器里加个数字：
-    /// 原版 <c>switch</c> 的 default 分支会强行给未知 kind 打上 <c>IMMEDIATE</c> 并清掉
-    /// <c>CHANTED</c>，导致绕过咏唱直接释放。Prefix 跳过原方法后，原方法在类型分派前的重置、以及
-    /// 末尾的谜题魔法覆盖都得自己补上，否则池对象会继承上一代施法的数值。
+    /// 整段接管 <c>MDAT.initMagicItem</c>。原版 <c>switch</c> 的 default 分支会给未知 kind 打上 <c>IMMEDIATE</c>
+    /// 并清掉 <c>CHANTED</c>，导致绕过咏唱直接释放。Prefix 跳过原方法后，类型分派前的重置和末尾的谜题覆盖
+    /// 由 <c>Initialize</c> 与 <c>ApplyPuzzleOverrides</c> 补上。
     /// </summary>
     [HarmonyPatch(typeof(MDAT), nameof(MDAT.initMagicItem))]
     internal static class Patch_MDAT_initMagicItem
@@ -71,8 +70,7 @@ namespace CradleLoader.Magic.Game.Patch
 
             if (immediate)
             {
-                // 正式态才装运行委托。准备态留给 MagicItem.init 装通用咏唱圆——准备态就装正式 handler
-                // 会让作者 Task 在咏唱期间提前开跑。
+                // 只有正式态才装运行委托。准备态留给 MagicItem.init 装通用咏唱圆，提前装上会让作者 Task 在咏唱期间开跑。
                 MagicTaskHolder holder = MagicHolderInstaller.Require(Mg.MGC, registration);
                 if (holder == null)
                 {
@@ -90,8 +88,8 @@ namespace CradleLoader.Magic.Game.Patch
         }
 
         /// <summary>
-        /// 复现原方法末尾的谜题魔法覆盖。Prefix 跳过原方法也跳过了这一段，不补的话自定义魔法在
-        /// 谜题房间里的消耗和咏唱时间会与原版八种不一致。
+        /// 复现原方法末尾的谜题房间覆盖：咏唱型魔法在 <c>PUZ.IT.isPuzzleManagingMp()</c> 为真时，
+        /// mp_crystalize 归零，咏唱时间不低于 10 帧，消耗大于 0 时 reduce_mp 设为 64。
         /// </summary>
         private static void ApplyPuzzleOverrides(MagicItem Mg)
         {

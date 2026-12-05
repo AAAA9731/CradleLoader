@@ -29,7 +29,7 @@ namespace CradleLoader.Particles
         internal string Key { get; }
         internal int Line { get; }
 
-        /// <summary>原版脚本里的分节名，同时用于错误消息与调试页显示。</summary>
+        /// <summary>分节种类的名字：SETTER、AGD，或 Particle（单粒子没有前缀）。用于错误消息和调试页。</summary>
         internal string Label => Kind switch
         {
             CEffectSectionKind.Timeline => "SETTER",
@@ -66,8 +66,7 @@ namespace CradleLoader.Particles
 
     /// <summary>
     /// .ceffect 的文本语法与批次校验：分节头、@include 图、合并出的运行时文本。
-    /// 内嵌登记（<see cref="Effects.EffectFileRegistry"/>）与调试快照
-    /// （<see cref="Debugging.CEffectDebugStore"/>）共用这一份实现。
+    /// 内嵌登记（<see cref="Effects.EffectFileRegistry"/>）和 CradleToolkit 的 .ceffect 编辑器、生成器共用这一份实现。
     /// </summary>
     internal static class CEffectSyntax
     {
@@ -150,7 +149,7 @@ namespace CradleLoader.Particles
             }
         }
 
-        /// <summary>深度优先检测 @include 环；label 用于区分内嵌登记与调试快照的消息。</summary>
+        /// <summary>深度优先检测 @include 环；label 写进报错消息。</summary>
         internal static void ValidateNoIncludeCycles(
             IReadOnlyDictionary<string, CEffectBundleFile> bundle,
             string label)

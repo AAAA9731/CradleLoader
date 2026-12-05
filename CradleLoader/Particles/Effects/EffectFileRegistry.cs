@@ -111,7 +111,7 @@ namespace CradleLoader.Particles.Effects
                 CEffectSyntax.ValidateUniqueSectionKeys(ordered.SelectMany(record =>
                     outlines[record.VirtualName].Sections.Select(section => (section, $"'{record.ResourceName}'"))));
 
-                // 只有登记在同一批里的 @include 才由我们合并，其余原样留给原版加载器。
+                // 只有登记在同一批里的 @include 才由 CradleLoader 合并，其余原样留给原版加载器。
                 Dictionary<string, CEffectBundleFile> bundle = ordered.ToDictionary(
                     record => record.VirtualName,
                     record => new CEffectBundleFile(

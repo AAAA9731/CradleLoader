@@ -1,53 +1,67 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using CradleLoader.Particles.Effects;
 
 namespace CradleLoader.Particles.Debugging
 {
-    /// <summary>调试快照里的一份 .ceffect：原文加上它的语法轮廓。</summary>
+    /// <summary>Particles 页里的一份 .ceffect：模组登记的原文加上它的语法轮廓。</summary>
     internal sealed class CEffectDebugDocument
     {
         private readonly CEffectOutline _outline;
 
-        internal CEffectDebugDocument(string virtualName, string displayPath, string text, CEffectOutline outline)
+        internal CEffectDebugDocument(string virtualName, string displayPath, string owner, string text, CEffectOutline outline)
         {
             VirtualName = virtualName;
             DisplayPath = displayPath;
+            Owner = owner;
             Text = text;
             _outline = outline;
         }
 
         internal string VirtualName { get; }
+
+        /// <summary>内嵌资源名，如 <c>MyMod.Effects.Sparks.ceffect</c>。</summary>
         internal string DisplayPath { get; }
+
+        /// <summary>登记这份文件的程序集名。</summary>
+        internal string Owner { get; }
+
         internal string Text { get; }
-        internal IReadOnlyList<string> Includes => _outline.Includes;
         internal IReadOnlyList<CEffectSection> Sections => _outline.Sections;
     }
 
-    internal sealed class CEffectDebugSnapshot
+    /// <summary>
+    /// Particles 页列出的文件：内嵌 .ceffect 的登记目录（<see cref="EffectFileRegistry"/>），每份附上语法轮廓。
+    /// 目录在启动时封存一次；这里按目录对象缓存，目录换了才重新解析。
+    /// </summary>
+    internal static class CEffectDebugCatalog
     {
-        internal static readonly CEffectDebugSnapshot Empty = new CEffectDebugSnapshot(
-            Array.AsReadOnly(Array.Empty<CEffectDebugDocument>()),
-            new Dictionary<string, CEffectDebugDocument>(StringComparer.Ordinal),
-            string.Empty, 0, DateTime.MinValue);
+        private static IReadOnlyList<EffectFileRecord> _source;
+        private static IReadOnlyList<CEffectDebugDocument> _documents = Array.Empty<CEffectDebugDocument>();
 
-        internal CEffectDebugSnapshot(
-            IReadOnlyList<CEffectDebugDocument> documents,
-            IReadOnlyDictionary<string, CEffectDebugDocument> byName,
-            string runtimeText,
-            int generation,
-            DateTime updatedAt)
+        internal static IReadOnlyList<CEffectDebugDocument> Documents
         {
-            Documents = documents;
-            ByName = byName;
-            RuntimeText = runtimeText ?? string.Empty;
-            Generation = generation;
-            UpdatedAt = updatedAt;
-        }
+            get
+            {
+                IReadOnlyList<EffectFileRecord> files = EffectFileRegistry.Instance.Files;
+                if (!object.ReferenceEquals(files, _source))
+                {
+                    // 封存时每份文本都解析过，这里不会抛。
+                    _documents = files
+                        .Select(record => new CEffectDebugDocument(
+                            record.VirtualName,
+                            record.ResourceName,
+                            record.Owner.GetName().Name,
+                            record.Text,
+                            CEffectSyntax.Parse(record.Text, record.ResourceName)))
+                        .ToList()
+                        .AsReadOnly();
+                    _source = files;
+                }
 
-        internal IReadOnlyList<CEffectDebugDocument> Documents { get; }
-        internal IReadOnlyDictionary<string, CEffectDebugDocument> ByName { get; }
-        internal string RuntimeText { get; }
-        internal int Generation { get; }
-        internal DateTime UpdatedAt { get; }
+                return _documents;
+            }
+        }
     }
 }

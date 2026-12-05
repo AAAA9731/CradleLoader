@@ -1,14 +1,12 @@
-using System;
 using System.Linq;
 using System.Reflection;
-using CradleLoader.Particles.Debugging;
 using CradleLoader.Particles.Effects;
 using UnityEngine;
 using XX;
 
 namespace CradleLoader.Particles
 {
-    /// <summary>自定义粒子与特效：注册模组嵌入的 .ceffect，并按模组标记决定是否开调试页。</summary>
+    /// <summary>自定义粒子与特效：登记模组嵌入的 .ceffect，交给原版粒子加载器。</summary>
     internal static class ParticlesModule
     {
         static bool initialized;
@@ -29,7 +27,7 @@ namespace CradleLoader.Particles
                 if (snapshot.Files.Count != 0)
                 {
 #if AIC_030_OR_GREATER
-                    // 0.30 起多了 MTI 与资源路径；传 null 时走 getParticleScript(key)，即 CEffectParticleScriptPatch 拦截的路径。
+                    // 0.30 的参数说明见 CEffectParticleScriptPatch。
                     EfParticleManager.addAdditionalFile(CEffectParticleScriptPatch.ProductionRuntimeFile, null, null);
 #else
                     EfParticleManager.addAdditionalFile(CEffectParticleScriptPatch.ProductionRuntimeFile);
@@ -39,15 +37,6 @@ namespace CradleLoader.Particles
                     Debug.Log($"[CradleLoader.Particles] Registered {snapshot.Files.Count} embedded .ceffect file(s).");
                 }
             }, "CradleLoader.Particles .ceffect registration");
-
-            bool enabled = CLAPI.Modules.PluginAssemblies.Any(HasDebugMarker);
-            CEffectDebugRuntime.Start(enabled);
-        }
-
-        private static bool HasDebugMarker(Assembly assembly)
-        {
-            return assembly != null
-                && CLAPI.Types.Of(assembly).Any(type => type.GetCustomAttribute<CEffectDebugEnabledAttribute>() != null);
         }
     }
 }

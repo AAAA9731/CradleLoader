@@ -8,9 +8,8 @@ using System.Xml.Linq;
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// <c>.cmagic</c> 读不下去时抛这个：XML 坏了、不是 <c>Magic</c> 根、有认不出来的元素/属性、
-    /// 数值不合法，或格式版本过新。只有这一个异常，没有错误码体系，因为 <c>.cmagic</c>
-    /// 只是一张十来个字段的属性表，不是编程语言。
+    /// <c>.cmagic</c> 读不下去时抛这个：XML 坏了、根不是 <c>Magic</c>、有不认识的元素或属性、
+    /// 数值不合法，或格式版本超出范围。
     /// </summary>
     public sealed class MagicFormatException : Exception
     {
@@ -37,10 +36,9 @@ namespace CradleLoader.Magic.Authoring
     }
 
     /// <summary>
-    /// <c>.cmagic</c> 的内存模型与规范 XML 读写；因为被 CradleLoaderTools 链接进 VS 扩展编译，只能依赖
-    /// BCL，不引用 Unity、BepInEx、Harmony、原版程序集或 Visual Studio、WPF。
-    /// 编辑器存盘与生成器读取共用同一套解析和写法，缺属性时取默认值而非报错，只有真正读不下去时
-    /// 才抛 <see cref="MagicFormatException"/>。
+    /// <c>.cmagic</c> 的内存模型，以及规范 XML 的读写。只依赖 BCL（CradleToolkit 链接这个文件），
+    /// 不引用 Unity、BepInEx、Harmony、原版程序集、Visual Studio 或 WPF。缺属性时取默认值，
+    /// 读不下去时抛 <see cref="MagicFormatException"/>。
     /// </summary>
     public sealed class MagicDefinitionDocument
     {
@@ -63,8 +61,15 @@ namespace CradleLoader.Magic.Authoring
 
         public string Id { get; set; } = string.Empty;
 
-        // ── 必需的基本属性：原版 MDAT 每次初始化都会重置它们，没有“沿用上一代”的默认值可依赖，
-        //    所以编辑器给它们标星号提示作者填。
+        // ── 显示属性：Name、Description 是纯文本或 &&key 形式的本地化键；Icon 是 Res 图片 id（如 Icons.Fireball），空串为默认图标。
+
+        public string Name { get; set; } = string.Empty;
+
+        public string Description { get; set; } = string.Empty;
+
+        public string Icon { get; set; } = string.Empty;
+
+        // ── 必需的基本属性：没写时为 0，作者应当填写。
 
         public int MpCost { get; set; }
 
@@ -88,11 +93,20 @@ namespace CradleLoader.Magic.Authoring
 
         public List<MagicCustomProperty> Properties { get; } = new List<MagicCustomProperty>();
 
-        /// <summary>模板/新建文档：必需属性是零值，可选属性是默认值。</summary>
+        /// <summary>模板/新建文档：基本数值取原版白箭的值，Name、Description、Icon 为空。</summary>
         public static MagicDefinitionDocument CreateTemplate() => new MagicDefinitionDocument
         {
             Version = MagicFormatVersion.Current,
             Id = TemplateId,
+            MpCost = 20,
+            CastTime = 25f,
+            MpCrystalizeRatio = 0.45f,
+            NeutralCrystalizeRatio = 0.25f,
+            PrepareTime = 7f,
+            ManaDrainLock = 45f,
+            ProjectilePower = 100,
+            ShotgunRatio = 2f,
+            SuperArmorTiredTime = 10f,
         };
 
         // ==================== 读 ====================
@@ -145,6 +159,15 @@ namespace CradleLoader.Magic.Authoring
                         break;
                     case "Id":
                         Id = attribute.Value;
+                        break;
+                    case "Name":
+                        Name = attribute.Value;
+                        break;
+                    case "Description":
+                        Description = attribute.Value;
+                        break;
+                    case "Icon":
+                        Icon = attribute.Value;
                         break;
                     default:
                         throw Unknown(attribute.Name.LocalName, RootElementName);
@@ -284,8 +307,8 @@ namespace CradleLoader.Magic.Authoring
         // ==================== 写 ====================
 
         /// <summary>
-        /// 规范 XML。顺序固定为根属性、<c>Base</c> 属性、<c>Properties</c>；缩进两空格、换行 CRLF。
-        /// Version 与全部可选属性始终写出，避免“默认值改了，旧文件行为跟着变”。
+        /// 规范 XML：根属性、<c>Base</c>、<c>Properties</c> 的顺序固定，缩进两空格，换行 CRLF。
+        /// Version 与全部基本数值都会写出，之后改默认值不影响已有文件。
         /// </summary>
         public string ToXml()
         {
@@ -293,7 +316,10 @@ namespace CradleLoader.Magic.Authoring
             text.Append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n");
             text.Append("<").Append(RootElementName)
                 .Append(" Version=\"").Append(MagicPropertyValue.FormatInt(Version)).Append("\"")
-                .Append(" Id=\"").Append(Escape(Id)).Append("\">\r\n");
+                .Append(" Id=\"").Append(Escape(Id)).Append("\"")
+                .Append(" Name=\"").Append(Escape(Name)).Append("\"")
+                .Append(" Description=\"").Append(Escape(Description)).Append("\"")
+                .Append(" Icon=\"").Append(Escape(Icon)).Append("\">\r\n");
 
             text.Append("  <").Append(BaseElementName)
                 .Append(" MpCost=\"").Append(MagicPropertyValue.FormatInt(MpCost)).Append("\"")

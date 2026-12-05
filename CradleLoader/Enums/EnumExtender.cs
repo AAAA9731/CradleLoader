@@ -56,7 +56,8 @@ namespace CradleLoader.Enums
 
             if (allocation.Persist)
             {
-                nextPersisted = Math.Max(allocation.Start ?? maxDefined + 1, maxDefined + 1);
+                // 起点可低于已定义的最大值，已定义的数由 IsTaken 跳过。
+                nextPersisted = allocation.Start ?? maxDefined + 1;
                 persistPath = Path.Combine(stateDirectory, "enums", typeof(TEnum).FullName + ".txt");
                 try
                 {

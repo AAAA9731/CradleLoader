@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using nel;
 using CradleLoader.Addons.Adapters;
+using CradleLoader.Addons.Authoring;
 using CradleLoader.Addons.Catalog;
 using CradleLoader.Addons.Runtime;
 using CradleLoader.API;
@@ -66,6 +67,16 @@ namespace CradleLoader.Addons
 
             InstallEnhancers();
             InstallSkills();
+
+            // 宝箱的奖品可以是插件、技能书，它们的物品在上面两步才建好，这里再填一次。
+            try
+            {
+                AliceChestAdapter.Refresh();
+            }
+            catch (Exception ex)
+            {
+                AddonDiagnostics.Report(ex, "filling Addons chests");
+            }
         }
 
         private static void InstallEnhancers()
@@ -113,6 +124,12 @@ namespace CradleLoader.Addons
         internal static void CompleteNativeItemUse(NativeItemUseInvocation invocation, int nativeResult) =>
             items?.CompleteNative(invocation, nativeResult);
 
+        internal static CustomVanillaUse BeginCustomVanillaUse(string nativeKey, int grade) =>
+            items?.BeginCustomVanillaUse(nativeKey, grade);
+
+        internal static void CompleteCustomVanillaUse(object state, int nativeResult) =>
+            items?.CompleteCustomVanillaUse(state as CustomVanillaUse, nativeResult);
+
         internal static bool IsCustomNativeItem(string nativeKey) => items != null && items.IsCustom(nativeKey);
 
         internal static void NotifyOwnerItemUsed(string itemId, ItemUseResult result)
@@ -151,6 +168,24 @@ namespace CradleLoader.Addons
             skillAdapter != null && skillAdapter.SetSkillObtained(id, obtained);
 
         internal static bool TriggerSkill(string id) => facets != null && facets.TriggerSkill(id);
+
+        internal static bool EquipStaff(string id, int grade)
+        {
+            // 等级 0 到 4，与原版 Aapplied_damage 的 5 格对应。
+            if (grade < 0 || grade > 4 || Catalog?.GetItem(id)?.Item.Kind != AddonItemKind.Staff)
+            {
+                return false;
+            }
+
+            PR player = API.GameBinding.Player;
+            if (player == null || !AliceStaffAdapter.TryGet(AdapterKey.For("item", id), out CaneManager.CaneItem cane))
+            {
+                return false;
+            }
+
+            player.Skill.switchCane(cane, grade);
+            return true;
+        }
 
         /// <summary>存档换档或物品解锁后，把两侧投影重新对齐到存档状态。</summary>
         private static void ApplySavedState()

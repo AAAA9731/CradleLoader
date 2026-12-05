@@ -24,12 +24,12 @@ namespace CradleLoader.Magic.Definitions
     }
 
     /// <summary>
-    /// 自定义静态属性表。生成代码同时会为每条属性发射一个强类型 <c>public static</c> 只读属性，
-    /// 作者平时直接用那些属性；这张表是给"按名字看一眼有哪些参数"的诊断和调试面板用的。
+    /// 自定义静态属性表，按 <c>.cmagic</c> 的行顺序排列。生成代码另外为每条属性提供强类型的
+    /// <c>public static</c> 只读属性，作者应直接用那些属性；这张表用于按名字查看参数。
     /// </summary>
     public sealed class MagicPropertySet : IReadOnlyList<MagicPropertyEntry>
     {
-        /// <summary>空表单例。没有自定义属性的魔法不必各自分配一份。</summary>
+        /// <summary>空表单例，没有自定义属性的魔法共用它。</summary>
         public static readonly MagicPropertySet Empty = new MagicPropertySet(new List<MagicPropertyEntry>());
 
         private readonly List<MagicPropertyEntry> entries;
@@ -50,6 +50,7 @@ namespace CradleLoader.Magic.Definitions
         /// <summary>按声明顺序取；顺序与 <c>.cmagic</c> 里的行顺序一致。</summary>
         public MagicPropertyEntry this[int i] => entries[i];
 
+        /// <summary>按名字取一条属性，找不到或 name 为 null 时返回 false。</summary>
         public bool TryGet(string name, out MagicPropertyEntry entry)
         {
             if (name != null && index.TryGetValue(name, out int i))

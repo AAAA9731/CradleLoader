@@ -1,8 +1,7 @@
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// CradleLoader.Magic 的日志出口。文案一律英文：日志会被贴到 issue 里，中文在部分玩家的控制台编码下
-    /// 会变成乱码，反而丢掉排错信息。游戏内给玩家看的文案不走这里。
+    /// CradleLoader.Magic 的日志出口，文案用英文（中文在部分控制台编码下会乱码）。游戏内给玩家看的文字不走这里。
     /// </summary>
     internal static class MagicLog
     {

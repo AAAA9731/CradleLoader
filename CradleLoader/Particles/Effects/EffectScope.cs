@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace CradleLoader.Particles.Effects
 {
     /// <summary>
-    /// 一次施法/阶段拥有的 <see cref="EffectRuntime"/> 集合。Dispose 时统一停止所有仍存活的实例，
-    /// 适合放进 using 块，随施法函数退出自动清理。
+    /// 通过它播放的 <see cref="EffectRuntime"/> 会被记下。Dispose 时停止其中仍在播放的实例（连同派生的效果），
+    /// 之后再调用播放方法抛 ObjectDisposedException。
     /// </summary>
     public sealed class EffectScope : IDisposable
     {

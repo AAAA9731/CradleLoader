@@ -4,9 +4,8 @@ using XX;
 namespace CradleLoader.Particles.Effects
 {
     /// <summary>
-    /// 一次播放的句柄：包装原版 <c>PTCThread</c>（SETTER）或 <c>EffectItem</c>（单粒子）token。
-    /// 存活判定复用原版自身的复用防护——PTCThread 靠 id，EffectItem 靠容器引用与 index——避免对象
-    /// 被池回收后误停到别的效果上。
+    /// 一次播放的句柄，包装原版的 <c>PTCThread</c>（SETTER）或 <c>EffectItem</c>（单粒子）。
+    /// 存活判定用原版的复用防护（PTCThread 比较 id，EffectItem 比较 index），对象被池回收复用后不会误停到别的效果。
     /// </summary>
     public sealed class EffectRuntime : IDisposable
     {
@@ -46,7 +45,7 @@ namespace CradleLoader.Particles.Effects
         public string Key { get; }
 
         /// <summary>
-        /// 是否仍然存活。
+        /// 未停止，且原版实例仍在播放时为 true。
         /// </summary>
         public bool IsAlive
         {
@@ -73,7 +72,7 @@ namespace CradleLoader.Particles.Effects
         /// <summary>停止播放。对已经停止或已经自然结束/被回收的实例调用是安全的空操作。</summary>
         public void Stop(EffectStopMode mode = EffectStopMode.IncludeSpawnedEffects)
         {
-            // IsAlive 已经涵盖了"之前停过"这一种情况。
+            // IsAlive 已经包含“已停止”的情况。
             if (!IsAlive)
                 return;
 

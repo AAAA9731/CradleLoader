@@ -4,10 +4,9 @@ using nel;
 namespace CradleLoader.Magic.Game.Patch
 {
     /// <summary>
-    /// 存档保护：<c>MagicSelector.readBinaryFrom</c> 逐条读 <c>ushort</c> 并调 <c>MKind.Get</c>，
-    /// 查不到就<b>静默跳过</b>，自定义 MKind 只要晚一步注入，玩家已学会的魔法就会在读档中彻底消失
-    /// 且没有提示。所以这里在读档前再兜一次注入，保证任何进入读档的路径都不会漏，即便
-    /// <c>MKind.reloadKindDataScript</c> 的 Postfix 通常已经做完。
+    /// 读档前再注入一次 MKind。<c>MagicSelector.readBinaryFrom</c> 逐条读 <c>ushort</c> 并调 <c>MKind.Get</c>，
+    /// 查不到就静默跳过，玩家已学会的自定义魔法会消失且没有提示。<c>MKind.reloadKindDataScript</c> 的 Postfix
+    /// 通常已经注入过，这里是兜底。
     /// </summary>
     [HarmonyPatch(typeof(MagicSelector), nameof(MagicSelector.readBinaryFrom))]
     internal static class Patch_MagicSelector_readBinaryFrom
