@@ -18,13 +18,18 @@ namespace CradleLoader.Map
             FilePath = filePath;
         }
 
+        /// <summary>目标地图 key。</summary>
         public string TargetKey { get; }
+        /// <summary>写出的 .tmap 路径。</summary>
         public string FilePath { get; }
+        /// <summary>Pending 直到 Completed 或 Failed。</summary>
         public MapTransitionStatus Status { get; private set; }
+        /// <summary>失败时的异常；成功或仍在进行中时为 null。</summary>
         public Exception Error { get; private set; }
+        /// <summary>Status 不再是 Pending 时为 true。</summary>
         public bool IsFinished => Status != MapTransitionStatus.Pending;
 
-        /// <summary>成功或失败时触发一次；回调在 Unity 主线程的 CradleLoader.Map Update 中执行。</summary>
+        /// <summary>成功或失败时触发一次。成功在 CradleLoader 下一次回调派发时触发；失败在失败发生的那一刻同步触发。</summary>
         public event Action<MapTransition> Finished;
 
         internal void Complete()

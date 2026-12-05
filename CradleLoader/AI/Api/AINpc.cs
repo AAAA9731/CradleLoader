@@ -1,6 +1,6 @@
 #nullable enable
 using System;
-using m2d;
+using CradleLoader.API;
 
 namespace CradleLoader.AI;
 
@@ -8,30 +8,22 @@ public sealed class AINpc : AIActor
 {
     readonly Action? despawn;
     readonly Action<bool>? setVisible;
-    string? faction;
     bool visible = true;
 
-    internal AINpc(M2Attackable character, Map2d map, string instanceKey, string? faction,
-        Action? despawn, Action<bool>? setVisible)
-        : base(character, map)
+    internal AINpc(IAiBody body, string instanceKey, string? defaultFaction, Action? despawn, Action<bool>? setVisible)
+        : base(body)
     {
         InstanceKey = instanceKey;
-        this.faction = faction;
+        DefaultFaction = defaultFaction;
         this.despawn = despawn;
         this.setVisible = setVisible;
     }
 
+    /// <summary>实例 key，在所在地图内唯一。</summary>
     public string InstanceKey { get; }
-    public string? Faction => IsValid ? faction : null;
+    /// <summary>生成时由提供者给出的默认阵营，覆盖（<c>SetFaction</c>）优先于它。</summary>
+    internal string? DefaultFaction { get; }
     public bool IsVisible => IsValid && visible;
-
-    public bool SetFaction(string faction)
-    {
-        EnsureUsable();
-        if (string.IsNullOrWhiteSpace(faction)) return false;
-        this.faction = faction;
-        return true;
-    }
 
     public void SetVisible(bool visible)
     {
@@ -43,11 +35,10 @@ public sealed class AINpc : AIActor
     public bool Despawn()
     {
         EnsureUsable();
-        M2Attackable character = Character!;
         try
         {
             despawn?.Invoke();
-            AIActorRegistry.RemoveNpc(this, character);
+            AIActorRegistry.RemoveNpc(this);
             Release(AbortReason.Despawned);
             return true;
         }

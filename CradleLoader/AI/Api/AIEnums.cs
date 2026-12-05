@@ -1,8 +1,10 @@
 #nullable enable
 namespace CradleLoader.AI;
 
-public enum NpcPlacementMode
+/// <summary>两个阵营之间的关系。<see cref="Hostile"/> 的双方才会互相选为目标、互相命中。</summary>
+public enum AIFactionRelation
 {
-    Exact,
-    SnapToGround,
+    Hostile,
+    Neutral,
+    Friendly,
 }

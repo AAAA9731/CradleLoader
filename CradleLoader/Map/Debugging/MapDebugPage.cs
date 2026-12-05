@@ -11,7 +11,7 @@ using XX;
 
 namespace CradleLoader.Map.Debugging
 {
-    /// <summary>Minimal, default-skin IMGUI controls for map reload and PNG export.</summary>
+    /// <summary>Map 调试页的 IMGUI 绘制：导出页和 CMap 调试页，控件使用默认皮肤。</summary>
     internal static class MapDebugPage
     {
         const BindingFlags InstancePrivate = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -43,6 +43,8 @@ namespace CradleLoader.Map.Debugging
         static Map2d analyzedLayerMap;
         static M2MapLayer[] analyzedLayers = Array.Empty<M2MapLayer>();
         static bool[] exportLayerEnabled = Array.Empty<bool>();
+        static Vector2 connectionScroll;
+        static Vector2 replacementScroll;
 
         /// <summary>每次 OnGUI（由 <see cref="MapDebugOverlay"/> 调用）：按 Export 页的开关改相机阴影，窗口关着时也生效。</summary>
         internal static void Tick() => ApplyCameraBorderShadowSwitch();
@@ -170,6 +172,85 @@ namespace CradleLoader.Map.Debugging
             }
             GUI.enabled = oldEnabled;
             GUILayout.EndHorizontal();
+
+            GUILayout.Space(8f);
+            DrawConnections(snapshot);
+            GUILayout.Space(8f);
+            DrawReplacements(snapshot);
+            GUILayout.Space(8f);
+            DrawLines("Custom elements (" + snapshot.ElementKinds.Count + " kinds):", snapshot.ElementKinds,
+                "No [CLMapElement] is registered.", ref elementKindScroll);
+            DrawLines("Custom elements in this map (" + snapshot.LiveElements.Count + "):", snapshot.LiveElements,
+                "None.", ref liveElementScroll);
+            DrawLines("C# map events (" + snapshot.ScriptBindings.Count + "):", snapshot.ScriptBindings,
+                "No [CLMapEvent] or MapAPI.Scripts.On binding.", ref scriptScroll);
+        }
+
+        static Vector2 elementKindScroll;
+        static Vector2 liveElementScroll;
+        static Vector2 scriptScroll;
+
+        /// <summary>一个标题加一个固定高度的滚动列表，每条一行；空的时候显示 <paramref name="empty"/>。</summary>
+        static void DrawLines(string title, IReadOnlyList<string> lines, string empty, ref Vector2 scroll)
+        {
+            GUILayout.Label(title);
+            scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(120f));
+            if (lines.Count == 0) GUILayout.Label(empty);
+            foreach (string line in lines) GUILayout.Label(line);
+            GUILayout.EndScrollView();
+        }
+
+        /// <summary>[MapAPI.Replace] 登记的替换规则，每条一行。</summary>
+        static void DrawReplacements(MapDebugSnapshot snapshot)
+        {
+            GUILayout.Label("Replacements (" + snapshot.Replacements.Count + "):");
+            replacementScroll = GUILayout.BeginScrollView(replacementScroll, GUILayout.Height(160f));
+            if (snapshot.Replacements.Count == 0)
+            {
+                GUILayout.Label("No map replacement is registered.");
+            }
+            foreach (MapDebugReplacement item in snapshot.Replacements)
+            {
+                string line = item.Key + "   owner: " + item.Owner + "   priority: " + item.Priority
+                    + "   " + item.State + "   script: " + (item.ReplacesScript ? "yes" : "no");
+                if (item.LastError != null)
+                {
+                    line += "   error: " + item.LastError;
+                }
+                GUILayout.Label(line);
+            }
+            GUILayout.EndScrollView();
+        }
+
+        /// <summary>[CLCmapConnections] 合并后的连接图：登记的图、本世界是否已安装、有向路线、被跳过的 link。</summary>
+        static void DrawConnections(MapDebugSnapshot snapshot)
+        {
+            GUILayout.Label("Connections (.cmapc)");
+            connectionScroll = GUILayout.BeginScrollView(connectionScroll, GUILayout.Height(200f));
+            if (snapshot.Registrations.Count == 0)
+            {
+                GUILayout.Label("No [CLCmap] map is registered.");
+            }
+            foreach (MapDebugRegistration item in snapshot.Registrations)
+            {
+                GUILayout.Label(item.Key + "   owner: " + item.Owner + "   " + (item.Installed ? "installed in this world" : "not installed in this world"));
+            }
+
+            GUILayout.Label("Routes (" + snapshot.Routes.Count + "):");
+            foreach (string route in snapshot.Routes)
+            {
+                GUILayout.Label("  " + route);
+            }
+
+            if (snapshot.SkippedLinks.Count > 0)
+            {
+                GUILayout.Label("Skipped links (" + snapshot.SkippedLinks.Count + "):");
+                foreach (string note in snapshot.SkippedLinks)
+                {
+                    GUILayout.Label("  " + note);
+                }
+            }
+            GUILayout.EndScrollView();
         }
 
         static void InitializeFields(MapDebugSnapshot snapshot)
@@ -316,8 +397,8 @@ namespace CradleLoader.Map.Debugging
                 meshes.setMaterial(index, shadowFreeCameraCompositeMaterial);
             }
 
-            // DungeonBright keeps updating the original material as lighting/weather changes.
-            // Mirror those property values while retaining our replacement shader.
+            // DungeonBright 会随灯光和天气更新原版材质。
+            // 这里把这些属性同步到替换用的 shader 材质上。
             if (cameraCompositeMap == null
                 || !ReferenceEquals(cameraCompositeMap, currentMap)
                 || shadowFreeCameraCompositeMaterial == null

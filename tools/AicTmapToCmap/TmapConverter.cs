@@ -273,7 +273,7 @@ internal sealed class TmapConverter
             VisualHeight = 1,
             Color = "#4B9B77",
         });
-        CmapElement value = _currentLayer.Layer.Elements[^1];
+        CmapElement value = _currentLayer.Layer.Elements[_currentLayer.Layer.Elements.Count - 1];
         value.VisualWidth = Math.Max(value.Width, 1f / Cell);
         value.VisualHeight = Math.Max(value.Height, 1f / Cell);
         value.Label = value.Key;

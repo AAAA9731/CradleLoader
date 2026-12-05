@@ -24,6 +24,9 @@ namespace CradleLoader
         /// <summary>模组素材：按模组挂载目录，取图片、音频、视频、PXLS 等；也可以用 <see cref="Res.CLResourceAttribute"/> 让字段在启动时自动填好。</summary>
         public static Res.ResAPI Res { get; } = new();
 
+        /// <summary>事件命令：给原版事件脚本加命令，见 <see cref="Events.EventAPI"/>；模组用 <c>[CLEventCommand]</c> 标方法也能登记。</summary>
+        public static Events.EventAPI Events { get; } = new();
+
         // ── 以下是各处共用的基础设施。
 
         /// <summary>BepInEx 已加载插件的只读视图；软依赖判断走 <see cref="Loader.ModulesAPI.IsLoaded"/>。</summary>

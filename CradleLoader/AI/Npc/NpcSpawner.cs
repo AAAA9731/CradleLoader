@@ -47,8 +47,6 @@ internal static class NpcSpawner
         if (request == null) throw new ArgumentNullException(nameof(request));
         if (request.Map.closed || !ReferenceEquals(request.Map, CLAPI.Game.World.CurrentMap))
             return Fail("The target map is not the current writable map.");
-        if (request.Placement == NpcPlacementMode.SnapToGround)
-            return Fail("SnapToGround is not enabled until the collision query has passed runtime validation.");
         if (request.AnchorKey != null && request.Map.getLabelPoint(request.AnchorKey) == null)
             return Fail($"Map anchor '{request.AnchorKey}' does not exist.");
 
@@ -57,14 +55,20 @@ internal static class NpcSpawner
         if (request.InstanceKey == null) request.WithKey(key);
         INpcBodyProvider? provider = Providers.Find(x => x.CanSpawn(request.DefinitionId));
         if (provider == null) return Fail($"NPC definition '{request.DefinitionId}' is not registered.");
+        if (request.Faction != null && !AiFactions.IsDefined(request.Faction))
+            return Fail($"Faction '{request.Faction}' is not defined. Call Factions.Define first.");
 
+        NpcSpawnResult? result = null;
+        AINpc? npc = null;
         try
         {
-            NpcSpawnResult? result = provider.Spawn(request, request.Position ?? Vector2.zero);
+            result = provider.Spawn(request, request.Position ?? Vector2.zero);
             if (result == null || result.Character == null) return Fail($"NPC definition '{request.DefinitionId}' could not be created.");
-            var npc = new AINpc(result.Character, request.Map, key, request.Faction ?? result.DefaultFaction,
-                result.Despawn, result.SetVisible);
-            if (!AIActorRegistry.AddNpc(npc)) { result.Despawn(); return Fail($"NPC instance key '{key}' is already in use."); }
+            if (request.Faction != null) AiFactions.SetFaction(result.Character, request.Faction);
+            var added = new AINpc(new AttackableBody(result.Character, request.Map), key,
+                result.DefaultFaction, result.Despawn, result.SetVisible);
+            if (!AIActorRegistry.AddNpc(added)) throw new InvalidOperationException($"NPC instance key '{key}' is already in use.");
+            npc = added;
             if (request.AnchorKey != null && !npc.MoveToAnchor(request.AnchorKey)) { npc.Despawn(); return Fail($"NPC could not be moved to anchor '{request.AnchorKey}'."); }
             if (request.Facing.HasValue) npc.SetFacing(request.Facing.Value, true);
             string? behaviorId = request.BehaviorId ?? result.DefaultBehavior;
@@ -78,7 +82,37 @@ internal static class NpcSpawner
         catch (Exception ex)
         {
             CLAPI.Errors.Report(ex, $"CradleLoader.AI spawn '{request.DefinitionId}'");
+            Rollback(result, npc);
             return null;
+        }
+    }
+
+    /// <summary>
+    /// 生成中途失败：已登记的 NPC 从注册表移除并释放，已放入地图的躯体调提供者给的 Despawn。
+    /// 两步各自保护，一步抛异常不影响另一步。
+    /// </summary>
+    static void Rollback(NpcSpawnResult? result, AINpc? npc)
+    {
+        if (npc != null)
+        {
+            try
+            {
+                AIActorRegistry.RemoveNpc(npc);
+                npc.Release(AbortReason.Despawned);
+            }
+            catch (Exception ex)
+            {
+                CLAPI.Errors.Report(ex, $"CradleLoader.AI spawn rollback '{npc.InstanceKey}'");
+            }
+        }
+        if (result == null) return;
+        try
+        {
+            result.Despawn();
+        }
+        catch (Exception ex)
+        {
+            CLAPI.Errors.Report(ex, "CradleLoader.AI spawn rollback body");
         }
     }
 

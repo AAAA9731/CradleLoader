@@ -100,6 +100,12 @@ namespace CradleLoader.Map.Internal
             {
                 return;
             }
+            if (directories.Length > byte.MaxValue)
+            {
+                throw new InvalidOperationException(
+                    $"The map uses images from {directories.Length} folders, but a map can list at most {byte.MaxValue}. "
+                    + "Each mod image (res:) counts as a folder of its own.");
+            }
 
             writer.Tag(Map2d.BIN_CTG.IMGDIR);
             writer.Byte(checked((byte)directories.Length));

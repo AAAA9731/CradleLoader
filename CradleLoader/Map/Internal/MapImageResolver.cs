@@ -31,6 +31,13 @@ namespace CradleLoader.Map.Internal
             {
                 throw new ArgumentException("Image source cannot be empty.", parameterName);
             }
+            if (CradleLoader.Map.Authoring.CmapImageSource.IsModImage(source))
+            {
+                // .cmap 安装时已换成 cl_img_<id>/ 的写法；走到这里的是直接用 MapDraft 建的图。
+                throw new ArgumentException(
+                    $"Mod image {source} can only be used in .cmap documents (CLAPI.Map registration, replacement or LoadAndEnter).",
+                    parameterName);
+            }
 
             string path = source;
             M2ChipImage image = null;

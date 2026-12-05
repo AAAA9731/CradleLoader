@@ -4,6 +4,8 @@ using m2d;
 using CradleLoader.AI.Registration;
 using UnityEngine;
 using CradleLoader.Res.Pxls;
+using nel;
+using XX;
 
 namespace CradleLoader.AI;
 
@@ -42,7 +44,8 @@ internal sealed class CnpcNpcProvider : INpcBodyProvider
     }
 }
 
-internal sealed class CLCnpcBody : M2AttackableP
+/// <summary>.cnpc 的躯体。放魔法的部分在 <see cref="CLCasterBody"/>。</summary>
+internal sealed class CLCnpcBody : CLCasterBody
 {
     M2PxlAnimatorRT? animator;
     CnpcHitType hitType;

@@ -22,6 +22,9 @@ namespace CradleLoader.Map.Authoring
         public int Height { get; set; } = 18;
         public string Background { get; set; } = "#F5FFEE";
         public string Comment { get; set; } = "";
+
+        /// <summary>地图脚本：原版 .cmd 事件脚本语言的原文。安装时写成 m2d/&lt;key&gt;.cmd，游戏进图时读取；空串表示没有脚本，安装时会删掉自己写过的那份。</summary>
+        public string Script { get; set; } = "";
         public int CspExpectedCount { get; set; }
         public List<string> CspKeys { get; } = new List<string>();
         public List<string> EditorAdditional { get; } = new List<string>();
@@ -106,6 +109,9 @@ namespace CradleLoader.Map.Authoring
                 }
                 root.Add(rects);
             }
+
+            if (!string.IsNullOrEmpty(Script))
+                root.Add(Script.Contains("]]>") ? new XElement("script", Script) : new XElement("script", new XCData(Script)));
 
             var layers = new XElement("layers");
             foreach (CmapLayer layer in Layers)
@@ -274,6 +280,13 @@ namespace CradleLoader.Map.Authoring
             {
                 if (string.IsNullOrWhiteSpace(element.Image))
                     throw new CmapFormatException("Every chip/picture must specify an image source.");
+                if (CmapImageSource.IsModImage(element.Image))
+                {
+                    if (element.Kind != CmapElementKind.Picture)
+                        throw new CmapFormatException("Mod image " + element.Image + " can only be placed as a picture, not a chip.");
+                    if (!CmapImageSource.TryGetModPath(element.Image, out _, out string imageError))
+                        throw new CmapFormatException(imageError);
+                }
                 if (!MapFormat.IsValidOpacity(element.Opacity))
                     throw new CmapFormatException("Element opacity must be between 0 and 100.");
                 if (!MapFormat.IsValidRotation(element.Rotation))
@@ -414,6 +427,9 @@ namespace CradleLoader.Map.Authoring
                 foreach (XElement key in cspNode.Elements().Where(x => x.Name.LocalName == "key"))
                     document.CspKeys.Add(Required(key, "value", sourceName));
             }
+            XElement scriptNode = root.Elements().FirstOrDefault(x => x.Name.LocalName == "script");
+            if (scriptNode != null)
+                document.Script = scriptNode.Value;
             XElement additionalNode = root.Elements().FirstOrDefault(x => x.Name.LocalName == "editorAdditional");
             if (additionalNode != null)
                 foreach (XElement value in additionalNode.Elements().Where(x => x.Name.LocalName == "value"))
@@ -469,8 +485,9 @@ namespace CradleLoader.Map.Authoring
                         Key = String(node, "key", ""),
                         Width = Float(node, "width", 1),
                         Height = Float(node, "height", 1),
-                        FocusX = Float(node, "focusX", 0),
-                        FocusY = Float(node, "focusY", 0),
+                        // 省略时取 -1（矩形中心），和编辑器新建标记点时的值一样；存盘时总会写出。
+                        FocusX = Float(node, "focusX", -1),
+                        FocusY = Float(node, "focusY", -1),
                         Command = String(node, "command", ""),
                         Comment = String(node, "comment", ""),
                         Order = Int(node, "order", 0),
@@ -632,7 +649,7 @@ namespace CradleLoader.Map.Authoring
         public int Opacity { get; set; } = 100;
         public uint PatternId { get; set; }
 
-        // LP / GRD rectangle and shared runtime key.
+        // LP 和 GRD 共用 Key、Width、Height；FocusX/FocusY、Command、Comment 只有 LP 用。
         public string Key { get; set; } = "";
         public float Width { get; set; } = 1;
         public float Height { get; set; } = 1;
@@ -641,7 +658,7 @@ namespace CradleLoader.Map.Authoring
         public string Command { get; set; } = "";
         public string Comment { get; set; } = "";
 
-        // GRD.
+        // GRD 用的字段（Order 同时给 SM 用）。
         public int Order { get; set; }
         public int Direction { get; set; }
         public string StartColor { get; set; } = "#FFFFFFFF";
@@ -652,7 +669,7 @@ namespace CradleLoader.Map.Authoring
         public List<float> InternalY { get; } = new List<float>();
         public List<float> Levels { get; } = new List<float>();
 
-        // SM.
+        // SM 用的字段。
         public string TargetMap { get; set; } = "";
         public float BaseX { get; set; }
         public float BaseY { get; set; }
@@ -666,7 +683,7 @@ namespace CradleLoader.Map.Authoring
         public float IntervalY { get; set; }
         public float CameraLength { get; set; }
 
-        // JOINT.
+        // JOINT 用的字段。
         public int Thickness { get; set; } = 1;
         public List<CmapJointPoint> Points { get; } = new List<CmapJointPoint>();
 
@@ -691,6 +708,58 @@ namespace CradleLoader.Map.Authoring
         public float X { get; set; }
         public float Y { get; set; }
         public string ChipId { get; set; } = "";
+    }
+
+    /// <summary>
+    /// image 串里的模组图片：<c>res:</c> 加相对模组素材目录（模组包的 <c>Res/</c>，项目里的 <c>Res\</c>）的路径，如 <c>res:MapImages/sign.png</c>。
+    /// 只能当 picture 放；支持 .png、.jpg、.jpeg。
+    /// </summary>
+    public static class CmapImageSource
+    {
+        public const string ModPrefix = "res:";
+
+        /// <summary>宽高上限（像素）。图片要放进原版的芯片图集，太大会把图集撑得很大。</summary>
+        public const int MaxModImageSize = 2048;
+
+        private static readonly string[] Extensions = { ".png", ".jpg", ".jpeg" };
+
+        public static bool IsModImage(string image) => image != null && image.StartsWith(ModPrefix, StringComparison.Ordinal);
+
+        /// <summary>取出 <c>res:</c> 后的相对路径，分隔符统一成 '/'。不合规（空、绝对路径、含 ..、扩展名不对等）时返回 false，<paramref name="error"/> 是原因。</summary>
+        public static bool TryGetModPath(string image, out string path, out string error)
+        {
+            path = "";
+            error = "";
+            if (!IsModImage(image))
+            {
+                error = "Not a mod image (it must start with '" + ModPrefix + "').";
+                return false;
+            }
+
+            string raw = image.Substring(ModPrefix.Length).Replace('\\', '/');
+            if (raw.Length == 0 || raw[0] == '/' || raw.IndexOf(':') >= 0 || raw.IndexOf('#') >= 0 || raw.Any(char.IsControl))
+            {
+                error = "'" + image + "' must be a path relative to the mod's Res folder, like res:MapImages/sign.png.";
+                return false;
+            }
+            foreach (string segment in raw.Split('/'))
+            {
+                if (segment.Length == 0 || segment == "." || segment == ".." || segment.Trim().Length != segment.Length)
+                {
+                    error = "'" + image + "' has an empty, '.', '..' or space-padded folder name.";
+                    return false;
+                }
+            }
+            string extension = Path.GetExtension(raw);
+            if (!Extensions.Any(e => string.Equals(e, extension, StringComparison.OrdinalIgnoreCase)))
+            {
+                error = "'" + image + "' must be a .png, .jpg or .jpeg file.";
+                return false;
+            }
+
+            path = raw;
+            return true;
+        }
     }
 
     public sealed class CmapFormatException : FormatException

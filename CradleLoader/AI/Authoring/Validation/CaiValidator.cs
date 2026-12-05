@@ -7,16 +7,18 @@ namespace CradleLoader.AI.Authoring;
 
 /// <summary>
 /// .cai 文档校验的入口。实现按关注点分到同一个 partial 类的多个文件里：本文件是入口与文档级 schema，
-/// <c>CaiValidator.Trees.cs</c> 管树表与节点图的完整性，<c>CaiValidator.SubTrees.cs</c> 管树间引用递归，
+/// <c>CaiValidator.Trees.cs</c> 管树表与节点图的完整性，<c>CaiValidator.SubTrees.cs</c> 管 SubTree 对别的行为的引用，
 /// <c>CaiValidator.Attributes.cs</c> 管行为属性与端口取值的类型一致性，<c>CaiValidator.Editor.cs</c> 管编辑器元数据。
 /// </summary>
 public static partial class CaiValidator
 {
     public const int MaxTrees = 256;
     public const int MaxNodes = 10000;
-    public const int MaxImports = 64;
 
-    public static IReadOnlyList<CaiDiagnostic> Validate(CaiDocument? document, CaiNodeCatalog? catalog = null)
+    /// <param name="resolveBehavior">按行为 id 找别的行为文档（编辑器用项目里的 .cai 和内置行为）。给了才检查被引用的行为在不在、会不会绕回本行为；
+    /// 为 null 时只检查 SubTree 不引用自身，跨行为的检查在全部加载后做（<c>BehaviorRepository.CheckReferences</c>）。</param>
+    public static IReadOnlyList<CaiDiagnostic> Validate(CaiDocument? document, CaiNodeCatalog? catalog = null,
+        Func<string, CaiDocument?>? resolveBehavior = null)
     {
         var result = new List<CaiDiagnostic>();
         if (document == null)
@@ -27,7 +29,7 @@ public static partial class CaiValidator
 
         ValidateSchema(document, result);
         Dictionary<string, CaiTree> trees = ValidateTrees(document, catalog, result);
-        ValidateSubTrees(trees, result);
+        ValidateSubTrees(document, trees, resolveBehavior, result);
         ValidateAttributes(document.BehaviorAttributes, result);
         ValidateEditor(document, result);
         return result;
@@ -45,10 +47,14 @@ public static partial class CaiValidator
             result.Add(Error("CAI0003", $"Unsupported .cai version {document.Version}."));
         if (string.IsNullOrWhiteSpace(document.Id)) result.Add(Error("CAI0004", "Behavior id is required."));
         if (string.IsNullOrWhiteSpace(document.MainTree)) result.Add(Error("CAI0005", "mainTree is required."));
-        if (document.Imports.Count > MaxImports) result.Add(Error("CAI0006", $"At most {MaxImports} imports are allowed."));
+        if (document.Imports.Count > 0)
+            result.Add(Error("CAI0006", "imports are no longer supported. Use a SubTree node with the other behavior's id."));
         if (document.Trees.Count > MaxTrees) result.Add(Error("CAI0007", $"At most {MaxTrees} trees are allowed."));
     }
 
     static CaiDiagnostic Error(string code, string message, string? tree = null, string? node = null)
         => new CaiDiagnostic(code, CaiDiagnosticSeverity.Error, message, tree, node);
+
+    static CaiDiagnostic Warning(string code, string message, string? tree = null, string? node = null)
+        => new CaiDiagnostic(code, CaiDiagnosticSeverity.Warning, message, tree, node);
 }

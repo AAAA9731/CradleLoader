@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using CradleLoader.AI.Debugging;
 using CradleLoader.Map.Debugging;
 using CradleLoader.Particles.Debugging;
 using UnityEngine;
@@ -44,6 +45,7 @@ namespace CradleLoader.DevConsole
             new GameDebugTab(),
             new AddonsDebugTab(),
             new MagicDebugTab(),
+            new AiDebugTab(),
             new CEffectDebugPage.Tab(),
             new MapDebugPage.Tab(),
         };

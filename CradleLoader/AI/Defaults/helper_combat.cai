@@ -15,29 +15,26 @@
       "id": "main",
       "root": "root",
       "nodes": [
-        { "id": "root", "type": "ReactiveSequence", "name": "Help fight", "ports": {}, "children": ["has_target", "face", "combat"] },
+        { "id": "root", "type": "ReactiveSequence", "name": "Help fight", "ports": {}, "children": ["find", "face", "combat"] },
+        { "id": "find", "type": "Fallback", "name": "Have or find a target", "ports": {}, "children": ["has_target", "native_find"] },
         { "id": "has_target", "type": "HasTarget", "name": "Has target", "ports": {}, "children": [] },
+        { "id": "native_find", "type": "NativeFindTarget", "name": "Find a hostile target (enemy hosts)", "ports": {}, "children": [] },
         { "id": "face", "type": "FaceTarget", "name": "Face target", "ports": {}, "children": [] },
         { "id": "combat", "type": "Fallback", "name": "Attack or approach", "ports": {}, "children": ["attack_sequence", "approach"] },
         { "id": "attack_sequence", "type": "Sequence", "name": "Attack", "ports": {}, "children": ["in_range", "hit"] },
         { "id": "in_range", "type": "TargetInRange", "name": "In range", "ports": { "range": "{behavior.attackRange}" }, "children": [] },
-        { "id": "hit", "type": "AttackTarget", "name": "Hit target", "ports": { "range": "{behavior.attackRange}", "damage": "{behavior.damage}", "cooldown": "{behavior.attackCooldown}" }, "children": [] },
-        { "id": "approach", "type": "MoveToTarget", "name": "Approach", "ports": { "speed": "{behavior.speed}", "stopDistance": "{behavior.attackRange}" }, "children": [] }
+        { "id": "hit", "type": "Fallback", "name": "Hit target", "ports": {}, "children": ["native_hit", "direct_hit"] },
+        { "id": "native_hit", "type": "NativeAction", "name": "Vanilla attack (enemy hosts)", "ports": { "action": "PUNCH", "priority": 10, "waitRecovery": true }, "children": [] },
+        { "id": "direct_hit", "type": "AttackTarget", "name": "Direct hit (other hosts)", "ports": { "range": "{behavior.attackRange}", "damage": "{behavior.damage}", "cooldown": "{behavior.attackCooldown}" }, "children": [] },
+        { "id": "approach", "type": "Fallback", "name": "Approach", "ports": {}, "children": ["native_move", "move"] },
+        { "id": "native_move", "type": "NativeMoveTo", "name": "Vanilla walk and jumps (enemy hosts)", "ports": { "stopDistance": "{behavior.attackRange}" }, "children": [] },
+        { "id": "move", "type": "MoveToTarget", "name": "Walk (other hosts)", "ports": { "speed": "{behavior.speed}", "stopDistance": "{behavior.attackRange}" }, "children": [] }
       ]
     }
   ],
   "editor": {
     "viewport": { "x": 0, "y": 0, "zoom": 1 },
-    "nodes": {
-      "root": { "x": 60, "y": 180, "collapsed": false },
-      "has_target": { "x": 320, "y": 40, "collapsed": false },
-      "face": { "x": 320, "y": 130, "collapsed": false },
-      "combat": { "x": 320, "y": 240, "collapsed": false },
-      "attack_sequence": { "x": 580, "y": 180, "collapsed": false },
-      "in_range": { "x": 840, "y": 130, "collapsed": false },
-      "hit": { "x": 840, "y": 230, "collapsed": false },
-      "approach": { "x": 580, "y": 340, "collapsed": false }
-    }
+    "nodes": {}
   },
   "extensions": {}
 }

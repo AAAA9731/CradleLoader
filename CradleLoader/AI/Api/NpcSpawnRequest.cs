@@ -35,7 +35,6 @@ public sealed class NpcSpawnRequest
     public GameFacing? Facing { get; private set; }
     public string? BehaviorId { get; private set; }
     public string? Faction { get; private set; }
-    public NpcPlacementMode Placement { get; private set; }
     public IReadOnlyDictionary<string, object?> BehaviorAttributes => behaviorAttributes;
 
     public NpcSpawnRequest WithKey(string instanceKey)
@@ -65,14 +64,8 @@ public sealed class NpcSpawnRequest
     public NpcSpawnRequest WithFaction(string faction)
     {
         if (string.IsNullOrWhiteSpace(faction)) throw new ArgumentException("Faction cannot be empty.", nameof(faction));
+        if (!AiFactions.IsValidId(faction)) throw new ArgumentException("Faction id must be 1-64 characters of a-z, 0-9, '_' or '.': " + faction, nameof(faction));
         Faction = faction;
-        return this;
-    }
-
-    public NpcSpawnRequest WithPlacement(NpcPlacementMode placement)
-    {
-        if (!Enum.IsDefined(typeof(NpcPlacementMode), placement)) throw new ArgumentOutOfRangeException(nameof(placement));
-        Placement = placement;
         return this;
     }
 }

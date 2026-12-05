@@ -87,7 +87,7 @@ namespace CradleLoader.Map.Internal
                 }
 
                 handle.SetStatus(MapPngExportStatus.LoadingMap);
-                m2d.initMapMaterialASync(target, 2, false);
+                MapRuntime.BeginLoad(m2d, target);
             }
 
             return handle;

@@ -6,7 +6,7 @@ using nel;
 namespace CradleLoader.Map.Internal
 {
     /// <summary>
-    /// 原版异步加载队列唯一的收尾点：这里把整个队列清掉，只进最新一张要进的图（可能一张都不进）。
+    /// 原版异步加载队列的收尾点：这里把整个队列清掉，只进最新一张要进的图（可能一张都不进）。
     /// 清掉之后还在等的转场/导图目标就是被丢下了。
     /// </summary>
     [HarmonyPatch(typeof(M2DBase), "loadMapAsyncFinalize", new[] { typeof(Map2d) })]

@@ -14,6 +14,8 @@ namespace CradleLoader.Map
             initialized = true;
 
             MapRuntime.Initialize();
+            Scripts.MapScriptRegistry.Initialize();
+            Elements.MapElementRegistry.Initialize();
             MapDebugRuntime.Start();
         }
 
