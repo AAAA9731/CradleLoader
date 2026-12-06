@@ -70,13 +70,13 @@ namespace CradleLoader.Events
         {
             if (EventCommandNames.IsReserved(key))
             {
-                Plugin.Logger.LogError($"{Tag} {who} cannot register '{key}': it is a vanilla or built-in event command.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} cannot register '{key}': it is a vanilla or built-in event command.");
                 return false;
             }
 
             if (Commands.TryGetValue(key, out EventCommand existing))
             {
-                Plugin.Logger.LogError($"{Tag} {who} cannot register '{key}': it is already registered by {existing.Source}.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} cannot register '{key}': it is already registered by {existing.Source}.");
                 return false;
             }
 
@@ -120,7 +120,7 @@ namespace CradleLoader.Events
             string who = "[CLEventCommand] " + method.DeclaringType?.FullName + "." + method.Name;
             if (!method.IsPublic || !method.IsStatic)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the method must be public static.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: the method must be public static.");
                 return;
             }
 
@@ -128,13 +128,13 @@ namespace CradleLoader.Events
             if (method.ReturnType != typeof(EventCommandResult) || method.ContainsGenericParameters
                 || parameters.Length != 1 || parameters[0].ParameterType != typeof(string[]))
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the signature must be 'public static EventCommandResult {method.Name}(string[] args)'.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: the signature must be 'public static EventCommandResult {method.Name}(string[] args)'.");
                 return;
             }
 
             if (!TryNormalize(attribute.Name, out string key))
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: invalid command name '{attribute.Name}'.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: invalid command name '{attribute.Name}'.");
                 return;
             }
 
@@ -145,7 +145,7 @@ namespace CradleLoader.Events
             }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: {ex.Message}");
+                CLAPI.Errors.Report(ex, $"binding event command {method.DeclaringType?.FullName}.{method.Name} from {source}");
                 return;
             }
 
@@ -154,9 +154,9 @@ namespace CradleLoader.Events
 
         /// <summary>
         /// 执行一条命令。处理器抛异常时交给 <see cref="CLAPI.Errors"/> 上报，结果按 <see cref="EventCommandResult.Error"/> 处理；
-        /// 返回值不在枚举里的也按 Error。
+        /// 返回值不在枚举里的也按 Error。<paramref name="where"/> 是出错的事件和行号（<see cref="EventLine.Where"/> 的结果，可以为 null），报错时接在后面。
         /// </summary>
-        internal static EventCommandResult Dispatch(EventCommand command, string[] args)
+        internal static EventCommandResult Dispatch(EventCommand command, string[] args, string where)
         {
             EventCommandResult result;
             try
@@ -165,19 +165,19 @@ namespace CradleLoader.Events
             }
             catch (Exception ex)
             {
-                CLAPI.Errors.Report(ex, "event command " + command.Name + " from " + command.Source);
+                CLAPI.Errors.Report(ex, "event command " + command.Name + " from " + command.Source + EventLine.At(where));
                 result = EventCommandResult.Error;
             }
 
             if (!Enum.IsDefined(typeof(EventCommandResult), result))
             {
-                Plugin.Logger.LogError($"{Tag} '{command.Name}' from {command.Source} returned an unknown result ({(int)result}).");
+                Errors.ErrorLog.ReportContent(command.Source, $"{Tag} '{command.Name}' from {command.Source} returned an unknown result ({(int)result}){EventLine.At(where)}.");
                 return EventCommandResult.Error;
             }
 
             if (result == EventCommandResult.Error)
             {
-                Plugin.Logger.LogError($"{Tag} '{command.Name}' with args [{string.Join(", ", args)}] failed (from {command.Source}).");
+                Plugin.Logger.LogError($"{Tag} '{command.Name}' with args [{string.Join(", ", args)}] failed (from {command.Source}){EventLine.At(where)}.");
             }
 
             return result;

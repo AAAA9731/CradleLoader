@@ -18,7 +18,7 @@ internal static class BehaviorRepository
     static readonly List<string> Creating = new List<string>();
 
     /// <summary>
-    /// 为 <paramref name="actor"/> 建行为实例。属性表是有效表（被引用行为的属性，父行为同名的覆盖）。
+    /// 为 <paramref name="actor"/> 建行为实例。参数表是有效表（被引用行为的参数，父行为同名的覆盖）。
     /// 行为 id 未登记时返回 false；引用循环、引用的行为不存在等错误会报告并返回 false；覆盖的键不存在或类型不符同样返回 false。
     /// </summary>
     internal static bool TryCreate(string behaviorId, AIActor actor, IReadOnlyDictionary<string, object?>? overrides, out BehaviorRuntime? runtime)
@@ -27,18 +27,18 @@ internal static class BehaviorRepository
         try
         {
             if (!Behaviors.TryGet(behaviorId, out CompiledBehavior behavior)) return false;
-            (Dictionary<string, object?> defaults, Dictionary<string, string> types) = ResolveAttributes(behavior);
-            var attributes = new Dictionary<string, object?>(defaults, StringComparer.Ordinal);
+            (Dictionary<string, object?> defaults, Dictionary<string, string> types) = ResolveParameters(behavior);
+            var parameters = new Dictionary<string, object?>(defaults, StringComparer.Ordinal);
             if (overrides != null)
             {
                 foreach (KeyValuePair<string, object?> pair in overrides)
                 {
                     if (string.IsNullOrWhiteSpace(pair.Key) || !types.TryGetValue(pair.Key, out string type) ||
                         !BehaviorValues.Matches(type, pair.Value)) return false;
-                    attributes[pair.Key] = pair.Value;
+                    parameters[pair.Key] = pair.Value;
                 }
             }
-            runtime = new BehaviorRuntime(behavior, actor, attributes, types, defaults);
+            runtime = new BehaviorRuntime(behavior, actor, parameters, types, defaults);
             return true;
         }
         catch (Exception ex)
@@ -49,7 +49,11 @@ internal static class BehaviorRepository
         }
     }
 
-    internal static bool LoadFile(string path)
+    /// <summary>
+    /// 读一个 .cai 并登记：同一路径上次登记的行为被替换，引用它的 SubTree 也跟着重载（启动时和控制台 <c>ai reload</c> 都走这里）。
+    /// 成功返回 <c>null</c>；失败时报告错误并返回原因（编译、校验失败发生在登记之前，已登记的行为不动）。
+    /// </summary>
+    internal static string? LoadFile(string path)
     {
         try
         {
@@ -61,12 +65,12 @@ internal static class BehaviorRepository
             Behaviors.TryRegister(compiled.Id, compiled, path);
             SourceIds[path] = compiled.Id;
             foreach (string id in DependentsOf(compiled.Id)) AIActorRegistry.ReloadBehavior(id);
-            return true;
+            return null;
         }
         catch (Exception ex)
         {
             CLAPI.Errors.Report(ex, $"Loading .cai '{path}'");
-            return false;
+            return ex.Message;
         }
     }
 
@@ -152,16 +156,16 @@ internal static class BehaviorRepository
     }
 
     /// <summary>
-    /// 有效属性表：先取被引用行为（递归）的属性，本行为同名属性覆盖。多个被引用行为声明同名属性时，先出现的为准。
+    /// 有效参数表：先取被引用行为（递归）的参数，本行为同名参数覆盖。多个被引用行为声明同名参数时，先出现的为准。
     /// </summary>
-    static (Dictionary<string, object?> Defaults, Dictionary<string, string> Types) ResolveAttributes(CompiledBehavior behavior)
+    static (Dictionary<string, object?> Defaults, Dictionary<string, string> Types) ResolveParameters(CompiledBehavior behavior)
     {
-        Dictionary<string, (string Type, object? Default)> merged = CollectAttributes(behavior, new List<string>());
+        Dictionary<string, (string Type, object? Default)> merged = CollectParameters(behavior, new List<string>());
         return (merged.ToDictionary(x => x.Key, x => x.Value.Default, StringComparer.Ordinal),
             merged.ToDictionary(x => x.Key, x => x.Value.Type, StringComparer.Ordinal));
     }
 
-    static Dictionary<string, (string Type, object? Default)> CollectAttributes(CompiledBehavior behavior, List<string> path)
+    static Dictionary<string, (string Type, object? Default)> CollectParameters(CompiledBehavior behavior, List<string> path)
     {
         if (path.Contains(behavior.Id)) throw CycleError(path, behavior.Id);
         path.Add(behavior.Id);
@@ -170,12 +174,12 @@ internal static class BehaviorRepository
         {
             if (!Behaviors.TryGet(reference, out CompiledBehavior target))
                 throw new InvalidOperationException($"SubTree in '{behavior.Id}' references behavior '{reference}', which is not loaded.");
-            foreach (KeyValuePair<string, (string Type, object? Default)> pair in CollectAttributes(target, path))
+            foreach (KeyValuePair<string, (string Type, object? Default)> pair in CollectParameters(target, path))
                 if (!result.ContainsKey(pair.Key)) result.Add(pair.Key, pair.Value);
         }
         path.RemoveAt(path.Count - 1);
-        foreach (string key in behavior.AttributeTypes.Keys)
-            result[key] = (behavior.AttributeTypes[key], behavior.Defaults[key]);
+        foreach (string key in behavior.ParameterTypes.Keys)
+            result[key] = (behavior.ParameterTypes[key], behavior.Defaults[key]);
         return result;
     }
 

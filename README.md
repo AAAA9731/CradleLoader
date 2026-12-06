@@ -34,15 +34,16 @@ CradleLoader 是 Alice in Cradle 的模组加载器，本体是一个 BepInEx 6 
   `CLAPI.Errors` 用于主动上报（`Report`、`Guard`）。
 - **自定义物品、插件和技能**：CradleToolkit 里写 `.citem`、`.cplugin`、`.cskill`，玩法写在旁边的 `X.citem.cs` 里（使用、装上、开启、按键触发），图标可以用 Res 里的图；`CLAddonsAPI` 在代码里开关插件和技能。见 [Addons](doc/Addons/README.md)。
 - **模组控制台**：设置里打开"模组控制台"后按 `` ` `` 呼出，输入命令测试内容（给物品、装插件、学技能、读写任意静态成员、执行命令文件）；模组用 `[CLCommand]` 加命令。见 [模组控制台](doc/DevConsole/README.md)。
-- **本地化**：显示用字符串和原版一样写 `&&key`（单个 `&` 就是字面的 `&`），设置项的名字和说明、主菜单按钮与底部按钮条、ESC 菜单分类名都在显示时按当前语言求值，`CLAPI.Localization.Text` 是同一个求值入口。
+- **本地化**：显示用字符串和原版一样写 `&&key`（单个 `&` 就是字面的 `&`），设置项的名字和说明、主菜单按钮与底部按钮条、ESC 菜单分类名都在显示时按当前语言求值，`CLAPI.Localization.Text` 是同一个求值入口。模组在代码里登记和取文案用 `CLAPI.Localization.Register`、`Get`、`TryGet`、`Contains`，查表时原版优先（key 和原版重名时显示原版的文字，撞 key 的警告在第一次查到时记一条）。
   查 key 时原版文本表优先，原版没有才查 CradleLoader 的文案表；模组的译文写在 `.clang` 里，同样进这张表，原版控件里的 `&&key` 也查得到。
   key 只用字母、数字和下划线（原版解析 `&&key` 只认这三种字符），并带上模组名前缀，如 `mymod_ok`。
 - **模组存档数据**：数据类标上 `[CLSaveData("mymod/main", Version = 1)]`，字段就随原版存档一起保存和读取（用游戏自带的 Newtonsoft.Json），`CLAPI.Save.Get<T>()` 取这一局的实例。数据写在 `.aicsave` 原版数据之后，原版读档不受影响；某个模组的数据读不出来时恢复成初始值并提示，不影响存档。
 - **模组素材**：包里的 `Res/` 是素材目录。类标上 `[CLResourceFolder]`、静态字段标上 `[CLResource]`，启动时自动填好；
-  也可以用 `CLAPI.Res.For(模组 Id)` 挂载目录，取图片、音频、视频和 PXLS。找不到的素材记错误并用占位对象顶替（设置里的"资源严格模式"改成抛异常）。见 [模组包](doc/Cmod/README.md)。
+  也可以用 `CLAPI.Res.For(模组 Id)` 挂载目录，取图片、音频、视频和 PXLS。`[CLResource]` 字段和 `Own` 入口取的素材找不到时记错误并用占位对象顶替（设置里的"资源严格模式"改成抛异常）；
+  直接调 `Texture`、`Image`、`Audio` 等租约方法时，找不到抛 `ResourceNotFoundException`。见 [模组包](doc/Cmod/README.md)。
 - **扩展原版枚举**：`CLAPI.Enums.For<TEnum>()` 给模组内容分配不冲突的枚举值，并让原版的名字解析认得它们。
 - **绘图**：`DrawingAPI.CreateSurface(...)` 建一个绘制表面，在屏幕或地图上画路径（填充/描边，矩形等形状都用路径表达）、图片和文字。
-- **内容注册工具**：各模块共用的注册类扫描和按键注册。见 [Content](doc/Content/README.md)。
+- **内容注册工具**（加载器内部用，模组不能直接调用）：各模块共用的注册类扫描和按键注册。见 [Content](doc/Content/README.md)。
 - **路径与类型扫描**：`CLAPI.Paths` 给出 CradleLoader 的目录约定，`CLAPI.Types` 扫描插件里的类型。
 
 ### 安装

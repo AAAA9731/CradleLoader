@@ -34,14 +34,12 @@ namespace CradleLoader.Map.Scripts
     [HarmonyPatch(typeof(Map2d), nameof(Map2d.open))]
     internal static class Patch_Map2d_open_MapScriptRevision
     {
-        static readonly AccessTools.FieldRef<Map2d, M2EventContainer> Evc = AccessTools.FieldRefAccess<Map2d, M2EventContainer>("EVC");
-
         [HarmonyPrefix]
         static void Prefix(Map2d __instance)
         {
-            if (Evc(__instance) != null && MapScriptRevision.IsStale(__instance))
+            if (__instance.EVC != null && MapScriptRevision.IsStale(__instance))
             {
-                Evc(__instance) = null!;
+                __instance.EVC = null!;
             }
         }
     }

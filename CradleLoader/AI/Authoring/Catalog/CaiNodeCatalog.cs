@@ -91,7 +91,7 @@ public sealed class CaiPortDescriptor
 
     /// <summary>
     /// 编辑器新建节点时填入的默认值，类型与 <see cref="Type"/> 对应（double、int、string、bool）。
-    /// 为 null 表示没有默认值。可选端口缺省时用它。数值端口必须有默认值：编译时总会读取（绑定的属性取不到时用它兜底），没有就抛异常。
+    /// 为 null 表示没有默认值。可选端口缺省时用它。数值端口必须有默认值：编译时总会读取（绑定的参数取不到时用它兜底），没有就抛异常。
     /// </summary>
     public object? DefaultValue { get; set; }
 
@@ -246,7 +246,7 @@ public sealed class CaiNodeCatalog
             })
         {
             Group = "Tree",
-            Description = "Runs another behavior's tree here. Its attributes use this behavior's value when this behavior declares the same name, otherwise their own defaults.",
+            Description = "Runs another behavior's tree here. Its parameters use this behavior's value when this behavior declares the same name, otherwise their own defaults.",
             Notes = "A behavior cannot run itself, directly or through other behaviors.",
         });
 

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// <see cref="MagicObject"/> 挂载件（图片、特效）的公共基类。句柄归当前施法所有，Task 结束时统一释放，也可以提前 <see cref="Dispose"/>。
+    /// <see cref="MagicObject"/> 挂载件（图片、精灵表动画）的公共基类。句柄归当前施法所有，Task 结束时统一释放，也可以提前 <see cref="Dispose"/>。
     /// <see cref="Dispose"/> 幂等，取消后仍可调用，方便 <c>finally</c> 里清理。
     /// </summary>
     public abstract class MagicVisualHandle : IDisposable
@@ -112,7 +112,7 @@ namespace CradleLoader.Magic.Runtime
                 owner.Scale);
         }
 
-        /// <summary>每 Tick 推进一次；静态图片什么都不做，特效在这里走帧。</summary>
+        /// <summary>每 Tick 推进一次；静态图片什么都不做，动画在这里走帧。</summary>
         internal virtual void Tick(MagicClock clock) { }
 
         /// <summary>释放非绘制资源（纹理租约等）。</summary>

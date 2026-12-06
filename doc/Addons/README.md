@@ -314,7 +314,7 @@ namespace MyMod
 
 | 回调 | 什么时候调 |
 | --- | --- |
-| `OnUse` | 玩家真正使用物品时同步执行。游戏打开物品菜单时只探测物品能不能用，不执行 `OnUse`。返回 `Succeeded` 时原版当作用掉了（返回 1），并解锁 `ConsumeOwnerItem` 的技能；`Rejected`、`Failed` 原版返回 0。没有 `OnUse` 也没有 `Use` 效果的物品不能使用，所以 `ConsumeOwnerItem` 的技能要求物品能使用且使用成功（`OnUse` 返回 `Succeeded`，或有 `Use` 效果） |
+| `OnUse` | 玩家真正使用物品时同步执行。游戏打开物品菜单时只探测物品能不能用，不执行 `OnUse`。返回 `Succeeded` 时原版当作用掉了（返回 1），并解锁 `ConsumeOwnerItem` 的技能；`Rejected`、`Failed` 原版返回 0。物品同时配了 `Use` 效果时，由原版效果决定这次用没用掉：原版效果生效后才执行 `OnUse`，它的返回值不再影响这次使用；原版效果没生效时不执行 `OnUse`。没有 `OnUse` 也没有 `Use` 效果的物品不能使用，所以 `ConsumeOwnerItem` 的技能要求物品能使用且使用成功（`OnUse` 返回 `Succeeded`，或有 `Use` 效果） |
 | `OnEquip` | 插件装上时，以及读档、开新游戏后插件还装着时。卸下或换存档时 lifetime 释放 |
 | `OnEnable` | 技能开着时（学会且勾着 Use），以及读档、开新游戏后。关掉、忘掉或换存档时 lifetime 释放 |
 | `OnTrigger` | 技能开着、触发键的键全部按住的那一刻。玩家要能操作角色：有存档、没开菜单和界面、不在演出里；控制台打字时不算 |
@@ -343,7 +343,7 @@ namespace MyMod
 | `SetSkillObtained(id, bool)`、`SetSkillEnabled(id, bool)` | 学会或忘掉技能、开或关。要已经进入游戏，没有游戏时返回 false 且不做任何事 |
 | `TriggerSkill(id)` | 像按下触发键那样触发技能（不看玩家当前能不能操作）；技能没开或不能触发时返回 false |
 | `EquipStaff(id, grade = 0)` | 把法杖装到玩家手上，品质 0 到 4，不经过物品栏。要已经进入游戏；id 不是法杖或品质不对时返回 false |
-| `State` | `IAddonStateStore`：查获得和开关状态，按 id 存取模组自己的数据块（`ReadPayload`、`WritePayload`、`MigratePayload`），随存档保存 |
+| `State` | `IAddonStateStore`：查插件、技能的获得和开关状态（`IsObtained`、`IsEnabled`）。模组自己的数据用 `CLAPI.Save`（`[CLSaveData]`），随存档保存 |
 | `Modifiers` | `IModifierSink`：按来源登记数值修正、求值。只是各模组共用的登记表，CradleLoader 不把它接到原版数值上 |
 
 不用 CradleToolkit 时可以手写注册：类上标 `[ItemDefinitionProvider]`（`[PluginDefinitionProvider]`、`[SkillDefinitionProvider]`），写一个静态方法 `BuildDefinition()`，用 `ItemDefinitionBuilder` 等构建并返回定义。生成的 `X.citem.g.cs` 就是这样写的，照着看即可。

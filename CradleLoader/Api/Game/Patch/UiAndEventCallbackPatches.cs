@@ -11,16 +11,32 @@ namespace CradleLoader.API.Patch
     {
         [HarmonyPostfix]
         static void Postfix(UiGameMenu __instance)
-            => GameCallbackChannels.GameMenuOpened.Publish(() => new GameMenuEventArgs(__instance));
+        {
+            Patch_UiGameMenu_deactivate_Notify.Open = true;
+            GameCallbackChannels.GameMenuOpened.Publish(() => new GameMenuEventArgs(__instance));
+        }
     }
 
-    /// <summary>菜单关闭。</summary>
+    /// <summary>
+    /// 菜单关闭。原版对已经关着的菜单也会调 <c>deactivate</c>，所以只在发过"打开"之后的第一次发"关闭"，保证一开一关成对。
+    /// </summary>
     [HarmonyPatch(typeof(UiGameMenu), nameof(UiGameMenu.deactivate))]
     internal static class Patch_UiGameMenu_deactivate_Notify
     {
+        /// <summary>发过 GameMenuOpened、还没发对应的 GameMenuClosed。</summary>
+        internal static bool Open;
+
         [HarmonyPostfix]
         static void Postfix(UiGameMenu __instance)
-            => GameCallbackChannels.GameMenuClosed.Publish(() => new GameMenuEventArgs(__instance));
+        {
+            if (!Open)
+            {
+                return;
+            }
+
+            Open = false;
+            GameCallbackChannels.GameMenuClosed.Publish(() => new GameMenuEventArgs(__instance));
+        }
     }
 
     /// <summary>

@@ -38,7 +38,7 @@
 
 子元素：
 
-- `<Result Item="物品key" Count="2" />`：只有 `Kind="Alchemy"` 能写，且必须写。做出的物品和份数（`Count` 默认 1，1 以上）。
+- `<Result Item="物品" Count="2" />`：只有 `Kind="Alchemy"` 能写，且必须写。做出的物品和份数（`Count` 默认 1，1 以上）。物品的写法同 `<Ingredient>` 的 `Item`：原版写原版 key，模组物品写 Id。
 - `<Ingredient>`：普通材料，每样都要。
 - `<Choice>`：任选一组，里面是若干个 `<Ingredient>`，每组里有一样就够。
 
@@ -50,7 +50,7 @@
 
 | 属性 | 指向 | 例子 |
 |---|---|---|
-| `Item` | 具体物品的 key（原版或任何模组的） | `Item="mtr_wheat"` |
+| `Item` | 具体物品。原版物品写原版 key；模组物品写它在 `.citem` 里的 Id（如 `mymod.berry`），不写原版 key | `Item="mtr_wheat"`，或 `Item="mymod.berry"` |
 | `Category` | 食材类别（原版 `RPI_CATEG`），用 `\|` 连几个，满足其一即可 | `Category="VEGI\|FRUIT"` |
 | `ItemCategory` | 物品分类（原版 `NelItem.CATEG`），用 `\|` 连几个，要全部满足 | `ItemCategory="TOOL\|FOOD"` |
 | `Recipe` | 另一条配方做出的东西，见下文 | `Recipe="pie"` |
@@ -86,7 +86,7 @@
     </Choice>
   </Recipe>
   <Recipe Id="healing_potion" Kind="Alchemy" Unlock="Book" BookPrice="300">
-    <Result Item="my_potion" Count="2" />
+    <Result Item="mymod.potion" Count="2" />
     <Ingredient Item="mtr_water0" Need="2" />
     <Ingredient ItemCategory="CURE_HP" />
   </Recipe>

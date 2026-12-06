@@ -25,6 +25,7 @@ namespace CradleLoader.Map.Internal
 
         static readonly Dictionary<string, Registered> maps = new(StringComparer.Ordinal);
         static readonly List<string> connectionNotes = new();
+        static readonly Dictionary<CmapcLink, string> linkOwners = new();
         static CmapcDocument connections = new();
 
         /// <summary>登记的地图，按 key 排序。</summary>
@@ -42,6 +43,13 @@ namespace CradleLoader.Map.Internal
 
         internal static CmapcRoute FindRoute(string map, string lp) => connections.FindRoute(map, lp);
 
+        /// <summary>路线所在的那条连接是哪个模组登记的；取不到时为 null。</summary>
+        internal static string OwnerOfRoute(CmapcRoute route)
+        {
+            if (route == null || route.LinkIndex < 0 || route.LinkIndex >= connections.Links.Count) return null;
+            return linkOwners.TryGetValue(connections.Links[route.LinkIndex], out string owner) ? owner : null;
+        }
+
         /// <summary>连接图里涉及的地图 key（两端都是登记图）。</summary>
         internal static IEnumerable<string> ConnectedMapKeys()
             => connections.Links.SelectMany(l => new[] { l.Map, l.ToMap }).Distinct(StringComparer.Ordinal).ToArray();
@@ -50,6 +58,7 @@ namespace CradleLoader.Map.Internal
         {
             maps.Clear();
             connectionNotes.Clear();
+            linkOwners.Clear();
             connections = new CmapcDocument();
 
             var links = new List<CmapcLink>();
@@ -59,19 +68,26 @@ namespace CradleLoader.Map.Internal
                 bool connectionsFound = false;
                 foreach (Type type in CLAPI.Types.Of(assembly))
                 {
-                    if (type.GetCustomAttribute<CLCmapAttribute>(false) != null)
+                    try
                     {
-                        RegisterMap(type, assembly, source);
-                    }
-                    if (type.GetCustomAttribute<CLCmapConnectionsAttribute>(false) != null)
-                    {
-                        if (connectionsFound)
+                        if (type.GetCustomAttribute<CLCmapAttribute>(false) != null)
                         {
-                            Plugin.Logger.LogError($"{Tag} [CLCmapConnections] {type.FullName} is ignored: {source} already has a connections class.");
-                            continue;
+                            RegisterMap(type, assembly, source);
                         }
-                        connectionsFound = true;
-                        ReadConnections(type, source, links);
+                        if (type.GetCustomAttribute<CLCmapConnectionsAttribute>(false) != null)
+                        {
+                            if (connectionsFound)
+                            {
+                                Errors.ErrorLog.ReportContent(source, $"{Tag} [CLCmapConnections] {type.FullName} is ignored: {source} already has a connections class.");
+                                continue;
+                            }
+                            connectionsFound = true;
+                            ReadConnections(type, source, links);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        CLAPI.Errors.Report(ex, $"scanning {type.FullName} from {source}");
                     }
                 }
             }
@@ -83,7 +99,7 @@ namespace CradleLoader.Map.Internal
         static void RegisterMap(Type type, Assembly assembly, string source)
         {
             string who = $"[CLCmap] {type.FullName} ({source})";
-            string xml = ReadXml(type, who);
+            string xml = ReadXml(type, who, source);
             if (xml == null) return;
 
             CmapDocument document;
@@ -93,13 +109,13 @@ namespace CradleLoader.Map.Internal
             }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the XML does not parse: {ex.Message}");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: the XML does not parse: {ex.Message}");
                 return;
             }
 
             if (maps.TryGetValue(document.Key, out Registered existing))
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: key '{document.Key}' is already registered by {existing.Owner.GetName().Name}.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: key '{document.Key}' is already registered by {existing.Owner.GetName().Name}.");
                 return;
             }
 
@@ -115,26 +131,30 @@ namespace CradleLoader.Map.Internal
         static void ReadConnections(Type type, string source, List<CmapcLink> links)
         {
             string who = $"[CLCmapConnections] {type.FullName} ({source})";
-            string xml = ReadXml(type, who);
+            string xml = ReadXml(type, who, source);
             if (xml == null) return;
 
             try
             {
                 CmapcDocument document = CmapcDocument.Parse(xml, type.Name + ".cmapc");
                 links.AddRange(document.Links);
+                foreach (CmapcLink link in document.Links)
+                {
+                    linkOwners[link] = source;
+                }
             }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the XML does not parse: {ex.Message}");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: the XML does not parse: {ex.Message}");
             }
         }
 
-        static string ReadXml(Type type, string who)
+        static string ReadXml(Type type, string who, string source)
         {
             PropertyInfo property = type.GetProperty(XmlProperty, BindingFlags.Public | BindingFlags.Static);
             if (property == null || property.PropertyType != typeof(string))
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: it needs a public static string {XmlProperty} property.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: it needs a public static string {XmlProperty} property.");
                 return null;
             }
 
@@ -143,13 +163,13 @@ namespace CradleLoader.Map.Internal
                 string xml = property.GetValue(null) as string;
                 if (xml == null)
                 {
-                    Plugin.Logger.LogError($"{Tag} {who} is rejected: {XmlProperty} returned null.");
+                    Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: {XmlProperty} returned null.");
                 }
                 return xml;
             }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: reading {XmlProperty} failed: {ex.Message}");
+                CLAPI.Errors.Report(ex, $"reading {XmlProperty} of {type.FullName} from {source}");
                 return null;
             }
         }
@@ -177,7 +197,8 @@ namespace CradleLoader.Map.Internal
                 {
                     string note = merged.Links[error.LinkIndex].Describe() + ": " + error.Message;
                     connectionNotes.Add(note);
-                    Plugin.Logger.LogError($"{Tag} Skipped connection {note}");
+                    linkOwners.TryGetValue(merged.Links[error.LinkIndex], out string owner);
+                    Errors.ErrorLog.ReportContent(owner, $"{Tag} Skipped connection {note}");
                 }
                 foreach (int index in errors.Select(e => e.LinkIndex).Distinct().OrderByDescending(i => i))
                 {

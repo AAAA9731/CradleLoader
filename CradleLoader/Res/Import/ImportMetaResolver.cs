@@ -59,7 +59,7 @@ namespace CradleLoader.Res.Import
             catch (Exception ex)
             {
                 // 拼错键/类型不匹配：报错但回退到内置默认值，不拖垮整次加载。
-                Plugin.Logger.LogError(
+                Errors.ErrorLog.ReportContent(null,
                     $"[CradleLoader.Res] Section \"{sectionName}\" in the import metadata is malformed (used for {absoluteFilePath}): {ex.Message}. Falling back to built-in defaults.");
                 settings = new T();
             }

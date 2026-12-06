@@ -1,3 +1,4 @@
+// 被 .work/harness/loaderharness 链接编译：只能用基础库（BCL），不能引用游戏和 Unity。
 namespace CradleLoader.Res
 {
     /// <summary>资源种类，决定 <see cref="Mounts.ResourceKindExtensions.CandidateExtensions"/> 探测哪些扩展名及最终构造出的运行时对象类型。</summary>

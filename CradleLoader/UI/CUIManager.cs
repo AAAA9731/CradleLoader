@@ -68,7 +68,7 @@ namespace CradleLoader.UI
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.UI] Failed to auto-register CUI {type.FullName}; skipped: {ex}");
+                    CLAPI.Errors.Report(ex, $"auto-registering CUI {type.FullName}; it is skipped");
                 }
             }
 

@@ -9,7 +9,7 @@ using XX;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 地图坐标下的对象，带位置、旋转、缩放，以及挂载的图片和特效，归当前施法所有。施法结束（Task 完成、取消或抛异常）时
+    /// 地图坐标下的对象，带位置、旋转、缩放，以及挂载的图片和精灵表动画，归当前施法所有。施法结束（Task 完成、取消或抛异常）时
     /// 自动释放，作者可以提前 <see cref="Dispose"/>。绘制的 Surface 生命周期为 Map，切图时即使漏了释放也不残留。
     /// </summary>
     public sealed class MagicObject : IDisposable, IMapDrawTarget
@@ -136,17 +136,17 @@ namespace CradleLoader.Magic.Runtime
             return handle;
         }
 
-        /// <summary>挂一个已登记的特效，见 <see cref="MagicEffects.Register"/>。未登记时抛 <see cref="MagicResourceException"/>。</summary>
-        public MagicEffectHandle AttachEffect(string effectId)
+        /// <summary>挂一个已登记的精灵表动画，见 <see cref="MagicAPI.RegisterAnimation"/>。未登记时抛 <see cref="MagicResourceException"/>。</summary>
+        public MagicAnimationHandle AttachAnimation(string animationId)
         {
             ThrowIfDisposed();
 
-            MagicEffectSpec spec = MagicEffects.Require(effectId);
+            MagicAnimationSpec spec = MagicAnimations.Require(animationId);
             IResourceLease<Texture2D> lease = MagicResourceId.LoadTexture(spec.TextureResourceId, owner);
-            MagicEffectHandle handle;
+            MagicAnimationHandle handle;
             try
             {
-                handle = new MagicEffectHandle(this, spec, lease);
+                handle = new MagicAnimationHandle(this, spec, lease);
             }
             catch
             {

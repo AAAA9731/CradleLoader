@@ -4,12 +4,13 @@ using System.Collections.Generic;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 特效规格：一张精灵表加播放参数。先登记规格，再按 Id 挂载。同一个特效常被多个魔法复用，
+    /// 精灵表动画的规格：一张精灵表加播放参数。先登记动画，再用 <c>MagicObject.AttachAnimation(id)</c> 按 Id 挂载。
+    /// 和粒子特效（<c>MagicApi.PlayEffect</c>，.ceffect）不是一回事。同一个动画常被多个魔法复用，
     /// 所以不让每个作者各自拼绘制回调。纹理租约、帧推进和清理都跟着施法 Task 的生命周期走。
     /// </summary>
-    public sealed class MagicEffectSpec
+    public sealed class MagicAnimationSpec
     {
-        public MagicEffectSpec(string textureResourceId)
+        public MagicAnimationSpec(string textureResourceId)
         {
             TextureResourceId = textureResourceId ?? throw new ArgumentNullException(nameof(textureResourceId));
         }
@@ -55,46 +56,52 @@ namespace CradleLoader.Magic.Runtime
     }
 
     /// <summary>
-    /// 特效规格表：模组登记规格，魔法用 <c>MagicObject.AttachEffect(id)</c> 取用。
+    /// 精灵表动画表：模组通过 <c>MagicAPI.RegisterAnimation</c> 登记，魔法用 <c>MagicObject.AttachAnimation(id)</c> 取用。
     /// 表本身不加锁，登记应在施法前完成（一般在模组启动时）。
     /// </summary>
-    public static class MagicEffects
+    internal static class MagicAnimations
     {
-        private static readonly Dictionary<string, MagicEffectSpec> Specs =
-            new Dictionary<string, MagicEffectSpec>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, MagicAnimationSpec> Specs =
+            new Dictionary<string, MagicAnimationSpec>(StringComparer.Ordinal);
 
-        /// <summary>登记一个特效规格，同一 id 重复登记会覆盖。空 id 抛 <see cref="ArgumentException"/>。</summary>
-        public static void Register(string effectId, MagicEffectSpec spec)
+        /// <summary>登记一个动画，同一 id 重复登记时后登记的覆盖先登记的，并记一条警告。空 id 抛 <see cref="ArgumentException"/>。</summary>
+        public static void Register(string animationId, MagicAnimationSpec spec)
         {
-            if (string.IsNullOrEmpty(effectId))
+            if (string.IsNullOrEmpty(animationId))
             {
-                throw new ArgumentException("The effect id cannot be empty.", nameof(effectId));
+                throw new ArgumentException("The animation id cannot be empty.", nameof(animationId));
             }
 
-            Specs[effectId] = spec ?? throw new ArgumentNullException(nameof(spec));
+            MagicAnimationSpec value = spec ?? throw new ArgumentNullException(nameof(spec));
+            if (Specs.ContainsKey(animationId))
+            {
+                Plugin.Logger.LogWarning($"[CradleLoader.Magic] Animation '{animationId}' is registered again; the later registration replaces the earlier one.");
+            }
+
+            Specs[animationId] = value;
         }
 
         /// <summary>按 id 取规格，未登记时返回 false。</summary>
-        public static bool TryGet(string effectId, out MagicEffectSpec spec)
+        public static bool TryGet(string animationId, out MagicAnimationSpec spec)
         {
-            if (effectId == null)
+            if (animationId == null)
             {
                 spec = null;
                 return false;
             }
 
-            return Specs.TryGetValue(effectId, out spec);
+            return Specs.TryGetValue(animationId, out spec);
         }
 
-        internal static MagicEffectSpec Require(string effectId)
+        internal static MagicAnimationSpec Require(string animationId)
         {
-            if (TryGet(effectId, out MagicEffectSpec spec))
+            if (TryGet(animationId, out MagicAnimationSpec spec))
             {
                 return spec;
             }
 
             throw new MagicResourceException(
-                "No magic effect is registered under '" + effectId + "'; call MagicEffects.Register during startup.");
+                "No magic animation is registered under '" + animationId + "'; call MagicAPI.RegisterAnimation during startup.");
         }
     }
 }

@@ -58,7 +58,7 @@ CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
 | `Audio`、`Audio.Bgm` | 播放音效；背景音乐 |
 | `Enhancers` | 按键名取插件、槽位、获得/移除/启用 |
 | `Skills` | 按键名取技能、获得/移除/启用/操作方式 |
-| `Progress` | 剧情进度、旗标、计数器 |
+| `Progress` | 剧情进度、具名旗标、具名计数器、剧情标记 |
 | `Save` | 请求原版自动存档（模组自己的存档数据走 `CLAPI.Save`） |
 | `Stores` | 按键名取商店 |
 | `Callbacks` | 53 个静态事件 |
@@ -66,7 +66,8 @@ CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
 ## 规则
 
 - **做不到返回 `false` / `null`**：世界还没建好（标题画面、读档中）、原版拒绝时，操作返回 `false` 或 `null`，查询返回空值或零值。
-- **参数错抛 `ArgumentException`**：空键名、本版本没有的地图、未定义的枚举值、负数量等（含 `ArgumentNullException`、`ArgumentOutOfRangeException`）。
+- **参数错抛 `ArgumentException`**：改动类操作的空键名、本版本没有的地图、未定义的枚举值、负数量等（含 `ArgumentNullException`、`ArgumentOutOfRangeException`）。
+  按键名查询（`Items.Find`、`Quests.Find`、`Skills.Find`、`Enhancers.Find`、`Stores.Find`）把空键名当作找不到，返回 `null`。
 - **原版异常原样抛出**：CradleLoader 不拦截、不吞掉原版代码抛的异常。
 - **对象有效性自己判断**：没有 `IsValid`，也没有失效异常。Unity 对象（`M2Mover` 一族）被销毁后 `== null` 为真；
   角色对象由原版对象池复用，`Map2d` 重新打开时也是同一个对象，所以跨地图持有原版对象时，订阅 `MapChanged` / `MapClosed` / `WorldEnded` 自己清理。
@@ -81,8 +82,10 @@ CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
 - 每个订阅者单独 `try/catch`，异常记进错误日志，不影响其它订阅者，也不打断原版流程。
 - "值变化"类事件（余额、语言、音量、天气、BGM、插件、技能、角色状态……）在原版写入方法退出时比对前后值，变了才发；
   新游戏、读档整体重建世界期间的变化不发布。
-- **世界生命周期**：`WorldStarted`（`IsFromSave` 区分新游戏与读档，游戏菜单里读档也算）在存档、背包、玩家就位后发一次，
-  地图随后打开；`WorldEnded` 在回标题或菜单里读档、丢掉当前世界之前发，与 `WorldStarted` 成对。
+- **世界生命周期**：`WorldStarted`（`IsFromSave` 区分新游戏与读档，游戏菜单里读档也算）在存档、背包就位后发一次，
+  地图随后打开：这时玩家还没进地图，`World.CurrentPlayer` 为 `null`；玩家在地图打开之后才放进地图，打开新图的那次 `MapChanged` 里也可能还是 `null`，
+  要碰玩家时先判空，为 `null` 就等下一帧再试；
+  `WorldEnded` 在回标题或菜单里读档、丢掉当前世界之前发，与 `WorldStarted` 成对。
 - **地图**：`MapChanged` 切一次图发两次——先 (旧图, `null`) 再 (`null`, 新图)；打开那一次发生在原版切图流程中间，玩家可能还没落位。
   `MapClosed` 对任一地图（含子地图）关闭都发。
 - **剧情事件**：`EventOpened` / `EventClosed` 成对，负荷是原版 `EvReader`。原版正常演完与被停止、被切换走的是同一个出口，事件负荷里不区分。

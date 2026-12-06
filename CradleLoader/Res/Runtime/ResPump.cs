@@ -26,7 +26,7 @@ namespace CradleLoader.Res.Runtime
             }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError($"[CradleLoader.Res] A ResPump.Tick subscriber threw an exception: {ex}");
+                CLAPI.Errors.Report(ex, "running a ResPump tick subscriber");
             }
         }
     }

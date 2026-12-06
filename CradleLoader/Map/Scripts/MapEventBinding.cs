@@ -3,7 +3,7 @@ using System;
 
 namespace CradleLoader.Map.Scripts
 {
-    /// <summary>一条已登记的地图事件。由 <see cref="MapScripts.On"/> 或 <see cref="CLMapEventAttribute"/> 创建。</summary>
+    /// <summary>一条已登记的地图事件。由 <see cref="MapAPI.Scripts.On"/> 或 <see cref="CLMapEventAttribute"/> 创建。</summary>
     public sealed class MapEventBinding
     {
         internal MapEventBinding(int id, string mapKey, MapEventTrigger trigger, string? lpKey, string? checkDescription, string owner, Action<MapEventContext> handler)

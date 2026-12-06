@@ -57,7 +57,7 @@ namespace CradleLoader.Res.Runtime
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.Res] PxlsLoadOperation.Tick threw an exception: {ex}");
+                    CLAPI.Errors.Report(ex, "ticking a PXLS load operation");
                 }
 
                 if (operation.IsDone)

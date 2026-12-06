@@ -78,14 +78,13 @@ API方法,签名,功能说明
 静态 API｜剧情进度与存档,,
 API方法,签名,功能说明
 [静态｜CLAPI.Game.Progress] IsReady,static bool IsReady { get; },全局旗标系统是否已经初始化；读档之前它是空的。
-[静态｜CLAPI.Game.Progress] HasFlag,static bool HasFlag(string key),当前游戏版本是否定义了这个具名全局旗标键名；写入前必须先问它。
+[静态｜CLAPI.Game.Progress] IsFlagDefined,static bool IsFlagDefined(string key),当前游戏版本是否定义了这个具名全局旗标键名；写入前必须先问它。
 [静态｜CLAPI.Game.Progress] GetFlag,static bool GetFlag(string key),读取具名全局旗标；键名未定义时返回 false。
 [静态｜CLAPI.Game.Progress] SetFlag,"static bool SetFlag(string key, bool value)",写入具名全局旗标并返回是否实际写入；键名未定义时一位都不改（底层是位数组，未定义的键会落到不确定的下标上）。
-[静态｜CLAPI.Game.Progress] HasCounter,static bool HasCounter(string key),当前游戏版本是否定义了这个具名全局计数器键名。
+[静态｜CLAPI.Game.Progress] IsCounterDefined,static bool IsCounterDefined(string key),当前游戏版本是否定义了这个具名全局计数器键名。
 [静态｜CLAPI.Game.Progress] GetCounter,static uint GetCounter(string key),读取具名全局计数器；键名未定义时返回 0。
 [静态｜CLAPI.Game.Progress] SetCounter,"static bool SetCounter(string key, uint value)",写入具名全局计数器并返回是否实际写入；键名未定义时不做任何事。
 [静态｜CLAPI.Game.Progress] GetStoryFlag,static int GetStoryFlag(string key),读取剧情标记的整数值；键不存在时返回 0。
-[静态｜CLAPI.Game.Progress] HasStoryFlag,static bool HasStoryFlag(string key),剧情标记是否为非零值。
 [静态｜CLAPI.Game.Progress] SetStoryFlag,"static bool SetStoryFlag(string key, int value)",写入剧情标记并返回是否实际写入；值变化时触发 StoryFlagChanged。value 不在 0–255 时抛 ArgumentOutOfRangeException（原版按字节存，超出的会被夹到边界，这里直接拒绝）。
 [静态｜CLAPI.Game.Progress] SetMainProgress,static bool SetMainProgress(int value),推进主进度（原版 PVV，非绝对方式），返回是否实际写入。
 [静态｜CLAPI.Game.Save] RequestAutosave,static bool RequestAutosave(GameAutosaveMode mode = GameAutosaveMode.Normal),请求一次原版自动存档，写入在调用返回前完成；世界还没建好或原版拒绝时返回 false。Force 模式跳过 canSave 检查，调用方要先确认状态安全。

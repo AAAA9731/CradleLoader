@@ -77,9 +77,7 @@ namespace CradleLoader.Magic.Game
                     }
                     catch (Exception ex)
                     {
-                        CLAPI.Errors.Report(ex, "registering the magic provider " + type.FullName);
-                        MagicLog.Error(
-                            "The magic declared by " + type.FullName + " is unavailable this session: " + ex.Message);
+                        CLAPI.Errors.Report(ex, "registering the magic provider " + type.FullName + ", so its magic is unavailable this session");
                     }
                 }
             }

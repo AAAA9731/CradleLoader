@@ -13,35 +13,37 @@ namespace CradleLoader.Events
         /// <summary>消费一行 CL_RECIPE_UNLOCK。</summary>
         internal static void Handle(StringHolder r)
         {
+            string at = EventLine.At(EventLine.Where(r));
             try
             {
-                Run(r);
+                Run(r, at);
             }
             catch (Exception ex)
             {
-                CLAPI.Errors.Report(ex, "CL_RECIPE_UNLOCK");
+                CLAPI.Errors.Report(ex, "CL_RECIPE_UNLOCK" + at);
             }
         }
 
-        static void Run(StringHolder r)
+        // at 是报错时接在消息后面的位置（EventLine.At），由 Handle 算好。
+        static void Run(StringHolder r, string at)
         {
             string key = r._1;
             if (string.IsNullOrEmpty(key))
             {
-                EventLog.Warn("CL_RECIPE_UNLOCK needs: CL_RECIPE_UNLOCK <recipe key>");
+                EventLog.Warn("CL_RECIPE_UNLOCK needs: CL_RECIPE_UNLOCK <recipe key>" + at);
                 return;
             }
 
             if (!CLAPI.Crafting.IsInstalled(key))
             {
-                EventLog.Warn("CL_RECIPE_UNLOCK: no installed recipe with key '" + key + "'. A mod's recipe key is ModId_with_underscores__RecipeId.");
+                EventLog.Warn("CL_RECIPE_UNLOCK: no installed recipe with key '" + key + "'. A mod's recipe key is ModId_with_underscores__RecipeId" + at + ".");
                 return;
             }
 
             if (!CLAPI.Crafting.Unlock(key) && !CLAPI.Crafting.IsUnlocked(key))
             {
                 // 已经学会的不算错；学不上（世界没开始等）才警告。
-                EventLog.Warn("CL_RECIPE_UNLOCK: could not give the recipe book for '" + key + "' (no world is running?).");
+                EventLog.Warn("CL_RECIPE_UNLOCK: could not give the recipe book for '" + key + "' (no world is running?)" + at + ".");
             }
         }
     }

@@ -12,7 +12,7 @@ namespace CradleLoader.AI;
 public sealed class AIReplaceRule : IDisposable
 {
     internal AIReplaceRule(string kind, string target, string behaviorId, string owner, int priority, long sequence,
-        Func<M2Mover, bool> matches, IReadOnlyDictionary<string, object?>? attributes)
+        Func<M2Mover, bool> matches, IReadOnlyDictionary<string, object?>? parameters)
     {
         Kind = kind;
         Target = target;
@@ -21,7 +21,7 @@ public sealed class AIReplaceRule : IDisposable
         Priority = priority;
         Sequence = sequence;
         Matches = matches;
-        Attributes = attributes;
+        Parameters = parameters;
     }
 
     /// <summary>"Enemy" 或 "Npc"。</summary>
@@ -47,7 +47,7 @@ public sealed class AIReplaceRule : IDisposable
 
     internal long Sequence { get; }
     internal Func<M2Mover, bool> Matches { get; }
-    internal IReadOnlyDictionary<string, object?>? Attributes { get; }
+    internal IReadOnlyDictionary<string, object?>? Parameters { get; }
 
     internal void CountMatch() => Matched++;
 

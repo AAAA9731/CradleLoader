@@ -72,7 +72,7 @@ namespace CradleLoader.Settings
                     }
                     catch (Exception e)
                     {
-                        Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to register {type.FullName}.{field.Name}; skipped: {e.Message}");
+                        Errors.ErrorLog.ReportContent(OwnerOf(type), $"[CradleLoader.Settings] Failed to register {type.FullName}.{field.Name}; skipped: {e.Message}");
                         continue;
                     }
 
@@ -110,7 +110,7 @@ namespace CradleLoader.Settings
             }
             catch (Exception e)
             {
-                Plugin.Logger.LogError($"[CradleLoader.Settings] The section declaration on {type.FullName} is invalid; the whole group is skipped: {e.Message}");
+                Errors.ErrorLog.ReportContent(OwnerOf(type), $"[CradleLoader.Settings] The section declaration on {type.FullName} is invalid; the whole group is skipped: {e.Message}");
                 return false;
             }
 
@@ -173,11 +173,14 @@ namespace CradleLoader.Settings
                 return _ => Invoke(noArg, call);
             }
 
-            Plugin.Logger.LogError(
+            Errors.ErrorLog.ReportContent(OwnerOf(owner),
                 $"[CradleLoader.Settings] Could not find the static method {methodName} named by OnChanged in {owner.FullName}. " +
                 "The signature must be static void M() or static void M(T value). The change callback for this entry will not take effect.");
             return null;
         }
+
+        /// <summary>报错用的模组名：程序集属于已加载插件时取模组名，否则用程序集名。</summary>
+        static string OwnerOf(Type type) => Loader.ModulesAPI.ModNameOf(type.Assembly) ?? type.Assembly.GetName().Name;
 
         static void InvokeLoaded(Type owner, string methodName)
         {
@@ -187,7 +190,7 @@ namespace CradleLoader.Settings
 
             if (m == null)
             {
-                Plugin.Logger.LogError(
+                Errors.ErrorLog.ReportContent(OwnerOf(owner),
                     $"[CradleLoader.Settings] Could not find the static method {methodName}() named by OnLoaded in {owner.FullName}.");
                 return;
             }
@@ -212,9 +215,7 @@ namespace CradleLoader.Settings
             catch (Exception e)
             {
                 Exception inner = e is TargetInvocationException { InnerException: not null } wrapped ? wrapped.InnerException : e;
-                CLAPI.Errors.Report(inner, $"calling {method.DeclaringType?.FullName}.{method.Name}");
-                Plugin.Logger.LogError(
-                    $"[CradleLoader.Settings] {method.DeclaringType?.FullName}.{method.Name} threw an exception; ignored.");
+                CLAPI.Errors.Report(inner, $"calling the setting callback {method.DeclaringType?.FullName}.{method.Name} (exception ignored)");
             }
         }
 
@@ -281,12 +282,12 @@ namespace CradleLoader.Settings
 
             if (t == typeof(string))
             {
-                // 文本行的 DsnDataInput 无 fnHover 字段，说明框弹不出来，须警告避免作者以为 Desc 丢了。
-                if (!string.IsNullOrEmpty(attr.Desc))
+                // 文本行的 DsnDataInput 无 fnHover 字段，说明框弹不出来，须警告避免作者以为 Description 丢了。
+                if (!string.IsNullOrEmpty(attr.Description))
                 {
                     Plugin.Logger.LogWarning(
                         $"[CradleLoader.Settings] {field.DeclaringType?.FullName}.{field.Name} is a text entry, and " +
-                        "the game's input-box control does not support hover descriptions, so Desc will not be shown.");
+                        "the game's input-box control does not support hover descriptions, so Description will not be shown.");
                 }
 
                 return Add(group, new TextSetting(id, label, (string)current) { MaxLength = attr.MaxLength }, attr);
@@ -301,7 +302,7 @@ namespace CradleLoader.Settings
         /// <summary>写入说明与配置注释并挂进分组。</summary>
         static T Add<T>(SettingGroup group, T setting, CLSettingAttribute attr) where T : SettingDefinition
         {
-            setting.Description = attr.Desc;
+            setting.Description = attr.Description;
             setting.Comment = string.IsNullOrEmpty(attr.Comment) ? null : attr.Comment;
             group.Add(setting);
             return setting;

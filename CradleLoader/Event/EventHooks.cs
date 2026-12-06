@@ -9,7 +9,7 @@ namespace CradleLoader.Events
     // 事件命令的分发点。NelM2DEventListener 是地图事件的监听器，两个方法都在它上面挂钩。
     // EvtRead 运行时逐行调用；EvtCacheRead 在预读时调用，TX_LOAD 和 PIC_LOAD 在这里处理。
 
-    [HarmonyPatch(typeof(NelM2DEventListener), "EvtRead")]
+    [HarmonyPatch(typeof(NelM2DEventListener), nameof(NelM2DEventListener.EvtRead))]
     internal static class EventReadHook
     {
         private static bool Prefix(StringHolder rER, ref bool __result)
@@ -50,13 +50,14 @@ namespace CradleLoader.Events
                 }
 
                 string[] args = EventLine.SplitArgs(rER);
-                switch (EventCommandRegistry.Dispatch(command, args))
+                string where = EventLine.Where(rER);
+                switch (EventCommandRegistry.Dispatch(command, args, where))
                 {
                     case EventCommandResult.NotHandled:
                         // 交回原版，原版不认时按未知命令报错。
                         return true;
                     case EventCommandResult.Wait:
-                        EV.initWaitFn(new ModCommandWait(command, args));
+                        EV.initWaitFn(new ModCommandWait(command, args, where));
                         break;
                 }
 
@@ -71,7 +72,7 @@ namespace CradleLoader.Events
         }
     }
 
-    [HarmonyPatch(typeof(NelM2DEventListener), "EvtCacheRead")]
+    [HarmonyPatch(typeof(NelM2DEventListener), nameof(NelM2DEventListener.EvtCacheRead))]
     internal static class EventCacheReadHook
     {
         private static bool Prefix(CsvReader rER, ref int __result)

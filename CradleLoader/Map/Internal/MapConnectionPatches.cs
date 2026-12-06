@@ -55,7 +55,7 @@ namespace CradleLoader.Map.Internal
                 {
                     if (reportedMissingTargets.Add(route.ToMap))
                     {
-                        Plugin.Logger.LogError($"[CradleLoader.Map] {lp} of {SrcMp.key} leads to '{route.ToMap}', which is not in the game's map list. The original lookup is used.");
+                        Errors.ErrorLog.ReportContent(MapRegistry.OwnerOfRoute(route), $"[CradleLoader.Map] {lp} of {SrcMp.key} leads to '{route.ToMap}', which is not in the game's map list. The original lookup is used.");
                     }
                     return true;
                 }

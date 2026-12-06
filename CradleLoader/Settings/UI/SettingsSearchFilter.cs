@@ -257,8 +257,7 @@ namespace CradleLoader.Settings.UI
                 catch (Exception e)
                 {
                     // 过滤画崩不能带垮整个设置界面；最坏情况是停在半过滤状态，清空搜索框可恢复。
-                    CLAPI.Errors.Report(e, "filtering the settings screen");
-                    Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to apply the search filter \"{query}\" to tab {tab.Key ?? "main"}.");
+                    CLAPI.Errors.Report(e, $"filtering the settings screen on tab {tab.Key ?? "main"}");
                 }
             }
 

@@ -43,10 +43,10 @@ namespace CradleLoader.Map
             MapPngExportOptions options = null)
             => MapPngExportRuntime.Start(mapId, outputPath, options);
 
-        /// <summary>用 C# 写地图事件（进图、调查标记点、踩进标记点），和 .cmd 并存。也可以在静态方法上标 <see cref="CLMapEventAttribute"/>。见 <see cref="MapScripts"/>。</summary>
+        /// <summary>用 C# 写地图事件（进图、调查标记点、踩进标记点），和 .cmd 并存。代码登记用 <c>Scripts.On</c>，查看全部登记用 <c>Scripts.Bindings</c>；也可以在静态方法上标 <see cref="CLMapEventAttribute"/>。</summary>
         public static class Scripts
         {
-            /// <summary>见 <see cref="MapScripts.On(string, MapEventTrigger, string, Action{MapEventContext})"/>。</summary>
+            /// <summary>登记一条代码地图事件，返回的对象 <see cref="IDisposable.Dispose"/> 后撤销。须在主线程调用。登记在下次生成该地图的脚本时生效，即下次进图；已进入的地图不变。</summary>
             [MethodImpl(MethodImplOptions.NoInlining)]
             public static IDisposable On(string mapKey, MapEventTrigger trigger, string lpKey, Action<MapEventContext> handler)
                 => MapScripts.On(mapKey, trigger, lpKey, handler, Assembly.GetCallingAssembly());

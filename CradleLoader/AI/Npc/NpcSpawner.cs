@@ -87,7 +87,7 @@ internal static class NpcSpawner
             if (request.AnchorKey != null && !npc.MoveToAnchor(request.AnchorKey)) { npc.Despawn(); return Fail($"NPC could not be moved to anchor '{request.AnchorKey}'."); }
             if (request.Facing.HasValue) npc.SetFacing(request.Facing.Value, true);
             string? behaviorId = request.BehaviorId ?? result.DefaultBehavior;
-            if (behaviorId != null && !npc.AttachBehavior(behaviorId, request.BehaviorAttributes))
+            if (behaviorId != null && !npc.AttachBehavior(behaviorId, request.BehaviorParameters))
             {
                 npc.Despawn();
                 return Fail($"Behavior '{behaviorId}' could not be attached to NPC '{key}'.");

@@ -143,6 +143,10 @@ namespace CradleLoader.DevConsole
             foreach (var package in CLAPI.Modules.Packages)
             {
                 text.Append("  ").Append(package.Id).Append(' ').Append(package.Version).Append("  ").Append(package.Name).Append("  [").Append(package.State).Append("]\n");
+                if (!string.IsNullOrEmpty(package.Problem))
+                {
+                    text.Append("      ").Append(package.Problem.Replace("\n", "\n      ")).Append('\n');
+                }
             }
 
             text.Append("Plugins:\n");
@@ -163,7 +167,9 @@ namespace CradleLoader.DevConsole
                 return "No errors this run.";
             }
 
-            return string.Join("\n", entries.Select(e => "  " + e.Count + "× " + e.Type + (e.Context == null ? "" : " while " + e.Context)));
+            string list = string.Join("\n", entries.Select(e => "  " + Title.CLErrorNotice.Describe(e) + (e.Site == null ? "" : "  at " + e.Site)));
+            int unlisted = ErrorLog.Unlisted;
+            return unlisted > 0 ? list + "\n  (" + unlisted + " more kinds are not listed; see BepInEx/LogOutput.log)" : list;
         }
 
         [CLCommand("find", Description = "Find types whose name contains the text (for get/set/call/members).")]
@@ -313,7 +319,7 @@ namespace CradleLoader.DevConsole
                 }
             }
 
-            return key + " = " + (CLAPI.Game.Progress.HasFlag(key) ? (CLAPI.Game.Progress.GetFlag(key) ? "true" : "false") : "(not set)");
+            return key + " = " + (CLAPI.Game.Progress.IsFlagDefined(key) ? (CLAPI.Game.Progress.GetFlag(key) ? "true" : "false") : "(not set)");
         }
 
         [CLCommand("map", Description = "Show the current map, or jump to another one (no transition, player goes to the map's start point).")]

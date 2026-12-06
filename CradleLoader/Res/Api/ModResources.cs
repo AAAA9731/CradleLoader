@@ -288,8 +288,7 @@ namespace CradleLoader.Res
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Logger.LogError(
-                        $"[CradleLoader.Res] Failed to bind {type.FullName}.{field.Name} (\"{attr.Path}\"): {ex}");
+                    CLAPI.Errors.Report(ex, $"binding {type.FullName}.{field.Name} to resource \"{attr.Path}\"");
                 }
             }
 
@@ -330,8 +329,8 @@ namespace CradleLoader.Res
                     }
                     catch (Exception ex)
                     {
-                        Plugin.Logger.LogError(
-                            $"[CradleLoader.Res] Deferred binding of {field.DeclaringType?.FullName}.{field.Name} (\"{path}\") failed: {ex}");
+                        CLAPI.Errors.Report(ex,
+                            $"binding {field.DeclaringType?.FullName}.{field.Name} to PXLS \"{path}\" once the game resources are ready");
                     }
                 });
                 return;

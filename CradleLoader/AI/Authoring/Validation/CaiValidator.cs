@@ -8,7 +8,7 @@ namespace CradleLoader.AI.Authoring;
 /// <summary>
 /// .cai 文档校验的入口。实现按关注点分到同一个 partial 类的多个文件里：本文件是入口与文档级 schema，
 /// <c>CaiValidator.Trees.cs</c> 管树表与节点图的完整性，<c>CaiValidator.SubTrees.cs</c> 管 SubTree 对别的行为的引用，
-/// <c>CaiValidator.Attributes.cs</c> 管行为属性与端口取值的类型一致性，<c>CaiValidator.Editor.cs</c> 管编辑器元数据。
+/// <c>CaiValidator.Parameters.cs</c> 管行为参数与端口取值的类型一致性，<c>CaiValidator.Editor.cs</c> 管编辑器元数据。
 /// </summary>
 public static partial class CaiValidator
 {
@@ -30,7 +30,7 @@ public static partial class CaiValidator
         ValidateSchema(document, result);
         Dictionary<string, CaiTree> trees = ValidateTrees(document, catalog, result);
         ValidateSubTrees(document, trees, resolveBehavior, result);
-        ValidateAttributes(document.BehaviorAttributes, result);
+        ValidateParameters(document.BehaviorParameters, result);
         ValidateEditor(document, result);
         return result;
     }

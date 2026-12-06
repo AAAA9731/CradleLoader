@@ -31,7 +31,7 @@ public static partial class CaiValidator
                 if (!string.IsNullOrWhiteSpace(node.Id) && !globalNodeIds.Add(node.Id))
                     result.Add(Error("CAI0010", $"Node id '{node.Id}' is duplicated across trees.", tree.Id, node.Id));
 
-            ValidateTree(tree, catalog, document.BehaviorAttributes, result);
+            ValidateTree(tree, catalog, document.BehaviorParameters, result);
         }
 
         if (nodeCount > MaxNodes) result.Add(Error("CAI0008", $"At most {MaxNodes} nodes are allowed."));
@@ -40,7 +40,7 @@ public static partial class CaiValidator
     }
 
     /// <summary>单棵树的节点图完整性：根存在且无父、每个节点可达、父子边合法、无环，以及节点是否符合目录描述。</summary>
-    static void ValidateTree(CaiTree tree, CaiNodeCatalog? catalog, Dictionary<string, CaiBehaviorAttribute> attributes,
+    static void ValidateTree(CaiTree tree, CaiNodeCatalog? catalog, Dictionary<string, CaiBehaviorParameter> parameters,
         List<CaiDiagnostic> result)
     {
         Dictionary<string, CaiNode> nodes = CollectNodes(tree, result);
@@ -51,7 +51,7 @@ public static partial class CaiValidator
         foreach (CaiNode node in nodes.Values)
         {
             CaiNodeDescriptor? descriptor = ResolveDescriptor(tree, node, catalog, result);
-            if (descriptor != null) ValidateAgainstDescriptor(tree, node, descriptor, attributes, result);
+            if (descriptor != null) ValidateAgainstDescriptor(tree, node, descriptor, parameters, result);
             ValidateChildren(tree, node, nodes, parents, result);
         }
 
@@ -95,7 +95,7 @@ public static partial class CaiValidator
 
     /// <summary>节点与目录描述的一致性：子节点个数是否符合种类，端口是否齐全、认识、类型对得上。</summary>
     static void ValidateAgainstDescriptor(CaiTree tree, CaiNode node, CaiNodeDescriptor descriptor,
-        Dictionary<string, CaiBehaviorAttribute> attributes, List<CaiDiagnostic> result)
+        Dictionary<string, CaiBehaviorParameter> parameters, List<CaiDiagnostic> result)
     {
         bool leaf = descriptor.Kind == CaiNodeKind.Action || descriptor.Kind == CaiNodeKind.Condition ||
                     descriptor.Kind == CaiNodeKind.SubTree;
@@ -112,7 +112,7 @@ public static partial class CaiValidator
                 result.Add(Error("CAI0209", $"Unknown port '{port}'.", tree.Id, node.Id));
         foreach (CaiPortDescriptor port in descriptor.Ports)
             if (node.Ports.TryGetValue(port.Name, out JToken? value))
-                ValidatePortValue(tree, node, port, value, attributes, result);
+                ValidatePortValue(tree, node, port, value, parameters, result);
     }
 
     /// <summary>父子边：子节点必须存在、不能重复、不能有第二个父节点。顺带把父子关系记进 <paramref name="parents"/>。</summary>

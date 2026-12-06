@@ -14,7 +14,8 @@ namespace CradleLoader.Localization
         {
             int count = ContentRegistrarScanner.ScanAndRun<ClangAutoRegistrationAttribute, IClangRegistrar>(
                 (registrar, type) => registrar.Register(),
-                (e, type) => Plugin.Logger.LogError($"[CradleLoader] Failed to auto-register {type.FullName}; skipped: {e}"));
+                (e, type) => Errors.ErrorLog.ReportContent(Loader.ModulesAPI.ModNameOf(type.Assembly) ?? type.Assembly.GetName().Name,
+                    $"[CradleLoader] Failed to auto-register {type.FullName}; skipped: {e}"));
 
             Plugin.Logger.LogMessage($"[CradleLoader] Registered localization text from {count} generated classes.");
         }

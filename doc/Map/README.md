@@ -100,10 +100,10 @@ internal static class MyRoom
 }
 
 // 进入这张图：
-MapTransition transition = MyRoom.Enter(typeof(Plugin));
+MapTransition transition = MyRoom.Enter(typeof(ModEntry));
 ```
 
-`[CLCmap]` 让启动时的扫描登记这张图。`Enter` 的 `pluginType` 是模组程序集里的类型，用来确认所有权。手写 XML 也可以直接调用 `MapAPI.LoadAndEnterCmap(string xml, Type ownerType, string sourceName = ".cmap")`，或传入 `CmapDocument` 的重载。
+`[CLCmap]` 让启动时的扫描登记这张图。`Enter` 的 `pluginType` 传模组程序集里的任意类型，比如项目模板的入口类 `ModEntry`，用来确认所有权。不要写 `typeof(Plugin)`：文件里引用了 `CradleLoader` 命名空间时，它指的是加载器自己的类，进图时会报这张图归别人。手写 XML 也可以直接调用 `MapAPI.LoadAndEnterCmap(string xml, Type ownerType, string sourceName = ".cmap")`，或传入 `CmapDocument` 的重载。
 
 `MapTransition` 是换图的句柄：`Status`（`Pending`、`Completed`、`Failed`）、`Error`、`IsFinished`、`TargetKey`、`FilePath`。`Finished` 在成功或失败时于主线程触发一次。
 

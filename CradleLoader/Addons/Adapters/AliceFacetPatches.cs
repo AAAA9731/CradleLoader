@@ -34,7 +34,7 @@ namespace CradleLoader.Addons.Adapters
         private static void Postfix(ItemStorage StEnhancer) => AddonRuntime.ObserveEnhancers(null, StEnhancer);
     }
 
-    [HarmonyPatch(typeof(ENHA.Enhancer), "get_title")]
+    [HarmonyPatch(typeof(ENHA.Enhancer), nameof(ENHA.Enhancer.title), MethodType.Getter)]
     internal static class Patch_Enhancer_Title_Addons
     {
         [HarmonyPostfix]
@@ -42,7 +42,7 @@ namespace CradleLoader.Addons.Adapters
             __result = AddonRuntime.PluginText(__instance, false) ?? __result;
     }
 
-    [HarmonyPatch(typeof(ENHA.Enhancer), "get_descript")]
+    [HarmonyPatch(typeof(ENHA.Enhancer), nameof(ENHA.Enhancer.descript), MethodType.Getter)]
     internal static class Patch_Enhancer_Description_Addons
     {
         [HarmonyPostfix]
@@ -50,7 +50,7 @@ namespace CradleLoader.Addons.Adapters
             __result = AddonRuntime.PluginText(__instance, true) ?? __result;
     }
 
-    [HarmonyPatch(typeof(PrSkill), "get_title")]
+    [HarmonyPatch(typeof(PrSkill), nameof(PrSkill.title), MethodType.Getter)]
     internal static class Patch_Skill_Title_Addons
     {
         [HarmonyPostfix]
@@ -58,7 +58,7 @@ namespace CradleLoader.Addons.Adapters
             __result = AddonRuntime.SkillText(__instance, false) ?? __result;
     }
 
-    [HarmonyPatch(typeof(PrSkill), "get_descript")]
+    [HarmonyPatch(typeof(PrSkill), nameof(PrSkill.descript), MethodType.Getter)]
     internal static class Patch_Skill_Description_Addons
     {
         [HarmonyPostfix]

@@ -1,11 +1,11 @@
 # 地图事件（C#）
 
-用 C# 写地图事件：进图时执行、按调查键时执行、踩进标记点时执行。处理器里可以跑原版事件命令（对话、等待……），读写剧情变量和存档标志。
+用 C# 写地图事件：进图时执行、按调查键时执行、踩进标记点时执行。处理器里可以跑原版事件命令（对话、等待……），读写剧情变量和剧情标记。
 
 ## 和 .cmd 怎么选
 
 - 对话、NPC、像素动画、分支 `IF` 这类内容，写原版 `.cmd`，放在 `m2d/<地图key>.cmd`。
-- 需要判断存档标志、记住某件事已经发生、或者要用 C# 代码的逻辑，用 `[CLMapEvent]`。
+- 需要判断剧情标记、记住某件事已经发生、或者要用 C# 代码的逻辑，用 `[CLMapEvent]`。
 - 两者可以并存。地图进入时先读 `.cmd` 正文，再接上 C# 生成的事件块。
 
 `.cmd`（或 `.cmap` 的 `<script>`）里，事件写成"块名 + 触发 = { 正文 }"，正文要换行写，`}` 单独起一行：
@@ -31,8 +31,8 @@ public static class MyModMapEvents
     [CLMapEvent("forest_a", MapEventTrigger.Enter)]
     public static void Greet(MapEventContext e)
     {
-        if (e.GetFlag("MYMOD_greeted") != 0) return;
-        e.SetFlag("MYMOD_greeted", 1);
+        if (e.GetStoryFlag("MYMOD_greeted") != 0) return;
+        e.SetStoryFlag("MYMOD_greeted", 1);
         e.Run("MSG mymod_greet_text");
     }
 
@@ -45,8 +45,8 @@ public static class MyModMapEvents
     [CLMapEvent("forest_a", MapEventTrigger.Stand, "Plate_trap")]
     public static void TriggerTrap(MapEventContext e)
     {
-        if (e.GetFlag("MYMOD_trap_fired") != 0) return;
-        e.SetFlag("MYMOD_trap_fired", 1);
+        if (e.GetStoryFlag("MYMOD_trap_fired") != 0) return;
+        e.SetStoryFlag("MYMOD_trap_fired", 1);
         e.Run("MSG mymod_trap_text");
     }
 }
@@ -88,7 +88,7 @@ handle.Dispose();
 
 | 值 | 对应原版 | 时机 | 标记点 |
 |---|---|---|---|
-| `Enter` | `load` | 每次进图 | 不填（填了报错） |
+| `Enter` | `load` | 每次进图 | 不填（null 或空串；写了 key 报错） |
 | `Check` | `check` | 玩家在标记点区域按调查键 | 必填 |
 | `Stand` | `stand` | 玩家踩进标记点区域 | 必填 |
 
@@ -102,7 +102,7 @@ handle.Dispose();
 |---|---|
 | `Run(string)` | 追加原版事件命令文本。 |
 | `GetVariable(name)` / `SetVariable(name, value)` | 读写事件变量（如剧情进度 `PVV`），不带 `$`。未定义时读到 0。 |
-| `GetFlag(key)` / `SetFlag(key, value)` | 读写存档标志，取值 0 到 255，写入时截到这个范围。key 建议带模组前缀。 |
+| `GetStoryFlag(key)` / `SetStoryFlag(key, value)` | 读写剧情标记（原版 SF），和 `CLAPI.Game.Progress.GetStoryFlag` / `SetStoryFlag` 是同一张表。取值 0 到 255，`SetStoryFlag` 的值超出时抛 `ArgumentOutOfRangeException`，不写入。key 建议带模组前缀。 |
 | `MapKey`、`Trigger`、`LpKey`、`Map` | 触发的地图、方式、标记点和地图对象。 |
 
 `Run` 的文本在处理器返回后，按调用顺序拼成一段脚本执行。当前事件（执行处理器的那个）一结束就执行这段脚本，排在队列里已有的其它事件之前。处理器抛异常时，已经 `Run` 的文本不执行。`Run` 只能在处理器执行期间调用。

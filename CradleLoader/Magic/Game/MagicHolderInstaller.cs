@@ -42,9 +42,7 @@ namespace CradleLoader.Magic.Game
                 }
                 catch (Exception ex)
                 {
-                    MagicLog.Error(
-                        "Failed to install the holder for magic '" + registration.Definition.Id +
-                        "' into an MGContainer; casting it in this map would do nothing: " + ex.Message);
+                    CLAPI.Errors.Report(ex, "installing the holder for magic '" + registration.Definition.Id + "' into an MGContainer");
                 }
             }
         }

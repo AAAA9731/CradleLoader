@@ -99,8 +99,7 @@ namespace CradleLoader.Settings.UI
                 catch (Exception e)
                 {
                     // 一个模组画崩不能连累整个设置界面。
-                    CLAPI.Errors.Report(e, $"rendering the settings of {group.ModId}");
-                    Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to render the settings of {group.ModId}; ignored.");
+                    CLAPI.Errors.Report(e, $"rendering the settings of {group.ModId} (the group is skipped)");
                 }
             }
 

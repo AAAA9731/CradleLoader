@@ -6,14 +6,14 @@ using CradleLoader.Magic.Runtime;
 namespace CradleLoader.Magic
 {
     /// <summary>
-    /// CradleLoader.Magic 的公开门面：查注册结果、授予和收回自定义魔法、登记特效规格。
+    /// CradleLoader.Magic 的公开门面：查注册结果、授予和收回自定义魔法、登记精灵表动画。
     /// 魔法本身的注册不走这里，而是由生成的 <c>.cmagic.g.cs</c> 上的提供器特性完成（注册必须早于读档）。
     /// </summary>
     public static class MagicAPI
     {
-        /// <summary>登记一个特效规格，见 <see cref="MagicEffects.Register"/>。应在施法前调用，一般放在模组启动时。</summary>
-        public static void RegisterEffect(string effectId, MagicEffectSpec spec) =>
-            MagicEffects.Register(effectId, spec);
+        /// <summary>登记一个精灵表动画，见 <see cref="MagicAnimationSpec"/>；同一 id 再次登记时后登记的覆盖前一个并记警告。应在施法前调用，一般放在模组启动时。</summary>
+        public static void RegisterAnimation(string animationId, MagicAnimationSpec spec) =>
+            MagicAnimations.Register(animationId, spec);
 
         /// <summary>这个 Id 是否注册成功。注册失败的魔法返回 false。</summary>
         public static bool IsRegistered(string magicId) => MagicRegistry.TryGet(magicId, out _);

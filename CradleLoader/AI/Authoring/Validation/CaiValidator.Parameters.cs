@@ -8,19 +8,19 @@ namespace CradleLoader.AI.Authoring;
 
 public static partial class CaiValidator
 {
-    /// <summary>行为属性表：key 必填，type 必须是支持的四种标量之一，default 必须与 type 对得上。</summary>
-    static void ValidateAttributes(Dictionary<string, CaiBehaviorAttribute> attributes, List<CaiDiagnostic> result)
+    /// <summary>行为参数表：key 必填，type 必须是支持的四种标量之一，default 必须与 type 对得上。</summary>
+    static void ValidateParameters(Dictionary<string, CaiBehaviorParameter> parameters, List<CaiDiagnostic> result)
     {
-        foreach (KeyValuePair<string, CaiBehaviorAttribute> pair in attributes)
+        foreach (KeyValuePair<string, CaiBehaviorParameter> pair in parameters)
         {
-            if (string.IsNullOrWhiteSpace(pair.Key)) result.Add(Error("CAI0401", "Behavior attribute key is required."));
-            CaiBehaviorAttribute? attribute = pair.Value;
-            string type = attribute?.Type ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(pair.Key)) result.Add(Error("CAI0401", "Behavior parameter key is required."));
+            CaiBehaviorParameter? parameter = pair.Value;
+            string type = parameter?.Type ?? string.Empty;
             if (type != "string" && type != "boolean" && type != "integer" && type != "number")
-                result.Add(Error("CAI0402", $"Behavior attribute '{pair.Key}' has unsupported type '{type}'."));
-            else if (attribute == null || attribute.Default == null ||
-                     !ScalarMatches(type, attribute.Default))
-                result.Add(Error("CAI0403", $"Behavior attribute '{pair.Key}' default does not match type '{type}'."));
+                result.Add(Error("CAI0402", $"Behavior parameter '{pair.Key}' has unsupported type '{type}'."));
+            else if (parameter == null || parameter.Default == null ||
+                     !ScalarMatches(type, parameter.Default))
+                result.Add(Error("CAI0403", $"Behavior parameter '{pair.Key}' default does not match type '{type}'."));
         }
     }
 
@@ -32,7 +32,7 @@ public static partial class CaiValidator
     /// 其余端口按类型匹配（CAI0216），数值越界报 CAI0217 警告。
     /// </summary>
     static void ValidatePortValue(CaiTree tree, CaiNode node, CaiPortDescriptor port, JToken value,
-        Dictionary<string, CaiBehaviorAttribute> attributes, List<CaiDiagnostic> result)
+        Dictionary<string, CaiBehaviorParameter> parameters, List<CaiDiagnostic> result)
     {
         if (TryReadBinding(value, out string? bound))
         {
@@ -41,13 +41,13 @@ public static partial class CaiValidator
                 result.Add(Error("CAI0221", $"Port '{port.Name}' ({port.Type}) cannot use a behavior binding; only number and integer ports can.", tree.Id, node.Id));
                 return;
             }
-            if (!attributes.TryGetValue(bound!, out CaiBehaviorAttribute? attribute) || attribute == null)
+            if (!parameters.TryGetValue(bound!, out CaiBehaviorParameter? parameter) || parameter == null)
             {
                 result.Add(Error("CAI0221", $"Port '{port.Name}' is bound to '{bound}', which is not declared in behaviorAttributes.", tree.Id, node.Id));
                 return;
             }
-            if (attribute.Type != "number" && attribute.Type != "integer")
-                result.Add(Error("CAI0221", $"Port '{port.Name}' is bound to '{bound}', a {attribute.Type} attribute; it must be number or integer.", tree.Id, node.Id));
+            if (parameter.Type != "number" && parameter.Type != "integer")
+                result.Add(Error("CAI0221", $"Port '{port.Name}' is bound to '{bound}', a {parameter.Type} parameter; it must be number or integer.", tree.Id, node.Id));
             return;
         }
 

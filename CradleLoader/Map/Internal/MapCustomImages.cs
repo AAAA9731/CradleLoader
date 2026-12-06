@@ -95,7 +95,7 @@ namespace CradleLoader.Map.Internal
                         return false;
                     }
 
-                    ReportOnce(document.Key + "|" + element.Image,
+                    ReportOnce(OwnerNameOf(owner), document.Key + "|" + element.Image,
                         $"{Tag} Map '{document.Key}': picture '{element.Image}' is skipped: {error}");
                     return true;
                 });
@@ -118,7 +118,7 @@ namespace CradleLoader.Map.Internal
             LoadTable();
             if (!keys.TryGetValue(id, out string key))
             {
-                ReportOnce("dir|" + dirname,
+                LogOnce("dir|" + dirname,
                     $"{Tag} Map image folder '{dirname}' is not listed in {TablePath}; its pictures are skipped.");
                 return;
             }
@@ -139,7 +139,7 @@ namespace CradleLoader.Map.Internal
             {
                 return;
             }
-            ReportOnce("dir|" + dirname, $"{Tag} Picture '{image}' from {assemblyName} is skipped: {error}");
+            ReportOnce(assemblyName, "dir|" + dirname, $"{Tag} Picture '{image}' from {assemblyName} is skipped: {error}");
         }
 
         /// <summary>由 <c>NelM2DBase.destruct</c> 的补丁经 <see cref="MapRuntime.OnWorldDestructing"/> 调用：放掉这个世界的登记和纹理。</summary>
@@ -267,10 +267,20 @@ namespace CradleLoader.Map.Internal
             return uint.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id >= FirstId;
         }
 
-        static void ReportOnce(string key, string message)
+        /// <summary>内容错误：同一个 key 只记一次（进错误记录，日志里也只写一次）。</summary>
+        static void ReportOnce(string owner, string key, string message)
+        {
+            if (reported.Add(key)) Errors.ErrorLog.ReportContent(owner, message);
+        }
+
+        /// <summary>加载器自己的问题（作者改不了）：同一个 key 只写一次日志，不进错误记录。</summary>
+        static void LogOnce(string key, string message)
         {
             if (reported.Add(key)) Plugin.Logger.LogError(message);
         }
+
+        static string OwnerNameOf(Assembly assembly)
+            => assembly == null ? null : Loader.ModulesAPI.ModNameOf(assembly) ?? assembly.GetName().Name;
 
         static ModResources ResourcesOf(Assembly owner)
         {
@@ -383,7 +393,7 @@ namespace CradleLoader.Map.Internal
             }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError($"{Tag} Failed to save {path}: {ex.Message}");
+                CLAPI.Errors.Report(ex, $"saving the map image id table to {path}");
             }
         }
 

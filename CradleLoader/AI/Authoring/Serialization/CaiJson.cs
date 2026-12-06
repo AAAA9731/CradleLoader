@@ -80,7 +80,7 @@ public static class CaiJson
     static void Normalize(CaiDocument document)
     {
         document.Imports ??= new List<string>();
-        document.BehaviorAttributes ??= new Dictionary<string, CaiBehaviorAttribute>(StringComparer.Ordinal);
+        document.BehaviorParameters ??= new Dictionary<string, CaiBehaviorParameter>(StringComparer.Ordinal);
         document.Trees ??= new List<CaiTree>();
         document.Editor ??= new CaiEditorState();
         document.Extensions ??= new Dictionary<string, JToken>(StringComparer.Ordinal);

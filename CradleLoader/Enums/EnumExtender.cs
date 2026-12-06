@@ -247,8 +247,7 @@ namespace CradleLoader.Enums
             }
             catch (Exception e)
             {
-                Plugin.Logger.LogError(
-                    $"[CradleLoader.Enums] Could not bind the name '{extension.Name}' of {extension}; the game will not resolve it by name: {e.Message}");
+                CLAPI.Errors.Report(e, $"binding the name '{extension.Name}' of {extension} to the game's name lookup");
             }
         }
 

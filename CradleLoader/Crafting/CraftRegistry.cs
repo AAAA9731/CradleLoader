@@ -77,12 +77,20 @@ namespace CradleLoader.Crafting
                 string modId = Loader.ModulesAPI.ModIdOf(assembly) ?? assembly.GetName().Name;
                 foreach (Type type in CLAPI.Types.Of(assembly))
                 {
-                    if (type.GetCustomAttribute<CLCraftTableAttribute>(false) == null)
+                    // 一个类型出错只跳过它，不拖垮整次扫描。
+                    try
                     {
-                        continue;
-                    }
+                        if (type.GetCustomAttribute<CLCraftTableAttribute>(false) == null)
+                        {
+                            continue;
+                        }
 
-                    ReadTable(type, assembly, modId);
+                        ReadTable(type, assembly, modId);
+                    }
+                    catch (Exception ex)
+                    {
+                        CLAPI.Errors.Report(ex, $"scanning {type.FullName} from {modId}");
+                    }
                 }
             }
 
@@ -171,7 +179,6 @@ namespace CradleLoader.Crafting
             entry.Rejected = true;
             entry.State = CraftState.Failed;
             entry.Reason = reason;
-            Plugin.Logger.LogError($"{Tag} {label} is rejected: {reason}");
             CLAPI.Errors.Report(new InvalidDataException(reason), "custom recipe " + label);
         }
 
@@ -179,7 +186,6 @@ namespace CradleLoader.Crafting
         internal static void Fail(string who, string reason, Exception exception = null)
         {
             tableErrors.Add(who + ": " + reason);
-            Plugin.Logger.LogError($"{Tag} {who} is rejected: {reason}");
             CLAPI.Errors.Report(exception ?? new InvalidDataException(reason), "custom recipe table " + who);
         }
 

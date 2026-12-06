@@ -26,15 +26,15 @@ public enum AbortReason
 
 internal sealed class BehaviorContext
 {
-    internal BehaviorContext(AIActor actor, Dictionary<string, object?> attributes, int seed)
+    internal BehaviorContext(AIActor actor, Dictionary<string, object?> parameters, int seed)
     {
         Actor = actor;
-        Attributes = attributes;
+        Parameters = parameters;
         Random = new Random(seed);
     }
 
     internal AIActor Actor { get; }
-    internal Dictionary<string, object?> Attributes { get; }
+    internal Dictionary<string, object?> Parameters { get; }
     internal Random Random { get; }
     internal double Time { get; set; }
     /// <summary>由 <see cref="BehaviorRuntime"/> 在每次 Tick 前自增，首次 Tick 时为 1。</summary>

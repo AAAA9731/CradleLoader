@@ -254,7 +254,7 @@ namespace CradleLoader.UI
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.UI] Failed to rebuild CUI \"{runtime.Handler.Name}\" after the language change: {ex}");
+                    CLAPI.Errors.Report(ex, $"rebuilding CUI \"{runtime.Handler.Name}\" after the language change");
                 }
             }
 

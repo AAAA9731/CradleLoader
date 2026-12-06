@@ -1,4 +1,3 @@
-using CradleLoader.Map.Debugging;
 using CradleLoader.Map.Internal;
 
 namespace CradleLoader.Map
@@ -16,12 +15,10 @@ namespace CradleLoader.Map
             MapRuntime.Initialize();
             Scripts.MapScriptRegistry.Initialize();
             Elements.MapElementRegistry.Initialize();
-            MapDebugRuntime.Start();
         }
 
         internal static void Update()
         {
-            MapRuntime.Update();
             MapPngExportRuntime.Update();
         }
 

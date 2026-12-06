@@ -1,3 +1,4 @@
+// 被 CradleToolkit 链接编译：只能用基础库（BCL），不能引用游戏、Unity 和 CradleLoader 的运行时类型。
 namespace CradleLoader.Localization
 {
     /// <summary>

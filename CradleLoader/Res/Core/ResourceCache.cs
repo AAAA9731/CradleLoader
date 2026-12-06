@@ -48,7 +48,7 @@ namespace CradleLoader.Res.Core
             }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError($"[CradleLoader.Res] Exception while unloading {entry.Id}: {ex}");
+                CLAPI.Errors.Report(ex, $"unloading resource {entry.Id}");
             }
         }
     }

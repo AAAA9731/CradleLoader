@@ -21,10 +21,12 @@ namespace CradleLoader.Events
         /// <summary>消费 heredoc 正文并应用。预读和运行各调用一次，正文都要读走。</summary>
         internal static void Handle(CsvReader r)
         {
+            // 在读正文之前取位置，报的是 TX_LOAD 那一行。
+            string at = EventLine.At(EventLine.Where(r));
             string head = (r != null) ? r._1 : null;
             if (head == null || !head.StartsWith("<<<", StringComparison.Ordinal))
             {
-                EventLog.Warn("TX_LOAD needs a here document: TX_LOAD <<<EOF");
+                EventLog.Warn("TX_LOAD needs a here document: TX_LOAD <<<EOF" + at);
                 return;
             }
 
@@ -63,7 +65,7 @@ namespace CradleLoader.Events
 
             if (!closed)
             {
-                EventLog.Warn("TX_LOAD: missing terminator '" + term + "'");
+                EventLog.Warn("TX_LOAD: missing terminator '" + term + "'" + at);
             }
 
             string body = string.Join("\n", lines.ToArray());
@@ -202,7 +204,7 @@ namespace CradleLoader.Events
         }
     }
 
-    [HarmonyPatch(typeof(SceneGame), "Awake")]
+    [HarmonyPatch(typeof(SceneGame), nameof(SceneGame.Awake))]
     internal static class TxLoadSceneAwakeHook
     {
         private static void Prefix()
@@ -211,7 +213,7 @@ namespace CradleLoader.Events
         }
     }
 
-    [HarmonyPatch(typeof(TX), "reloadTx")]
+    [HarmonyPatch(typeof(TX), nameof(TX.reloadTx))]
     internal static class TxLoadReloadHook
     {
         private static void Postfix()

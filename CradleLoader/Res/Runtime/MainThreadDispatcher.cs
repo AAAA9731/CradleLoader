@@ -32,7 +32,7 @@ namespace CradleLoader.Res.Runtime
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.Res] An action in the main-thread dispatch queue threw an exception: {ex}");
+                    CLAPI.Errors.Report(ex, "running an action from the main-thread dispatch queue");
                 }
             }
         }

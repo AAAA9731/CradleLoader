@@ -8,7 +8,8 @@ namespace CradleLoader.API.Patch
     /// <summary>
     /// 世界（重新）开始的唯一入口：进游戏场景时（<c>SceneGame.runIRD</c>）和在游戏菜单里读档时（<c>UiGameMenu</c>）都走它。
     /// 它先调 <c>COOK.initGameScene</c> 读档（失败就落回新游戏），新游戏时再补上 <c>PRNoel.newGame</c> 与插件槽位重算，
-    /// 所以挂在它的后缀上，世界的数据（存档、背包、玩家）此时都已就位；地图随后异步打开，见 <c>MapChanged</c>。
+    /// 所以挂在它的后缀上，世界的数据（存档、背包）此时都已就位；地图随后异步打开，见 <c>MapChanged</c>。
+    /// 玩家对象（<c>PlayerNoel</c>）已经建好，但还没进地图（<c>prepareUP</c> 也在之后），所以 <c>CurrentPlayer</c> 此时为 <c>null</c>。
     /// <c>__result</c> 就是 <c>initGameScene</c> 的结果：读档成功为 <c>true</c>。
     /// 进场景前原版会先调一次 <c>COOK.newGame</c> 清状态，那不是一次"开始"，不挂在它上面。
     /// </summary>
@@ -53,7 +54,7 @@ namespace CradleLoader.API.Patch
     }
 
     /// <summary>"存档二进制 -&gt; 内存"唯一入口；<c>__result == false</c> 时 <c>COOK.load_failure_announce</c> 带失败原因。</summary>
-    [HarmonyPatch(typeof(COOK), "readBinaryContent", new[] { typeof(ByteArray), typeof(SVD.sFile), typeof(NelM2DBase) })]
+    [HarmonyPatch(typeof(COOK), nameof(COOK.readBinaryContent), new[] { typeof(ByteArray), typeof(SVD.sFile), typeof(NelM2DBase) })]
     internal static class Patch_COOK_readBinaryContent_Callbacks
     {
         [HarmonyPostfix]

@@ -27,7 +27,7 @@ namespace CradleLoader.Res.Runtime
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.Res] Failed to auto-scan assembly {assembly.GetName().Name}: {ex}");
+                    CLAPI.Errors.Report(ex, $"auto-scanning resources of assembly {assembly.GetName().Name}");
                 }
             }
 
@@ -64,7 +64,7 @@ namespace CradleLoader.Res.Runtime
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Logger.LogError(
+                    Errors.ErrorLog.ReportContent(Loader.ModulesAPI.ModNameOf(assembly) ?? assembly.GetName().Name,
                         $"[CradleLoader.Res] The [CLResourceFolder(\"{folderAttr.Folder}\")] path on {type.FullName} is invalid: {ex.Message}");
                     continue;
                 }

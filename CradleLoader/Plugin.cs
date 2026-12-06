@@ -20,6 +20,9 @@ namespace CradleLoader
 
             Logger = base.Logger;
 
+            // 设置要到 Start 才载入，控制台要等那时才开：先把启动期的警告和错误存下来，控制台第一次开时补进去。
+            DevConsole.ConsoleLog.StartBuffering();
+
             // 游戏版本与构建目标不一致时什么都不启动：各模块、补丁和每帧泵都可能碰到已改变的游戏成员。
             // 提示框由另一个组件（GameVersionNotice）绘制；禁用本组件后 Start、Update、LateUpdate 都不会再被调用。
             string versionProblem = Infra.GameVersionGuard.Check();

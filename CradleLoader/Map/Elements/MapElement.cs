@@ -100,13 +100,21 @@ namespace CradleLoader.Map.Elements
         }
 
         /// <summary>
-        /// 读取存档标志。键自动加前缀 <c>CLE_&lt;Prefix&gt;_&lt;地图key&gt;_&lt;标记点key&gt;_</c>，<paramref name="name"/> 接在后面。
+        /// 读取剧情标记（原版 SF，和 <c>CLAPI.Game.Progress.GetStoryFlag</c> 是同一张表）。键自动加前缀 <c>CLE_&lt;Prefix&gt;_&lt;地图key&gt;_&lt;标记点key&gt;_</c>，<paramref name="name"/> 接在后面。
         /// </summary>
         /// <returns>0..255，没设过时为 0。</returns>
-        protected int GetFlag(string name) => COOK.getSF(FlagKey(name));
+        protected int GetStoryFlag(string name) => COOK.getSF(FlagKey(name));
 
-        /// <summary>写存档标志，值超出 0..255 时被钳位。</summary>
-        protected void SetFlag(string name, int value) => COOK.setSF(FlagKey(name), value);
+        /// <summary>
+        /// 写剧情标记（原版 SF，和 <c>CLAPI.Game.Progress.SetStoryFlag</c> 是同一张表）。键自动加上面的前缀。值必须在 0..255 之间，超出时抛异常、不写入。
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> 不在 0..255 之间。</exception>
+        protected void SetStoryFlag(string name, int value)
+        {
+            string key = FlagKey(name);
+            if (value < 0 || value > 255) throw new ArgumentOutOfRangeException(nameof(value), value, "Story flags are stored as bytes; the value must be 0 to 255.");
+            COOK.setSF(key, value);
+        }
 
         /// <summary>进图时调用。<see cref="CLElementParamAttribute"/> 属性已填好。</summary>
         protected virtual void OnEnter() { }

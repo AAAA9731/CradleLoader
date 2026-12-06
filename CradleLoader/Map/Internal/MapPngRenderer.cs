@@ -22,29 +22,10 @@ namespace CradleLoader.Map.Internal
     /// </summary>
     internal static class MapPngRenderer
     {
-        const BindingFlags InstancePrivate = BindingFlags.Instance | BindingFlags.NonPublic;
         const BindingFlags StaticPublic = BindingFlags.Static | BindingFlags.Public;
 
         static readonly FieldInfo InW = RequireField(typeof(IN), "w", StaticPublic);
         static readonly FieldInfo InH = RequireField(typeof(IN), "h", StaticPublic);
-        static readonly FieldInfo AreaW = RequireField(typeof(M2Camera), "areaw", InstancePrivate);
-        static readonly FieldInfo AreaH = RequireField(typeof(M2Camera), "areah", InstancePrivate);
-        static readonly FieldInfo CameraScale = RequireField(typeof(M2Camera), "scale", InstancePrivate);
-        static readonly FieldInfo CameraPosCenter = RequireField(typeof(M2Camera), "pos_center", InstancePrivate);
-        static readonly FieldInfo CameraScaleStart = RequireField(typeof(M2Camera), "anm_scale_s", InstancePrivate);
-        static readonly FieldInfo CameraScaleDestination = RequireField(typeof(M2Camera), "anm_scale_d", InstancePrivate);
-        static readonly FieldInfo CameraScaleTime = RequireField(typeof(M2Camera), "anm_scale_t", InstancePrivate);
-        static readonly FieldInfo CameraScaleMaxTime = RequireField(typeof(M2Camera), "anm_scale_maxt", InstancePrivate);
-        static readonly FieldInfo CameraMap = RequireField(typeof(M2Camera), "Md", InstancePrivate);
-        static readonly FieldInfo CameraBases = RequireField(typeof(M2Camera), "AXcBase", InstancePrivate);
-        static readonly FieldInfo CameraCollectors = RequireField(typeof(M2Camera), "ACam", InstancePrivate);
-        static readonly FieldInfo CameraBindings = RequireField(typeof(XCameraBase), "ABind", InstancePrivate);
-        static readonly FieldInfo PosEffectiveScale = RequireField(typeof(M2Camera), "PosEffectiveScaleMul", InstancePrivate);
-        static readonly FieldInfo FinalCameraCache = RequireField(typeof(M2Camera), "TxFinalCameraCache", InstancePrivate);
-        static readonly FieldInfo MutualTextures = RequireField(typeof(CameraComponentCollecter), "AMatualTexture", InstancePrivate);
-        static readonly FieldInfo XCameraTexture = RequireField(typeof(XCameraTx), "Tx", InstancePrivate);
-        static readonly FieldInfo MoverBinding = RequireField(typeof(M2MovRenderContainer), "binding", InstancePrivate);
-        static readonly FieldInfo MoverTickets = RequireField(typeof(M2MovRenderContainer), "AADob", InstancePrivate);
 
         internal static MapPngCapture Capture(M2DBase m2d, Map2d map, MapPngExportOptions options)
         {
@@ -55,7 +36,7 @@ namespace CradleLoader.Map.Internal
                 throw new InvalidOperationException("Only the active game map can be rendered.");
             if (m2d.Cam == null || map.Dgn == null)
                 throw new InvalidOperationException("The active map camera or Dungeon is not initialized yet.");
-            if (!ReferenceEquals(CameraMap.GetValue(m2d.Cam), map)
+            if (!ReferenceEquals(m2d.Cam.Md, map)
                 || !ReferenceEquals(m2d.Cam.CurDgn, map.Dgn))
                 throw new InvalidOperationException(
                     $"The camera is still switching to map '{map.key}'. Wait until the map is fully visible, then export again.");
@@ -145,7 +126,7 @@ namespace CradleLoader.Map.Internal
             readonly float oldDestinationX;
             readonly float oldDestinationY;
             readonly float oldScale;
-            readonly object oldPosCenter;
+            readonly M2Camera.IMMD oldPosCenter;
             readonly float oldScaleStart;
             readonly float oldScaleDestination;
             readonly int oldScaleTime;
@@ -195,29 +176,29 @@ namespace CradleLoader.Map.Internal
                 oldHh = IN.hh;
                 oldScreenWidth = IN.screen_width;
                 oldScreenHeight = IN.screen_height;
-                oldAreaWidth = (float)AreaW.GetValue(camera);
-                oldAreaHeight = (float)AreaH.GetValue(camera);
+                oldAreaWidth = camera.areaw;
+                oldAreaHeight = camera.areah;
                 oldX = camera.x;
                 oldY = camera.y;
                 oldDestinationX = camera.depx;
                 oldDestinationY = camera.depy;
-                oldScale = (float)CameraScale.GetValue(camera);
-                oldPosCenter = CameraPosCenter.GetValue(camera);
-                oldScaleStart = (float)CameraScaleStart.GetValue(camera);
-                oldScaleDestination = (float)CameraScaleDestination.GetValue(camera);
-                oldScaleTime = (int)CameraScaleTime.GetValue(camera);
-                oldScaleMaxTime = (int)CameraScaleMaxTime.GetValue(camera);
+                oldScale = camera.scale;
+                oldPosCenter = camera.pos_center;
+                oldScaleStart = camera.anm_scale_s;
+                oldScaleDestination = camera.anm_scale_d;
+                oldScaleTime = camera.anm_scale_t;
+                oldScaleMaxTime = camera.anm_scale_maxt;
                 oldNeedScaleFine = camera.need_scale_fine;
                 oldCamShiftX = camera.cam_shift_x;
                 oldCamShiftY = camera.cam_shift_y;
                 oldUiShiftX = m2d.ui_shift_x;
                 oldConfuse = camera.effect_confuse;
-                oldEffectiveScale = (Vector2)PosEffectiveScale.GetValue(camera);
+                oldEffectiveScale = camera.PosEffectiveScaleMul;
                 oldNoLimit = M2Camera.no_limit_camera;
                 oldNeedInitializeDraw = camera.need_initialize_draw;
                 oldActive = RenderTexture.active;
-                oldFinalCameraCache = (RenderTexture)FinalCameraCache.GetValue(camera);
-                oldMoverBinding = (uint)MoverBinding.GetValue(camera.MovRender);
+                oldFinalCameraCache = camera.TxFinalCameraCache;
+                oldMoverBinding = camera.MovRender.binding;
             }
 
             internal void Apply()
@@ -238,7 +219,7 @@ namespace CradleLoader.Map.Internal
                 IN.screen_height = targetHeight;
 
                 M2Camera.no_limit_camera = true;
-                PosEffectiveScale.SetValue(camera, Vector2.one);
+                camera.PosEffectiveScaleMul = Vector2.one;
                 // The character portrait reserves a horizontal UI strip by assigning
                 // M2DBase.ui_shift_x. Clearing only cam_shift_x is insufficient: map/mover
                 // coordinate conversion also reads ui_shift_x directly, shifting the full-map
@@ -304,12 +285,12 @@ namespace CradleLoader.Map.Internal
                 if (!removeDarkOverlay && excludedRenderPasses.Count == 0) return;
 
                 var visited = new HashSet<XCameraBase>();
-                if (CameraBases.GetValue(camera) is XCameraBase[] bases)
+                if (camera.AXcBase != null)
                 {
-                    foreach (XCameraBase cameraBase in bases) FilterBindings(cameraBase, visited);
+                    foreach (XCameraBase cameraBase in camera.AXcBase) FilterBindings(cameraBase, visited);
                 }
-                if (CameraCollectors.GetValue(camera) is CameraComponentCollecter[] collectors)
-                    foreach (CameraComponentCollecter collector in collectors)
+                if (camera.ACam != null)
+                    foreach (CameraComponentCollecter collector in camera.ACam)
                     {
                         FilterBindings(collector, visited);
                         FilterBindings(collector?.InjectionRenderer, visited);
@@ -319,7 +300,7 @@ namespace CradleLoader.Map.Internal
             void FilterBindings(XCameraBase cameraBase, HashSet<XCameraBase> visited)
             {
                 if (cameraBase == null || !visited.Add(cameraBase)
-                    || !(CameraBindings.GetValue(cameraBase) is IList bindings))
+                    || !(cameraBase.ABind is IList bindings))
                     return;
 
                 for (int i = bindings.Count - 1; i >= 0; i--)
@@ -386,15 +367,15 @@ namespace CradleLoader.Map.Internal
 
             void ReinitializeMoverCompositor()
             {
-                CameraComponentCollecter[] collectors = CameraCollectors.GetValue(camera) as CameraComponentCollecter[];
-                XCameraBase[] bases = CameraBases.GetValue(camera) as XCameraBase[];
+                CameraComponentCollecter[] collectors = camera.ACam;
+                XCameraBase[] bases = camera.AXcBase;
                 if (collectors == null || bases == null) return;
                 camera.MovRender.initCameraFinalize(collectors, bases);
             }
 
             void NormalizeCaptureProjection()
             {
-                CameraComponentCollecter[] collectors = CameraCollectors.GetValue(camera) as CameraComponentCollecter[];
+                CameraComponentCollecter[] collectors = camera.ACam;
                 if (collectors == null) return;
 
                 foreach (CameraComponentCollecter collector in collectors)
@@ -413,7 +394,7 @@ namespace CradleLoader.Map.Internal
 
             void BuildTextureRedirect()
             {
-                CameraComponentCollecter[] collectors = CameraCollectors.GetValue(camera) as CameraComponentCollecter[]
+                CameraComponentCollecter[] collectors = camera.ACam
                     ?? throw new InvalidOperationException("The game camera collector list is unavailable.");
                 foreach (CameraComponentCollecter collector in collectors)
                 {
@@ -424,7 +405,7 @@ namespace CradleLoader.Map.Internal
                         AddReplacement(source);
                     }
 
-                    RenderTexture[] mutual = MutualTextures.GetValue(collector) as RenderTexture[];
+                    RenderTexture[] mutual = collector.AMatualTexture;
                     if (mutual == null) continue;
                     for (int i = 0; i < mutual.Length; i++)
                     {
@@ -433,12 +414,12 @@ namespace CradleLoader.Map.Internal
                     }
                 }
 
-                XCameraBase[] bases = CameraBases.GetValue(camera) as XCameraBase[]
+                XCameraBase[] bases = camera.AXcBase
                     ?? throw new InvalidOperationException("The game camera render stack is unavailable.");
                 foreach (XCameraBase cameraBase in bases)
                 {
                     if (!(cameraBase is XCameraTx textureCamera)) continue;
-                    RenderTexture source = (RenderTexture)XCameraTexture.GetValue(textureCamera);
+                    RenderTexture source = textureCamera.Tx;
                     xCameraTextures.Add(new XCameraTextureState(textureCamera, source));
                     AddReplacement(source);
                 }
@@ -452,7 +433,7 @@ namespace CradleLoader.Map.Internal
                 foreach (XCameraBase cameraBase in bases)
                 {
                     if (cameraBase == null) continue;
-                    if (!(CameraBindings.GetValue(cameraBase) is IList bindings)) continue;
+                    if (!(cameraBase.ABind is IList bindings)) continue;
                     foreach (object binder in bindings) CollectObjectTextures(binder);
                 }
 
@@ -548,11 +529,11 @@ namespace CradleLoader.Map.Internal
                 foreach (ArrayTextureState state in arrayTextures)
                     if (state.Source != null) state.Values[state.Index] = replacements[state.Source];
                 foreach (XCameraTextureState state in xCameraTextures)
-                    if (state.Source != null) XCameraTexture.SetValue(state.Camera, replacements[state.Source]);
+                    if (state.Source != null) state.Camera.Tx = replacements[state.Source];
                 foreach (ObjectTextureState state in objectTextures)
                     if (state.Source != null) state.Field.SetValue(state.Target, replacements[state.Source]);
                 if (oldFinalCameraCache != null)
-                    FinalCameraCache.SetValue(camera, replacements[oldFinalCameraCache]);
+                    camera.TxFinalCameraCache = replacements[oldFinalCameraCache];
             }
 
             void NeutralizeScreenSpaceWaterRefraction()
@@ -574,7 +555,7 @@ namespace CradleLoader.Map.Internal
 
             void ApplyMoverMode()
             {
-                Array groups = MoverTickets.GetValue(camera.MovRender) as Array;
+                Array groups = camera.MovRender.AADob;
                 if (!includeEntities && groups != null)
                 {
                     foreach (object group in groups)
@@ -590,8 +571,8 @@ namespace CradleLoader.Map.Internal
                 }
 
                 camera.MovRender.setRedrawFlag();
-                uint binding = (uint)MoverBinding.GetValue(camera.MovRender);
-                MoverBinding.SetValue(camera.MovRender, binding & ~3840u);
+                uint binding = camera.MovRender.binding;
+                camera.MovRender.binding = binding & ~3840u;
 
                 if (!includeEntities)
                     ClearRenderTexture(camera.getMoverCameraCC()?.Cam?.targetTexture);
@@ -620,7 +601,7 @@ namespace CradleLoader.Map.Internal
 
                 for (int i = entityTickets.Count - 1; i >= 0; i--)
                     entityTickets[i].Restore();
-                try { MoverBinding.SetValue(camera.MovRender, oldMoverBinding); } catch { }
+                try { camera.MovRender.binding = oldMoverBinding; } catch { }
 
                 // Items were removed from each list from high to low indices. Reverse restoration
                 // therefore inserts low to high and recreates the exact original ordering.
@@ -636,7 +617,7 @@ namespace CradleLoader.Map.Internal
                     xCameraTextures[i].Restore();
                 for (int i = objectTextures.Count - 1; i >= 0; i--)
                     objectTextures[i].Restore();
-                try { FinalCameraCache.SetValue(camera, oldFinalCameraCache); } catch { }
+                try { camera.TxFinalCameraCache = oldFinalCameraCache; } catch { }
 
                 try
                 {
@@ -647,7 +628,7 @@ namespace CradleLoader.Map.Internal
                     IN.screen_width = oldScreenWidth;
                     IN.screen_height = oldScreenHeight;
                     M2Camera.no_limit_camera = oldNoLimit;
-                    PosEffectiveScale.SetValue(camera, oldEffectiveScale);
+                    camera.PosEffectiveScaleMul = oldEffectiveScale;
                     camera.effect_confuse = oldConfuse;
                     camera.setWH(oldAreaWidth, oldAreaHeight, false, false);
                     camera.setEditorSetPosAndScale(oldX, oldY, oldScale, false);
@@ -668,11 +649,11 @@ namespace CradleLoader.Map.Internal
                     }
                     camera.depx = oldDestinationX;
                     camera.depy = oldDestinationY;
-                    CameraPosCenter.SetValue(camera, oldPosCenter);
-                    CameraScaleStart.SetValue(camera, oldScaleStart);
-                    CameraScaleDestination.SetValue(camera, oldScaleDestination);
-                    CameraScaleTime.SetValue(camera, oldScaleTime);
-                    CameraScaleMaxTime.SetValue(camera, oldScaleMaxTime);
+                    camera.pos_center = oldPosCenter;
+                    camera.anm_scale_s = oldScaleStart;
+                    camera.anm_scale_d = oldScaleDestination;
+                    camera.anm_scale_t = oldScaleTime;
+                    camera.anm_scale_maxt = oldScaleMaxTime;
                     camera.need_scale_fine = oldNeedScaleFine;
                     camera.need_initialize_draw = true;
                     camera.MovRender.setRedrawFlag();
@@ -731,7 +712,7 @@ namespace CradleLoader.Map.Internal
             internal XCameraTextureState(XCameraTx camera, RenderTexture source) { Camera = camera; Source = source; }
             internal readonly XCameraTx Camera;
             internal readonly RenderTexture Source;
-            internal void Restore() { if (Camera != null) XCameraTexture.SetValue(Camera, Source); }
+            internal void Restore() { if (Camera != null) Camera.Tx = Source; }
         }
 
         sealed class MaterialTextureState

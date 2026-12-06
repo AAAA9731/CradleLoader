@@ -44,9 +44,7 @@ namespace CradleLoader.Magic.Game
                 }
                 catch (Exception ex)
                 {
-                    MagicLog.Error(
-                        "Failed to inject MKind data for magic '" + registration.Definition.Id +
-                        "'; it cannot be selected or saved this session: " + ex.Message);
+                    CLAPI.Errors.Report(ex, "injecting the MKind data of magic '" + registration.Definition.Id + "'");
                 }
             }
 

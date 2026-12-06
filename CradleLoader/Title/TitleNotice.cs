@@ -124,7 +124,7 @@ namespace CradleLoader.Title
             }
             catch (Exception e)
             {
-                Plugin.Logger.LogError($"[CradleLoader] Failed to build the title-screen page {HostName}: {e}");
+                CLAPI.Errors.Report(e, $"building the title-screen page {HostName}");
                 Teardown();
                 return false;
             }

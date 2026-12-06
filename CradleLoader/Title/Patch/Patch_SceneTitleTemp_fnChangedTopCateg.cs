@@ -9,7 +9,7 @@ namespace CradleLoader.Title.Patch
     /// 主菜单按钮被点击后，将点击事件分发给 MainMenuAPI 中对应按钮注册的回调
     /// 未注册回调的按钮（如原版自带按钮）不受影响，仍走游戏原有逻辑
     /// </summary>
-    [HarmonyPatch(typeof(SceneTitleTemp), "fnChangedTopCateg")]
+    [HarmonyPatch(typeof(SceneTitleTemp), nameof(SceneTitleTemp.fnChangedTopCateg))]
     internal static class Patch_SceneTitleTemp_fnChangedTopCateg
     {
         [HarmonyPostfix]
@@ -31,8 +31,7 @@ namespace CradleLoader.Title.Patch
                 }
                 catch (Exception ex)
                 {
-                    CLAPI.Errors.Report(ex, $"the callback of main menu button \"{btn.title}\"");
-                    Plugin.Logger.LogError($"[CradleLoader] The callback of main menu button \"{btn.title}\" threw an exception; ignored.");
+                    CLAPI.Errors.Report(ex, $"running the callback of main menu button \"{btn.title}\"");
                 }
             }
         }

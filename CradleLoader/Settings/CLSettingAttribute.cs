@@ -6,7 +6,7 @@ namespace CradleLoader.Settings
     /// 标在静态字段上，把它变成一个设置项；字段本身就是值，须配合类上的 <see cref="CLSettingGroupAttribute"/> 使用。
     /// 代码里直接读写字段即可，设置界面显示的就是字段的当前值；改完想立刻保存调 <c>CLAPI.Settings.Save()</c>，否则等玩家下次在设置界面确认时一起保存。
     /// 控件类型由字段类型推断（<c>bool</c>→开关，<c>float</c>/<c>double</c>→滑条，<c>int</c>→整数滑条或多选一，<c>enum</c>→选择器，<c>string</c>→文本输入），
-    /// <see cref="Label"/>/<see cref="Desc"/>/<see cref="Choices"/> 遵守 <c>&amp;&amp;key</c> 本地化键约定（见 <see cref="Localization.LocalizedString"/>），
+    /// <see cref="Label"/>/<see cref="Description"/>/<see cref="Choices"/> 遵守 <c>&amp;&amp;key</c> 本地化键约定（见 <see cref="Localization.LocalizedString"/>），
     /// 译文写在模组的 <c>.clang</c> 里；key 只用字母、数字和下划线，并带上模组名前缀。
     /// </summary>
     /// <example>
@@ -14,7 +14,7 @@ namespace CradleLoader.Settings
     /// [CLSettingGroup("mymod", "&amp;&amp;mymod_settings_group", OnLoaded = nameof(Apply))]
     /// static class MyConfig
     /// {
-    ///     [CLSetting("&amp;&amp;mymod_settings_show_hud", Desc = "&amp;&amp;mymod_settings_show_hud_desc",
+    ///     [CLSetting("&amp;&amp;mymod_settings_show_hud", Description = "&amp;&amp;mymod_settings_show_hud_desc",
     ///         OnChanged = nameof(Apply))]
     ///     public static bool ShowHud = true;
     ///
@@ -39,7 +39,7 @@ namespace CradleLoader.Settings
         public string Id { get; set; }
 
         /// <summary>悬停时右侧说明框的文字；<c>&amp;&amp;</c> 开头视为本地化键。</summary>
-        public string Desc { get; set; }
+        public string Description { get; set; }
 
         /// <summary>写进配置文件（<c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>）这一项上方的注释，原样写入，不做本地化；不填就没有注释。</summary>
         public string Comment { get; set; }

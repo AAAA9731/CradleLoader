@@ -21,8 +21,8 @@ public class AIActor
     /// </summary>
     internal const float SecondsPerStep = 1f / 60f;
 
-    // 只存覆盖（AttachBehavior 传入的和 SetBehaviorAttribute 设的），不含 .cai 默认值；热重载时只把这些带过去，改过的默认值才会生效。
-    readonly Dictionary<string, object?> behaviorAttributes = new Dictionary<string, object?>(StringComparer.Ordinal);
+    // 只存覆盖（AttachBehavior 传入的和 SetBehaviorParameter 设的），不含 .cai 默认值；热重载时只把这些带过去，改过的默认值才会生效。
+    readonly Dictionary<string, object?> behaviorParameters = new Dictionary<string, object?>(StringComparer.Ordinal);
     readonly IAiBody body;
     M2Attackable? target;
     BehaviorRuntime? behavior;
@@ -173,18 +173,18 @@ public class AIActor
 
     internal MagicItem? CastMagicItem(string magicId) => IsValid ? AiMagic.Cast(body.Attackable, magicId) : null;
 
-    public bool AttachBehavior(string behaviorId, IReadOnlyDictionary<string, object?>? attributes = null)
+    public bool AttachBehavior(string behaviorId, IReadOnlyDictionary<string, object?>? parameters = null)
     {
         EnsureUsable();
         if (string.IsNullOrWhiteSpace(behaviorId)) throw new ArgumentException("Behavior id cannot be empty.", nameof(behaviorId));
-        if (!BehaviorRepository.TryCreate(behaviorId, this, attributes, out BehaviorRuntime? next)) return false;
+        if (!BehaviorRepository.TryCreate(behaviorId, this, parameters, out BehaviorRuntime? next)) return false;
         behavior?.Abort(AbortReason.Replaced);
         behavior = next!;
         ReplaceRule = null;
-        behaviorAttributes.Clear();
-        if (attributes != null)
+        behaviorParameters.Clear();
+        if (parameters != null)
         {
-            foreach (KeyValuePair<string, object?> value in attributes) behaviorAttributes[value.Key] = value.Value;
+            foreach (KeyValuePair<string, object?> value in parameters) behaviorParameters[value.Key] = value.Value;
         }
         behaviorEnabled = true;
         body.SetMovementControlled(true);
@@ -198,7 +198,7 @@ public class AIActor
         behavior.Abort(AbortReason.Detached);
         behavior = null;
         ReplaceRule = null;
-        behaviorAttributes.Clear();
+        behaviorParameters.Clear();
         behaviorEnabled = false;
         body.SetMovementControlled(false);
         return true;
@@ -227,13 +227,13 @@ public class AIActor
     public void ClearTarget() { EnsureUsable(); target = null; SyncNativeAim(null); }
 
     /// <summary>
-    /// 读行为属性的当前值（.cai 的默认值加上覆盖）。数值类型之间按需换算：.cai 里的 number 读进来是 double、integer 是 long，
-    /// 用 <c>int</c>、<c>float</c> 去读也能拿到；其它类型要和存进去的一致。没有这个属性或类型对不上时返回 false。
+    /// 读行为参数的当前值（.cai 的默认值加上覆盖）。数值类型之间按需换算：.cai 里的 number 读进来是 double、integer 是 long，
+    /// 用 <c>int</c>、<c>float</c> 去读也能拿到；其它类型要和存进去的一致。没有这个参数或类型对不上时返回 false。
     /// </summary>
-    public bool TryGetBehaviorAttribute<T>(string key, out T value)
+    public bool TryGetBehaviorParameter<T>(string key, out T value)
     {
         value = default!;
-        if (!IsValid || string.IsNullOrEmpty(key) || behavior == null || !behavior.Attributes.TryGetValue(key, out object? raw)) return false;
+        if (!IsValid || string.IsNullOrEmpty(key) || behavior == null || !behavior.Parameters.TryGetValue(key, out object? raw)) return false;
         if (raw is T typed)
         {
             value = typed;
@@ -255,24 +255,24 @@ public class AIActor
         => type == typeof(int) || type == typeof(long) || type == typeof(float) || type == typeof(double)
            || type == typeof(short) || type == typeof(byte) || type == typeof(decimal);
 
-    public bool SetBehaviorAttribute<T>(string key, T value)
+    public bool SetBehaviorParameter<T>(string key, T value)
     {
         EnsureUsable();
         if (behavior == null || string.IsNullOrWhiteSpace(key) || !BehaviorValues.IsSupported(value)) return false;
-        if (!behavior.TrySetAttribute(key, value)) return false;
-        behaviorAttributes[key] = value;
+        if (!behavior.TrySetParameter(key, value)) return false;
+        behaviorParameters[key] = value;
         return true;
     }
 
     /// <summary>
-    /// 去掉实例上的属性覆盖。属性恢复为行为声明的默认值；没有声明默认值的，从行为里删掉，节点改用节点目录的默认值。
+    /// 去掉实例上的参数覆盖。参数恢复为行为声明的默认值；没有声明默认值的，从行为里删掉，节点改用节点目录的默认值。
     /// 有覆盖并已去掉时返回 true。
     /// </summary>
-    public bool RemoveBehaviorAttribute(string key)
+    public bool RemoveBehaviorParameter(string key)
     {
         EnsureUsable();
-        if (behavior == null || string.IsNullOrEmpty(key) || !behaviorAttributes.Remove(key)) return false;
-        behavior.TryRemoveAttribute(key);
+        if (behavior == null || string.IsNullOrEmpty(key) || !behaviorParameters.Remove(key)) return false;
+        behavior.TryRemoveParameter(key);
         return true;
     }
 
@@ -351,8 +351,8 @@ public class AIActor
     internal void ReloadBehavior(string behaviorId)
     {
         if (!IsValid || behavior == null || behavior.BehaviorId != behaviorId) return;
-        var attributes = new Dictionary<string, object?>(behaviorAttributes, StringComparer.Ordinal);
-        if (!BehaviorRepository.TryCreate(behaviorId, this, attributes, out BehaviorRuntime? next)) return;
+        var parameters = new Dictionary<string, object?>(behaviorParameters, StringComparer.Ordinal);
+        if (!BehaviorRepository.TryCreate(behaviorId, this, parameters, out BehaviorRuntime? next)) return;
         bool wasEnabled = behaviorEnabled;
         behavior.Abort(AbortReason.ConfigReload);
         behavior = next!;
@@ -364,7 +364,7 @@ public class AIActor
         if (detached) return;
         behavior?.Abort(reason);
         behavior = null;
-        behaviorAttributes.Clear();
+        behaviorParameters.Clear();
         behaviorEnabled = false;
         target = null;
         body.SetMovementControlled(false);

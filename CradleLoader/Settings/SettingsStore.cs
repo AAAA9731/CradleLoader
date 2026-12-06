@@ -36,7 +36,7 @@ namespace CradleLoader.Settings
             }
             catch (Exception e)
             {
-                Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to open the config file of {group.ModId}; this group will not be saved: {e}");
+                CLAPI.Errors.Report(e, $"opening the config file of {group.ModId} (this group will not be saved)");
                 return;
             }
 
@@ -55,7 +55,7 @@ namespace CradleLoader.Settings
                 }
                 catch (Exception e)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to bind {group.ModId}.{setting.Id}; this entry will not be saved: {e}");
+                    CLAPI.Errors.Report(e, $"binding the setting {group.ModId}.{setting.Id} (this entry will not be saved)");
                 }
             }
 
@@ -66,7 +66,7 @@ namespace CradleLoader.Settings
             }
             catch (Exception e)
             {
-                Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to write out the default config of {group.ModId}: {e}");
+                CLAPI.Errors.Report(e, $"writing out the default config of {group.ModId}");
             }
         }
 
@@ -111,7 +111,7 @@ namespace CradleLoader.Settings
                 }
                 catch (Exception e)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to store {v.RowKey} into its config entry: {e}");
+                    CLAPI.Errors.Report(e, $"storing {v.RowKey} into its config entry");
                 }
             }
 
@@ -123,7 +123,7 @@ namespace CradleLoader.Settings
                 }
                 catch (Exception e)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to save the config of {kv.Key}: {e}");
+                    CLAPI.Errors.Report(e, $"saving the config of {kv.Key}");
                 }
             }
         }

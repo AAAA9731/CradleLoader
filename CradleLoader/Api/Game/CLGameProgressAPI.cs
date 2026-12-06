@@ -23,28 +23,28 @@ namespace CradleLoader
                 // ---- 具名全局旗标（原版 GFB）----
 
                 /// <summary>当前游戏版本是否定义了这个旗标键名。</summary>
-                public static bool HasFlag(string key) => !string.IsNullOrEmpty(key) && GF.Onamed_b.ContainsKey(key);
+                public static bool IsFlagDefined(string key) => !string.IsNullOrEmpty(key) && GF.Onamed_b.ContainsKey(key);
 
                 /// <summary>读取具名全局旗标；键名未定义时返回 <c>false</c>。</summary>
                 public static bool GetFlag(string key)
-                    => HasFlag(key) && IsReady && GF.getB(key);
+                    => IsFlagDefined(key) && IsReady && GF.getB(key);
 
                 /// <summary>写入具名全局旗标并返回是否实际写入；键名未定义时不写，返回 <c>false</c>。</summary>
                 public static bool SetFlag(string key, bool value)
-                    => HasFlag(key) && IsReady && Run(() => GF.setB(key, value));
+                    => IsFlagDefined(key) && IsReady && Run(() => GF.setB(key, value));
 
                 // ---- 具名全局计数器（原版 GFC）----
 
                 /// <summary>当前游戏版本是否定义了这个计数器键名。</summary>
-                public static bool HasCounter(string key) => !string.IsNullOrEmpty(key) && GF.Onamed_c.ContainsKey(key);
+                public static bool IsCounterDefined(string key) => !string.IsNullOrEmpty(key) && GF.Onamed_c.ContainsKey(key);
 
                 /// <summary>读取具名全局计数器；键名未定义时返回 <c>0</c>。计数器在原版是无符号的。</summary>
                 public static uint GetCounter(string key)
-                    => HasCounter(key) && IsReady ? GF.getC(key) : 0u;
+                    => IsCounterDefined(key) && IsReady ? GF.getC(key) : 0u;
 
                 /// <summary>写入具名全局计数器并返回是否实际写入；键名未定义时不做任何事。</summary>
                 public static bool SetCounter(string key, uint value)
-                    => HasCounter(key) && IsReady && Run(() => GF.setC(key, value));
+                    => IsCounterDefined(key) && IsReady && Run(() => GF.setC(key, value));
                 // ---- 剧情标记（原版 SF）----
 
                 /// <summary>读取剧情标记的整数值；键不存在时返回 <c>0</c>。剧情标记的键不需要预先定义。</summary>
@@ -65,9 +65,6 @@ namespace CradleLoader
 
                     return !string.IsNullOrEmpty(key) && COOK.Osf != null && Run(() => COOK.setSF(key, value));
                 }
-
-                /// <summary>判断剧情标记是否为非零值。</summary>
-                public static bool HasStoryFlag(string key) => GetStoryFlag(key) != 0;
 
                 // ---- 主进度（原版 PVV）----
 

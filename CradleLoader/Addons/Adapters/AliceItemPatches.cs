@@ -61,7 +61,7 @@ namespace CradleLoader.Addons.Adapters
         }
     }
 
-    [HarmonyPatch(typeof(NelItem), "get_useable")]
+    [HarmonyPatch(typeof(NelItem), nameof(NelItem.useable), MethodType.Getter)]
     internal static class Patch_NelItem_Useable_Addons
     {
         [HarmonyPostfix]

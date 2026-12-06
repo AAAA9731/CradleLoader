@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using m2d;
 using CradleLoader.DevConsole;
 using CradleLoader.Map.Internal;
@@ -14,13 +13,7 @@ namespace CradleLoader.Map.Debugging
     /// <summary>Map 调试页的 IMGUI 绘制：导出页和 CMap 调试页，控件使用默认皮肤。</summary>
     internal static class MapDebugPage
     {
-        const BindingFlags InstancePrivate = BindingFlags.Instance | BindingFlags.NonPublic;
         static readonly string[] Tabs = { "Map Export", "CMap Debug" };
-
-        static readonly FieldInfo CameraMeshes = typeof(M2Camera).GetField("MMRD", InstancePrivate)
-            ?? throw new MissingFieldException(typeof(M2Camera).FullName, "MMRD");
-        static readonly FieldInfo ActiveCameraMap = typeof(M2Camera).GetField("Md", InstancePrivate)
-            ?? throw new MissingFieldException(typeof(M2Camera).FullName, "Md");
 
         static M2MeshContainer cameraMeshes;
         static GameObject cameraCompositeObject;
@@ -46,8 +39,14 @@ namespace CradleLoader.Map.Debugging
         static Vector2 connectionScroll;
         static Vector2 replacementScroll;
 
-        /// <summary>每次 OnGUI（由 <see cref="MapDebugOverlay"/> 调用）：按 Export 页的开关改相机阴影，窗口关着时也生效。</summary>
-        internal static void Tick() => ApplyCameraBorderShadowSwitch();
+        /// <summary>每次 OnGUI（由 <see cref="MapDebugOverlay"/> 调用）：Export 页勾了 "Remove main_rendered camera shadow" 时才改相机阴影，没勾直接返回；窗口关着时也生效。</summary>
+        internal static void Tick()
+        {
+            if (!hideCameraBorderShadow)
+                return;
+
+            ApplyCameraBorderShadowSwitch();
+        }
 
         static void DrawBody()
         {
@@ -70,13 +69,17 @@ namespace CradleLoader.Map.Debugging
         {
             public string Title => "Map";
 
-            public bool Available => MapDebugRuntime.IsEnabled;
+            public bool Available => true;
 
             public void Shown() { }
 
             public void Hidden() { }
 
-            public void Draw() => DrawBody();
+            public void Draw()
+            {
+                MapDebugRuntime.EnsureOverlay();
+                DrawBody();
+            }
         }
 
         static void DrawExportPage()
@@ -345,15 +348,13 @@ namespace CradleLoader.Map.Debugging
 
             M2Camera camera = world.Cam;
             if (camera == null
-                || !ReferenceEquals(ActiveCameraMap.GetValue(camera), currentMap)
+                || !ReferenceEquals(camera.Md, currentMap)
                 || !ReferenceEquals(camera.CurDgn, currentMap.Dgn))
             {
                 RestoreCameraComposite();
                 return;
             }
-            M2MeshContainer meshes = camera == null
-                ? null
-                : CameraMeshes.GetValue(camera) as M2MeshContainer;
+            M2MeshContainer meshes = camera.MMRD;
             int index = FindCameraMesh(meshes, "MpMMRD- main_rendered");
             if (meshes == null || index < 0)
             {

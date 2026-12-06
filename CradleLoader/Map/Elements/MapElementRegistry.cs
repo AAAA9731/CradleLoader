@@ -62,10 +62,17 @@ namespace CradleLoader.Map.Elements
                 string source = Loader.ModulesAPI.ModNameOf(assembly) ?? assembly.GetName().Name;
                 foreach (Type type in CLAPI.Types.Of(assembly))
                 {
-                    CLMapElementAttribute? attribute = type.GetCustomAttribute<CLMapElementAttribute>(false);
-                    if (attribute != null)
+                    try
                     {
-                        TryRegister(type, attribute, source);
+                        CLMapElementAttribute? attribute = type.GetCustomAttribute<CLMapElementAttribute>(false);
+                        if (attribute != null)
+                        {
+                            TryRegister(type, attribute, source);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        CLAPI.Errors.Report(ex, $"scanning map element class {type.FullName} from {source}");
                     }
                 }
             }
@@ -116,36 +123,36 @@ namespace CradleLoader.Map.Elements
             string who = "[CLMapElement] " + type.FullName + " (" + source + ")";
             if (!typeof(MapElement).IsAssignableFrom(type))
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: it must derive from MapElement.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: it must derive from MapElement.");
                 return;
             }
             if (type.IsAbstract)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the class is abstract.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: the class is abstract.");
                 return;
             }
             if (type.GetConstructor(Type.EmptyTypes) == null)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: it needs a public parameterless constructor.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: it needs a public parameterless constructor.");
                 return;
             }
 
             string prefix = attribute.Prefix ?? "";
             if (!PrefixPattern.IsMatch(prefix))
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the prefix '{prefix}' must be letters, digits or underscores.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: the prefix '{prefix}' must be letters, digits or underscores.");
                 return;
             }
             if (prefix.StartsWith("Exit", StringComparison.Ordinal))
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the prefix '{prefix}' cannot start with Exit.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: the prefix '{prefix}' cannot start with Exit.");
                 return;
             }
 
             string? vanilla = FindVanillaConflict(prefix);
             if (vanilla != null)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the prefix '{prefix}' conflicts with the vanilla prefix '{vanilla}'.");
+                Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: the prefix '{prefix}' conflicts with the vanilla prefix '{vanilla}'.");
                 return;
             }
 
@@ -153,7 +160,7 @@ namespace CradleLoader.Map.Elements
             {
                 if (Overlaps(prefix, other.Prefix))
                 {
-                    Plugin.Logger.LogError($"{Tag} {who} is rejected: the prefix '{prefix}' conflicts with '{other.Prefix}' from {other.ModName}.");
+                    Errors.ErrorLog.ReportContent(source, $"{Tag} {who} is rejected: the prefix '{prefix}' conflicts with '{other.Prefix}' from {other.ModName}.");
                     return;
                 }
             }
@@ -167,10 +174,10 @@ namespace CradleLoader.Map.Elements
                 attribute.Description,
                 attribute.PreviewPxls,
                 attribute.PreviewPose,
-                ScanParams(type, who)));
+                ScanParams(type, who, source)));
         }
 
-        private static IReadOnlyList<ParamInfo> ScanParams(Type type, string who)
+        private static IReadOnlyList<ParamInfo> ScanParams(Type type, string who, string source)
         {
             var result = new List<ParamInfo>();
             var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -185,22 +192,22 @@ namespace CradleLoader.Map.Elements
                 string paramKey = attribute.Key ?? "";
                 if (paramKey.Length == 0)
                 {
-                    Plugin.Logger.LogError($"{Tag} {who}: parameter on '{property.Name}' is skipped: the key is empty.");
+                    Errors.ErrorLog.ReportContent(source, $"{Tag} {who}: parameter on '{property.Name}' is skipped: the key is empty.");
                     continue;
                 }
                 if (property.GetIndexParameters().Length > 0 || !property.CanRead || property.GetSetMethod() == null)
                 {
-                    Plugin.Logger.LogError($"{Tag} {who}: parameter '{paramKey}' is skipped: it needs a public getter and setter.");
+                    Errors.ErrorLog.ReportContent(source, $"{Tag} {who}: parameter '{paramKey}' is skipped: it needs a public getter and setter.");
                     continue;
                 }
                 if (!IsSupportedParamType(property.PropertyType))
                 {
-                    Plugin.Logger.LogError($"{Tag} {who}: parameter '{paramKey}' is skipped: type {property.PropertyType.Name} is not supported.");
+                    Errors.ErrorLog.ReportContent(source, $"{Tag} {who}: parameter '{paramKey}' is skipped: type {property.PropertyType.Name} is not supported.");
                     continue;
                 }
                 if (!keys.Add(paramKey))
                 {
-                    Plugin.Logger.LogError($"{Tag} {who}: parameter '{paramKey}' is skipped: the key is used twice.");
+                    Errors.ErrorLog.ReportContent(source, $"{Tag} {who}: parameter '{paramKey}' is skipped: the key is used twice.");
                     continue;
                 }
 

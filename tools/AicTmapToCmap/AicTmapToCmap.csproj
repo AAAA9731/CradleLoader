@@ -11,6 +11,6 @@
 
   <ItemGroup>
     <Compile Include="..\..\CradleLoader\Map\Authoring\CmapDocument.cs" Link="CradleLoader.Map\CmapDocument.cs" />
-    <Compile Include="..\..\CradleLoader\Map\Internal\MapFormat.cs" Link="CradleLoader.Map\MapFormat.cs" />
+    <Compile Include="..\..\CradleLoader\Map\Authoring\MapFormat.cs" Link="CradleLoader.Map\MapFormat.cs" />
   </ItemGroup>
 </Project>

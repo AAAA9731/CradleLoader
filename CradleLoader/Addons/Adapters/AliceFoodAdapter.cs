@@ -239,7 +239,8 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(Stomach.DishInStomach), MethodType.Constructor, new[] { typeof(ByteReader) })]
         private static class Patch_DishInStomach_Ctor_Addons
         {
-            private static readonly FieldInfo DhField = AccessTools.Field(typeof(Stomach.DishInStomach), "Dh");
+            // Dh 是 readonly 字段，C# 不许在构造以外赋值，只能用反射写（读取仍然直接用 __instance.Dh）。
+            private static readonly FieldInfo DhField = AccessTools.Field(typeof(Stomach.DishInStomach), nameof(Stomach.DishInStomach.Dh));
 
             // 原版读档时按 recipe_id 查 ODish。扩展食物不在 ODish 里，Dh 会是 null，readBinaryFrom 会丢掉这一条。
             // 回到 id 的位置读一次，按保留 id 补上 Dh，然后恢复读取位置。

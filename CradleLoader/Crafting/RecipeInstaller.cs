@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using CradleLoader.Crafting.Authoring;
 using CradleLoader.Localization;
 using HarmonyLib;
@@ -37,8 +36,6 @@ namespace CradleLoader.Crafting
         const int WaterIcon = 54;
         const int BookDefaultPrice = 140;
 
-        static readonly FieldInfo RecipeTableField = AccessTools.Field(typeof(RCP), "ARp");
-
         sealed class Live
         {
             internal CraftEntry Entry;
@@ -47,7 +44,7 @@ namespace CradleLoader.Crafting
 
         sealed class GameResolver : ICraftIngredientResolver<NelItem, RCP.Recipe, RCP.RPI_CATEG, NelItem.CATEG>
         {
-            public NelItem FindItem(string key) => NelItem.GetById(key, no_error: true);
+            public NelItem FindItem(string key) => FindItemByKeyOrAddonId(key);
 
             public RCP.Recipe FindRecipe(string key) => RCP.Get(key);
 
@@ -64,7 +61,7 @@ namespace CradleLoader.Crafting
         internal static void Install()
         {
             CraftRegistry.EnsureScanned();
-            var table = RecipeTableField.GetValue(null) as List<RCP.Recipe>;
+            List<RCP.Recipe> table = RCP.ARp;
             if (table == null)
             {
                 Plugin.Logger.LogError($"{Tag} The game's recipe table is not ready; no custom recipes were installed.");
@@ -98,7 +95,7 @@ namespace CradleLoader.Crafting
 
                 if (entry.Recipe.Kind == CctRecipeKind.Alchemy)
                 {
-                    NelItem result = NelItem.GetById(entry.Recipe.ResultItem, no_error: true);
+                    NelItem result = FindItemByKeyOrAddonId(entry.Recipe.ResultItem);
                     if (result == null)
                     {
                         Fail(entry, $"the result item '{entry.Recipe.ResultItem}' does not exist", table, null);
@@ -157,6 +154,19 @@ namespace CradleLoader.Crafting
             Plugin.Logger.LogInfo($"{Tag} Installed {installed} custom recipe(s) into the game's recipe table.");
         }
 
+        /// <summary>先按原版物品 key 查；查不到再当作 Addons 物品 id（如 <c>mymod.berry</c>）换算成原版 key 查。合成表里模组物品写的是 Addons id。</summary>
+        static NelItem FindItemByKeyOrAddonId(string key)
+        {
+            NelItem item = NelItem.GetById(key, no_error: true);
+            if (item != null)
+            {
+                return item;
+            }
+
+            string nativeKey = Addons.Adapters.AliceItemCatalogAdapter.NativeKeyOfAddonId(Addons.CLAddonsAPI.Catalog, key);
+            return nativeKey == null ? null : NelItem.GetById(nativeKey, no_error: true);
+        }
+
         /// <summary>key 被占用时返回原因，空闲返回 null。</summary>
         static string KeyTaken(CraftEntry entry, List<RCP.Recipe> table)
         {
@@ -183,7 +193,6 @@ namespace CradleLoader.Crafting
             entry.State = CraftState.Failed;
             entry.Reason = reason;
             string label = $"custom recipe '{entry.RecipeId}' of {entry.TableName} (mod '{entry.ModId}')";
-            Plugin.Logger.LogError($"{Tag} {label} is not installed: {reason}");
             CLAPI.Errors.Report(new InvalidOperationException(reason), "installing " + label);
         }
 

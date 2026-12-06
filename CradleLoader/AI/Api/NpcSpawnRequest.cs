@@ -9,7 +9,7 @@ namespace CradleLoader.AI;
 
 public sealed class NpcSpawnRequest
 {
-    readonly Dictionary<string, object?> behaviorAttributes = new Dictionary<string, object?>(StringComparer.Ordinal);
+    readonly Dictionary<string, object?> behaviorParameters = new Dictionary<string, object?>(StringComparer.Ordinal);
 
     NpcSpawnRequest(string definitionId, Map2d map, Vector2? position, string? anchorKey)
     {
@@ -35,7 +35,7 @@ public sealed class NpcSpawnRequest
     public GameFacing? Facing { get; private set; }
     public string? BehaviorId { get; private set; }
     public string? Faction { get; private set; }
-    public IReadOnlyDictionary<string, object?> BehaviorAttributes => behaviorAttributes;
+    public IReadOnlyDictionary<string, object?> BehaviorParameters => behaviorParameters;
 
     public NpcSpawnRequest WithKey(string instanceKey)
     {
@@ -55,11 +55,11 @@ public sealed class NpcSpawnRequest
         return this;
     }
 
-    public NpcSpawnRequest WithBehaviorAttribute<T>(string key, T value)
+    public NpcSpawnRequest WithBehaviorParameter<T>(string key, T value)
     {
-        if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("Behavior attribute key cannot be empty.", nameof(key));
-        if (!BehaviorValues.IsSupported(value)) throw new ArgumentException("The behavior attribute value is not a supported scalar or Core value object.", nameof(value));
-        behaviorAttributes[key] = value;
+        if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("Behavior parameter key cannot be empty.", nameof(key));
+        if (!BehaviorValues.IsSupported(value)) throw new ArgumentException("The behavior parameter value is not a supported scalar or Core value object.", nameof(value));
+        behaviorParameters[key] = value;
         return this;
     }
 

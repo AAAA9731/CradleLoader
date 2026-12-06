@@ -83,7 +83,7 @@ namespace CradleLoader.Res
             catch (Exception ex) when (!Settings.CLSettings.ResStrictMode
                 && (ex is ResourceNotFoundException || ex is ResourceLoadException))
             {
-                Plugin.Logger.LogError($"[CradleLoader.Res] {id} failed to load; using a placeholder object instead: {ex.Message}");
+                Errors.ErrorLog.ReportContent(owner.ModId, $"[CradleLoader.Res] {id} failed to load; using a placeholder object instead: {ex.Message}");
                 (T value, IDisposable cleanup) = placeholder();
                 held[id] = (value, cleanup);
                 return value;

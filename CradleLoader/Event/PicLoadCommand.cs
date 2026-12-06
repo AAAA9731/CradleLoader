@@ -38,30 +38,32 @@ namespace CradleLoader.Events
         /// <summary>消费一行 PIC_LOAD。预读和运行各调用一次，重复调用同一图片不会重复注册。</summary>
         internal static void Handle(StringHolder r)
         {
+            string at = EventLine.At(EventLine.Where(r));
             try
             {
-                Load(r);
+                Load(r, at);
             }
             catch (Exception ex)
             {
-                CLAPI.Errors.Report(ex, "PIC_LOAD");
+                CLAPI.Errors.Report(ex, "PIC_LOAD" + at);
             }
         }
 
-        private static void Load(StringHolder r)
+        // at 是报错时接在消息后面的位置（EventLine.At），由 Handle 算好。
+        private static void Load(StringHolder r, string at)
         {
             string id = r._1;
             string image = r._2;
             if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(image))
             {
-                EventLog.Warn("PIC_LOAD needs: PIC_LOAD <id> <ModId/path> [origin_x origin_y]");
+                EventLog.Warn("PIC_LOAD needs: PIC_LOAD <id> <ModId/path> [origin_x origin_y]" + at);
                 return;
             }
 
             int slash = image.IndexOf('/');
             if (slash <= 0 || slash == image.Length - 1)
             {
-                EventLog.Warn("PIC_LOAD: image '" + image + "' must look like <ModId>/<path>, e.g. MyMod/pics/x");
+                EventLog.Warn("PIC_LOAD: image '" + image + "' must look like <ModId>/<path>, e.g. MyMod/pics/x" + at);
                 return;
             }
 
@@ -69,13 +71,13 @@ namespace CradleLoader.Events
             string path = image.Substring(slash + 1);
             if (!CLAPI.Res.TryGet(modId, out ModResources resources))
             {
-                EventLog.Warn("PIC_LOAD: no resources are mounted for '" + modId + "'. Call CLAPI.Res.For(\"" + modId + "\") first.");
+                EventLog.Warn("PIC_LOAD: no resources are mounted for '" + modId + "'. Call CLAPI.Res.For(\"" + modId + "\") first" + at + ".");
                 return;
             }
 
             if (EV.Pics == null)
             {
-                EventLog.Warn("PIC_LOAD: EV.Pics is not ready.");
+                EventLog.Warn("PIC_LOAD: EV.Pics is not ready" + at + ".");
                 return;
             }
 
@@ -91,7 +93,7 @@ namespace CradleLoader.Events
 
             if (old == null && dic.ContainsKey(id))
             {
-                EventLog.Warn("PIC_LOAD: id '" + id + "' is already used by the game; choose another id.");
+                EventLog.Warn("PIC_LOAD: id '" + id + "' is already used by the game; choose another id" + at + ".");
                 return;
             }
 

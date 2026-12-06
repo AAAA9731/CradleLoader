@@ -249,11 +249,6 @@ namespace CradleLoader.Map.Internal
             }
         }
 
-        internal static void Update()
-        {
-            MapPreviewQueue.Drain();
-        }
-
         /// <summary>
         /// 打开了一张地图。<c>MapChanged</c> 是在原版切图流程中间同步发的，玩家还没落位；
         /// 收尾排到 CradleLoader 的下一次每帧派发，那时 <c>changeMap</c> 已经跑完。

@@ -33,7 +33,7 @@ internal static class AIStepPatches
         applied = true;
 
         var harmony = new Harmony("CradleLoader.AI.Step");
-        harmony.Patch(AccessTools.Method(typeof(Map2d), "mvRunPre"), prefix: new HarmonyMethod(typeof(AIStepPatches), nameof(BeginPass)));
+        harmony.Patch(AccessTools.Method(typeof(Map2d), nameof(Map2d.mvRunPre)), prefix: new HarmonyMethod(typeof(AIStepPatches), nameof(BeginPass)));
 
         var postfix = new HarmonyMethod(typeof(AIStepPatches), nameof(AfterRunPre));
         // 子类可能重写 runPre 且不调 base，所以每个声明了 runPre 的宿主类型都单独挂。

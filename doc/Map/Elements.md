@@ -1,6 +1,6 @@
 # 自定义地图原件
 
-模组可以定义自己的地图原件：地图里的标记点 key 以模组登记的前缀开头，进图时就由模组的类运行。原件的外观用 `.pxl` 动画（`PxlsCharacterHandle`），可以有调查、进出和逐帧逻辑，运行态通过存档标志保存。
+模组可以定义自己的地图原件：地图里的标记点 key 以模组登记的前缀开头，进图时就由模组的类运行。原件的外观用 `.pxl` 动画（`PxlsCharacterHandle`），可以有调查、进出和逐帧逻辑，运行态通过剧情标记保存。
 
 ## 定义一个原件
 
@@ -25,7 +25,7 @@ public sealed class Lever : MapElement
 
     protected override void OnEnter()
     {
-        on = GetFlag("on") != 0;
+        on = GetStoryFlag("on") != 0;
         SetAppearance(ElementPics.Lever, on ? "on" : "off", loop: false);
     }
 
@@ -34,7 +34,7 @@ public sealed class Lever : MapElement
     protected override void OnCheck()
     {
         on = !on;
-        SetFlag("on", on ? 1 : 0);
+        SetStoryFlag("on", on ? 1 : 0);
         PlayPose(on ? "on" : "off", loop: false);
     }
 }
@@ -92,15 +92,15 @@ public sealed class Platform : MapElement
 
 帧时长取 `.pxl` 里每帧的时长（1/60 秒为单位），播放规则与原版 `BasicAnimator` 相同：循环姿势从 `loop_to` 帧回绕。外观取姿势里第一个非空的序列（通常是朝左的序列），朝向用 `Flip` 镜像。
 
-## 存档标志
+## 剧情标记
 
-`GetFlag(name)` / `SetFlag(name, value)` 读写存档标志，值为 0..255，超出时钳位。键自动加前缀：
+`GetStoryFlag(name)` / `SetStoryFlag(name, value)` 读写剧情标记（原版 SF，和 `CLAPI.Game.Progress.GetStoryFlag` 是同一张表），值为 0..255；`SetStoryFlag` 的值超出时抛 `ArgumentOutOfRangeException`，不写入。键自动加前缀：
 
 ```
 CLE_<Prefix>_<地图key>_<标记点key>_<name>
 ```
 
-例如 `Lever` 在 `forest_a` 的 `Lever_east` 上写 `SetFlag("on", 1)`，存档键为 `CLE_Lever_forest_a_Lever_east_on`。原件的状态应写在存档标志里，对象本身不保存。进图时从标志恢复（如上面的 `OnEnter`）。
+例如 `Lever` 在 `forest_a` 的 `Lever_east` 上写 `SetStoryFlag("on", 1)`，存档键为 `CLE_Lever_forest_a_Lever_east_on`。原件的状态应写在剧情标记里，对象本身不保存。进图时从剧情标记恢复（如上面的 `OnEnter`）。
 
 ## 调查事件
 

@@ -96,7 +96,7 @@ namespace CradleLoader.Title
             {
                 string message = $"Main menu button \"{name}\" has an illegal insert index {insertIndex}; "
                                  + $"use -1 to append or {FirstInsertableIndex}..{buttonKeys.Count}.";
-                Plugin.Logger.LogError($"[CradleLoader] {message} The button was not added.");
+                Errors.ErrorLog.ReportContent(null, $"[CradleLoader] {message} The button was not added.");
                 throw new ArgumentOutOfRangeException(nameof(insertIndex), insertIndex, message);
             }
 
@@ -104,7 +104,7 @@ namespace CradleLoader.Title
             if (buttonKeys.Contains(key))
             {
                 string message = $"A main menu button named \"{name}\" already exists.";
-                Plugin.Logger.LogError($"[CradleLoader] {message} The button was not added.");
+                Errors.ErrorLog.ReportContent(null, $"[CradleLoader] {message} The button was not added.");
                 throw new InvalidOperationException(message);
             }
 

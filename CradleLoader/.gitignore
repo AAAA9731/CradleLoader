@@ -364,7 +364,7 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 # ── CradleLoader ──
-# 本机路径覆盖（游戏安装位置等），见 Directory.Build.props
+# 本机路径覆盖（游戏安装位置等），见仓库根目录的 CradleLoader.props
 Directory.Build.props.user
 
 # AI 编码工具的本机状态

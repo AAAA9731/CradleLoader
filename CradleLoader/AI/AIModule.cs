@@ -20,7 +20,7 @@ internal static class AIModule
 
         Assembly own = typeof(AIModule).Assembly;
         CheckBuiltIns(BehaviorRepository.LoadEmbedded(own));
-        LoadTrees(Path.Combine(CLAPI.Paths.ConfigDir, "AI", "trees"));
+        LoadTrees(TreesDirectory);
         foreach (Assembly assembly in CLAPI.Modules.PluginAssemblies.Where(x => x != null && x != own).Distinct())
         {
             CLAPI.Errors.Guard(() => BehaviorRepository.LoadEmbedded(assembly), $"loading .cai from '{assembly.GetName().Name}'");
@@ -43,6 +43,9 @@ internal static class AIModule
         Plugin.Logger.LogError($"[CradleLoader.AI] Built-in behavior ids do not match CaiBuiltInBehaviors.Ids. " +
             $"Loaded: [{string.Join(", ", actual)}]; declared: [{string.Join(", ", expected)}].");
     }
+
+    /// <summary>玩家改行为树的目录（BepInEx/config/CradleLoader/AI/trees），启动时读一次，控制台 <c>ai reload</c> 再读。</summary>
+    internal static string TreesDirectory => Path.Combine(CLAPI.Paths.ConfigDir, "AI", "trees");
 
     /// <summary>启动时把目录（含子目录）里的 .cai 各编译一次；目录不存在就建一个空的。</summary>
     static void LoadTrees(string directory)

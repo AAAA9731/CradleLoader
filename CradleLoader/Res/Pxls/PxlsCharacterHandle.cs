@@ -108,7 +108,7 @@ namespace CradleLoader.Res.Pxls
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.Res] The {callbackName} callback of {Title} threw an exception: {ex}");
+                    CLAPI.Errors.Report(ex, $"running the {callbackName} callback of {Title}");
                 }
             }
         }

@@ -31,10 +31,10 @@ internal static class AIReplaceRegistry
         if (!BehaviorRepository.Contains(behaviorId))
             Plugin.Logger.LogWarning($"[CradleLoader.AI] Replace rule for {target} (owner {owner}): behavior '{behaviorId}' is not loaded.");
 
-        IReadOnlyDictionary<string, object?>? attributes = options.Attributes == null
+        IReadOnlyDictionary<string, object?>? parameters = options.Parameters == null
             ? null
-            : new Dictionary<string, object?>(options.Attributes, StringComparer.Ordinal);
-        var rule = new AIReplaceRule(kind, target, behaviorId, owner, options.Priority, ++nextSequence, matches, attributes);
+            : new Dictionary<string, object?>(options.Parameters, StringComparer.Ordinal);
+        var rule = new AIReplaceRule(kind, target, behaviorId, owner, options.Priority, ++nextSequence, matches, parameters);
         Active.Add(rule);
         if (options.ApplyToExisting) ApplyToExisting(rule);
         return rule;
@@ -79,7 +79,7 @@ internal static class AIReplaceRegistry
     {
         AIActor? actor = mover is M2EventItem item ? AIActorRegistry.AttachNpc(item) : AIActorRegistry.Attach(mover as M2Attackable);
         if (actor == null) return;
-        if (!actor.AttachBehavior(rule.BehaviorId, rule.Attributes))
+        if (!actor.AttachBehavior(rule.BehaviorId, rule.Parameters))
         {
             CLAPI.Errors.Report(new InvalidOperationException(
                 $"Replace rule '{rule.Target}' (owner {rule.Owner}): behavior '{rule.BehaviorId}' could not be attached."),

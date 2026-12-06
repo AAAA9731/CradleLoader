@@ -96,7 +96,7 @@ namespace CradleLoader.Magic.Definitions
         /// 创建一个新的 code-behind 实例并取出它的回调。每次施法调用一次，因此并发施法的实例字段互不影响。
         /// 工厂返回 null 时抛 <see cref="InvalidOperationException"/>。
         /// </summary>
-        public MagicTaskCallback CreateCallback()
+        internal MagicTaskCallback CreateCallback()
         {
             MagicTaskCallback callback = callbackFactory();
             if (callback == null)

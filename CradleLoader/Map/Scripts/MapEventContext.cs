@@ -71,18 +71,22 @@ namespace CradleLoader.Map.Scripts
         }
 
         /// <summary>
-        /// 读取存档标志（<c>COOK.getSF</c>）。key 原样使用，建议带模组前缀，如 <c>MYMOD_door_opened</c>。
+        /// 读取剧情标记（原版 SF，<c>COOK.getSF</c>），和 <c>CLAPI.Game.Progress.GetStoryFlag</c> 是同一张表。key 原样使用，建议带模组前缀，如 <c>MYMOD_door_opened</c>。
         /// </summary>
-        public int GetFlag(string key)
+        public int GetStoryFlag(string key)
         {
-            if (string.IsNullOrEmpty(key)) throw new ArgumentException("Flag key is empty.", nameof(key));
+            if (string.IsNullOrEmpty(key)) throw new ArgumentException("Story flag key is empty.", nameof(key));
             return COOK.getSF(key);
         }
 
-        /// <summary>写入存档标志（<c>COOK.setSF</c>）。值超出 0 到 255 时被截到范围内。</summary>
-        public void SetFlag(string key, int value)
+        /// <summary>
+        /// 写入剧情标记（原版 SF，<c>COOK.setSF</c>），和 <c>CLAPI.Game.Progress.SetStoryFlag</c> 是同一张表。值必须在 0 到 255 之间，超出时抛异常、不写入。
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> 不在 0 到 255 之间。</exception>
+        public void SetStoryFlag(string key, int value)
         {
-            if (string.IsNullOrEmpty(key)) throw new ArgumentException("Flag key is empty.", nameof(key));
+            if (string.IsNullOrEmpty(key)) throw new ArgumentException("Story flag key is empty.", nameof(key));
+            if (value < 0 || value > 255) throw new ArgumentOutOfRangeException(nameof(value), value, "Story flags are stored as bytes; the value must be 0 to 255.");
             COOK.setSF(key, value);
         }
 

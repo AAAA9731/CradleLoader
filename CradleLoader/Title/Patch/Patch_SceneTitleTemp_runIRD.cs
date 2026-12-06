@@ -8,7 +8,7 @@ namespace CradleLoader.Title.Patch
     /// 标题界面每帧驱动入口：推进按钮窗口的淡入动画、侦测其关闭并转发取消键；每帧重新应用顶部按钮居中修正
     /// （内部布局重算无独立挂载点会冲掉该修正，故逐帧重新断言，CenterTopRow 本身开销可忽略）。
     /// </summary>
-    [HarmonyPatch(typeof(SceneTitleTemp), "runIRD")]
+    [HarmonyPatch(typeof(SceneTitleTemp), nameof(SceneTitleTemp.runIRD))]
     internal static class Patch_SceneTitleTemp_runIRD
     {
         [HarmonyPostfix]

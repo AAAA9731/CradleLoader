@@ -12,7 +12,7 @@ namespace CradleLoader.Magic.Runtime
     }
 
     /// <summary>
-    /// <c>AttachImage</c> 与特效规格里 <c>resourceId</c> 的解析规则。
+    /// <c>AttachImage</c> 与动画规格里 <c>resourceId</c> 的解析规则。
     ///
     /// 两种写法：
     /// <list type="bullet">

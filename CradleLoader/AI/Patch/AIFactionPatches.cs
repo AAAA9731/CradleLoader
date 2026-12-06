@@ -26,8 +26,6 @@ namespace CradleLoader.AI;
 /// </summary>
 internal static class AIFactionPatches
 {
-    static readonly FieldInfo MvField = AccessTools.Field(typeof(EnemyAnimatorBase), "Mv");
-    static readonly FieldInfo MdNormalField = AccessTools.Field(typeof(EnemyAnimatorPxl), "MdNormal");
     static bool applied;
 
     internal static void Apply()
@@ -48,13 +46,13 @@ internal static class AIFactionPatches
                 if (type.ContainsGenericParameters || type.IsInterface) continue;
                 if (typeof(M2Attackable).IsAssignableFrom(type))
                 {
-                    PatchDeclared(harmony, type, "can_hit", typeof(RAYHIT), canHit);
-                    PatchDeclared(harmony, type, "getHitType", typeof(HITTYPE), hitType);
+                    PatchDeclared(harmony, type, nameof(M2Attackable.can_hit), typeof(RAYHIT), canHit);
+                    PatchDeclared(harmony, type, nameof(M2Attackable.getHitType), typeof(HITTYPE), hitType);
                 }
                 else if (typeof(IM2RayHitAble).IsAssignableFrom(type))
                 {
                     // 可破坏的墙、路障、魔草等：只为补了 EN 位的射线去掉 EN 位，原版判定不变。
-                    PatchDeclared(harmony, type, "getHitType", typeof(HITTYPE), otherHitType);
+                    PatchDeclared(harmony, type, nameof(IM2RayHitAble.getHitType), typeof(HITTYPE), otherHitType);
                 }
             }
         }
@@ -64,17 +62,17 @@ internal static class AIFactionPatches
             harmony.Patch(AccessTools.Method(typeof(M2Ray), nameof(M2Ray.Cast)),
                 prefix: new HarmonyMethod(typeof(AIFactionPatches), nameof(BeforeCast)),
                 finalizer: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterCast)));
-            harmony.Patch(AccessTools.PropertyGetter(typeof(NelEnemy), "mg_hit"),
+            harmony.Patch(AccessTools.PropertyGetter(typeof(NelEnemy), nameof(NelEnemy.mg_hit)),
                 postfix: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterMgHit)));
-            harmony.Patch(AccessTools.Method(typeof(EnemyMeshDrawer), "BasicColorInit", new[] { typeof(MeshDrawer) }),
+            harmony.Patch(AccessTools.Method(typeof(EnemyMeshDrawer), nameof(EnemyMeshDrawer.BasicColorInit), new[] { typeof(MeshDrawer) }),
                 postfix: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterBasicColorInit)));
-            harmony.Patch(AccessTools.Method(typeof(EnemyAnimatorPxl), "clearBaseMd", Type.EmptyTypes),
+            harmony.Patch(AccessTools.Method(typeof(EnemyAnimatorPxl), nameof(EnemyAnimatorPxl.clearBaseMd), Type.EmptyTypes),
                 postfix: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterClearBaseMd)));
             // 原版敌人的默认搜索只看玩家侧（M2AttackableP）；场上有阵营覆盖的躯体（己方魔物等）时，把与它敌对的也算进候选。
             harmony.Patch(AccessTools.Method(typeof(NAI), nameof(NAI.SearchPlayerDefaultS)),
                 postfix: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterSearchPlayerDefault)));
             // 基类实现：EnemyAnimatorPxl 的重写先调 base 再改透明度，挂在基类上两条路都经过。
-            harmony.Patch(AccessTools.Method(typeof(EnemyMeshDrawer), "setBorderColor", new[] { typeof(C32) }),
+            harmony.Patch(AccessTools.Method(typeof(EnemyMeshDrawer), nameof(EnemyMeshDrawer.setBorderColor), new[] { typeof(C32) }),
                 postfix: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterSetBorderColor)));
         }, "applying AI faction patches");
     }
@@ -215,11 +213,11 @@ internal static class AIFactionPatches
         if (!AiFactions.HasEntries) return;
         NelEnemy? enemy = OwnerOf(__instance);
         if (enemy == null || !AiFactions.TryGetTint(enemy, out Color tint)) return;
-        var normal = MdNormalField.GetValue(__instance) as MeshDrawer;
+        MeshDrawer? normal = __instance.MdNormal;
         if (normal != null) normal.Col = AiFactions.Tinted(normal.Col, tint);
     }
 
     /// <summary>原版敌人的绘制器（<see cref="EnemyAnimatorBase"/>）持有 <c>Mv</c>；其它 <see cref="EnemyMeshDrawer"/> 子类不换色。</summary>
     static NelEnemy? OwnerOf(EnemyMeshDrawer drawer)
-        => drawer is EnemyAnimatorBase animator ? MvField.GetValue(animator) as NelEnemy : null;
+        => drawer is EnemyAnimatorBase animator ? animator.Mv : null;
 }

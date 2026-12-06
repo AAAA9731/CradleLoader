@@ -9,7 +9,7 @@ namespace CradleLoader.Title.Patch
     /// <summary>
     /// 将 MainMenuAPI 中注册的按钮列表写入主菜单，替换游戏原有的固定4按钮布局
     /// </summary>
-    [HarmonyPatch(typeof(SceneTitleTemp), "initButtons")]
+    [HarmonyPatch(typeof(SceneTitleTemp), nameof(SceneTitleTemp.initButtons))]
     internal static class Patch_SceneTitleTemp_initButtons
     {
         // Atop_btn_keys 是 readonly 字段，Publicizer 不会去掉 readonly，所以仍需通过 FieldInfo.SetValue 赋值。

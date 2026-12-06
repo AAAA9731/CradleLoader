@@ -81,8 +81,8 @@ namespace CradleLoader
                 public static bool IsReady => GameSessionRuntime.IsReady;
 
                 /// <summary>
-                /// 资源就绪后执行 <paramref name="action"/>：已经就绪时立即执行；否则排队，就绪之后在 CradleLoader 的下一次每帧派发里按注册顺序执行，
-                /// 不在原版加载流程的调用栈里跑。排队执行时抛出的异常记进错误日志。
+                /// 资源就绪后执行 <paramref name="action"/>：已经就绪、并且之前排队的回调都执行完了时立即执行；否则排队，就绪之后在 CradleLoader 的下一次每帧派发里按注册顺序执行，
+                /// 不在原版加载流程的调用栈里跑。刚就绪、排着的那批还没跑完时新注册的也排在它们后面（比如在排队执行的回调里再调 <c>WhenReady</c>）。排队执行时抛出的异常记进错误日志。
                 /// </summary>
                 /// <exception cref="ArgumentNullException"><paramref name="action"/> 为 <c>null</c>。</exception>
                 public static void WhenReady(Action action)
@@ -179,13 +179,8 @@ namespace CradleLoader
                     return HasWeather(weather);
                 }
 
-                /// <summary>清除当前天气效果；日夜控制器还没建好时返回 <c>false</c>。</summary>
-                public static bool ClearWeather()
-                {
-                    NightController night = GameBinding.Night;
-                    night?.clearWeather();
-                    return night != null;
-                }
+                /// <summary>清除当前天气效果，<see cref="SetWeather"/> 强制的天气也一并撤掉（同 <c>SetWeather(GameWeather.Normal)</c>）；日夜控制器还没建好时返回 <c>false</c>。</summary>
+                public static bool ClearWeather() => SetWeather(GameWeather.Normal);
 
                 /// <summary>获取当前危险等级：算敌人强度用的 0–10 浮点尺度，不是玩家状态页上显示的危险度计数值；控制器还没建好时为 0。</summary>
                 public static float DangerLevel => GameBinding.Night?.getDangerLevel() ?? 0f;
@@ -576,7 +571,7 @@ namespace CradleLoader
             /// <remarks>
             /// <para>
             /// 事件在原版写入的那一刻、在原版调用栈里同步派发，负荷里的对象这时一定有效。所以回调里不要做重活，也不要再触发同一类事件；
-            /// "值变化"类事件在回调里又改了同一项状态时，本轮发布结束后会补发，最多补 8 轮。要等原版流程跑完再做的事，自己排到下一帧。
+            /// 回调里又改了同一项状态时，新的变化会当场嵌套派发（不排队、不合并），处理不好会无限递归。要等原版流程跑完再做的事，自己排到下一帧。
             /// </para>
             /// <para>
             /// 单个处理函数抛的异常记进错误日志，不影响其它处理函数，也不打断原版流程。
@@ -588,7 +583,11 @@ namespace CradleLoader
             {
                 // ── 世界生命周期与存档 ─────────────────────────────────────────────────
 
-                /// <summary>世界建好后触发：新游戏或读档（含在游戏菜单里读档）都只发这一次，数据（存档、背包、玩家）已经就位，地图随后才打开（见 <see cref="MapChanged"/>）。</summary>
+                /// <summary>
+                /// 世界建好后触发：新游戏或读档（含在游戏菜单里读档）都只发这一次，存档数据和背包已经就位，地图随后才打开（见 <see cref="MapChanged"/>）。
+                /// 这时玩家还没进地图，<see cref="World.CurrentPlayer"/> 为 <c>null</c>。玩家在地图打开之后才放进地图，打开新图的那次 <see cref="MapChanged"/> 里也可能还是 <c>null</c>；
+                /// 要碰玩家时先判空，为 <c>null</c> 就等下一帧再试。
+                /// </summary>
                 public static event EventHandler<WorldStartedEventArgs> WorldStarted
                 {
                     add => GameCallbackChannels.WorldStarted.Add(value);
@@ -729,7 +728,7 @@ namespace CradleLoader
                     remove => GameCallbackChannels.GameMenuOpened.Remove(value);
                 }
 
-                /// <summary>游戏菜单关闭后触发。</summary>
+                /// <summary>游戏菜单关闭后触发；和 <see cref="GameMenuOpened"/> 一开一关成对，菜单本来就关着时原版再调关闭不会触发。</summary>
                 public static event EventHandler<GameMenuEventArgs> GameMenuClosed
                 {
                     add => GameCallbackChannels.GameMenuClosed.Add(value);

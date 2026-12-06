@@ -51,9 +51,10 @@ namespace CradleLoader.Particles.Effects
                     return;
                 }
 
+                // 文件名只在同一个模组（程序集）里查重；不同模组可以有同名文件，合并时按"程序集名/文件名"区分。
                 string name = NormalizeVirtualName(virtualName ?? DeriveVirtualName(resourceName));
-                if (_pending.Any(record => string.Equals(record.VirtualName, name, StringComparison.Ordinal)))
-                    throw new InvalidOperationException($"Duplicate .ceffect virtual file name: '{name}'. Prefix effect file names with the mod ID.");
+                if (_pending.Any(record => record.Owner == owner && string.Equals(record.VirtualName, name, StringComparison.Ordinal)))
+                    throw new InvalidOperationException($"Duplicate .ceffect file name '{name}' in {owner.GetName().Name}.");
 
                 _pending.Add(new EffectFileRecord(owner, resourceName, name, ReadEmbeddedText(owner, resourceName)));
             }
@@ -129,7 +130,7 @@ namespace CradleLoader.Particles.Effects
                         }
 
                         foreach (KeyValuePair<string, string> pair in own) sectionOwners[pair.Key] = pair.Value;
-                        outlines[record.VirtualName] = outline;
+                        outlines[BundleKey(record)] = outline;
                         ordered.Add(record);
                     }
                     catch (Exception ex)
@@ -139,14 +140,30 @@ namespace CradleLoader.Particles.Effects
                 }
 
                 Dictionary<string, EffectFileRecord> byName =
-                    ordered.ToDictionary(record => record.VirtualName, StringComparer.Ordinal);
+                    ordered.ToDictionary(BundleKey, StringComparer.Ordinal);
 
                 // 只有登记在同一批里的 @include 才由 CradleLoader 合并，其余原样留给原版加载器。
+                // @名字 先找同一个模组里的文件，没有再找别的模组里同名的（有多个时取程序集名排在前面的）。
                 Dictionary<string, CEffectBundleFile> bundle = ordered.ToDictionary(
-                    record => record.VirtualName,
-                    record => new CEffectBundleFile(
-                        record.Text,
-                        outlines[record.VirtualName].Includes.Where(byName.ContainsKey).ToList()),
+                    BundleKey,
+                    record =>
+                    {
+                        var keys = new List<string>();
+                        var names = new List<string>();
+                        foreach (string include in outlines[BundleKey(record)].Includes)
+                        {
+                            EffectFileRecord target =
+                                ordered.FirstOrDefault(other => other.Owner == record.Owner && string.Equals(other.VirtualName, include, StringComparison.Ordinal))
+                                ?? ordered.FirstOrDefault(other => string.Equals(other.VirtualName, include, StringComparison.Ordinal));
+                            if (target != null && !names.Contains(include))
+                            {
+                                keys.Add(BundleKey(target));
+                                names.Add(include);
+                            }
+                        }
+
+                        return new CEffectBundleFile(record.Text, keys, names);
+                    },
                     StringComparer.Ordinal);
 
                 CEffectSyntax.ValidateNoIncludeCycles(bundle, "embedded .ceffect");
@@ -176,9 +193,12 @@ namespace CradleLoader.Particles.Effects
             }
         }
 
+        /// <summary>按文件名取一份已登记的文件；不同模组有同名文件时取程序集名排在前面的。</summary>
         internal bool TryGetText(string virtualName, out string text)
         {
-            if (_snapshot.ByName.TryGetValue(CEffectSyntax.ToVirtualName(virtualName), out EffectFileRecord record))
+            string name = CEffectSyntax.ToVirtualName(virtualName);
+            EffectFileRecord record = _snapshot.Files.FirstOrDefault(file => string.Equals(file.VirtualName, name, StringComparison.Ordinal));
+            if (record != null)
             {
                 text = record.Text;
                 return true;
@@ -216,6 +236,9 @@ namespace CradleLoader.Particles.Effects
                 }
             }
         }
+
+        /// <summary>文件在合并批次里的键：程序集名/文件名。不同模组的同名文件靠它区分。</summary>
+        private static string BundleKey(EffectFileRecord record) => record.Owner.GetName().Name + "/" + record.VirtualName;
 
         private static string DeriveVirtualName(string resourceName)
         {

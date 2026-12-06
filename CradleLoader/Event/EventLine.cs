@@ -1,4 +1,5 @@
 using System;
+using evt;
 using XX;
 
 namespace CradleLoader.Events
@@ -25,6 +26,37 @@ namespace CradleLoader.Events
             }
 
             return args;
+        }
+
+        /// <summary>
+        /// 当前命令所在的事件和行号，供报错用，例如 <c>event 'xxx', line 12</c>；事件名或行号取不到时只留能取到的那一项，两者都没有时返回 null。
+        /// 行号和原版 <c>EV</c> 的报错一样：读取器的 <c>get_cur_line()</c> 是当前行的下标，这里 +1。出错时返回 null。
+        /// </summary>
+        internal static string Where(StringHolder rER)
+        {
+            try
+            {
+                string name = (rER as EvReader)?.name;
+                int? line = (rER as CsvReader)?.get_cur_line() + 1;
+                string ev = (name != null) ? "event '" + name + "'" : null;
+                string ln = line.HasValue ? "line " + line.Value : null;
+                if (ev == null)
+                {
+                    return ln;
+                }
+
+                return (ln == null) ? ev : ev + ", " + ln;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>报错消息尾部接的位置：有位置时为 <c> at {where}</c>，否则为空串。</summary>
+        internal static string At(string where)
+        {
+            return (where == null) ? "" : " at " + where;
         }
     }
 }

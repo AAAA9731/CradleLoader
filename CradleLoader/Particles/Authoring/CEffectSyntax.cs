@@ -1,3 +1,4 @@
+// 被 CradleToolkit 链接编译：只能用基础库（BCL），不能引用游戏、Unity 和 CradleLoader 的运行时类型。
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -51,17 +52,28 @@ namespace CradleLoader.Particles
         internal IReadOnlyList<CEffectSection> Sections { get; }
     }
 
-    /// <summary>参与运行时合并的一份文件：文本，以及其中能在同一批文件里解析到的 @include。</summary>
+    /// <summary>
+    /// 参与运行时合并的一份文件：文本，以及其中能在同一批文件里解析到的 @include。
+    /// <see cref="ResolvedIncludes"/> 是被包含文件在这一批里的键；<see cref="ResolvedNames"/> 是文件里 <c>@名字</c> 写的名字，
+    /// 合并时这些行被删掉。只给键时两者相同（批次的键就是文件名）。
+    /// </summary>
     internal readonly struct CEffectBundleFile
     {
         internal CEffectBundleFile(string text, IReadOnlyList<string> resolvedIncludes)
+            : this(text, resolvedIncludes, resolvedIncludes)
+        {
+        }
+
+        internal CEffectBundleFile(string text, IReadOnlyList<string> resolvedIncludes, IReadOnlyCollection<string> resolvedNames)
         {
             Text = text;
             ResolvedIncludes = resolvedIncludes;
+            ResolvedNames = resolvedNames;
         }
 
         internal string Text { get; }
         internal IReadOnlyList<string> ResolvedIncludes { get; }
+        internal IReadOnlyCollection<string> ResolvedNames { get; }
     }
 
     /// <summary>
@@ -242,7 +254,7 @@ namespace CradleLoader.Particles
             builder.AppendLine().Append("/* source: ").Append(name).AppendLine(Extension + " */");
             foreach (string line in ReadLines(file.Text))
             {
-                if (TryMatchInclude(line, out string include) && file.ResolvedIncludes.Contains(include))
+                if (TryMatchInclude(line, out string include) && file.ResolvedNames.Contains(include))
                     continue;
                 builder.AppendLine(line);
             }

@@ -1,9 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using CradleLoader.API;
 using CradleLoader.Crafting.Authoring;
-using HarmonyLib;
 using nel;
 
 namespace CradleLoader.Crafting
@@ -14,8 +12,6 @@ namespace CradleLoader.Crafting
     /// </summary>
     internal static class CraftingStore
     {
-        static readonly FieldInfo RecipeTableField = AccessTools.Field(typeof(RCP), "ARp");
-
         /// <summary>按 key 查原版配方表（原版配方和已装的模组配方都在里面）；表还没建好或查不到返回 null。</summary>
         internal static RCP.Recipe FindRecipe(string key)
         {
@@ -25,8 +21,7 @@ namespace CradleLoader.Crafting
             }
 
             // 不用 RCP.Get：表没建好时它会空引用，这里要能安静地答"没有"。
-            var table = RecipeTableField.GetValue(null) as List<RCP.Recipe>;
-            return table?.FirstOrDefault(r => r.key == key);
+            return RCP.ARp?.FirstOrDefault(r => r.key == key);
         }
 
         /// <summary>贵重品栏；世界没开始时为 null。</summary>

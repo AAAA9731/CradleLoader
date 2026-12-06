@@ -13,22 +13,22 @@ namespace CradleLoader.AI;
 internal sealed class CompiledBehavior
 {
     internal CompiledBehavior(string id, string mainTree, Dictionary<string, CaiTree> trees, Dictionary<string, object?> defaults,
-        Dictionary<string, string> attributeTypes, IReadOnlyList<string> references)
+        Dictionary<string, string> parameterTypes, IReadOnlyList<string> references)
     {
         Id = id;
         MainTree = mainTree;
         Trees = trees;
         Defaults = defaults;
-        AttributeTypes = attributeTypes;
+        ParameterTypes = parameterTypes;
         References = references;
     }
     internal string Id { get; }
     internal string MainTree { get; }
     internal Dictionary<string, CaiTree> Trees { get; }
-    /// <summary>本文件声明的属性默认值，不含被引用行为的。有效值见 <see cref="BehaviorRepository"/>。</summary>
+    /// <summary>本文件声明的参数默认值，不含被引用行为的。有效值见 <see cref="BehaviorRepository"/>。</summary>
     internal Dictionary<string, object?> Defaults { get; }
-    /// <summary>本文件声明的属性类型，不含被引用行为的。</summary>
-    internal Dictionary<string, string> AttributeTypes { get; }
+    /// <summary>本文件声明的参数类型，不含被引用行为的。</summary>
+    internal Dictionary<string, string> ParameterTypes { get; }
     /// <summary>SubTree 直接引用的行为 id。</summary>
     internal IReadOnlyList<string> References { get; }
 
@@ -50,8 +50,8 @@ internal static class BehaviorCompiler
         IReadOnlyList<CaiDiagnostic> diagnostics = CaiValidator.Validate(document, Catalog);
         if (CaiValidator.HasErrors(diagnostics)) throw new InvalidOperationException(string.Join(Environment.NewLine, diagnostics));
         var trees = document.Trees.ToDictionary(x => x.Id, StringComparer.Ordinal);
-        var defaults = document.BehaviorAttributes.ToDictionary(x => x.Key, x => BehaviorValues.FromJson(x.Value.Default), StringComparer.Ordinal);
-        var types = document.BehaviorAttributes.ToDictionary(x => x.Key, x => x.Value.Type, StringComparer.Ordinal);
+        var defaults = document.BehaviorParameters.ToDictionary(x => x.Key, x => BehaviorValues.FromJson(x.Value.Default), StringComparer.Ordinal);
+        var types = document.BehaviorParameters.ToDictionary(x => x.Key, x => x.Value.Type, StringComparer.Ordinal);
         return new CompiledBehavior(document.Id, document.MainTree, trees, defaults, types, CaiValidator.SubTreeReferences(document));
     }
 
@@ -139,8 +139,8 @@ internal static class BehaviorCompiler
         double fallback = DefaultNumber(node, key);
         if (!node.Ports.TryGetValue(key, out JToken? value)) return _ => fallback;
         if (value?.Type == JTokenType.Integer || value?.Type == JTokenType.Float) { double number = (double)value!; return _ => number; }
-        if (value?.Type == JTokenType.String && TryBinding((string?)value, out string attribute))
-            return c => c.Attributes.TryGetValue(attribute, out object? raw) ? Convert.ToDouble(raw, CultureInfo.InvariantCulture) : fallback;
+        if (value?.Type == JTokenType.String && TryBinding((string?)value, out string parameter))
+            return c => c.Parameters.TryGetValue(parameter, out object? raw) ? Convert.ToDouble(raw, CultureInfo.InvariantCulture) : fallback;
         throw new InvalidOperationException($"Port '{node.Id}.{key}' must be numeric or a behavior binding.");
     }
 
@@ -209,22 +209,22 @@ internal sealed class BehaviorRuntime
 {
     readonly BehaviorNode root;
     readonly BehaviorContext context;
-    readonly Dictionary<string, string> attributeTypes;
+    readonly Dictionary<string, string> parameterTypes;
     /// <summary>有效默认值表（<see cref="BehaviorRepository"/> 解析的结果）；值为 null 表示没有声明默认值。</summary>
     readonly Dictionary<string, object?> defaults;
-    /// <param name="attributeTypes">有效类型表：本行为与被引用行为的属性合并结果。</param>
-    internal BehaviorRuntime(CompiledBehavior behavior, AIActor actor, Dictionary<string, object?> attributes,
-        Dictionary<string, string> attributeTypes, Dictionary<string, object?> defaults)
+    /// <param name="parameterTypes">有效类型表：本行为与被引用行为的参数合并结果。</param>
+    internal BehaviorRuntime(CompiledBehavior behavior, AIActor actor, Dictionary<string, object?> parameters,
+        Dictionary<string, string> parameterTypes, Dictionary<string, object?> defaults)
     {
         BehaviorId = behavior.Id;
-        Attributes = attributes;
-        this.attributeTypes = attributeTypes;
+        Parameters = parameters;
+        this.parameterTypes = parameterTypes;
         this.defaults = defaults;
         root = behavior.CreateRoot(expanded: false);
-        context = new BehaviorContext(actor, attributes, HashCode.Combine(behavior.Id, actor.Key ?? string.Empty));
+        context = new BehaviorContext(actor, parameters, HashCode.Combine(behavior.Id, actor.Key ?? string.Empty));
     }
     internal string BehaviorId { get; }
-    internal Dictionary<string, object?> Attributes { get; }
+    internal Dictionary<string, object?> Parameters { get; }
     internal BehaviorNode Root => root;
     /// <summary>已执行的 Tick 次数。节点的 LastTickIndex 等于它时，说明节点在最近一次 Tick 中执行过。</summary>
     internal long TickIndex => context.TickIndex;
@@ -235,20 +235,20 @@ internal sealed class BehaviorRuntime
         return root.Tick(context);
     }
     internal void Abort(AbortReason reason) => root.Abort(context, reason);
-    internal bool TrySetAttribute<T>(string key, T value)
+    internal bool TrySetParameter<T>(string key, T value)
     {
-        if (string.IsNullOrWhiteSpace(key) || !attributeTypes.TryGetValue(key, out string type) || !BehaviorValues.Matches(type, value)) return false;
-        Attributes[key] = value;
+        if (string.IsNullOrWhiteSpace(key) || !parameterTypes.TryGetValue(key, out string type) || !BehaviorValues.Matches(type, value)) return false;
+        Parameters[key] = value;
         return true;
     }
     /// <summary>
-    /// 属性恢复为行为声明的默认值。没有声明默认值的删掉，节点改用节点目录的默认值。键不在表里时返回 false。
+    /// 参数恢复为行为声明的默认值。没有声明默认值的删掉，节点改用节点目录的默认值。键不在表里时返回 false。
     /// </summary>
-    internal bool TryRemoveAttribute(string key)
+    internal bool TryRemoveParameter(string key)
     {
-        if (!Attributes.ContainsKey(key)) return false;
-        if (defaults.TryGetValue(key, out object? value) && value != null) Attributes[key] = value;
-        else Attributes.Remove(key);
+        if (!Parameters.ContainsKey(key)) return false;
+        if (defaults.TryGetValue(key, out object? value) && value != null) Parameters[key] = value;
+        else Parameters.Remove(key);
         return true;
     }
 }

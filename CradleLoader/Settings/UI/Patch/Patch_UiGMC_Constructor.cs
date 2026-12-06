@@ -62,8 +62,7 @@ namespace CradleLoader.Settings.UI.Patch
             catch (Exception e)
             {
                 // 搜索栏画崩了不能连累整个 ESC 菜单，最坏结果只是底部空着一条。
-                CLAPI.Errors.Report(e, "building the in-game settings search box");
-                Plugin.Logger.LogError("[CradleLoader.Settings] Failed to build the search box in the in-game settings menu.");
+                CLAPI.Errors.Report(e, "building the search box in the in-game settings menu");
             }
         }
     }

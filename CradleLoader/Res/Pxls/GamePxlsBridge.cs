@@ -124,7 +124,7 @@ namespace CradleLoader.Res.Pxls
         }
 
         /// <summary>撤销全部借用。只丢引用，不碰原版对象的生命周期。</summary>
-        public static int ReleaseAll()
+        internal static int ReleaseAll()
         {
             List<GamePxlsLease> all = new List<GamePxlsLease>();
 

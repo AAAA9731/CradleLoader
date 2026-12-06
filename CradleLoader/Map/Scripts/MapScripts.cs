@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 namespace CradleLoader.Map.Scripts
 {
     /// <summary>代码登记地图事件，以及查看全部登记。从 <c>MapAPI.Scripts</c> 访问。</summary>
-    public static class MapScripts
+    internal static class MapScripts
     {
         /// <summary>
         /// 登记一条地图事件，返回的对象 <see cref="IDisposable.Dispose"/> 后撤销。须在主线程调用。
@@ -15,7 +15,7 @@ namespace CradleLoader.Map.Scripts
         /// </summary>
         /// <param name="mapKey">地图 key。</param>
         /// <param name="trigger">触发方式。</param>
-        /// <param name="lpKey">标记点 key。<see cref="MapEventTrigger.Check"/> 和 <see cref="MapEventTrigger.Stand"/> 必填，<see cref="MapEventTrigger.Enter"/> 必须为 null。</param>
+        /// <param name="lpKey">标记点 key。<see cref="MapEventTrigger.Check"/> 和 <see cref="MapEventTrigger.Stand"/> 必填，<see cref="MapEventTrigger.Enter"/> 不带标记点（传 null 或空串）。</param>
         /// <param name="handler">事件处理器。</param>
         /// <exception cref="ArgumentException">地图 key 为空，或标记点与触发方式不匹配。</exception>
         /// <exception cref="ArgumentNullException"><paramref name="handler"/> 为 null。</exception>

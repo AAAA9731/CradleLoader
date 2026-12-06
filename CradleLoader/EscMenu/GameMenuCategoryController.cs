@@ -43,7 +43,7 @@ namespace CradleLoader.EscMenu
             UI.CuiCanvas.Forget(BxR);
         }
 
-        public override bool canInitEdit() => reg.CanEnter();
+        public override bool canInitEdit() => CLAPI.Errors.Guard(reg.CanEnter, false, $"checking whether custom category \"{reg.DisplayName}\" can be entered");
 
         // 正在编辑（光标在内容区）的自定义分类：CUI 确认框开着时，原版 EDIT 状态的取消键（退回分类列表）要停掉，取消键只归确认框。
         static GameMenuCategoryController editing;

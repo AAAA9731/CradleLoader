@@ -34,7 +34,7 @@ namespace CradleLoader.Particles
 #endif
                     if (EfParticleManager.initted)
                         EfParticleManager.reloadParticleCsv(true);
-                    Debug.Log($"[CradleLoader.Particles] Registered {snapshot.Files.Count} embedded .ceffect file(s).");
+                    Plugin.Logger.LogInfo($"[CradleLoader.Particles] Registered {snapshot.Files.Count} embedded .ceffect file(s).");
                 }
             }, "CradleLoader.Particles .ceffect registration");
         }

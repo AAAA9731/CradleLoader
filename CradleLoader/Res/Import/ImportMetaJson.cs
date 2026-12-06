@@ -54,7 +54,7 @@ namespace CradleLoader.Res.Import
             }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError(
+                Errors.ErrorLog.ReportContent(null,
                     $"[CradleLoader.Res] Failed to parse import metadata ({jsonFilePath}): {ex.Message}. Ignoring this file (treated as no overrides).");
                 return null;
             }
@@ -94,7 +94,7 @@ namespace CradleLoader.Res.Import
 
                 if (!(property.Value is JObject sectionObject))
                 {
-                    Plugin.Logger.LogError(
+                    Errors.ErrorLog.ReportContent(null,
                         $"[CradleLoader.Res] Section \"{property.Name}\" of {sourcePath} must be a JSON object; ignoring this override.");
                     allValid = false;
                     continue;
@@ -107,7 +107,7 @@ namespace CradleLoader.Res.Import
                 }
                 catch (JsonSerializationException ex)
                 {
-                    Plugin.Logger.LogError(
+                    Errors.ErrorLog.ReportContent(null,
                         $"[CradleLoader.Res] Section \"{property.Name}\" of {sourcePath} is malformed: {ex.Message}" +
                         $" (line {ex.LineNumber}, column {ex.LinePosition}); ignoring this override.");
                     allValid = false;

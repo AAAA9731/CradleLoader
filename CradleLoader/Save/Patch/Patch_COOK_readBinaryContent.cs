@@ -5,8 +5,8 @@ using PixelLiner.PixelLinerLib;
 
 namespace CradleLoader.Save.Patch
 {
-    /// <summary>原版读完存档后，从同一份字节的末尾读模组存档数据。<c>readBinaryContent</c> 是 private，按名字挂。</summary>
-    [HarmonyPatch(typeof(COOK), "readBinaryContent",
+    /// <summary>原版读完存档后，从同一份字节的末尾读模组存档数据。</summary>
+    [HarmonyPatch(typeof(COOK), nameof(COOK.readBinaryContent),
         new[] { typeof(ByteArray), typeof(SVD.sFile), typeof(NelM2DBase) })]
     internal static class Patch_COOK_readBinaryContent
     {

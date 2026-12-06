@@ -72,7 +72,7 @@ namespace CradleLoader.Errors
 
                 if (exception != null)
                 {
-                    ErrorLog.Report(exception, $"logged by {source}", alreadyLogged: true);
+                    ErrorLog.Report(exception, $"logged by {source}", alreadyLogged: true, owner: source);
                     return;
                 }
 
@@ -81,7 +81,8 @@ namespace CradleLoader.Errors
                     ErrorLog.Report(
                         new PluginReportedError(Convert.ToString(args.Data)),
                         $"logged as fatal by {source}",
-                        alreadyLogged: true);
+                        alreadyLogged: true,
+                        owner: source);
                 }
             }
 

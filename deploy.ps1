@@ -79,6 +79,11 @@ try {
     if (-not $Package -and -not (Test-Path -LiteralPath $PluginsDir -PathType Container)) {
         throw "BepInEx plugins directory not found: $PluginsDir"
     }
+    # 游戏开着时 DLL 被锁，复制会只复制一半；发现就在动任何文件之前退出。只有部署才需要，打包不碰游戏目录。
+    if (-not $Package -and (Get-Process -Name AliceInCradle -ErrorAction SilentlyContinue)) {
+        Write-Host 'AliceInCradle is running. Close the game and run deploy.ps1 again.' -ForegroundColor Red
+        exit 1
+    }
 
     $msbuildArgs = @("-p:Configuration=$Configuration", "-p:AicGameDir=$AicPath")
 

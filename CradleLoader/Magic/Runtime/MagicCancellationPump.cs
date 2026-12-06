@@ -44,8 +44,7 @@ namespace CradleLoader.Magic.Runtime
                 }
                 catch (Exception ex)
                 {
-                    MagicLog.Error(
-                        "Draining magic " + entry.Instance.Definition.Id + " threw; releasing it now: " + ex.Message);
+                    CLAPI.Errors.Report(ex, "draining cancelled magic " + entry.Instance.Definition.Id);
                     alive = false;
                 }
 

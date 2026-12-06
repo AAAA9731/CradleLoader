@@ -52,8 +52,8 @@ namespace CradleLoader.Addons.Catalog
             this.services = services;
         }
 
-        /// <summary>供工具和非游戏进程构建同一份目录。</summary>
-        public static AddonCatalog Discover(IEnumerable<Assembly> assemblies)
+        /// <summary>构建目录；CradleLoader 内部使用，游戏里取目录用 <c>CLAddonsAPI.Catalog</c>。</summary>
+        internal static AddonCatalog Discover(IEnumerable<Assembly> assemblies)
         {
             var saved = new AddonSaveData();
             return AddonCatalogBuilder.Discover(
@@ -116,7 +116,7 @@ namespace CradleLoader.Addons.Catalog
         public IReadOnlyList<ItemOverlay> GetItemOverlays(string targetItemId) => InExecutionOrder(
             overlays.Values.Where(x => string.Equals(x.TargetItemId, targetItemId, StringComparison.Ordinal)));
 
-        public object CreateBehavior(AddonDefinition definition)
+        internal object CreateBehavior(AddonDefinition definition)
         {
             if (definition == null)
             {

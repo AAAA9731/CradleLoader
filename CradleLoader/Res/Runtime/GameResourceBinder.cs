@@ -24,7 +24,7 @@ namespace CradleLoader.Res.Runtime
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Logger.LogError($"[CradleLoader.Res] Failed to bind game resources in {assembly.GetName().Name}: {ex}");
+                    CLAPI.Errors.Report(ex, $"binding game resources of assembly {assembly.GetName().Name}");
                 }
             }
 
@@ -55,7 +55,7 @@ namespace CradleLoader.Res.Runtime
 
                     if (!GamePxlsId.TryParse(attr.LogicalPath, out GamePxlsId id))
                     {
-                        Plugin.Logger.LogError(
+                        Errors.ErrorLog.ReportContent(Loader.ModulesAPI.ModNameOf(assembly) ?? assembly.GetName().Name,
                             $"[CradleLoader.Res] [CLGameResource(\"{attr.LogicalPath}\")] on {type.FullName}.{field.Name} " +
                             "is not a valid logical path (absolute paths, drive letters and \"..\" are rejected).");
                         continue;
@@ -68,7 +68,7 @@ namespace CradleLoader.Res.Runtime
                     }
                     catch (Exception ex)
                     {
-                        Plugin.Logger.LogError($"[CradleLoader.Res] Failed to bind {type.FullName}.{field.Name}: {ex.Message}");
+                        CLAPI.Errors.Report(ex, $"binding {type.FullName}.{field.Name} to a vanilla game resource");
                     }
                 }
             }
@@ -81,7 +81,8 @@ namespace CradleLoader.Res.Runtime
             Type fieldType = field.FieldType;
             if (fieldType != typeof(GamePxlsLease) && fieldType != typeof(PxlCharacter) && fieldType != typeof(XX.MImage))
             {
-                Plugin.Logger.LogError(
+                Assembly declaring = field.DeclaringType.Assembly;
+                Errors.ErrorLog.ReportContent(Loader.ModulesAPI.ModNameOf(declaring) ?? declaring.GetName().Name,
                     $"[CradleLoader.Res] {field.DeclaringType?.FullName}.{field.Name} has type {fieldType.Name}; " +
                     $"[CLGameResource] supports {nameof(GamePxlsLease)}, {nameof(PxlCharacter)} and MImage.");
                 return false;

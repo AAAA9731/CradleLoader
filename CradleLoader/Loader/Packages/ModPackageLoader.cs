@@ -205,7 +205,14 @@ namespace CradleLoader.Loader.Packages
             List<ModPackage> notLoaded = ModPackageRegistry.All.Where(p => p.State == ModPackageState.Pending).ToList();
             foreach (ModPackage package in notLoaded)
             {
-                if (plugins.TryGetValue(package.Id, out PluginInfo other))
+                if (package.Plugin != null)
+                {
+                    // 包自己的插件已经加载，只是后面登记程序集时出错：不是 Id 冲突（插件表里的同 Id 项就是它自己）。
+                    package.State = ModPackageState.Failed;
+                    SetProblem(package, ModProblemKind.Install, null,
+                        "The mod package's plugin was loaded, but registering its assemblies failed; see the log for details.");
+                }
+                else if (plugins.TryGetValue(package.Id, out PluginInfo other))
                 {
                     // 同 GUID 的普通插件版本更高，BepInEx 加载了它而不是这个包。
                     package.State = ModPackageState.Invalid;
@@ -235,7 +242,18 @@ namespace CradleLoader.Loader.Packages
             var result = new List<Assembly>();
             foreach (string path in package.AssemblyFiles.OrderBy(p => Path.GetFileName(p), StringComparer.Ordinal))
             {
-                Assembly assembly = LoadFile(path);
+                Assembly assembly;
+                try
+                {
+                    assembly = LoadFile(path);
+                }
+                catch (Exception ex)
+                {
+                    // 只跳过这一个文件，其余程序集照常加载。
+                    CLAPI.Errors.Report(ex, $"loading {Path.GetFileName(path)} of mod package '{package.Id}'; that file is skipped");
+                    continue;
+                }
+
                 if (ModLayout.IsUnder(assembly.Location, package.PluginDirectory))
                 {
                     result.Add(assembly);

@@ -67,7 +67,7 @@ private Task RunAsync(MagicRuntimeContext context, CancellationToken cancellatio
 ```
 
 - 每次正式施法调用一次。每次施法都有自己的 code-behind 实例，实例字段在并发施法之间互不影响。
-- Task 存活期间魔法就在运行。Task 完成、被取消或抛出异常，魔法立即结束；这次施法创建的 `MagicObject`、挂载的图片和特效随之释放。
+- Task 存活期间魔法就在运行。Task 完成、被取消或抛出异常，魔法立即结束；这次施法创建的 `MagicObject`、挂载的图片和动画随之释放。
 - 原版魔法实体被击杀，或它所在的容器销毁（如换图）时，`cancellationToken` 被取消：正在等的 `await` 抛出取消异常，`finally` 照常执行。
 - Task 抛出的异常记进错误日志，控制台的 `errors` 命令可以看到。
 - 时间单位是帧。`context.Clock.DeltaFrames` 是本 Tick 的帧增量，正常速度下为 1；时停、慢放时变小，等待也随之拉长。
@@ -129,7 +129,7 @@ private Task RunAsync(MagicRuntimeContext context, CancellationToken cancellatio
 
 ### MagicObject
 
-一个地图坐标下的对象，挂着图片和特效。
+一个地图坐标下的对象，挂着图片和精灵表动画。
 
 | 成员 | 作用 |
 | --- | --- |
@@ -141,12 +141,12 @@ private Task RunAsync(MagicRuntimeContext context, CancellationToken cancellatio
 | `IsDisposed` | 是否已释放 |
 | `Advance(clock)` | 按 `Velocity` 推进一个 Tick 的位移 |
 | `AttachImage(...)` | 挂一张静态图，返回 `MagicImageHandle` |
-| `AttachEffect(effectId)` | 挂一个已登记的精灵表特效，返回 `MagicEffectHandle` |
+| `AttachAnimation(animationId)` | 挂一个已登记的精灵表动画，返回 `MagicAnimationHandle` |
 | `Dispose()` | 提前释放。魔法结束时会自动释放，不必手动调用 |
 
-挂载项的公共属性在 `MagicVisualHandle` 上：`Offset`（像素，相对对象原点，Y 向上）、`Opacity`、`Visible`、`Order`，可以 `Dispose()`。`MagicImageHandle` 另有 `TintArgb`、`PixelScale`、`FlipX`；`MagicEffectHandle` 另有 `Playing`、`Loop`、`IsFinished`、`TintArgb` 和 `Restart()`。
+挂载项的公共属性在 `MagicVisualHandle` 上：`Offset`（像素，相对对象原点，Y 向上）、`Opacity`、`Visible`、`Order`，可以 `Dispose()`。`MagicImageHandle` 另有 `TintArgb`、`PixelScale`、`FlipX`；`MagicAnimationHandle` 另有 `Playing`、`Loop`、`IsFinished`、`TintArgb` 和 `Restart()`。
 
-### 图片和特效
+### 图片和动画
 
 `AttachImage` 有两种写法：
 
@@ -156,22 +156,22 @@ missile.AttachImage("othermod:shared/spark.png");  // 借用别的模组的 Res 
 missile.AttachImage(MagicImages.Missile);          // [CLResource] 标的 XX.MImage 字段
 ```
 
-不带前缀的相对路径自动对应声明这条魔法的模组的 Res 目录，不用自己挂载。带前缀的按 `CLAPI.Res.For("othermod")` 取，那个模组要自己挂载过（比如在它的 Awake 里 `CLAPI.Res.For("othermod").MountDefault()`）。特效规格里的图片路径规则相同。
+不带前缀的相对路径自动对应声明这条魔法的模组的 Res 目录，不用自己挂载。带前缀的按 `CLAPI.Res.For("othermod")` 取，那个模组要自己挂载过（比如在它的 Awake 里 `CLAPI.Res.For("othermod").MountDefault()`）。动画规格里的图片路径规则相同。
 
-特效要先登记规格，再按 id 挂载。特效的帧用这次施法的 `Clock` 推进，时停时一起停。
+精灵表动画（Animation）要先登记，再按 id 挂载。动画的帧用这次施法的 `Clock` 推进，时停时一起停。粒子特效（`MagicApi.PlayEffect`，播放 `.ceffect` 或原版的粒子、时间线）是另一套东西：不挂在对象上，也没有精灵表和帧，两者不要混用。
 
 ```csharp
-MagicAPI.RegisterEffect("mymod.spark", new MagicEffectSpec("effects/spark.png")
+MagicAPI.RegisterAnimation("mymod.spark", new MagicAnimationSpec("effects/spark.png")
 {
     Columns = 4,
     Rows = 2,
     FramesPerStep = 2f,
 });
 
-MagicEffectHandle spark = missile.AttachEffect("mymod.spark");
+MagicAnimationHandle spark = missile.AttachAnimation("mymod.spark");
 ```
 
-`MagicEffectSpec` 的属性：
+`MagicAnimationSpec` 的属性：
 
 | 属性 | 含义 |
 | --- | --- |
@@ -184,7 +184,7 @@ MagicEffectHandle spark = missile.AttachEffect("mymod.spark");
 | `PixelScale` | 一个纹理像素画成多少像素，默认 1 |
 | `OffsetX`、`OffsetY` | 相对对象原点的偏移（像素，Y 向上） |
 
-`AttachEffect` 找不到 id 时抛 `MagicResourceException`，这次施法随之结束。登记要在施法前完成，一般放在模组启动时。
+`AttachAnimation` 找不到 id 时抛 `MagicResourceException`，这次施法随之结束。登记要在施法前完成，一般放在模组启动时。同一个 id 再次登记时，后登记的覆盖前一个，并记一条警告。
 
 ## 授予玩家
 
@@ -198,7 +198,7 @@ MagicEffectHandle spark = missile.AttachEffect("mymod.spark");
 | `IsGranted(magicId)` | 玩家是否已学会 |
 | `Grant(magicId, maxGrade = 0)` | 让玩家学会。玩家不在场或魔法未注册时返回 `false`。第一次学会时品质为 `maxGrade`；已学会时再次调用，品质加 1，但不低于 `maxGrade` |
 | `Revoke(magicId)` | 收回 |
-| `RegisterEffect(effectId, spec)` | 登记特效规格，见上 |
+| `RegisterAnimation(animationId, spec)` | 登记精灵表动画，见上 |
 
 ```csharp
 using CradleLoader.Magic;

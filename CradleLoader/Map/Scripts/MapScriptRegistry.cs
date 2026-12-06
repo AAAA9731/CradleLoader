@@ -182,7 +182,7 @@ namespace CradleLoader.Map.Scripts
             string who = "[CLMapEvent] " + method.DeclaringType?.FullName + "." + method.Name;
             if (!method.IsPublic || !method.IsStatic)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the method must be public static.");
+                Errors.ErrorLog.ReportContent(owner, $"{Tag} {who} is rejected: the method must be public static.");
                 return;
             }
 
@@ -190,14 +190,14 @@ namespace CradleLoader.Map.Scripts
             if (method.ReturnType != typeof(void) || method.ContainsGenericParameters
                 || parameters.Length != 1 || parameters[0].ParameterType != typeof(MapEventContext))
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: the signature must be 'public static void {method.Name}(MapEventContext e)'.");
+                Errors.ErrorLog.ReportContent(owner, $"{Tag} {who} is rejected: the signature must be 'public static void {method.Name}(MapEventContext e)'.");
                 return;
             }
 
             string? error = Validate(attribute.MapKey, attribute.Trigger, attribute.LpKey);
             if (error != null)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: {error}");
+                Errors.ErrorLog.ReportContent(owner, $"{Tag} {who} is rejected: {error}");
                 return;
             }
 
@@ -208,7 +208,7 @@ namespace CradleLoader.Map.Scripts
             }
             catch (Exception ex)
             {
-                Plugin.Logger.LogError($"{Tag} {who} is rejected: {ex.Message}");
+                CLAPI.Errors.Report(ex, $"binding map event method {method.DeclaringType?.FullName}.{method.Name} from {owner}");
                 return;
             }
 

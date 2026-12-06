@@ -29,7 +29,7 @@ internal static class BehaviorValues
             case JTokenType.Float:
                 return (double)value!;
             default:
-                throw new InvalidOperationException("Behavior attributes must be scalar values.");
+                throw new InvalidOperationException("Behavior parameters must be scalar values.");
         }
     }
 

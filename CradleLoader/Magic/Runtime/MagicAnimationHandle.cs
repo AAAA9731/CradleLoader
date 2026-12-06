@@ -6,12 +6,12 @@ using UnityEngine;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 挂在 <see cref="MagicObject"/> 上的精灵表特效。帧按本次施法的 <see cref="MagicClock"/> 推进，时停、慢放时一起慢。
+    /// 挂在 <see cref="MagicObject"/> 上的精灵表动画。帧按本次施法的 <see cref="MagicClock"/> 推进，时停、慢放时一起慢。
     /// 换帧只改取样矩形（<see cref="DrawNode.SetImageSource"/>），不重建节点。
     /// </summary>
-    public sealed class MagicEffectHandle : MagicVisualHandle
+    public sealed class MagicAnimationHandle : MagicVisualHandle
     {
-        private readonly MagicEffectSpec spec;
+        private readonly MagicAnimationSpec spec;
         private readonly IResourceLease<Texture2D> lease;
         private readonly DrawImage image;
         private readonly int frameCount;
@@ -23,7 +23,7 @@ namespace CradleLoader.Magic.Runtime
         private int currentFrame = -1;
         private uint tintArgb;
 
-        internal MagicEffectHandle(MagicObject owner, MagicEffectSpec spec, IResourceLease<Texture2D> lease)
+        internal MagicAnimationHandle(MagicObject owner, MagicAnimationSpec spec, IResourceLease<Texture2D> lease)
             : base(owner)
         {
             this.spec = spec;
@@ -44,7 +44,7 @@ namespace CradleLoader.Magic.Runtime
         /// <summary>是否继续推进帧。暂停时停在当前帧上，不隐藏。</summary>
         public bool Playing { get; set; } = true;
 
-        /// <summary>是否循环播放，初值来自 <see cref="MagicEffectSpec.Loop"/>。</summary>
+        /// <summary>是否循环播放，初值来自 <see cref="MagicAnimationSpec.Loop"/>。</summary>
         public bool Loop { get; set; }
 
         /// <summary>ARGB 染色。</summary>
@@ -63,7 +63,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>非循环特效是否已经播完最后一帧。</summary>
+        /// <summary>非循环动画是否已经播完最后一帧。</summary>
         public bool IsFinished => !Loop && elapsedFrames >= frameCount * StepFrames;
 
         /// <summary>一帧持续的游戏帧数，下限保证 <c>FramesPerStep</c> 为 0 或负数时不会除零。</summary>

@@ -43,7 +43,7 @@ AIAPI.Replace.Npc(item => item.key.StartsWith("guard_"), "mymod.guard");
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
-| `Attributes` | null | 传给行为的属性覆盖值，与 `AttachBehavior` 的 `attributes` 相同。 |
+| `Parameters` | null | 传给行为的参数覆盖值（.cai 里 `behaviorAttributes` 声明的那些），与 `AttachBehavior` 的 `parameters` 相同。 |
 | `Priority` | 0 | 同一对象命中多条规则时，优先级大的胜。 |
 | `ApplyToExisting` | true | 登记时对当前地图上已有的对象立即生效。为 false 时只影响之后出现的对象。 |
 

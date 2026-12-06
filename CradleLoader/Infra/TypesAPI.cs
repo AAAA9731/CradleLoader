@@ -37,6 +37,13 @@ namespace CradleLoader.Infra
             catch (ReflectionTypeLoadException e)
             {
                 types = e.Types.Where(t => t != null).ToArray();
+                string name = assembly.GetName().Name;
+                string errors = string.Join("; ", (e.LoaderExceptions ?? Array.Empty<Exception>())
+                    .Where(x => x != null)
+                    .Select(x => x.Message)
+                    .Distinct()
+                    .Take(3));
+                Plugin.Logger.LogWarning($"[CradleLoader.Types] {e.Types.Count(t => t == null)} type(s) in {name} ({Loader.ModulesAPI.ModNameOf(assembly) ?? name}) could not be loaded and are skipped: {errors}");
             }
             catch (Exception e)
             {

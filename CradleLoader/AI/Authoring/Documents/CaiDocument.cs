@@ -27,8 +27,8 @@ public sealed class CaiDocument
     public List<string> Imports { get; set; } = new List<string>();
 
     [JsonProperty("behaviorAttributes")]
-    public Dictionary<string, CaiBehaviorAttribute> BehaviorAttributes { get; set; } =
-        new Dictionary<string, CaiBehaviorAttribute>(StringComparer.Ordinal);
+    public Dictionary<string, CaiBehaviorParameter> BehaviorParameters { get; set; } =
+        new Dictionary<string, CaiBehaviorParameter>(StringComparer.Ordinal);
 
     [JsonProperty("trees")]
     public List<CaiTree> Trees { get; set; } = new List<CaiTree>();
@@ -41,7 +41,7 @@ public sealed class CaiDocument
         new Dictionary<string, JToken>(StringComparer.Ordinal);
 }
 
-public sealed class CaiBehaviorAttribute
+public sealed class CaiBehaviorParameter
 {
     [JsonProperty("type")]
     public string Type { get; set; } = "string";

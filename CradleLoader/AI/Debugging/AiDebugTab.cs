@@ -10,7 +10,7 @@ using UnityEngine;
 namespace CradleLoader.AI.Debugging
 {
     /// <summary>
-    /// Debug 窗口的 AI 页：当前地图上的行为躯体列表，选中躯体的状态、操作按钮、属性和行为树。
+    /// Debug 窗口的 AI 页：当前地图上的行为躯体列表，选中躯体的状态、操作按钮、参数和行为树。
     /// 行为树中本次 Tick 执行过的节点着色为结果，其余节点变暗并显示最近一次结果。
     /// </summary>
     internal sealed class AiDebugTab : IDebugTab
@@ -175,7 +175,7 @@ namespace CradleLoader.AI.Debugging
             }
 
             GUILayout.Space(4f);
-            DrawAttributes(actor);
+            DrawParameters(actor);
             GUILayout.Space(4f);
             DrawTree(actor);
         }
@@ -232,17 +232,17 @@ namespace CradleLoader.AI.Debugging
             GUILayout.EndHorizontal();
         }
 
-        private void DrawAttributes(AIActor actor)
+        private void DrawParameters(AIActor actor)
         {
-            GUILayout.Label("Attributes (read-only)", headerStyle);
+            GUILayout.Label("Parameters (read-only)", headerStyle);
             BehaviorRuntime runtime = actor.DebugRuntime;
-            if (runtime == null || runtime.Attributes.Count == 0)
+            if (runtime == null || runtime.Parameters.Count == 0)
             {
                 GUILayout.Label("(none)");
                 return;
             }
 
-            foreach (KeyValuePair<string, object> pair in runtime.Attributes)
+            foreach (KeyValuePair<string, object> pair in runtime.Parameters)
             {
                 GUILayout.Label(pair.Key + " = " + FormatValue(pair.Value));
             }

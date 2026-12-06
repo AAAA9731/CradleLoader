@@ -1,17 +1,13 @@
 using System;
 using System.Collections.Generic;
-using CradleLoader.Addons.Authoring;
 using CradleLoader.Save;
 
 namespace CradleLoader.Addons.Runtime
 {
     public interface IAddonStateStore
     {
-        bool IsObtained(string facetId);
-        bool IsEnabled(string facetId);
-        byte[] ReadPayload(string ownerId, out int schemaVersion);
-        void WritePayload(string ownerId, int schemaVersion, byte[] payload);
-        byte[] MigratePayload(string ownerId, int targetSchemaVersion, Func<int, byte[], byte[]> migrate);
+        bool IsObtained(string id);
+        bool IsEnabled(string id);
     }
 
     [CLSaveData("cl.addons/state")]
@@ -19,16 +15,12 @@ namespace CradleLoader.Addons.Runtime
     {
         public Dictionary<string, bool> Obtained = new Dictionary<string, bool>(StringComparer.Ordinal);
         public Dictionary<string, bool> Enabled = new Dictionary<string, bool>(StringComparer.Ordinal);
-        public Dictionary<string, int> Schemas = new Dictionary<string, int>(StringComparer.Ordinal);
-        public Dictionary<string, byte[]> Payloads = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 
         // 存档里写的是 null 时补回空表。
         public void OnLoaded(int storedVersion)
         {
             Obtained ??= new Dictionary<string, bool>(StringComparer.Ordinal);
             Enabled ??= new Dictionary<string, bool>(StringComparer.Ordinal);
-            Schemas ??= new Dictionary<string, int>(StringComparer.Ordinal);
-            Payloads ??= new Dictionary<string, byte[]>(StringComparer.Ordinal);
         }
     }
 
@@ -39,67 +31,12 @@ namespace CradleLoader.Addons.Runtime
         internal AddonStateStore(Func<AddonSaveData> current) =>
             this.current = current ?? throw new ArgumentNullException(nameof(current));
 
-        public bool IsObtained(string facetId) => Read(current().Obtained, facetId);
-        public bool IsEnabled(string facetId) => Read(current().Enabled, facetId);
-        internal void SetObtained(string facetId, bool value) => current().Obtained[facetId] = value;
-        internal void SetEnabled(string facetId, bool value) => current().Enabled[facetId] = value;
-
-        public byte[] ReadPayload(string ownerId, out int schemaVersion)
-        {
-            ValidateOwner(ownerId);
-            AddonSaveData state = current();
-            schemaVersion = state.Schemas.TryGetValue(ownerId, out int stored) ? stored : 0;
-            return state.Payloads.TryGetValue(ownerId, out byte[] payload) && payload != null
-                ? (byte[])payload.Clone()
-                : null;
-        }
-
-        public void WritePayload(string ownerId, int schemaVersion, byte[] payload)
-        {
-            ValidateOwner(ownerId);
-            if (schemaVersion < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(schemaVersion));
-            }
-
-            AddonSaveData state = current();
-            state.Schemas[ownerId] = schemaVersion;
-            state.Payloads[ownerId] = payload == null ? null : (byte[])payload.Clone();
-        }
-
-        public byte[] MigratePayload(string ownerId, int targetSchemaVersion, Func<int, byte[], byte[]> migrate)
-        {
-            if (migrate == null)
-            {
-                throw new ArgumentNullException(nameof(migrate));
-            }
-
-            if (targetSchemaVersion < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(targetSchemaVersion));
-            }
-
-            byte[] original = ReadPayload(ownerId, out int storedVersion);
-            if (storedVersion >= targetSchemaVersion)
-            {
-                return original;
-            }
-
-            // 只在迁移成功后才写回；迁移抛异常时 payload 和版本都保持不变。
-            byte[] migrated = migrate(storedVersion, original == null ? null : (byte[])original.Clone());
-            WritePayload(ownerId, targetSchemaVersion, migrated);
-            return migrated == null ? null : (byte[])migrated.Clone();
-        }
+        public bool IsObtained(string id) => Read(current().Obtained, id);
+        public bool IsEnabled(string id) => Read(current().Enabled, id);
+        internal void SetObtained(string id, bool value) => current().Obtained[id] = value;
+        internal void SetEnabled(string id, bool value) => current().Enabled[id] = value;
 
         private static bool Read(IReadOnlyDictionary<string, bool> values, string id) =>
             id != null && values.TryGetValue(id, out bool value) && value;
-
-        private static void ValidateOwner(string ownerId)
-        {
-            if (!AddonIdentifier.IsValidId(ownerId))
-            {
-                throw new ArgumentException("Invalid Addons owner id '" + ownerId + "'.", nameof(ownerId));
-            }
-        }
     }
 }

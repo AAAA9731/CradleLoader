@@ -9,7 +9,7 @@ namespace CradleLoader.Map.Internal
     /// 原版异步加载队列的收尾点：这里把整个队列清掉，只进最新一张要进的图（可能一张都不进）。
     /// 清掉之后还在等的转场/导图目标就是被丢下了。
     /// </summary>
-    [HarmonyPatch(typeof(M2DBase), "loadMapAsyncFinalize", new[] { typeof(Map2d) })]
+    [HarmonyPatch(typeof(M2DBase), nameof(M2DBase.loadMapAsyncFinalize), new[] { typeof(Map2d) })]
     internal static class Patch_M2DBase_loadMapAsyncFinalize_MapTransitions
     {
         [HarmonyPostfix]

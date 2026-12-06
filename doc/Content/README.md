@@ -2,6 +2,7 @@
 
 各模块共用的内容注册工具，命名空间 `CradleLoader.Content`：按特性扫描注册类，按键注册内容并处理重复键。
 本地化（`.clang`）、AI（`.cai`、`.cnpc`）、Addons（物品、插件、技能）都用它。
+这两个类型是加载器内部的（`internal`），模组不能直接调用；这一页写给维护加载器的人看。
 
 ## 扫描注册类：`ContentRegistrarScanner`
 
@@ -22,4 +23,4 @@ int count = ContentRegistrarScanner.ScanAndRun<MyAutoRegistrationAttribute, IMyR
   - `ThrowImmediately`（默认）：抛 `InvalidOperationException`。
   - `KeepFirst`：返回 `false`，保留先注册的，调用方自己处理冲突。
 
-其它成员：`TryGet`、`ContainsKey`、`Remove`、`Clear`、`Snapshot`（当前内容的一份拷贝）。
+其它成员：`TryGet`、`Remove`、`Snapshot`（当前内容的一份拷贝）。

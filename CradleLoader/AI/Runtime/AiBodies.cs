@@ -124,8 +124,6 @@ internal sealed class AttackableBody : MoverBody
 /// <summary>原版 M2EventItem NPC。没有血量；移动由行为树经 <see cref="AiNpcMovePat"/> 接管。</summary>
 internal sealed class EventItemBody : MoverBody
 {
-    static readonly FieldInfo MovePatField = AccessTools.Field(typeof(M2EventItem), "MPat");
-
     readonly M2EventItem item;
     M2MovePat? nativePattern;
     bool controlled;
@@ -151,7 +149,7 @@ internal sealed class EventItemBody : MoverBody
     }
 
     /// <summary>当前 MovePat 是否为行为树安装的那个。</summary>
-    internal static bool IsTakenOver(M2EventItem item) => MovePatField.GetValue(item) is AiNpcMovePat;
+    internal static bool IsTakenOver(M2EventItem item) => item.MPat is AiNpcMovePat;
 
     /// <summary>
     /// 记下被挡下的命令。<paramref name="line"/> 是原版的读取器，会被复用，所以存副本（<see cref="StringHolder"/> 的复制构造）。
@@ -185,11 +183,11 @@ internal sealed class EventItemBody : MoverBody
         controlled = on;
         if (on)
         {
-            nativePattern = (M2MovePat?)MovePatField.GetValue(item);
-            MovePatField.SetValue(item, new AiNpcMovePat(item));
+            nativePattern = item.MPat;
+            item.MPat = new AiNpcMovePat(item);
             return;
         }
-        if (MovePatField.GetValue(item) is AiNpcMovePat) MovePatField.SetValue(item, nativePattern);
+        if (item.MPat is AiNpcMovePat) item.MPat = nativePattern;
         nativePattern = null;
         // 接管期间事件要换的模式现在补上；走原版 setMovePattern，它会按需销毁旧模式。
         if (blockedPatterns.TryGetValue(item, out BlockedMovePat? blocked))

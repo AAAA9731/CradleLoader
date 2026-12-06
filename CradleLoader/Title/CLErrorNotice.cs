@@ -68,10 +68,26 @@ namespace CradleLoader.Title
             return confirm;
         }
 
-        /// <summary>一行：异常类型（上下文）×次数。</summary>
-        static string Describe(ErrorLog.Entry entry)
+        /// <summary>一行：[模组] 类型: 消息（上下文）×次数。内容错误的消息去掉开头的 <c>[CradleLoader.xxx]</c> 标签。</summary>
+        internal static string Describe(ErrorLog.Entry entry)
         {
-            string line = entry.Type;
+            string line = entry.Owner != null ? "[" + entry.Owner + "] " : "";
+            line += entry.Type;
+            string message = entry.Message;
+            if (!string.IsNullOrEmpty(message))
+            {
+                if (entry.Type == ErrorLog.ContentType && message.StartsWith("[", StringComparison.Ordinal))
+                {
+                    int close = message.IndexOf("] ", StringComparison.Ordinal);
+                    if (close > 0)
+                    {
+                        message = message.Substring(close + 2);
+                    }
+                }
+
+                line += ": " + message.Replace("\r", "").Replace('\n', ' ');
+            }
+
             if (entry.Context != null)
             {
                 line += $" ({entry.Context})";

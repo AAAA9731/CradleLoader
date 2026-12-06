@@ -1,3 +1,4 @@
+// 被 .work/harness/loaderharness 链接编译：只能用基础库（BCL），不能引用游戏和 Unity。
 using System;
 using System.Collections.Generic;
 using System.IO;
