@@ -6,13 +6,34 @@
   <Text Name="TitleText" Width="460" Height="30" Text="&amp;&amp;cl_manager_title" Size="20" Align="Center" Color="383838FF" FullWidth="true" />
   <LineBreak />
   <Separator MarginBefore="6" MarginAfter="6" DrawWidthRate="0.94" Color="554E48AA" />
+  <LineStyle Align="Center" />
+  <Button Name="InstallZipButton" Width="220" Height="26" Text="{Binding InstallZipLabel}" Command="{Binding InstallZip}" Description="{Binding InstallZipDetail}" />
+  <Button Name="OpenModsButton" Width="220" Height="26" Text="{Binding OpenModsLabel}" Command="{Binding OpenModsFolder}" Description="{Binding OpenModsDetail}" />
+  <LineBreak />
+  <LineStyle Align="Left" />
+  <Text Name="InstallStatusText" Width="460" Height="20" Text="{Binding InstallStatus}" Size="13" Radius="3" MarginX="18" Color="383838FF" FullWidth="true" Visible="{Binding HasInstallStatus}" />
+  <LineBreak />
   <Text Name="SectionMods" Width="460" Height="24" Text="&amp;&amp;cl_manager_section_mods" Size="16" Radius="4" MarginX="12" Color="383838FF" FullWidth="true" />
   <LineBreak />
+  <ListBegin Items="{Binding InstalledRows}" />
+  <Button Width="460" Height="26" FullWidth="true" Text="{Binding Label}" Description="{Binding Detail}" />
+  <LineBreak />
+  <ListEnd />
   <Text Name="EmptyNote" Width="460" Height="20" Text="&amp;&amp;cl_manager_empty" Size="13" Radius="3" MarginX="18" Color="383838FF" FullWidth="true" Visible="{Binding IsEmpty}" />
   <LineBreak />
   <SearchBar Name="Search" Width="0" Height="24" Hint="&amp;&amp;cl_search_hint_mods" Text="{Binding Query}" Status="{Binding SearchStatus}" Visible="{Binding HasPackages}" />
   <ListBegin Items="{Binding Rows}" />
   <Button Width="460" Height="26" FullWidth="true" Text="{Binding Label}" Command="{Binding Toggle, Source=ViewModel}" CommandParameter="{Binding .}" Description="{Binding Detail}" DescriptionColor="{Binding DetailColor}" Visible="{Binding IsVisible}" />
+  <LineBreak />
+  <ListEnd />
+  <Text Name="SectionPlugins" Width="460" Height="24" Text="&amp;&amp;cl_manager_section_plugins" Size="16" Radius="4" MarginX="12" Color="383838FF" FullWidth="true" />
+  <LineBreak />
+  <Text Name="PluginsNote" Width="460" Height="20" Text="&amp;&amp;cl_manager_plugins_note" Size="13" Radius="3" MarginX="18" Color="383838FF" FullWidth="true" Visible="{Binding HasPlugins}" />
+  <LineBreak />
+  <Text Name="PluginsEmptyNote" Width="460" Height="20" Text="&amp;&amp;cl_manager_plugins_empty" Size="13" Radius="3" MarginX="18" Color="383838FF" FullWidth="true" Visible="{Binding HasNoPlugins}" />
+  <LineBreak />
+  <ListBegin Items="{Binding PluginRows}" />
+  <Button Width="460" Height="26" FullWidth="true" Text="{Binding Label}" Command="{Binding TogglePlugin, Source=ViewModel}" CommandParameter="{Binding .}" Description="{Binding Detail}" DescriptionColor="{Binding DetailColor}" Visible="{Binding IsVisible}" />
   <LineBreak />
   <ListEnd />
   <Text Name="PendingText" Width="460" Height="20" Text="{Binding PendingNote}" Size="13" Radius="3" MarginX="18" Color="383838FF" FullWidth="true" Visible="{Binding HasPending}" />

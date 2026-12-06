@@ -16,68 +16,10 @@ namespace CradleLoader.Preloader
         /// </summary>
         internal static List<ModPackageRecord> Scan(string gameVersion)
         {
-            var packages = new List<ModPackageRecord>();
-            string dir = ModLayout.ModsDir;
-            if (!Directory.Exists(dir))
-            {
-                return packages;
-            }
-
-            foreach (string path in Directory.GetFileSystemEntries(dir))
-            {
-                string fileName = Path.GetFileName(path);
-                bool isFolder = Directory.Exists(path);
-                bool isPackage = isFolder
-                    ? !fileName.StartsWith(".", StringComparison.Ordinal)
-                    : fileName.EndsWith(ModLayout.CmodSuffix, StringComparison.OrdinalIgnoreCase)
-                      || fileName.EndsWith(ModLayout.CmodSuffix + ModLayout.DisabledSuffix, StringComparison.OrdinalIgnoreCase);
-                if (isPackage)
-                {
-                    packages.Add(ReadPackage(path, isFolder));
-                }
-            }
-
-            packages = packages.OrderBy(p => Path.GetFileName(p.SourcePath), StringComparer.OrdinalIgnoreCase).ToList();
-            packages.RemoveAll(p => IsForOtherGameVersion(p, gameVersion));
+            List<ModPackageRecord> packages = ModFolder.ReadAll(ModLayout.ModsDir);
+            packages.RemoveAll(p => ModFolder.IsForOtherGameVersion(p, gameVersion));
             return KeepNewestPerId(packages);
         }
-
-        /// <summary>
-        /// 读一个包的清单：禁用的为 Disabled（清单有误时原因照样记下，模组管理器里能看到，但不算加载失败），
-        /// 启用的清单读不出或有误为 Invalid，其余为 Installed（游戏版本和同 Id 之后再筛）。
-        /// </summary>
-        static ModPackageRecord ReadPackage(string path, bool isFolder)
-        {
-            string fileName = Path.GetFileName(path);
-            var package = new ModPackageRecord
-            {
-                SourcePath = path,
-                IsFolder = isFolder,
-                Enabled = !fileName.EndsWith(ModLayout.DisabledSuffix, StringComparison.OrdinalIgnoreCase),
-                Name = ModLayout.DisplayNameOf(fileName),
-            };
-
-            try
-            {
-                ModManifest.Load(package);
-                package.State = package.Enabled ? ModRecordState.Installed : ModRecordState.Disabled;
-            }
-            catch (Exception ex)
-            {
-                // 只影响这一个包；ModPackageException 的消息本身就是给玩家看的。包本身不是合法 zip 的，归到"解包出错"。
-                // 玩家已经禁用的包不算失败，否则标题画面每次启动都会弹加载失败告知。
-                ModProblemKind kind = ex.InnerException is InvalidDataException ? ModProblemKind.Install : ModProblemKind.Manifest;
-                package.Fail(package.Enabled ? ModRecordState.Invalid : ModRecordState.Disabled, kind,
-                    ex is ModPackageException ? ex.Message : "About/About.xml: " + ex.Message);
-            }
-
-            return package;
-        }
-
-        /// <summary>清单读出来了、声明的游戏版本却不是当前版本：给别的游戏版本用的包，跟这份游戏无关。</summary>
-        static bool IsForOtherGameVersion(ModPackageRecord package, string gameVersion)
-            => package.Id != null && package.GameVersion != null && gameVersion != null
-               && !string.Equals(package.GameVersion, gameVersion, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// 同 Id（不区分大小写）的包只留版本号最大的一个，禁用的包也一起比；版本相同时留文件名排在前面的。

@@ -3,9 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using CradleLoader.Loader.Packages;
 
-namespace CradleLoader.Preloader
+namespace CradleLoader.Loader.Packages
 {
     /// <summary>读取并校验包里的 <c>About/About.xml</c>。只读清单，不解包。</summary>
     internal static class ModManifest
@@ -16,12 +15,28 @@ namespace CradleLoader.Preloader
         static readonly Regex IdPattern = new(@"^[a-zA-Z0-9._\-]+\z");
 
         /// <summary>
-        /// 读清单并校验；全部通过后才把字段写进 <paramref name="package"/>，失败时 package 保持原样。
+        /// 读包（<see cref="ModPackageRecord.SourcePath"/>）里的清单并校验；全部通过后才把字段写进 <paramref name="package"/>，失败时 package 保持原样。
         /// 有问题时抛 <see cref="ModPackageException"/>，Message 即给玩家看的 Problem。
         /// </summary>
         internal static void Load(ModPackageRecord package)
         {
-            XDocument document = Read(package);
+            using ModSource source = ModSource.Open(package.SourcePath, package.IsFolder);
+            using Stream manifest = source.OpenManifest();
+            if (manifest == null)
+            {
+                throw new ModPackageException("About/About.xml not found.");
+            }
+
+            Load(manifest, package);
+        }
+
+        /// <summary>
+        /// 从已经打开的 About.xml 读清单并校验，规则同 <see cref="Load(ModPackageRecord)"/>（游戏内从 zip 安装时用：清单还在 zip 里）。
+        /// XML 本身读不出时抛 <see cref="System.Xml.XmlException"/>，调用方自己加上"About/About.xml: "前缀。
+        /// </summary>
+        internal static void Load(Stream manifest, ModPackageRecord package)
+        {
+            XDocument document = XDocument.Load(manifest);
             XElement root = document.Root;
             if (root?.Name.LocalName != "Mod")
             {
@@ -74,18 +89,6 @@ namespace CradleLoader.Preloader
             package.GameVersion = gameVersion;
             package.Dependencies.Clear();
             package.Dependencies.AddRange(dependencies);
-        }
-
-        static XDocument Read(ModPackageRecord package)
-        {
-            using ModSource source = ModSource.Open(package.SourcePath, package.IsFolder);
-            using Stream manifest = source.OpenManifest();
-            if (manifest == null)
-            {
-                throw new ModPackageException("About/About.xml not found.");
-            }
-
-            return XDocument.Load(manifest);
         }
 
         static List<ModDependencyRecord> ParseDependencies(XElement block, string ownId)

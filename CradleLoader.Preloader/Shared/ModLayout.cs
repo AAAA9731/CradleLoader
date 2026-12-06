@@ -15,6 +15,7 @@ namespace CradleLoader.Loader.Packages
 
         internal const string CmodSuffix = ".cmod";
         internal const string DisabledSuffix = ".disabled";
+        internal const string DllSuffix = ".dll";
 
         /// <summary>包里的素材目录 <c>Res/</c>，装到 <c>content/Res/&lt;Id&gt;/</c>。</summary>
         internal const string ResFolder = "Res";
@@ -33,6 +34,15 @@ namespace CradleLoader.Loader.Packages
 
         /// <summary>为模组包生成的 BepInEx 插件的根：<c>BepInEx/plugins/CradleLoader.Mods/</c>，每个包一个以 Id 命名的子目录。</summary>
         internal static string ModPluginsDir => Path.Combine(Paths.PluginPath, "CradleLoader.Mods");
+
+        /// <summary>BepInEx 的插件目录 <c>BepInEx/plugins/</c>：模组管理页列出的"BepInEx 插件"都在这下面（CradleLoader 自己和 <see cref="ModPluginsDir"/> 除外）。</summary>
+        internal static string PluginsDir => Paths.PluginPath;
+
+        /// <summary>插件启停请求：CradleLoader 本体写，预加载器下次启动时执行并删掉，见 <see cref="PluginToggleFile"/>。</summary>
+        internal static string PluginTogglesFile => Path.Combine(StateDir, "plugin-toggles.xml");
+
+        /// <summary>游戏内从 zip 安装时放临时文件的目录：<c>BepInEx/CradleLoader/install-tmp/</c>；装完或取消就删。</summary>
+        internal static string InstallTempDir => Path.Combine(StateDir, "install-tmp");
 
         /// <summary>某个包的插件目录：包里的 dll 与生成的插件 dll。</summary>
         internal static string PluginDirectoryOf(string id) => Path.Combine(ModPluginsDir, id);

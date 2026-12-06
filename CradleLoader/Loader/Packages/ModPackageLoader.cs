@@ -28,8 +28,10 @@ namespace CradleLoader.Loader.Packages
         /// <summary>由 Plugin.Awake 在版本检查通过后调用：读状态文件建包列表，订阅 BepInEx 的插件加载事件。</summary>
         internal static void Install()
         {
-            List<ModPackage> packages = ReadState()?.Packages.Select(ToPackage).ToList() ?? [];
+            ModsState state = ReadState();
+            List<ModPackage> packages = state?.Packages.Select(ToPackage).ToList() ?? [];
             ModPackageRegistry.SetAll(packages);
+            PluginFileRegistry.Load(state);
             RegisterAssemblyFiles(packages);
             AppDomain.CurrentDomain.AssemblyResolve += ResolveFromPackages;
 

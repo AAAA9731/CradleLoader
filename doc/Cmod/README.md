@@ -11,6 +11,26 @@
 - 也可以在标题画面的模组管理页里切换。
 - 启用、禁用都要重启游戏才生效。
 
+### 在游戏里从 zip 安装
+
+模组管理页上方的 **从 zip 安装…** 打开系统的选择文件窗口（只支持 Windows），选一个 `.zip` 或 `.cmod`：
+
+- zip 里含 `About/About.xml` 的文件夹（比如 `Mods/<Id>/`）、根目录直接就是包的 zip、zip 里的 `.cmod` 都认。只装 `GameVersion` 是当前游戏版本（或没写）的包。
+- 装之前列出每个包是新装、更新、重装还是降级；带代码的、缺依赖的、Id 和 BepInEx 插件 GUID 相同的都会提示。
+- 每个包写成 `Mods\<Id>.cmod`，是启用状态。`Mods\` 里同 Id 的旧包（启用的、禁用的、文件夹形式的都算）直接删掉。
+- CradleLoader 和 BepInEx 本体的安装包、BepInEx 插件在游戏里装不了，会说明原因。
+- 装好的包要重启游戏才生效。
+
+**打开 Mods 文件夹** 在资源管理器里打开 `Mods\`。
+
+### BepInEx 插件
+
+模组管理页下方列出 `BepInEx\plugins\` 里的普通 BepInEx 插件（CradleLoader 自己和模组包生成的不列），一个 dll 一行：
+
+- 只能启用、禁用，不能安装、删除。一个 dll 里有几个插件时一起启停。
+- 禁用就是把 `X.dll` 改名成 `X.dll.disabled`，BepInEx 只加载 `.dll`。游戏运行时插件已经加载，所以点"确定"后先记进 `BepInEx\CradleLoader\plugin-toggles.xml`，下次启动时由预加载器在 BepInEx 加载插件之前改名。不用 CradleLoader 时也可以自己改回来。
+- 悬停能看到 GUID、文件位置、有没有加载，以及哪些插件和模组依赖它；禁用被依赖的插件时会提醒。
+
 ## 包结构
 
 ```
@@ -104,7 +124,7 @@ public class HatMod : CLMod
 
 CradleLoader 由两部分组成：BepInEx 插件 `plugins\CradleLoader\CradleLoader.dll`，和预加载器 `patchers\CradleLoader\CradleLoader.Preloader.dll`。每次启动：
 
-1. **预加载器**（BepInEx 扫描插件之前）整理 `Mods\`：
+1. **预加载器**（BepInEx 扫描插件之前）先执行模组管理页里提的 BepInEx 插件启停（改名），扫描 `BepInEx\plugins\` 里的插件，然后整理 `Mods\`：
    - 读各包的 About.xml。清单有误的包、禁用的包不装；不是当前游戏版本的包、同 Id 里版本较旧的包当作不存在。
    - 包之间的依赖成环的，环上的包都判为"无法加载"，不装。
    - 算每个包的 MD5（`.cmod` 是文件本身；文件夹包按"相对路径 + 内容"整体算），和上次记下的比。没变、上次的产物也都还在的，什么都不做。新的或变了的，走完整流程：
@@ -129,7 +149,9 @@ CradleLoader 由两部分组成：BepInEx 插件 `plugins\CradleLoader\CradleLoa
 | `BepInEx\plugins\CradleLoader.Mods\<Id>\` | 包里的 dll 和生成的插件 dll |
 | `BepInEx\CradleLoader\content\Res\<Id>\` | 包里的 `Res/` |
 | `BepInEx\CradleLoader\content\<模块名>\<Id>\` | 包里的 `Data/<模块名>/`，由该模块自己读取 |
-| `BepInEx\CradleLoader\mods-state.xml` | 本次每个包的状态、原因、MD5 和产物清单 |
+| `BepInEx\CradleLoader\mods-state.xml` | 本次每个包的状态、原因、MD5 和产物清单，以及 BepInEx 插件列表 |
+| `BepInEx\CradleLoader\plugin-toggles.xml` | 模组管理页里提的插件启停，下次启动执行后删掉 |
+| `BepInEx\CradleLoader\install-tmp\` | 从 zip 安装时的临时文件，装完或取消就删 |
 
 这些都由预加载器管理：`CradleLoader.Mods` 和 `content` 下不属于已装模组的东西会被删掉，不要往里放别的文件。整个删掉也没关系，下次启动会重新装出来。手动删了某个包的部分文件，下次启动也会把这个包重装一遍。
 

@@ -6,7 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace CradleLoader.Preloader
+namespace CradleLoader.Loader.Packages
 {
     /// <summary>
     /// 一个模组包的内容：<c>.cmod</c>（zip）或同结构的文件夹。按包内相对路径（<c>/</c> 分隔）逐个列出文件，
@@ -157,8 +157,8 @@ namespace CradleLoader.Preloader
             return text.ToString();
         }
 
-        /// <summary>包内路径必须是普通的相对路径，文件名还必须是 UTF-8 解出来的。</summary>
-        static void CheckEntryName(string name)
+        /// <summary>包内路径必须是普通的相对路径，文件名还必须是 UTF-8 解出来的；不是时抛 <see cref="ModPackageException"/>。游戏内从 zip 安装时也用它查 zip 里的路径。</summary>
+        internal static void CheckEntryName(string name)
         {
             if (name.IndexOf('\uFFFD') >= 0)
             {

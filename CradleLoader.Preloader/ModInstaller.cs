@@ -31,6 +31,10 @@ namespace CradleLoader.Preloader
                 ProcessId = Process.GetCurrentProcess().Id,
             };
 
+            // 普通 BepInEx 插件：先执行上次在模组管理页提的启停请求（改名），再扫描，结果写进状态文件。要在下面列 plugins 里的程序集之前做。
+            state.Plugins.AddRange(PluginScanner.Run(ModLayout.PluginsDir, ModLayout.PluginTogglesFile, ModLayout.ModPluginsDir,
+                new[] { Paths.BepInExAssemblyDirectory, Paths.ManagedPath }, message => ModPreloader.Logger.LogWarning(message)));
+
             Dictionary<string, ModInstallRecord> previousInstalls = PreviousInstalls(previous);
             bool sameLoader = previous != null && previous.Loader == state.Loader;
 

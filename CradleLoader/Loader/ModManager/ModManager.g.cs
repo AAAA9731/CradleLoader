@@ -32,9 +32,15 @@ internal partial class MODMANAGER : ICUI
 
     public FillImageBlock Logo { get; private set; }
     public FillBlock TitleText { get; private set; }
+    public aBtn InstallZipButton { get; private set; }
+    public aBtn OpenModsButton { get; private set; }
+    public FillBlock InstallStatusText { get; private set; }
     public FillBlock SectionMods { get; private set; }
     public FillBlock EmptyNote { get; private set; }
     public global::CradleLoader.UI.CuiSearchBar Search { get; private set; }
+    public FillBlock SectionPlugins { get; private set; }
+    public FillBlock PluginsNote { get; private set; }
+    public FillBlock PluginsEmptyNote { get; private set; }
     public FillBlock PendingText { get; private set; }
 
     public UiBoxDesigner GetUIWindow(UiBoxDesignerFamily source)
@@ -63,43 +69,105 @@ internal partial class MODMANAGER : ICUI
         designer.Br();
         var __d6 = new DsnDataHr { swidth = 0f, vertical = false, line_height = 1f, margin_t = 6f, margin_b = 6f, dashed_oneline_lgt = 0f, draw_width_rate = 0.94f, Col = new UnityEngine.Color32(85, 78, 72, 170) };
         designer.addHr(__d6);
-        var __d7 = new DsnDataP { name = "SectionMods", text = global::CradleLoader.CLAPI.Localization.Text("&&cl_manager_section_mods"), alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 24f, html = false, radius = 4f, text_margin_x = 12f, size = 16f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
-        var __b2 = designer.addP(__d7);
-        SectionMods = __b2;
+        designer.CurrentAttachTarget.alignx = ALIGN.CENTER;
+        var __d8 = new DsnDataButton { name = "InstallZipButton", w = 220f, h = 26f };
+        var __b2 = designer.addButton(__d8);
+        InstallZipButton = __b2;
+        __bind.Title(__b2, __vm, "InstallZipLabel", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.InstallZipLabel));
+        __bind.Command(__b2, __vm, "InstallZip", () => __vm.InstallZip, null);
+        __bind.Description(__b2, __vm, "InstallZipDetail", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.InstallZipDetail));
+        var __d9 = new DsnDataButton { name = "OpenModsButton", w = 220f, h = 26f };
+        var __b3 = designer.addButton(__d9);
+        OpenModsButton = __b3;
+        __bind.Title(__b3, __vm, "OpenModsLabel", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.OpenModsLabel));
+        __bind.Command(__b3, __vm, "OpenModsFolder", () => __vm.OpenModsFolder, null);
+        __bind.Description(__b3, __vm, "OpenModsDetail", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.OpenModsDetail));
         designer.Br();
-        var __d9 = new DsnDataP { name = "EmptyNote", text = global::CradleLoader.CLAPI.Localization.Text("&&cl_manager_empty"), alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 20f, html = false, radius = 3f, text_margin_x = 18f, size = 13f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
-        var __b3 = designer.addP(__d9);
-        EmptyNote = __b3;
-        __bind.Visible(__b3, __vm, "IsEmpty", () => global::CradleLoader.UI.CuiConvert.ToBool(__vm.IsEmpty));
+        designer.CurrentAttachTarget.alignx = ALIGN.LEFT;
+        var __d12 = new DsnDataP { name = "InstallStatusText", text = " ", alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 20f, html = false, radius = 3f, text_margin_x = 18f, size = 13f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
+        var __b4 = designer.addP(__d12);
+        InstallStatusText = __b4;
+        __bind.Text(__b4, __vm, "InstallStatus", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.InstallStatus));
+        __bind.Visible(__b4, __vm, "HasInstallStatus", () => global::CradleLoader.UI.CuiConvert.ToBool(__vm.HasInstallStatus));
         designer.Br();
-        var __b4 = global::CradleLoader.UI.CuiSearchBar.Add(designer, "Search", global::CradleLoader.CLAPI.Localization.Text("&&cl_search_hint_mods"), 0f);
-        Search = __b4;
-        __bind.Text(__b4.Field, __vm, "Query", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.Query), __v => __vm.Query = global::CradleLoader.UI.CuiConvert.FromText(__vm.Query, __v));
-        __bind.Text(__b4.Status, __vm, "SearchStatus", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.SearchStatus));
-        __bind.Visible(__b4, __vm, "HasPackages", () => global::CradleLoader.UI.CuiConvert.ToBool(__vm.HasPackages));
-        __bind.Items(__vm, "Rows", () => __vm.Rows);
-        if (__vm.Rows is { } __items0)
+        var __d14 = new DsnDataP { name = "SectionMods", text = global::CradleLoader.CLAPI.Localization.Text("&&cl_manager_section_mods"), alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 24f, html = false, radius = 4f, text_margin_x = 12f, size = 16f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
+        var __b5 = designer.addP(__d14);
+        SectionMods = __b5;
+        designer.Br();
+        __bind.Items(__vm, "InstalledRows", () => __vm.InstalledRows);
+        if (__vm.InstalledRows is { } __items0)
         {
             foreach (var __item0 in __items0)
             {
-                var __d11 = new DsnDataButton { w = designer.use_w, h = 26f };
-                var __b5 = designer.addButton(__d11);
-                __bind.Title(__b5, __item0, "Label", () => global::CradleLoader.UI.CuiConvert.ToText(__item0.Label));
-                __bind.Command(__b5, __vm, "Toggle", () => __vm.Toggle, __item0);
-                __bind.Description(__b5, __item0, "Detail", () => global::CradleLoader.UI.CuiConvert.ToText(__item0.Detail));
-                __bind.DescriptionColor(__b5, __item0, "DetailColor", () => global::CradleLoader.UI.CuiConvert.ToColor(__item0.DetailColor));
-                __bind.Visible(__b5, __item0, "IsVisible", () => global::CradleLoader.UI.CuiConvert.ToBool(__item0.IsVisible));
+                var __d16 = new DsnDataButton { w = designer.use_w, h = 26f };
+                var __b6 = designer.addButton(__d16);
+                __bind.Title(__b6, __item0, "Label", () => global::CradleLoader.UI.CuiConvert.ToText(__item0.Label));
+                __bind.Description(__b6, __item0, "Detail", () => global::CradleLoader.UI.CuiConvert.ToText(__item0.Detail));
                 designer.Br();
             }
         }
-        var __d13 = new DsnDataP { name = "PendingText", text = " ", alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 20f, html = false, radius = 3f, text_margin_x = 18f, size = 13f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
-        var __b6 = designer.addP(__d13);
-        PendingText = __b6;
-        __bind.Text(__b6, __vm, "PendingNote", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.PendingNote));
-        __bind.Visible(__b6, __vm, "HasPending", () => global::CradleLoader.UI.CuiConvert.ToBool(__vm.HasPending));
+        var __d18 = new DsnDataP { name = "EmptyNote", text = global::CradleLoader.CLAPI.Localization.Text("&&cl_manager_empty"), alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 20f, html = false, radius = 3f, text_margin_x = 18f, size = 13f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
+        var __b7 = designer.addP(__d18);
+        EmptyNote = __b7;
+        __bind.Visible(__b7, __vm, "IsEmpty", () => global::CradleLoader.UI.CuiConvert.ToBool(__vm.IsEmpty));
         designer.Br();
-        var __d15 = new DsnDataHr { swidth = 0f, vertical = false, line_height = 1f, margin_t = 6f, margin_b = 6f, dashed_oneline_lgt = 0f, draw_width_rate = 0.94f, Col = new UnityEngine.Color32(85, 78, 72, 170) };
-        designer.addHr(__d15);
+        var __b8 = global::CradleLoader.UI.CuiSearchBar.Add(designer, "Search", global::CradleLoader.CLAPI.Localization.Text("&&cl_search_hint_mods"), 0f);
+        Search = __b8;
+        __bind.Text(__b8.Field, __vm, "Query", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.Query), __v => __vm.Query = global::CradleLoader.UI.CuiConvert.FromText(__vm.Query, __v));
+        __bind.Text(__b8.Status, __vm, "SearchStatus", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.SearchStatus));
+        __bind.Visible(__b8, __vm, "HasPackages", () => global::CradleLoader.UI.CuiConvert.ToBool(__vm.HasPackages));
+        __bind.Items(__vm, "Rows", () => __vm.Rows);
+        if (__vm.Rows is { } __items1)
+        {
+            foreach (var __item1 in __items1)
+            {
+                var __d20 = new DsnDataButton { w = designer.use_w, h = 26f };
+                var __b9 = designer.addButton(__d20);
+                __bind.Title(__b9, __item1, "Label", () => global::CradleLoader.UI.CuiConvert.ToText(__item1.Label));
+                __bind.Command(__b9, __vm, "Toggle", () => __vm.Toggle, __item1);
+                __bind.Description(__b9, __item1, "Detail", () => global::CradleLoader.UI.CuiConvert.ToText(__item1.Detail));
+                __bind.DescriptionColor(__b9, __item1, "DetailColor", () => global::CradleLoader.UI.CuiConvert.ToColor(__item1.DetailColor));
+                __bind.Visible(__b9, __item1, "IsVisible", () => global::CradleLoader.UI.CuiConvert.ToBool(__item1.IsVisible));
+                designer.Br();
+            }
+        }
+        var __d22 = new DsnDataP { name = "SectionPlugins", text = global::CradleLoader.CLAPI.Localization.Text("&&cl_manager_section_plugins"), alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 24f, html = false, radius = 4f, text_margin_x = 12f, size = 16f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
+        var __b10 = designer.addP(__d22);
+        SectionPlugins = __b10;
+        designer.Br();
+        var __d24 = new DsnDataP { name = "PluginsNote", text = global::CradleLoader.CLAPI.Localization.Text("&&cl_manager_plugins_note"), alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 20f, html = false, radius = 3f, text_margin_x = 18f, size = 13f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
+        var __b11 = designer.addP(__d24);
+        PluginsNote = __b11;
+        __bind.Visible(__b11, __vm, "HasPlugins", () => global::CradleLoader.UI.CuiConvert.ToBool(__vm.HasPlugins));
+        designer.Br();
+        var __d26 = new DsnDataP { name = "PluginsEmptyNote", text = global::CradleLoader.CLAPI.Localization.Text("&&cl_manager_plugins_empty"), alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 20f, html = false, radius = 3f, text_margin_x = 18f, size = 13f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
+        var __b12 = designer.addP(__d26);
+        PluginsEmptyNote = __b12;
+        __bind.Visible(__b12, __vm, "HasNoPlugins", () => global::CradleLoader.UI.CuiConvert.ToBool(__vm.HasNoPlugins));
+        designer.Br();
+        __bind.Items(__vm, "PluginRows", () => __vm.PluginRows);
+        if (__vm.PluginRows is { } __items2)
+        {
+            foreach (var __item2 in __items2)
+            {
+                var __d28 = new DsnDataButton { w = designer.use_w, h = 26f };
+                var __b13 = designer.addButton(__d28);
+                __bind.Title(__b13, __item2, "Label", () => global::CradleLoader.UI.CuiConvert.ToText(__item2.Label));
+                __bind.Command(__b13, __vm, "TogglePlugin", () => __vm.TogglePlugin, __item2);
+                __bind.Description(__b13, __item2, "Detail", () => global::CradleLoader.UI.CuiConvert.ToText(__item2.Detail));
+                __bind.DescriptionColor(__b13, __item2, "DetailColor", () => global::CradleLoader.UI.CuiConvert.ToColor(__item2.DetailColor));
+                __bind.Visible(__b13, __item2, "IsVisible", () => global::CradleLoader.UI.CuiConvert.ToBool(__item2.IsVisible));
+                designer.Br();
+            }
+        }
+        var __d30 = new DsnDataP { name = "PendingText", text = " ", alignx = ALIGN.LEFT, swidth = designer.use_w, sheight = 20f, html = false, radius = 3f, text_margin_x = 18f, size = 13f, lineSpacing = -1f, letterSpacing = -1f, TxCol = new UnityEngine.Color32(56, 56, 56, 255), Col = new UnityEngine.Color32(0, 0, 0, 0), TxBorderCol = new UnityEngine.Color32(0, 0, 0, 0) };
+        var __b14 = designer.addP(__d30);
+        PendingText = __b14;
+        __bind.Text(__b14, __vm, "PendingNote", () => global::CradleLoader.UI.CuiConvert.ToText(__vm.PendingNote));
+        __bind.Visible(__b14, __vm, "HasPending", () => global::CradleLoader.UI.CuiConvert.ToBool(__vm.HasPending));
+        designer.Br();
+        var __d32 = new DsnDataHr { swidth = 0f, vertical = false, line_height = 1f, margin_t = 6f, margin_b = 6f, dashed_oneline_lgt = 0f, draw_width_rate = 0.94f, Col = new UnityEngine.Color32(85, 78, 72, 170) };
+        designer.addHr(__d32);
         __bind.Complete();
     }
 }

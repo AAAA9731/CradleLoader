@@ -34,10 +34,24 @@ namespace CradleLoader.UI
         /// <exception cref="InvalidOperationException">游戏资源还没加载完。</exception>
         public static CuiDialogHandle Confirm(string message, Action onConfirm, Action onCancel = null, string confirmText = null, string cancelText = null)
         {
+            return Show(message, onConfirm, onCancel, confirmText, cancelText, withCancel: true, nameof(Confirm));
+        }
+
+        /// <summary>
+        /// 弹出只有一个按钮的提示框（CradleLoader 自己用，比如模组管理页说明 zip 为什么装不了）。其余同 <see cref="Confirm"/>：点按钮先关掉再回调 <paramref name="onClose"/>。
+        /// </summary>
+        /// <param name="buttonText">按钮文字，为 null 时用原版的"确定"（<c>&amp;&amp;Submit</c>）。</param>
+        internal static CuiDialogHandle Notice(string message, Action onClose = null, string buttonText = null)
+        {
+            return Show(message, onClose, null, buttonText, null, withCancel: false, nameof(Notice));
+        }
+
+        static CuiDialogHandle Show(string message, Action onConfirm, Action onCancel, string confirmText, string cancelText, bool withCancel, string caller)
+        {
             if (!API.GameSessionRuntime.IsReady)
             {
                 throw new InvalidOperationException(
-                    "[CradleLoader.UI] CuiDialog.Confirm called before the game finished loading its assets. " +
+                    $"[CradleLoader.UI] CuiDialog.{caller} called before the game finished loading its assets. " +
                     "Wrap the call in CLAPI.Game.Assets.WhenReady(...).");
             }
 
@@ -93,19 +107,22 @@ namespace CradleLoader.UI
                     },
                 });
 
-                designer.addButtonT<aBtnNel>(new DsnDataButton
+                if (withCancel)
                 {
-                    name = "dialog_cancel",
-                    title = CLAPI.Localization.Text(cancelText ?? "&&Cancel"),
-                    w = ButtonW,
-                    h = ButtonH,
-                    fnClick = _ =>
+                    designer.addButtonT<aBtnNel>(new DsnDataButton
                     {
-                        handle.Close();
-                        CLAPI.Errors.Guard(() => onCancel?.Invoke(), "running a CUI dialog's cancel action");
-                        return true;
-                    },
-                });
+                        name = "dialog_cancel",
+                        title = CLAPI.Localization.Text(cancelText ?? "&&Cancel"),
+                        w = ButtonW,
+                        h = ButtonH,
+                        fnClick = _ =>
+                        {
+                            handle.Close();
+                            CLAPI.Errors.Guard(() => onCancel?.Invoke(), "running a CUI dialog's cancel action");
+                            return true;
+                        },
+                    });
+                }
                 designer.Br();
 
                 family.activate();

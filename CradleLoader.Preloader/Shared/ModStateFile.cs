@@ -51,6 +51,12 @@ namespace CradleLoader.Loader.Packages
                 state.Packages.Add(ReadPackage(element));
             }
 
+            // 旧版本写的状态文件没有这一节，读出来就是没有插件记录。
+            foreach (XElement element in root.Elements("PluginFile"))
+            {
+                state.Plugins.Add(ReadPluginFile(element));
+            }
+
             return state;
         }
 
@@ -71,6 +77,11 @@ namespace CradleLoader.Loader.Packages
             foreach (ModPackageRecord package in state.Packages)
             {
                 root.Add(WritePackage(package));
+            }
+
+            foreach (PluginFileRecord plugin in state.Plugins)
+            {
+                root.Add(WritePluginFile(plugin));
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -183,6 +194,68 @@ namespace CradleLoader.Loader.Packages
             }
         }
 
+        static PluginFileRecord ReadPluginFile(XElement element)
+        {
+            var file = new PluginFileRecord
+            {
+                RelativePath = (string)element.Attribute("Path"),
+                Enabled = (bool?)element.Attribute("Enabled") ?? true,
+                Problem = (string)element.Element("Problem"),
+            };
+            foreach (XElement pluginElement in element.Elements("Plugin"))
+            {
+                var plugin = new PluginRecord
+                {
+                    Guid = (string)pluginElement.Attribute("Guid"),
+                    Name = (string)pluginElement.Attribute("Name"),
+                    Version = (string)pluginElement.Attribute("Version"),
+                };
+                foreach (XElement dependency in pluginElement.Elements("Dependency"))
+                {
+                    plugin.Dependencies.Add(new PluginDependencyRecord
+                    {
+                        Guid = (string)dependency.Attribute("Guid"),
+                        Soft = (bool?)dependency.Attribute("Soft") ?? false,
+                        VersionRange = (string)dependency.Attribute("Range"),
+                    });
+                }
+
+                file.Plugins.Add(plugin);
+            }
+
+            return file;
+        }
+
+        static XElement WritePluginFile(PluginFileRecord file)
+        {
+            var element = new XElement("PluginFile",
+                new XAttribute("Path", file.RelativePath ?? ""),
+                new XAttribute("Enabled", file.Enabled));
+            foreach (PluginRecord plugin in file.Plugins)
+            {
+                var pluginElement = new XElement("Plugin");
+                AddAttribute(pluginElement, "Guid", plugin.Guid);
+                AddAttribute(pluginElement, "Name", plugin.Name);
+                AddAttribute(pluginElement, "Version", plugin.Version);
+                foreach (PluginDependencyRecord dependency in plugin.Dependencies)
+                {
+                    var item = new XElement("Dependency", new XAttribute("Guid", dependency.Guid ?? ""));
+                    if (dependency.Soft)
+                    {
+                        item.Add(new XAttribute("Soft", true));
+                    }
+
+                    AddAttribute(item, "Range", dependency.VersionRange);
+                    pluginElement.Add(item);
+                }
+
+                element.Add(pluginElement);
+            }
+
+            AddElement(element, "Problem", file.Problem);
+            return element;
+        }
+
         static void AddElement(XElement element, string name, string value)
         {
             if (value != null)
@@ -212,6 +285,49 @@ namespace CradleLoader.Loader.Packages
 
         /// <summary>本次扫描到的包，按 <c>Mods/</c> 里的文件名排序；别的游戏版本的包、同 Id 里较旧的包不在其中。</summary>
         internal readonly List<ModPackageRecord> Packages = new List<ModPackageRecord>();
+
+        /// <summary><c>BepInEx/plugins/</c> 下的普通 BepInEx 插件 dll（含禁用的），按相对路径排序；CradleLoader 自己和模组包生成的不在其中。</summary>
+        internal readonly List<PluginFileRecord> Plugins = new List<PluginFileRecord>();
+    }
+
+    /// <summary>
+    /// <c>BepInEx/plugins/</c> 下的一个插件 dll（CradleLoader 自己和模组包生成的除外），预加载器每次启动时扫描。
+    /// 模组管理页里只能整个 dll 启用或禁用：禁用就是改名成 <c>.dll.disabled</c>，BepInEx 只加载 <c>*.dll</c>。
+    /// </summary>
+    internal sealed class PluginFileRecord
+    {
+        /// <summary>相对 <c>BepInEx/plugins/</c> 的路径（<c>/</c> 分隔），按启用时的文件名记：以 <c>.dll</c> 结尾，不带 <c>.disabled</c>。</summary>
+        internal string RelativePath;
+
+        /// <summary>文件现在是 <c>.dll</c>（启用）还是 <c>.dll.disabled</c>（禁用）。</summary>
+        internal bool Enabled;
+
+        /// <summary>dll 里带 <c>[BepInPlugin]</c> 的类；读不出 dll 时为空。</summary>
+        internal readonly List<PluginRecord> Plugins = new List<PluginRecord>();
+
+        /// <summary>读不出这个 dll、或者这次启动执行启停请求失败时的原因（英文整句）；没有时为 null。</summary>
+        internal string Problem;
+    }
+
+    /// <summary>dll 里的一个 BepInEx 插件：<c>[BepInPlugin]</c> 的三项和它的 <c>[BepInDependency]</c>。</summary>
+    internal sealed class PluginRecord
+    {
+        internal string Guid;
+        internal string Name;
+        internal string Version;
+        internal readonly List<PluginDependencyRecord> Dependencies = new List<PluginDependencyRecord>();
+    }
+
+    /// <summary>插件的一项 <c>[BepInDependency]</c>。</summary>
+    internal sealed class PluginDependencyRecord
+    {
+        internal string Guid;
+
+        /// <summary>软依赖：缺了它插件照样加载。</summary>
+        internal bool Soft;
+
+        /// <summary>版本范围（如 <c>&gt;=1.0.0</c>）；null 表示不限。</summary>
+        internal string VersionRange;
     }
 
     /// <summary>预加载阶段对一个包的处理结果。</summary>

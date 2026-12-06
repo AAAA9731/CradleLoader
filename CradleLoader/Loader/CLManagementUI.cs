@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using CradleLoader.Infra;
 using CradleLoader.Localization;
 using CradleLoader.Loader.Packages;
@@ -9,7 +12,7 @@ using XX;
 
 namespace CradleLoader.Loader
 {
-    /// <summary>标题菜单"设置"按钮后的"CradleLoader"模组管理页：列出 <c>Mods/</c> 下各模组包的启停状态并可切换。界面由 <c>ModManager.cui</c> 描述（生成类 <see cref="MODMANAGER"/>），数据和逻辑在 <see cref="ModManagerViewModel"/>。启停改动只缓存在内存里，点"确定"才改名落盘并重启游戏；"取消"放弃改动。</summary>
+    /// <summary>标题菜单"设置"按钮后的"CradleLoader"模组管理页：列出 <c>Mods/</c> 下各模组包的启停状态并可切换，BepInEx 插件 dll 一节只能启停，顶部可以从 zip 安装。界面由 <c>ModManager.cui</c> 描述（生成类 <see cref="MODMANAGER"/>），数据和逻辑在 <see cref="ModManagerViewModel"/>。模组包的启停改动只缓存在内存里，点"确定"才改名落盘并重启游戏；"取消"放弃改动。</summary>
     internal static class CLManagementUI
     {
         /// <summary>按钮键就是产品名的 <c>&amp;&amp;key</c>：原版按钮经 <c>TX.getTX</c> 查表，由 <see cref="Localization.Patch.Patch_TX_getTX"/> 按当前语言给出产品名（中文为"摇篮模组"）。</summary>
@@ -30,6 +33,12 @@ namespace CradleLoader.Loader
 
         static bool isOpen;
 
+        /// <summary>选好的 zip 分析完、等玩家在安装确认框里同意的结果；没有时为 null。</summary>
+        static ZipAnalysis pendingInstall;
+
+        /// <summary>上一次选 zip 的文件夹，下次对话框从这里开始。</summary>
+        static string lastZipDirectory;
+
         /// <summary>登记标题菜单入口按钮；<c>insertIndex: 3</c> 把它放在"设置"后面，与其它模组何时注册按钮无关。</summary>
         internal static void RegisterButton()
         {
@@ -48,7 +57,15 @@ namespace CradleLoader.Loader
             if (prompt?.IsOpen == true)
             {
                 prompt.Close();
-                BackToList();
+                if (pendingInstall != null)
+                {
+                    CancelInstall();
+                }
+                else
+                {
+                    BackToList();
+                }
+
                 return;
             }
 
@@ -69,7 +86,7 @@ namespace CradleLoader.Loader
             isOpen = true;
         }
 
-        /// <summary>底部"确定"：有要重启才生效的改动（含之前确定时已经改好名的）就弹确认窗，否则直接关页面。</summary>
+        /// <summary>底部"确定"：有要重启才生效的改动（含之前确定时已经改好名的、本次从 zip 装的）就弹确认窗，否则直接关页面。</summary>
         static void RequestApply()
         {
             if (cui.ViewModel.RestartCount == 0)
@@ -90,6 +107,13 @@ namespace CradleLoader.Loader
 
         static void Close()
         {
+            // 还没确认的 zip 分析结果，连同它的临时文件一起丢掉。
+            if (pendingInstall != null)
+            {
+                ModZipInstaller.Discard(pendingInstall);
+                pendingInstall = null;
+            }
+
             prompt?.Close();
             prompt = null;
 
@@ -108,11 +132,18 @@ namespace CradleLoader.Loader
         /// <summary>弹出确认框前收起主列表（确认框只拦住自己，下面的按钮仍能点），并把底部按钮条收起，只留确认框自己的两个按钮。</summary>
         static void ShowRestartPrompt()
         {
+            ModManagerViewModel vm = cui.ViewModel;
+            string message = string.Format(CLAPI.Localization.Text(ModManagerStrings.PromptMessage), vm.RestartCount);
+            if (vm.InstalledCount > 0)
+            {
+                message += "\n" + CLAPI.Localization.Text(ModManagerStrings.PromptInstalledNote);
+            }
+
             runtime.Hide();
             CLAPI.MainMenu.SuppressCommandBar(PromptHint);
 
             prompt = CuiDialog.Confirm(
-                string.Format(CLAPI.Localization.Text(ModManagerStrings.PromptMessage), cui.ViewModel.RestartCount),
+                message,
                 ConfirmRestartPrompt,
                 BackToList,
                 ModManagerStrings.PromptConfirm,
@@ -140,6 +171,132 @@ namespace CradleLoader.Loader
             runtime.Show();
         }
 
+        /// <summary>"从 zip 安装…"按钮（视图模型的 InstallZip 命令调它）：选文件、分析；有能装的弹确认框，一个都装不了就用提示框说明原因，都不动 Mods。</summary>
+        internal static void StartZipInstall()
+        {
+            ModManagerViewModel vm = cui.ViewModel;
+            if (!FileDialog.IsSupported)
+            {
+                vm.SetInstallStatus(CLAPI.Localization.Text(ModManagerStrings.StatusNotWindows));
+                return;
+            }
+
+            string path = FileDialog.OpenFile(
+                CLAPI.Localization.Text(ModManagerStrings.DialogTitle),
+                CLAPI.Localization.Text(ModManagerStrings.DialogFilter),
+                "*.zip;*.cmod",
+                lastZipDirectory,
+                out string error);
+            if (path == null)
+            {
+                // 玩家取消时 error 为 null，什么都不做。
+                if (error != null)
+                {
+                    vm.SetInstallStatus(string.Format(CLAPI.Localization.Text(ModManagerStrings.StatusDialogFailed), error));
+                }
+
+                return;
+            }
+
+            lastZipDirectory = Path.GetDirectoryName(path);
+
+            // 这次已加载的全部插件 GUID（查缺依赖用），以及下次启动还启用的普通插件 GUID（查 Id 撞车用）。
+            var loaded = new HashSet<string>(CLAPI.Modules.Plugins.Select(p => p.Metadata.GUID), StringComparer.OrdinalIgnoreCase);
+            var pluginGuids = new HashSet<string>(
+                PluginFileRegistry.All.Where(f => f.EnabledNext).SelectMany(f => f.Plugins).Select(p => p.Guid).Where(g => g != null),
+                StringComparer.OrdinalIgnoreCase);
+
+            ZipAnalysis analysis = ModZipInstaller.Analyze(
+                path, GameVersionGuard.BuiltFor ?? GameVersionGuard.Running, ModLayout.ModsDir, ModLayout.InstallTempDir, loaded, pluginGuids);
+            if (analysis.Packages.Count == 0)
+            {
+                ModZipInstaller.Discard(analysis);
+                ShowNotice(BuildNothingMessage(analysis));
+                return;
+            }
+
+            ShowInstallPrompt(analysis);
+        }
+
+        /// <summary>弹出安装确认框：和重启确认框一样先收起主列表与底部按钮条。</summary>
+        static void ShowInstallPrompt(ZipAnalysis analysis)
+        {
+            pendingInstall = analysis;
+            runtime.Hide();
+            CLAPI.MainMenu.SuppressCommandBar(PromptHint);
+
+            prompt = CuiDialog.Confirm(
+                BuildInstallMessage(analysis),
+                ConfirmInstall,
+                CancelInstall,
+                ModManagerStrings.InstallConfirm,
+                ModManagerStrings.InstallCancel);
+        }
+
+        /// <summary>安装确认框"安装"：确认框已经关掉，把分析好的包写进 Mods，再按结果写状态行；有出错的弹提示框说明。</summary>
+        static void ConfirmInstall()
+        {
+            ZipAnalysis analysis = pendingInstall;
+            pendingInstall = null;
+            if (analysis == null)
+            {
+                BackToList();
+                return;
+            }
+
+            ZipInstallResult result = ModZipInstaller.Install(analysis, ModLayout.ModsDir);
+            ModZipInstaller.Discard(analysis);
+            cui.ViewModel.AddInstalled(result);
+
+            string zipName = Path.GetFileName(analysis.ZipPath);
+            foreach (ZipPackage package in result.Installed)
+            {
+                Plugin.Logger.LogInfo($"[CradleLoader] Installed mod package '{package.Id}' {package.Version} from {zipName} as {package.TargetFileName}.");
+            }
+
+            foreach ((ZipPackage package, string error) in result.Failed)
+            {
+                Plugin.Logger.LogWarning($"[CradleLoader] Could not install mod package '{package.Name}' from {zipName}: {error}");
+            }
+
+            foreach ((string path, string error) in result.NotRemoved)
+            {
+                Plugin.Logger.LogWarning($"[CradleLoader] Could not remove old file '{path}' replaced by a package installed from {zipName}: {error}");
+            }
+
+            if (result.Failed.Count == 0 && result.NotRemoved.Count == 0)
+            {
+                cui.ViewModel.SetInstallStatus(string.Format(CLAPI.Localization.Text(ModManagerStrings.StatusInstalled), result.Installed.Count));
+                BackToList();
+                return;
+            }
+
+            cui.ViewModel.SetInstallStatus(result.Installed.Count > 0
+                ? string.Format(CLAPI.Localization.Text(ModManagerStrings.StatusInstalled), result.Installed.Count)
+                : string.Format(CLAPI.Localization.Text(ModManagerStrings.StatusInstallFailed), result.Failed.Count));
+            ShowNotice(BuildResultMessage(result));
+        }
+
+        /// <summary>安装确认框"取消"（以及取消键）：丢掉分析结果和临时文件，什么都不装，退回列表。</summary>
+        static void CancelInstall()
+        {
+            if (pendingInstall != null)
+            {
+                ModZipInstaller.Discard(pendingInstall);
+                pendingInstall = null;
+            }
+
+            BackToList();
+        }
+
+        /// <summary>只有一个按钮的提示框（zip 装不了、装完有出错），按钮关掉后退回列表。</summary>
+        static void ShowNotice(string message)
+        {
+            runtime.Hide();
+            CLAPI.MainMenu.SuppressCommandBar(PromptHint);
+            prompt = CuiDialog.Notice(message, BackToList);
+        }
+
         /// <summary>列表行与详情浮窗共用的标题：展示名，有版本号时后缀 <c>  v版本</c>。</summary>
         internal static string Headline(ModPackage package)
         {
@@ -151,6 +308,126 @@ namespace CradleLoader.Loader
         {
             return package.State is ModPackageState.Invalid
                 or ModPackageState.Failed or ModPackageState.NotLoaded;
+        }
+
+        /// <summary>zip 里没装的一项的说明：按原因套对应的文案；英文的长句（Detail）截到 100 字。</summary>
+        internal static string Describe(ZipNote note, string zipFileName)
+        {
+            string subject = string.IsNullOrEmpty(note.Subject) ? zipFileName : note.Subject;
+            string detail = note.Detail ?? "";
+            if (note.Kind is ZipNoteKind.NotAZip or ZipNoteKind.InvalidPackage)
+            {
+                detail = ModRowViewModel.Clip(detail, 100);
+            }
+
+            string key = note.Kind switch
+            {
+                ZipNoteKind.NotAZip => ModManagerStrings.NoteNotAZip,
+                ZipNoteKind.NoPackage => ModManagerStrings.NoteNoPackage,
+                ZipNoteKind.LoaderFiles => ModManagerStrings.NoteLoaderFiles,
+                ZipNoteKind.PluginFiles => ModManagerStrings.NotePluginFiles,
+                ZipNoteKind.OtherGameVersion => ModManagerStrings.NoteOtherGameVersion,
+                ZipNoteKind.InvalidPackage => ModManagerStrings.NoteInvalidPackage,
+                ZipNoteKind.DuplicateId => ModManagerStrings.NoteDuplicateId,
+                ZipNoteKind.UnsafePath => ModManagerStrings.NoteUnsafePath,
+                ZipNoteKind.TooLarge => ModManagerStrings.NoteTooLarge,
+                _ => throw new ArgumentOutOfRangeException(nameof(note), note.Kind, null),
+            };
+            return string.Format(CLAPI.Localization.Text(key), subject, detail);
+        }
+
+        /// <summary>安装确认框正文：第一行是包数，之后每个包一行（版本、动作、警告）、没装的项一行一条，最后一行说明写入后要重启。</summary>
+        static string BuildInstallMessage(ZipAnalysis analysis)
+        {
+            var body = new List<string>();
+            foreach (ZipPackage package in analysis.Packages)
+            {
+                body.Add("· " + package.Name + " v" + package.Version + " " + InstallActionText(package));
+                if (package.HasCode)
+                {
+                    body.Add(CLAPI.Localization.Text(ModManagerStrings.InstallWarnCode));
+                }
+
+                if (package.MissingDependencies.Count != 0)
+                {
+                    body.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallWarnMissing), string.Join(", ", package.MissingDependencies)));
+                }
+
+                if (package.ConflictsWithPlugin)
+                {
+                    body.Add(CLAPI.Localization.Text(ModManagerStrings.InstallWarnConflict));
+                }
+
+                if (package.Replaces.Count != 0)
+                {
+                    body.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallWarnReplaces), string.Join(", ", package.Replaces.Select(p => Path.GetFileName(p)))));
+                }
+            }
+
+            string zipName = Path.GetFileName(analysis.ZipPath);
+            foreach (ZipNote note in analysis.Notes)
+            {
+                body.Add(CLAPI.Localization.Text(ModManagerStrings.InstallSkipped) + Describe(note, zipName));
+            }
+
+            var lines = new List<string> { string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallPromptTitle), analysis.Packages.Count) };
+            lines.AddRange(Limit(body, 7));
+            lines.Add(CLAPI.Localization.Text(ModManagerStrings.InstallPromptFooter));
+            return string.Join("\n", lines);
+        }
+
+        /// <summary>整个 zip 一个包都装不了时的提示框正文：第一行说明文件名，之后是每个没装的原因。</summary>
+        static string BuildNothingMessage(ZipAnalysis analysis)
+        {
+            string zipName = Path.GetFileName(analysis.ZipPath);
+            var lines = new List<string> { string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallNothing), zipName) };
+            lines.AddRange(Limit(analysis.Notes.Select(note => Describe(note, zipName)).ToList(), 7));
+            return string.Join("\n", lines);
+        }
+
+        /// <summary>装完有出错时的提示框正文：第一行说明，之后每个没装上的包、删不掉的旧文件各一行（英文的原因截到 100 字，行数和别的提示框一样有上限）。</summary>
+        static string BuildResultMessage(ZipInstallResult result)
+        {
+            var body = new List<string>();
+            foreach ((ZipPackage package, string error) in result.Failed)
+            {
+                body.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallFailedLine), package.Name, ModRowViewModel.Clip(error, 100)));
+            }
+
+            foreach ((string path, string error) in result.NotRemoved)
+            {
+                body.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallNotRemovedLine), Path.GetFileName(path), ModRowViewModel.Clip(error, 100)));
+            }
+
+            var lines = new List<string> { CLAPI.Localization.Text(ModManagerStrings.InstallResultErrors) };
+            lines.AddRange(Limit(body, 7));
+            return string.Join("\n", lines);
+        }
+
+        /// <summary>包的动作说明：新装，或者同 Id 的旧包在时的更新、重装、降级（后两者带旧版本号）。</summary>
+        static string InstallActionText(ZipPackage package)
+        {
+            return package.Action switch
+            {
+                ZipPackageAction.New => CLAPI.Localization.Text(ModManagerStrings.InstallActionNew),
+                ZipPackageAction.Update => string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallActionUpdate), package.OldVersion),
+                ZipPackageAction.Reinstall => CLAPI.Localization.Text(ModManagerStrings.InstallActionReinstall),
+                ZipPackageAction.Downgrade => string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallActionDowngrade), package.OldVersion),
+                _ => throw new ArgumentOutOfRangeException(nameof(package), package.Action, null),
+            };
+        }
+
+        /// <summary>提示框正文超过 <paramref name="max"/> 行时只留前 <c>max - 1</c> 行，最后一行写还剩几行（<c>InstallMore</c>）。</summary>
+        static List<string> Limit(List<string> lines, int max)
+        {
+            if (lines.Count <= max)
+            {
+                return lines;
+            }
+
+            var kept = lines.Take(max - 1).ToList();
+            kept.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallMore), lines.Count - (max - 1)));
+            return kept;
         }
     }
 }

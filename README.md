@@ -29,7 +29,7 @@ CradleLoader 是 Alice in Cradle 的模组加载器，本体是一个 BepInEx 6 
 - **设置项**：静态字段标上 `[CLSetting]`，就会出现在原版设置界面的模组设置页里（第一页底部的"模组设置"按钮进入，左侧按模组列出，右侧是该模组的设置）。字段本身就是设置值：启动时从配置文件读进字段，
   在设置界面点确认或调用 `CLAPI.Settings.Save()` 时写回 `BepInEx/config/CradleLoader/<模组>.cfg`。设置界面底部有搜索栏。
 - **标题画面与游戏内菜单**：`CLAPI.MainMenu.AddButton` 往标题画面加按钮，`CLAPI.MainMenu.AddWindowButton` 加点下后打开窗口的按钮；`CLAPI.Game.Menu.AddCategory` 往 ESC 菜单加分类。
-- **模组管理**：模组是 `.cmod` 模组包，放在 `游戏目录\Mods\`，格式见 [模组包](doc/Cmod/README.md)。标题画面的 CradleLoader 入口列出已安装的模组，可以启用、禁用，重启后生效。`CLAPI.Modules` 查询已加载的插件。
+- **模组管理**：模组是 `.cmod` 模组包，放在 `游戏目录\Mods\`，格式见 [模组包](doc/Cmod/README.md)。标题画面的 CradleLoader 入口列出已安装的模组，可以启用、禁用，也可以从 zip 安装；`BepInEx\plugins\` 里的普通 BepInEx 插件也列在那里，可以启用、禁用。都是重启后生效。`CLAPI.Modules` 查询已加载的插件。
 - **错误上报**：上报的异常和后台线程、其它插件日志里的异常写进日志，并在标题画面告知本次启动出过的错误（设置"拦截原版错误弹窗"默认开，拦掉原版每次启动都弹的"上次运行出过错误"告知）。
   `CLAPI.Errors` 用于主动上报（`Report`、`Guard`）。
 - **自定义物品、插件和技能**：CradleToolkit 里写 `.citem`、`.cplugin`、`.cskill`，玩法写在旁边的 `X.citem.cs` 里（使用、装上、开启、按键触发），图标可以用 Res 里的图；`CLAddonsAPI` 在代码里开关插件和技能。见 [Addons](doc/Addons/README.md)。
@@ -88,7 +88,7 @@ CradleLoader is a mod loader for Alice in Cradle: a single BepInEx 6 plugin, `Cr
 One source tree builds separately for game 0.29j and 0.30i; only these exact versions are supported. Mods reference it to plug their content into the game's own UI and systems.
 The feature list above links to the documentation (written in Chinese).
 
-**Install** — install BepInEx 6 (Unity Mono) for the game, pick the release package matching your game version (`aic029` / `aic030` in the file name) and extract it into `BepInEx\` (it contains `plugins\CradleLoader\` and the preloader `patchers\CradleLoader\`, which prepares the mod packages at startup). On a version mismatch CradleLoader does not start and shows a notice in game. Mods are `.cmod` packages placed in the game directory's `Mods\` folder.
+**Install** — install BepInEx 6 (Unity Mono) for the game, pick the release package matching your game version (`aic029` / `aic030` in the file name) and extract it into `BepInEx\` (it contains `plugins\CradleLoader\` and the preloader `patchers\CradleLoader\`, which prepares the mod packages at startup). On a version mismatch CradleLoader does not start and shows a notice in game. Mods are `.cmod` packages placed in the game directory's `Mods\` folder; the mod manager on the title screen can also install them from a zip, and enable or disable both mods and ordinary BepInEx plugins (changes apply after a restart).
 
 **Build** — create `aic_path.txt` in the repository root with one line: the game directory that contains `AliceInCradle_Data`. Both the build and `deploy.ps1` read it, and the game version found there decides which version gets built.
 
