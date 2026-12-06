@@ -92,11 +92,15 @@ namespace CradleLoader.Loader.Packages
                 new XDocument(root).Save(writer);
             }
 
+            // 旧文件在时用 File.Replace，同一卷上一步换过去，失败时旧文件还完整（先删再移，中间出错就没有状态文件了）。
             if (File.Exists(path))
             {
-                File.Delete(path);
+                File.Replace(temp, path, null);
             }
-            File.Move(temp, path);
+            else
+            {
+                File.Move(temp, path);
+            }
         }
 
         static ModPackageRecord ReadPackage(XElement element)

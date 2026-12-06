@@ -88,6 +88,8 @@ namespace CradleLoader.Loader
 
         /// <summary><c>{0}</c> 是缺的依赖，用"、"或", "连起来。</summary>
         internal const string InstallWarnMissing = "&&cl_manager_install_warn_missing";
+        /// <summary><c>{0}</c> 是依赖（<c>Id (范围)</c>），<c>{1}</c> 是已装的版本。</summary>
+        internal const string InstallWarnOutdated = "&&cl_manager_install_warn_outdated";
         internal const string InstallWarnConflict = "&&cl_manager_install_warn_conflict";
 
         /// <summary><c>{0}</c> 是要删的旧包文件名。</summary>
@@ -98,6 +100,12 @@ namespace CradleLoader.Loader
 
         /// <summary>放不下时的最后一行，<c>{0}</c> 是还有几行。</summary>
         internal const string InstallMore = "&&cl_manager_install_more";
+
+        /// <summary>警告行被截掉时，在最后一行前补的汇总（计数为 0 的不写）；<c>{0}</c> 是个数。</summary>
+        internal const string InstallSummaryCode = "&&cl_manager_install_summary_code";
+        internal const string InstallSummaryReplaces = "&&cl_manager_install_summary_replaces";
+        internal const string InstallSummaryMissing = "&&cl_manager_install_summary_missing";
+        internal const string InstallSummaryConflict = "&&cl_manager_install_summary_conflict";
         internal const string InstallPromptFooter = "&&cl_manager_install_prompt_footer";
         internal const string InstallConfirm = "&&cl_manager_install_confirm";
         internal const string InstallCancel = "&&cl_manager_install_cancel";
@@ -402,6 +410,11 @@ namespace CradleLoader.Loader
                 zhTc: "   需要 {0}，目前沒有安裝。",
                 ja: "   {0} が必要ですが、入っていません。");
 
+            loc.Register(InstallWarnOutdated, "   Needs {0}, but version {1} is installed.",
+                zh: "   需要 {0}，但装的是 {1} 版。",
+                zhTc: "   需要 {0}，但安裝的是 {1} 版。",
+                ja: "   {0} が必要ですが、入っているのは {1} です。");
+
             loc.Register(InstallWarnConflict, "   Same Id as a BepInEx plugin: it will not load until that plugin is disabled below.",
                 zh: "   和一个 BepInEx 插件的 Id 相同：要在下面禁用那个插件才会加载。",
                 zhTc: "   與一個 BepInEx 外掛的 Id 相同：要在下方停用該外掛才會載入。",
@@ -421,6 +434,26 @@ namespace CradleLoader.Loader
                 zh: "……还有 {0} 行",
                 zhTc: "……還有 {0} 行",
                 ja: "…ほか {0} 行");
+
+            loc.Register(InstallSummaryCode, "In total, {0} package(s) contain code: only install mods from sources you trust.",
+                zh: "共 {0} 个包含代码，只装信任来源的模组。",
+                zhTc: "共 {0} 個包含程式碼，只安裝信任來源的模組。",
+                ja: "コードを含むパッケージが {0} 個あります。信頼できる配布元のMODだけを入れてください。");
+
+            loc.Register(InstallSummaryReplaces, "In total, {0} old file(s) will be deleted.",
+                zh: "共会删掉 {0} 个旧文件。",
+                zhTc: "共會刪除 {0} 個舊檔案。",
+                ja: "古いファイルを合計 {0} 個削除します。");
+
+            loc.Register(InstallSummaryMissing, "{0} package(s) need mods that are not installed or too old.",
+                zh: "{0} 个包需要的模组没装或版本太旧。",
+                zhTc: "{0} 個包需要的模組沒有安裝或版本太舊。",
+                ja: "{0} 個のパッケージに必要なMODが入っていないか、古すぎます。");
+
+            loc.Register(InstallSummaryConflict, "{0} package(s) have the same Id as a BepInEx plugin.",
+                zh: "{0} 个包和 BepInEx 插件的 Id 相同。",
+                zhTc: "{0} 個包與 BepInEx 外掛的 Id 相同。",
+                ja: "{0} 個のパッケージが BepInEx プラグインと同じ Id です。");
 
             loc.Register(InstallPromptFooter, "Files are written now; the mods take effect after a restart.",
                 zh: "文件现在就写进去，重启后生效。",

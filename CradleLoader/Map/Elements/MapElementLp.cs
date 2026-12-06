@@ -285,7 +285,8 @@ namespace CradleLoader.Map.Elements
                     value = Enum.Parse(type, raw, true);
                     return true;
                 }
-                catch (ArgumentException)
+                // 超出底层类型范围（如 byte 枚举填 "256"）时 Enum.Parse 抛的是 OverflowException，不是 ArgumentException。
+                catch (Exception ex) when (ex is ArgumentException || ex is OverflowException)
                 {
                     return false;
                 }

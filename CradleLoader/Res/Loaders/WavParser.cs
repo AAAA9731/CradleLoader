@@ -25,12 +25,23 @@ namespace CradleLoader.Res.Loaders
         internal int SampleRate { get; }
     }
 
-    /// <summary>手写 RIFF/WAVE 解析（little-endian），只支持 PCM 整数（8/16/24/32 位）与 IEEE float32，不引入第三方依赖。</summary>
+    /// <summary>手写 RIFF/WAVE 解析（little-endian），只支持 PCM 整数（8/16/24/32 位）与 IEEE float32，不引入第三方依赖；WAVE_FORMAT_EXTENSIBLE 包装的同类数据也认。</summary>
     internal static class WavParser
     {
         /// <summary><c>fmt </c> 块里的编码标识：1 = PCM 整数，3 = IEEE float32；其它编码直接报错，不去猜测。</summary>
         private const ushort FormatPcm = 1;
         private const ushort FormatIeeeFloat = 3;
+
+        /// <summary>WAVE_FORMAT_EXTENSIBLE（0xFFFE）：外层格式码不说明真正的编码，要去 fmt 扩展区的 SubFormat GUID 里找。
+        /// 24 位、多声道、高采样率的文件常用这种写法，所以不能把它当成不支持的格式直接拒绝。</summary>
+        private const ushort FormatExtensible = 0xFFFE;
+
+        /// <summary>SubFormat GUID 在 fmt 块内的偏移（payload 起算）：扩展区的 cbSize(2) + wValidBitsPerSample(2) + dwChannelMask(4) 之后。
+        /// GUID 前两字节是小端 ushort 形式的格式码，后面 14 字节与格式无关，不用比较。</summary>
+        private const int ExtensibleSubFormatOffset = 24;
+
+        /// <summary>带扩展区的 fmt 块最短长度（16 字节基础 + 22 字节扩展）；更短就没有 SubFormat，无法判断编码。</summary>
+        private const uint ExtensibleFmtMinSize = 40;
 
         internal static WavData Parse(byte[] bytes, ResourceId id)
         {
@@ -61,6 +72,17 @@ namespace CradleLoader.Res.Loaders
                 if (chunkId == "fmt ")
                 {
                     audioFormat = ReadUInt16(bytes, payloadStart);
+                    if (audioFormat == FormatExtensible)
+                    {
+                        if (chunkSize < ExtensibleFmtMinSize)
+                        {
+                            throw new ResourceLoadException(
+                                id, $"wav fmt chunk is {chunkSize} bytes, too short for WAVE_FORMAT_EXTENSIBLE (needs at least {ExtensibleFmtMinSize} bytes to read the SubFormat).");
+                        }
+
+                        audioFormat = ReadUInt16(bytes, payloadStart + ExtensibleSubFormatOffset);
+                    }
+
                     channels = ReadUInt16(bytes, payloadStart + 2);
                     sampleRate = ReadUInt32(bytes, payloadStart + 4);
                     bitsPerSample = ReadUInt16(bytes, payloadStart + 14);

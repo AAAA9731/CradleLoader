@@ -20,6 +20,12 @@ namespace CradleLoader.Settings
         /// <summary>打开设置界面那一刻的值，用于"取消"回滚。</summary>
         static readonly Dictionary<SettingDefinition, object> snapshot = [];
 
+        /// <summary>
+        /// 快照之后是否通过公开的 <c>CLAPI.Settings.Save()</c> 落过盘。落过盘的话，盘上的值已经不是回滚基准，
+        /// 玩家取消时要把盘也改回去（见 <see cref="Revert"/>）。
+        /// </summary>
+        static bool savedSinceSnapshot;
+
         /// <summary>把一组设置项绑到它的配置文件上，并把文件里存的值灌进模组的静态字段。</summary>
         internal static void Bind(SettingGroup group)
         {
@@ -68,14 +74,34 @@ namespace CradleLoader.Settings
         internal static void Snapshot()
         {
             snapshot.Clear();
+            savedSinceSnapshot = false;
             foreach (SettingDefinition v in CLAPI.Settings.AllSettings)
             {
                 snapshot[v] = v.BoxedValue;
             }
         }
 
-        /// <summary>字段写回配置条目并落盘。对应原版 <c>UiCFG.submitData</c> 里的 <c>CFG.saveSdFile()</c>。</summary>
-        internal static void Commit()
+        /// <summary>
+        /// 字段写回配置条目并落盘。对应原版 <c>UiCFG.submitData</c> 里的 <c>CFG.saveSdFile()</c>。
+        /// <paramref name="retakeSnapshot"/> 为真（界面"确定"）时，这次的值成为新的回滚基准；
+        /// 为假（公开的 <c>CLAPI.Settings.Save()</c>）时回滚基准不变，因为设置界面可能还开着，玩家随后点"取消"应当回到打开界面时的值。
+        /// </summary>
+        internal static void Commit(bool retakeSnapshot = true)
+        {
+            WriteAll();
+            if (retakeSnapshot)
+            {
+                // 提交之后，已落盘的值成为新的回滚基准。
+                Snapshot();
+            }
+            else
+            {
+                savedSinceSnapshot = true;
+            }
+        }
+
+        /// <summary>字段写回配置条目，并把每个配置文件落盘。</summary>
+        static void WriteAll()
         {
             foreach (SettingDefinition v in CLAPI.Settings.AllSettings)
             {
@@ -100,12 +126,12 @@ namespace CradleLoader.Settings
                     Plugin.Logger.LogError($"[CradleLoader.Settings] Failed to save the config of {kv.Key}: {e}");
                 }
             }
-
-            // 提交之后，已落盘的值成为新的回滚基准。
-            Snapshot();
         }
 
-        /// <summary>字段回滚到快照。对应原版 <c>UiCFG.revertData</c>；不落盘，磁盘上还是上次提交的内容。</summary>
+        /// <summary>
+        /// 字段回滚到快照。对应原版 <c>UiCFG.revertData</c>。
+        /// 通常不落盘，磁盘上还是上次提交的内容；但快照之后调过公开的 Save 的话，盘上是没确认的值，这里要把回滚后的值写回去。
+        /// </summary>
         internal static void Revert()
         {
             foreach (KeyValuePair<SettingDefinition, object> kv in snapshot)
@@ -115,6 +141,13 @@ namespace CradleLoader.Settings
                 {
                     kv.Key.Apply(kv.Value, notify: true);
                 }
+            }
+
+            // 放在循环之后：OnChanged 里也可能调公开的 Save，那时字段还只回滚了一部分，要等全部回滚完再写。
+            if (savedSinceSnapshot)
+            {
+                WriteAll();
+                savedSinceSnapshot = false;
             }
         }
 

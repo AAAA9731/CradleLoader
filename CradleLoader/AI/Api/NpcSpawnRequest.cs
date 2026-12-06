@@ -44,6 +44,8 @@ public sealed class NpcSpawnRequest
         return this;
     }
 
+    internal void ClearKey() => InstanceKey = null;
+
     public NpcSpawnRequest WithFacing(GameFacing facing) { Facing = facing; return this; }
 
     public NpcSpawnRequest WithBehavior(string behaviorId)

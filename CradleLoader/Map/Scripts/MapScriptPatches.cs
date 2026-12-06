@@ -15,6 +15,7 @@ namespace CradleLoader.Map.Scripts
         [HarmonyPrefix]
         static bool Prefix(Map2d M, bool reloading)
         {
+            MapScriptRevision.MarkBuilt(M);
             string data;
             try
             {

@@ -38,6 +38,9 @@ namespace CradleLoader.API
             }
         }
 
+        /// <summary>当前是否有一个已经开始、还没结束的世界（新游戏或读档之后，回标题之前）。</summary>
+        internal static bool IsWorldActive => worldActive;
+
         /// <summary>注册一个"等就绪后执行"的回调；已就绪则立即执行，否则排队等资源就绪后统一执行。</summary>
         internal static void WhenReady(Action action)
         {

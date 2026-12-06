@@ -48,6 +48,8 @@ Hat.cmod
 
 ## About/About.xml
 
+用 CradleToolkit 的项目模板时，这份清单在项目里叫 `Main.cminfo`（根目录），打包时原样写成包里的 `About/About.xml`。
+
 ```xml
 <Mod Id="someone.hatmod" Version="1.2.0">
   <Name>帽子</Name>
@@ -159,7 +161,7 @@ CradleLoader 由两部分组成：BepInEx 插件 `plugins\CradleLoader\CradleLoa
 
 ## 打包与开发
 
-用 [CradleToolkit](https://github.com/AAAA9731/CradleToolkit)（Visual Studio 扩展）的 **CradleLoader Mod** 项目模板时，下面这些都已经配好：About.xml 在设置窗口里编辑，每次编译自动打成 `.cmod`，可选复制进游戏的 `Mods\`，右键项目导出 `.cmod`。自己搭项目时参照下面的做法。
+用 [CradleToolkit](https://github.com/AAAA9731/CradleToolkit)（Visual Studio 扩展）的 **CradleLoader Mod** 项目模板时，下面这些都已经配好：清单写在项目根目录的 `Main.cminfo` 里（内容和下面的 About.xml 一样，打包时写成包里的 `About/About.xml`），在它的编辑页里改，每次编译自动打成 `.cmod`，可选复制进游戏的 `Mods\`，右键项目导出 `.cmod`。自己搭项目时参照下面的做法。
 
 打包要求：
 

@@ -43,9 +43,10 @@ namespace CradleLoader.Magic.Runtime
             set
             {
                 opacity = value;
-                if (node != null)
+                DrawNode live = Node;
+                if (live != null)
                 {
-                    node.Opacity = value;
+                    live.Opacity = value;
                 }
             }
         }
@@ -57,9 +58,10 @@ namespace CradleLoader.Magic.Runtime
             set
             {
                 visible = value;
-                if (node != null)
+                DrawNode live = Node;
+                if (live != null)
                 {
-                    node.Visible = value;
+                    live.Visible = value;
                 }
             }
         }
@@ -71,14 +73,16 @@ namespace CradleLoader.Magic.Runtime
             set
             {
                 order = value;
-                if (node != null)
+                DrawNode live = Node;
+                if (live != null)
                 {
-                    node.Order = value;
+                    live.Order = value;
                 }
             }
         }
 
-        internal DrawNode Node => node;
+        /// <summary>还能用的节点。换图时 Drawing 会连同 Surface 一起释放节点，之后按没有节点处理，避免抛 ObjectDisposedException。</summary>
+        internal DrawNode Node => node != null && !node.IsDisposed ? node : null;
 
         /// <summary>本件自己在 X 方向的缩放因子，与所属对象的缩放相乘。图片用它做水平翻转。</summary>
         internal virtual float LocalScaleX => 1f;
@@ -95,12 +99,13 @@ namespace CradleLoader.Magic.Runtime
         /// <summary>把所属对象的旋转和缩放，连同本件自己的偏移，一起写进节点变换。</summary>
         internal void ApplyTransform()
         {
-            if (node == null || owner == null)
+            DrawNode live = Node;
+            if (live == null || owner == null)
             {
                 return;
             }
 
-            node.Transform = new DrawTransform(
+            live.Transform = new DrawTransform(
                 new DrawPoint(offset.x, offset.y),
                 owner.Rotation,
                 owner.Scale * LocalScaleX,

@@ -126,10 +126,14 @@ namespace CradleLoader.Map.Authoring
         /// <summary>
         /// 检查连接规则。<paramref name="lookup"/> 按地图 key 找地图文档，找不到返回 null；
         /// 传 null 时不检查地图和标记点是否存在（只查连接本身的规则）。
+        /// 先剔除自身有错的连接（缺端点、两端同图、端点不存在、出发点不是出口、边缘出口没落到对边），
+        /// 剩下的按登记顺序查出发点冲突；被剔除的连接不占出发点。
         /// </summary>
         public List<CmapcDiagnostic> Validate(Func<string, CmapDocument> lookup)
         {
             var diagnostics = new List<CmapcDiagnostic>();
+            // 自身有错的连接记在这里。它们不参与出发点占用，否则一条无效连接会挤掉同一出口上的有效连接。
+            var invalid = new HashSet<int>();
             for (int i = 0; i < Links.Count; i++)
             {
                 CmapcLink link = Links[i];
@@ -138,23 +142,27 @@ namespace CradleLoader.Map.Authoring
                     || string.IsNullOrWhiteSpace(link.ToMap) || string.IsNullOrWhiteSpace(link.ToLp))
                 {
                     diagnostics.Add(CmapcDiagnostic.Error(i, "Link " + (i + 1) + " is missing a map or label point key."));
+                    invalid.Add(i);
                     continue;
                 }
                 if (link.Map == link.ToMap)
                 {
                     diagnostics.Add(CmapcDiagnostic.Error(i, name + ": both ends are on map '" + link.Map + "'. Links connect two different maps."));
+                    invalid.Add(i);
                     continue;
                 }
 
                 if (lookup != null)
                 {
-                    CheckEnd(lookup, link.Map, link.Lp, i, name, diagnostics);
-                    CheckEnd(lookup, link.ToMap, link.ToLp, i, name, diagnostics);
+                    // 两端都要查，不能因为第一端有错就跳过第二端的报错。
+                    bool fromBad = CheckEnd(lookup, link.Map, link.Lp, i, name, diagnostics);
+                    bool toBad = CheckEnd(lookup, link.ToMap, link.ToLp, i, name, diagnostics);
+                    if (fromBad || toBad) invalid.Add(i);
                 }
             }
 
-            // 每个出发点只能去一个地方；出发点必须是出口，边缘出口只能落到对边。
-            var departures = new Dictionary<string, int>(StringComparer.Ordinal);
+            // 第一遍：出发点必须是出口，边缘出口只能落到对边。这两种错同样让连接失效。
+            // 已经因为端点无效记过的连接也照查，作者一次看到这条连接的全部问题。
             foreach (CmapcRoute route in Routes())
             {
                 CmapcLink link = Links[route.LinkIndex];
@@ -165,6 +173,7 @@ namespace CradleLoader.Map.Authoring
                 {
                     diagnostics.Add(CmapcDiagnostic.Error(route.LinkIndex, name + ": '" + route.Lp + "' is not an exit (ExitL/T/R/B_ or ExitD_), so the player cannot leave through it."
                         + (link.OneWay ? "" : " Make the link one-way, starting from the exit.")));
+                    invalid.Add(route.LinkIndex);
                     continue;
                 }
                 if (kind == CmapcEndpointKind.Edge)
@@ -174,8 +183,19 @@ namespace CradleLoader.Map.Authoring
                     {
                         diagnostics.Add(CmapcDiagnostic.Error(route.LinkIndex, name + ": the edge exit '" + route.Lp + "' must land on an Exit"
                             + CmapcEndpoints.Opposite(side) + "_ edge exit of the other map, not on '" + route.ToLp + "'."));
+                        invalid.Add(route.LinkIndex);
                     }
                 }
+            }
+
+            // 第二遍：每个出发点只能去一个地方，只在剩下的连接之间查。
+            var departures = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (CmapcRoute route in Routes())
+            {
+                if (invalid.Contains(route.LinkIndex)) continue;
+                CmapcLink link = Links[route.LinkIndex];
+                if (string.IsNullOrWhiteSpace(route.Map) || string.IsNullOrWhiteSpace(route.Lp) || link.Map == link.ToMap) continue;
+                string name = link.Describe();
                 string key = route.Map + "\n" + route.Lp;
                 if (departures.TryGetValue(key, out int first))
                 {
@@ -211,16 +231,19 @@ namespace CradleLoader.Map.Authoring
             return changed;
         }
 
-        private static void CheckEnd(Func<string, CmapDocument> lookup, string mapKey, string lp, int index, string name, List<CmapcDiagnostic> diagnostics)
+        // 返回这次是否加了 Error 级诊断（地图不存在或标记点不存在），调用方据此把连接记为无效。
+        private static bool CheckEnd(Func<string, CmapDocument> lookup, string mapKey, string lp, int index, string name, List<CmapcDiagnostic> diagnostics)
         {
             CmapDocument map = lookup(mapKey);
             if (map == null)
             {
                 diagnostics.Add(CmapcDiagnostic.Error(index, name + ": map '" + mapKey + "' is not in the project."));
-                return;
+                return true;
             }
             bool found = map.Layers.Any(l => l.Elements.Any(e => e.Kind == CmapElementKind.LabelPoint && e.Key == lp));
-            if (!found) diagnostics.Add(CmapcDiagnostic.Error(index, name + ": map '" + mapKey + "' has no label point '" + lp + "'."));
+            if (found) return false;
+            diagnostics.Add(CmapcDiagnostic.Error(index, name + ": map '" + mapKey + "' has no label point '" + lp + "'."));
+            return true;
         }
 
         private static string Attr(XElement element, string name) => ((string)element.Attribute(name) ?? "").Trim();

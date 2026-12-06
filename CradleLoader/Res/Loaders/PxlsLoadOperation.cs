@@ -22,13 +22,19 @@ namespace CradleLoader.Res.Loaders
         private readonly FrameNamePolicy framePolicy;
         private readonly string framePrefix;
 
-        private List<string> registeredFrameKeys;
+        private List<FrameWrite> registeredFrameKeys;
         private Texture2D[] ownedTextures;
         private XX.MImage image;
         private bool teardownRequested;
         private bool succeeded;
 
         internal bool IsDone { get; private set; }
+
+        /// <summary>
+        /// 这个操作是否正占着 <paramref name="candidateTitle"/>：已请求释放、但解析还没完成所以还没拆。
+        /// 这段时间里 title 仍在 <c>PxlsLoader</c> 的全局字典里，同路径重新加载会因此失败，需要换 title。
+        /// </summary>
+        internal bool IsPendingTeardownOf(string candidateTitle) => teardownRequested && !IsDone && title == candidateTitle;
 
         internal PxlsLoadOperation(
             PxlsCharacterHandle handle,
@@ -122,6 +128,10 @@ namespace CradleLoader.Res.Loaders
                 // assignMI 必须晚于 ReplaceExternalPng；帧名注册必须晚于 assignMI，否则会撞上 MTRX.getMI 的空纹理陷阱。
                 XX.MTRX.assignMI(character, image);
                 registeredFrameKeys = PxlsRegistration.Register(character, framePolicy, framePrefix);
+                if (framePolicy == FrameNamePolicy.Raw)
+                {
+                    PxlsRegistration.WarnIfOverwritten(registeredFrameKeys, handle.Id);
+                }
 
                 XX.MImage roundTrip = XX.MTRX.getMI(character, no_make_mi: true);
                 if (!ReferenceEquals(roundTrip, image))

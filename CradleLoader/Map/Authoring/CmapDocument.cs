@@ -202,7 +202,17 @@ namespace CradleLoader.Map.Authoring
 
         public void Save(string path)
         {
-            File.WriteAllText(path, ToXml(), new UTF8Encoding(false));
+            // 先写临时文件再换过去：写到一半出错时旧文件还完整，不会被截断。
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, ToXml(), new UTF8Encoding(false));
+            if (File.Exists(path))
+            {
+                File.Replace(temp, path, null);
+            }
+            else
+            {
+                File.Move(temp, path);
+            }
         }
 
         public void Validate()
@@ -589,7 +599,16 @@ namespace CradleLoader.Map.Authoring
             }
         }
 
-        private static string F(float value) => value.ToString("0.#########", CultureInfo.InvariantCulture);
+        private static string F(float value)
+        {
+            string text = value.ToString("0.#########", CultureInfo.InvariantCulture);
+
+            // 绝对值小于约 5e-10 的值按这个格式写成 "0"，读回来变成 0，visualWidth 这类要求大于 0 的值下次就打不开了；
+            // 这种值改用 "R"（科学计数法；Float、AddFloatList 按 NumberStyles.Float 读，认指数）。
+            return value != 0 && float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture) == 0
+                ? value.ToString("R", CultureInfo.InvariantCulture)
+                : text;
+        }
 
         private static string FloatList(IEnumerable<float> values)
             => string.Join(",", values.Select(F));

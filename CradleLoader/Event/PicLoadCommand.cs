@@ -21,6 +21,12 @@ namespace CradleLoader.Events
         {
             internal string ImageId;
             internal EvImg Img;
+            // 纹理的引用计数挂在租约上，租约被 GC 终结时会释放；登记项必须握住它，
+            // 否则纹理归零会被卸掉，图片变成空的。换图时才放。
+            internal IResourceLease<Texture2D> Lease;
+            // 原点记在登记项里，同一张图只改原点时才能认出来并重新生成。
+            internal float OriginX;
+            internal float OriginY;
         }
 
         private static readonly Dictionary<string, Entry> Loaded = new Dictionary<string, Entry>(StringComparer.Ordinal);
@@ -74,9 +80,11 @@ namespace CradleLoader.Events
             }
 
             BDic<string, EvImg> dic = EV.Pics.OPc;
+            float ox = r.Nm(3, 0f);
+            float oy = r.Nm(4, 0f);
             Entry old;
             Loaded.TryGetValue(id, out old);
-            if (old != null && old.ImageId == image && dic.ContainsKey(id) && dic[id] == old.Img)
+            if (old != null && old.ImageId == image && old.OriginX == ox && old.OriginY == oy && dic.ContainsKey(id) && dic[id] == old.Img)
             {
                 return;
             }
@@ -87,11 +95,18 @@ namespace CradleLoader.Events
                 return;
             }
 
-            // 租约不释放：图片要显示到会话结束，纹理由 Res 的缓存持有。
+            // 租约由登记项持有，到这个 id 换成别的图为止才释放。
             IResourceLease<Texture2D> lease = resources.Texture(path);
-            float ox = r.Nm(3, 0f);
-            float oy = r.Nm(4, 0f);
-            EvImg img = BuildImg(id, lease.Value, ox, oy);
+            EvImg img;
+            try
+            {
+                img = BuildImg(id, lease.Value, ox, oy);
+            }
+            catch
+            {
+                lease.Dispose();
+                throw;
+            }
 
             List<EvImg> list = EV.Pics.AImgs;
             if (old != null)
@@ -101,7 +116,9 @@ namespace CradleLoader.Events
 
             dic[id] = img;
             list.Add(img);
-            Loaded[id] = new Entry { ImageId = image, Img = img };
+            Loaded[id] = new Entry { ImageId = image, OriginX = ox, OriginY = oy, Img = img, Lease = lease };
+            // 先登记新图再放旧租约：同一张图重登记时引用计数不会中途归零。
+            old?.Lease?.Dispose();
             EventLog.Info("PIC_LOAD: '" + id + "' <- " + image + " (" + lease.Value.width + "x" + lease.Value.height + ")");
         }
 

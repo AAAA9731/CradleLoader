@@ -173,7 +173,10 @@ internal sealed class NativeFindTargetNode : BehaviorNode
     {
         NelEnemy? enemy = NativeEnemyHost.Enemy(context.Actor);
         NAI? nai = enemy?.getAI();
-        if (enemy == null || nai == null || nai.FD_SearchPlayer == null) return NodeStatus.Failure;
+        if (enemy == null || nai == null) return NodeStatus.Failure;
+
+        // 原版只在 NAI.consider 里懒加载这个委托，被接管的敌人 consider 已被压制，所以这里照原版补上默认搜索。
+        nai.FD_SearchPlayer ??= nai.SearchPlayerDefault;
         M2Attackable? found = nai.FD_SearchPlayer(enemy, 0f);
         if (found == null || !context.Actor.IsHostileTo(found)) return NodeStatus.Failure;
         return context.Actor.SetTarget(found) ? NodeStatus.Success : NodeStatus.Failure;

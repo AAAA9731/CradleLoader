@@ -81,7 +81,15 @@ namespace CradleLoader.Particles.Effects
                              .Where(name => name.EndsWith(CEffectSyntax.Extension, StringComparison.OrdinalIgnoreCase))
                              .OrderBy(name => name, StringComparer.Ordinal))
                 {
-                    RegisterEmbedded(assembly, resource, null);
+                    // 逐个登记：一个文件出错（重名、名字不合法、太大）只跳过它，不影响别的模组。
+                    try
+                    {
+                        RegisterEmbedded(assembly, resource, null);
+                    }
+                    catch (Exception ex)
+                    {
+                        ReportSkipped(ex, $"'{resource}' in {assembly.GetName().Name}");
+                    }
                 }
             }
         }
@@ -97,19 +105,41 @@ namespace CradleLoader.Particles.Effects
                 if (totalChars > MaxTotalChars)
                     throw new InvalidDataException($"Embedded .ceffect resources total {totalChars} characters; the limit is {MaxTotalChars}.");
 
-                List<EffectFileRecord> ordered = _pending
-                    .OrderBy(record => record.Owner.FullName, StringComparer.Ordinal)
-                    .ThenBy(record => record.VirtualName, StringComparer.Ordinal)
-                    .ToList();
+                // 逐文件解析、查分节 key：出错的文件记一条错误后剔除，key 撞车时留先排到的，其余照常登记。
+                var ordered = new List<EffectFileRecord>();
+                var outlines = new Dictionary<string, CEffectOutline>(StringComparer.Ordinal);
+                var sectionOwners = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (EffectFileRecord record in _pending
+                             .OrderBy(record => record.Owner.FullName, StringComparer.Ordinal)
+                             .ThenBy(record => record.VirtualName, StringComparer.Ordinal))
+                {
+                    string origin = $"'{record.ResourceName}' in {record.Owner.GetName().Name}";
+                    try
+                    {
+                        CEffectOutline outline = CEffectSyntax.Parse(record.Text, record.ResourceName);
+                        var own = new Dictionary<string, string>(StringComparer.Ordinal);
+                        CEffectSyntax.ValidateUniqueSectionKeys(outline.Sections.Select(section => (section, origin)));
+                        foreach (CEffectSection section in outline.Sections)
+                        {
+                            string compound = section.Label + ":" + section.Key;
+                            if (sectionOwners.TryGetValue(compound, out string previous))
+                                throw new InvalidDataException(
+                                    $"Duplicate {section.Label} key '{section.Key}' in {previous} and {origin}.");
+                            own[compound] = origin;
+                        }
+
+                        foreach (KeyValuePair<string, string> pair in own) sectionOwners[pair.Key] = pair.Value;
+                        outlines[record.VirtualName] = outline;
+                        ordered.Add(record);
+                    }
+                    catch (Exception ex)
+                    {
+                        ReportSkipped(ex, origin);
+                    }
+                }
+
                 Dictionary<string, EffectFileRecord> byName =
                     ordered.ToDictionary(record => record.VirtualName, StringComparer.Ordinal);
-                Dictionary<string, CEffectOutline> outlines = ordered.ToDictionary(
-                    record => record.VirtualName,
-                    record => CEffectSyntax.Parse(record.Text, record.ResourceName),
-                    StringComparer.Ordinal);
-
-                CEffectSyntax.ValidateUniqueSectionKeys(ordered.SelectMany(record =>
-                    outlines[record.VirtualName].Sections.Select(section => (section, $"'{record.ResourceName}'"))));
 
                 // 只有登记在同一批里的 @include 才由 CradleLoader 合并，其余原样留给原版加载器。
                 Dictionary<string, CEffectBundleFile> bundle = ordered.ToDictionary(
@@ -129,6 +159,20 @@ namespace CradleLoader.Particles.Effects
                     CEffectSyntax.BuildRuntimeText(RuntimeTextHeader, bundle));
                 _sealed = true;
                 return _snapshot;
+            }
+        }
+
+        /// <summary>登记或解析时被跳过的文件，记一条错误；不在 Unity 里运行（离线测试）时只写控制台。</summary>
+        private static void ReportSkipped(Exception ex, string origin)
+        {
+            string message = $"Skipped .ceffect {origin}: {ex.Message}";
+            try
+            {
+                CradleLoader.CLAPI.Errors.Report(ex, "CradleLoader.Particles " + message);
+            }
+            catch
+            {
+                Console.Error.WriteLine("[CradleLoader.Particles] " + message);
             }
         }
 

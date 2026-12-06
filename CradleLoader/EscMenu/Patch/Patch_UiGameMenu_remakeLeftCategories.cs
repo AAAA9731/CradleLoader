@@ -17,6 +17,7 @@ namespace CradleLoader.EscMenu.Patch
         [HarmonyPrefix]
         static void Prefix(UiGameMenu __instance)
         {
+            GameMenuCategories.CategoryBox = __instance.BxCategory;
             __instance.BxCategory.use_scroll = GameMenuCategories.ShouldScrollCategories;
 
             // 强制 Clear()+init() 一次，让刚设置的 use_scroll 在本次重建里就生效。

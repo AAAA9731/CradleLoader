@@ -44,7 +44,33 @@ namespace CradleLoader.EscMenu
         }
 
         public override bool canInitEdit() => reg.CanEnter();
-        public override void initEdit() { }
-        public override void quitEdit() { }
+
+        // 正在编辑（光标在内容区）的自定义分类：CUI 确认框开着时，原版 EDIT 状态的取消键（退回分类列表）要停掉，取消键只归确认框。
+        static GameMenuCategoryController editing;
+
+        public override void initEdit()
+        {
+            editing = this;
+            SyncCancelable();
+        }
+
+        public override void quitEdit()
+        {
+            cancelable = true;
+            if (editing == this)
+            {
+                editing = null;
+            }
+        }
+
+        /// <summary>按有没有开着的 CUI 确认框设正在编辑的分类能不能用取消键退出；确认框开关时调用。</summary>
+        internal static void SyncCancelable()
+        {
+            if (editing != null)
+            {
+                // 只看开着没有：关掉的那一帧原版的取消键状态已被确认框清掉（CuiDialog.ConsumeCancel），这里要马上恢复，不然之后再也退不出分类。
+                editing.cancelable = !UI.CuiDialog.AnyOpen;
+            }
+        }
     }
 }

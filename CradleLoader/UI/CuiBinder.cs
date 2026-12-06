@@ -41,6 +41,9 @@ namespace CradleLoader.UI
         bool disposed;
         bool rebuildQueued;
 
+        // 还生效的绑定：视图模型整个换掉时（RebuildFor）要找到同一个 CUI 建在各处的内容，包括 ESC 菜单分类这种不归 CUIRuntime 管的窗口。
+        static readonly List<CuiBinder> live = new List<CuiBinder>();
+
         CuiBinder(ICUI owner, UiBoxDesigner designer)
         {
             this.owner = owner;
@@ -68,7 +71,35 @@ namespace CradleLoader.UI
 
             var binder = new CuiBinder(owner, designer);
             host.Replace(binder);
+            live.Add(binder);
             return binder;
+        }
+
+        /// <summary>
+        /// 视图模型整个换成另一个对象之后调用（生成代码的 ViewModel setter 调它）：<see cref="CUIRuntime"/> 管的窗口照 <see cref="CUIRuntime.Rebuild"/>
+        /// （显示中原地刷新、隐藏的拆掉），别处用这个 CUI 建的内容（ESC 菜单的分类内容区）下一帧按新视图模型重建，不再绑着旧的。
+        /// </summary>
+        public static void RebuildFor(ICUI owner)
+        {
+            if (owner == null)
+            {
+                return;
+            }
+
+            CUIRuntime runtime = CUIRuntime.Of(owner);
+            UiBoxDesigner runtimeWindow = runtime?.Window;
+            if (runtime != null && (runtime.State == CUIState.Shown || runtime.State == CUIState.Hidden))
+            {
+                runtime.Rebuild();
+            }
+
+            foreach (CuiBinder binder in live.ToArray())
+            {
+                if (binder.owner == owner && binder.designer != runtimeWindow)
+                {
+                    binder.RequestRebuild();
+                }
+            }
         }
 
         /// <summary>退订 <paramref name="designer"/> 当前的绑定；窗口拆掉之前调用。</summary>
@@ -253,8 +284,30 @@ namespace CradleLoader.UI
         /// 点击执行 <paramref name="get"/> 取到的命令；<see cref="ICommand.CanExecute"/> 为 false 时按钮锁住，
         /// <see cref="ICommand.CanExecuteChanged"/> 时刷新。<paramref name="source"/> 的 <paramref name="property"/> 换了命令时跟着换；
         /// 命令为 null 时按钮不锁、点了什么都不做。<paramref name="parameter"/> 原样传给命令（列表行一般传这一行的数据项）。
+        /// 参数在构建时取一次就定死了；要跟着视图模型属性变的，用下面接 <c>Func&lt;object&gt;</c> 的重载。
         /// </summary>
         public void Command(aBtn button, object source, string property, Func<ICommand> get, object parameter = null)
+            => Command(button, source, property, get, () => parameter);
+
+        /// <summary>
+        /// 和上面的重载一样，但 <paramref name="parameter"/> 在 CanExecute 和 Execute 时才调用取值，
+        /// 所以绑到会变的视图模型属性（如 <c>{Binding SelectedItem}</c>）时，按钮拿到的是当前值。<paramref name="parameter"/> 为 null 或返回 null 时传 null。
+        /// </summary>
+        public void Command(aBtn button, object source, string property, Func<ICommand> get, Func<object> parameter)
+            => BindCommand(button, source, property, get, parameter);
+
+        /// <summary>
+        /// 和上面的重载一样，并且 <paramref name="parameterSource"/> 的 <paramref name="parameterProperty"/> 变了（参数绑的视图模型属性，
+        /// 如 <c>{Binding SelectedItem}</c>）时重新查 <see cref="ICommand.CanExecute"/>，按钮的锁定状态跟着参数走（和 WPF 一样）。
+        /// </summary>
+        public void Command(aBtn button, object source, string property, Func<ICommand> get, Func<object> parameter, object parameterSource, string parameterProperty)
+        {
+            Action refresh = BindCommand(button, source, property, get, parameter);
+            Watch(parameterSource, parameterProperty, refresh);
+        }
+
+        /// <summary>绑命令，返回按当前命令和参数刷新锁定状态的动作。</summary>
+        Action BindCommand(aBtn button, object source, string property, Func<ICommand> get, Func<object> parameter)
         {
             Require(button, get);
             ICommand current = null;
@@ -263,7 +316,7 @@ namespace CradleLoader.UI
             {
                 if (button != null)
                 {
-                    SetLocked(button, current != null && !current.CanExecute(parameter));
+                    SetLocked(button, current != null && !current.CanExecute(parameter?.Invoke()));
                 }
             };
             onCanExecuteChanged = (sender, e) =>
@@ -309,15 +362,18 @@ namespace CradleLoader.UI
                 {
                     Run(() =>
                     {
-                        if (command.CanExecute(parameter))
+                        object value = parameter?.Invoke();
+                        if (command.CanExecute(value))
                         {
-                            command.Execute(parameter);
+                            command.Execute(value);
                         }
                     });
                 }
 
                 return true;
             });
+
+            return refresh;
         }
 
         /// <summary>
@@ -475,10 +531,15 @@ namespace CradleLoader.UI
             {
                 radio.addChangedFn((container, previous, current) =>
                 {
-                    if (!disposed)
+                    // 原版的回滚发生在所有回调跑完之后：OnChanged 返回 false 时控件会退回旧选项。
+                    // 所以这里不能立刻写 current，要排到下一次派发再写控件的实际值，视图模型和控件才对得上。
+                    Infra.CallbackRuntime.Enqueue(() =>
                     {
-                        Run(() => set(current));
-                    }
+                        if (!disposed)
+                        {
+                            Run(() => set(radio.getValue()));
+                        }
+                    });
 
                     return true;
                 });
@@ -526,6 +587,16 @@ namespace CradleLoader.UI
             rebuildQueued = false;
             if (disposed || designer == null)
             {
+                return;
+            }
+
+            // 窗口里的输入框正在打字（比如搜索框改了查询串、视图模型重新填了列表）：重建会把它连同输入状态一起销毁，
+            // 玩家接着打的字就成了操作键。等它失焦（回车、取消、点别处）再重建。
+            LabeledInputField typing = LabeledInputField.CurFocused;
+            if (typing != null && typing.transform.IsChildOf(designer.transform))
+            {
+                rebuildQueued = true;
+                CuiRebuildQueue.Enqueue(this);
                 return;
             }
 
@@ -577,6 +648,7 @@ namespace CradleLoader.UI
             }
 
             disposed = true;
+            live.Remove(this);
             deferred = null;
             foreach (Action release in releases)
             {

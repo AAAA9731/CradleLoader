@@ -9,6 +9,12 @@ namespace CradleLoader.Res.Pxls
         /// <summary><c>PxlsLoader</c> 的 title 字典是进程级全局的；<c>"pr:"</c> 前缀 + modId 避免撞原版和跨模组撞车。</summary>
         internal static string BuildTitle(string modId, string normalizedPath) => "pr:" + modId + "/" + normalizedPath;
 
+        /// <summary>同一路径的旧加载还没拆完时，title 会被占住；换代次后缀重试，最多试到这个代次。</summary>
+        internal const int MaxTitleGenerations = 4;
+
+        /// <summary>第 1 代用原 title，之后追加 <c>"#代次"</c>。后缀只用于 <c>PxlsLoader</c> 的字典键，路径和模组 id 始终从 <see cref="ResourceId"/> 取，不从 title 反推。</summary>
+        internal static string BuildTitleGeneration(string baseTitle, int generation) => generation <= 1 ? baseTitle : baseTitle + "#" + generation;
+
         /// <summary>三级候选文件名链，首个命中为准：①友好命名（<c>name.png</c>/<c>.parts.png</c>/<c>.&lt;i&gt;.png</c>）②过渡命名③与原版 AssetBundle 命名一致的兼容别名。</summary>
         internal static IReadOnlyList<string> ExternalTextureCandidates(string pxlsAbsolutePath, int index)
         {

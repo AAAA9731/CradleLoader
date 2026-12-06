@@ -12,6 +12,9 @@ namespace CradleLoader.Res
     /// </summary>
     public sealed class OwnerScope
     {
+        /// <summary>占位纹理和占位音频共用的名字；图标图集靠它认出占位纹理，按"没加载"处理，而不是当成真图标。</summary>
+        internal const string PlaceholderName = "CLRes_Placeholder";
+
         private readonly ModResources owner;
         private readonly Dictionary<ResourceId, (object Value, IDisposable Cleanup)> held =
             new Dictionary<ResourceId, (object, IDisposable)>();
@@ -104,7 +107,7 @@ namespace CradleLoader.Res
             {
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
-                name = "CLRes_Placeholder",
+                name = PlaceholderName,
             };
 
             Color32 magenta = new Color32(255, 0, 255, 255);
@@ -137,7 +140,7 @@ namespace CradleLoader.Res
 
         private static (AudioClip Value, IDisposable Cleanup) CreatePlaceholderAudio()
         {
-            AudioClip clip = AudioClip.Create("CLRes_Placeholder", 1, 1, 44100, stream: false);
+            AudioClip clip = AudioClip.Create(PlaceholderName, 1, 1, 44100, stream: false);
             clip.SetData(new float[1], 0);
             return (clip, new DisposeAction(() => UnityEngine.Object.DestroyImmediate(clip)));
         }

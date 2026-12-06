@@ -52,7 +52,22 @@ internal static class NpcSpawner
 
         string key = request.InstanceKey ?? $"{request.DefinitionId}#{Interlocked.Increment(ref nextKey)}";
         if (AIActorRegistry.FindNpc(key, request.Map) != null) return Fail($"NPC instance key '{key}' is already in use.");
-        if (request.InstanceKey == null) request.WithKey(key);
+        if (request.InstanceKey != null) return SpawnWithKey(request, key);
+
+        // 没指定 key：提供者从 request 读 key，所以生成期间临时写进去，结束后还原，同一个请求可以反复用，每次得到新 key。
+        request.WithKey(key);
+        try
+        {
+            return SpawnWithKey(request, key);
+        }
+        finally
+        {
+            request.ClearKey();
+        }
+    }
+
+    static AINpc? SpawnWithKey(NpcSpawnRequest request, string key)
+    {
         INpcBodyProvider? provider = Providers.Find(x => x.CanSpawn(request.DefinitionId));
         if (provider == null) return Fail($"NPC definition '{request.DefinitionId}' is not registered.");
         if (request.Faction != null && !AiFactions.IsDefined(request.Faction))

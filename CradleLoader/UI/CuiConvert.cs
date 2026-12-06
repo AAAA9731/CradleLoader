@@ -112,6 +112,29 @@ namespace CradleLoader.UI
                     return (T)Enum.ToObject(target, Convert.ToInt32(value, CultureInfo.InvariantCulture));
                 }
 
+                // 文字写回小数属性：Convert.ChangeType 解析时带 AllowThousands，"0,5" 会被读成 5，所以自己按不带千位分隔符的规则解析，读不了保留原值。
+                if (value is string text && IsFraction(target))
+                {
+                    if (target == typeof(decimal))
+                    {
+                        if (!decimal.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal exact))
+                        {
+                            return current;
+                        }
+
+                        value = exact;
+                    }
+                    else
+                    {
+                        if (!double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+                        {
+                            return current;
+                        }
+
+                        value = parsed;
+                    }
+                }
+
                 // 小数写回整数属性时四舍五入，不截断。
                 if (value is float single && IsInteger(target))
                 {
@@ -150,6 +173,8 @@ namespace CradleLoader.UI
 
             return new Color32((byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value);
         }
+
+        static bool IsFraction(Type type) => type == typeof(float) || type == typeof(double) || type == typeof(decimal);
 
         static bool IsInteger(Type type) => type == typeof(int) || type == typeof(long) || type == typeof(short)
             || type == typeof(byte) || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort) || type == typeof(sbyte);

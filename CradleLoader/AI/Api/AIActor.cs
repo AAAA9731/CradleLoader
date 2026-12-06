@@ -21,6 +21,7 @@ public class AIActor
     /// </summary>
     internal const float SecondsPerStep = 1f / 60f;
 
+    // 只存覆盖（AttachBehavior 传入的和 SetBehaviorAttribute 设的），不含 .cai 默认值；热重载时只把这些带过去，改过的默认值才会生效。
     readonly Dictionary<string, object?> behaviorAttributes = new Dictionary<string, object?>(StringComparer.Ordinal);
     readonly IAiBody body;
     M2Attackable? target;
@@ -181,7 +182,10 @@ public class AIActor
         behavior = next!;
         ReplaceRule = null;
         behaviorAttributes.Clear();
-        foreach (KeyValuePair<string, object?> value in behavior.Attributes) behaviorAttributes[value.Key] = value.Value;
+        if (attributes != null)
+        {
+            foreach (KeyValuePair<string, object?> value in attributes) behaviorAttributes[value.Key] = value.Value;
+        }
         behaviorEnabled = true;
         body.SetMovementControlled(true);
         return true;
@@ -229,7 +233,7 @@ public class AIActor
     public bool TryGetBehaviorAttribute<T>(string key, out T value)
     {
         value = default!;
-        if (!IsValid || string.IsNullOrEmpty(key) || behavior == null || !behaviorAttributes.TryGetValue(key, out object? raw)) return false;
+        if (!IsValid || string.IsNullOrEmpty(key) || behavior == null || !behavior.Attributes.TryGetValue(key, out object? raw)) return false;
         if (raw is T typed)
         {
             value = typed;
@@ -267,8 +271,9 @@ public class AIActor
     public bool RemoveBehaviorAttribute(string key)
     {
         EnsureUsable();
-        if (behavior == null || string.IsNullOrEmpty(key) || !behavior.TryRemoveAttribute(key)) return false;
-        return behaviorAttributes.Remove(key);
+        if (behavior == null || string.IsNullOrEmpty(key) || !behaviorAttributes.Remove(key)) return false;
+        behavior.TryRemoveAttribute(key);
+        return true;
     }
 
     /// <summary>

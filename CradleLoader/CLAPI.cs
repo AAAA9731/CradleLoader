@@ -27,6 +27,9 @@ namespace CradleLoader
         /// <summary>事件命令：给原版事件脚本加命令，见 <see cref="Events.EventAPI"/>；模组用 <c>[CLEventCommand]</c> 标方法也能登记。</summary>
         public static Events.EventAPI Events { get; } = new();
 
+        /// <summary>自定义合成配方：查询配方 key、是否学会，以及让玩家学会一条配方。配方本身由 .cct 定义，见 <see cref="Crafting.CraftingAPI"/>。</summary>
+        public static Crafting.CraftingAPI Crafting { get; } = new();
+
         // ── 以下是各处共用的基础设施。
 
         /// <summary>BepInEx 已加载插件的只读视图；软依赖判断走 <see cref="Loader.ModulesAPI.IsLoaded"/>。</summary>

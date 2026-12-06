@@ -67,20 +67,24 @@ namespace CradleLoader.Events
             }
 
             string body = string.Join("\n", lines.ToArray());
-            bool found = false;
+            // 回放（ReapplyAll）按登记顺序进行，要和最后一次执行的顺序一致：同一正文再次执行时挪到末尾，
+            // 不留在首次登记的位置，否则 A、B、A 之后重载会显示 B。
+            int index = -1;
             for (int i = 0; i < Registry.Count; i++)
             {
                 if (Registry[i].Key == fam && Registry[i].Value == body)
                 {
-                    found = true;
+                    index = i;
                     break;
                 }
             }
 
-            if (!found)
+            if (index >= 0)
             {
-                Registry.Add(new KeyValuePair<string, string>(fam, body));
+                Registry.RemoveAt(index);
             }
+
+            Registry.Add(new KeyValuePair<string, string>(fam, body));
 
             Apply(fam, body);
         }
@@ -166,16 +170,22 @@ namespace CradleLoader.Events
                 string t = lines[i].Trim();
                 if (t.StartsWith("&&", StringComparison.Ordinal))
                 {
-                    // 和原版一样取 && 之后的第一个词（到空白为止），key 里可以有点号等字符。
-                    int e = 2;
+                    // 和原版 TX.readTexts 一样：&& 之后先跳过空白，再取到下一个空白为止的词，key 里可以有点号等字符。
+                    int s = 2;
+                    while (s < t.Length && char.IsWhiteSpace(t[s]))
+                    {
+                        s++;
+                    }
+
+                    int e = s;
                     while (e < t.Length && !char.IsWhiteSpace(t[e]))
                     {
                         e++;
                     }
 
-                    if (e > 2)
+                    if (e > s)
                     {
-                        keys.Add(t.Substring(2, e - 2));
+                        keys.Add(t.Substring(s, e - s));
                     }
                 }
                 else

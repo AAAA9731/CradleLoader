@@ -251,7 +251,7 @@ namespace CradleLoader.Preloader
                 TypeDefinition entry = ModEntryFinder.Find(
                     assemblies,
                     name => !modAssemblies.Contains(name) && !owners.ContainsKey(name) && IsGameOrBepInEx(external, name),
-                    package.Id);
+                    package.Id, out bool entryUnresolved);
                 string entryAssembly = entry?.Module.Assembly.Name.Name;
                 if (entryAssembly != null && skipped.Contains(entryAssembly))
                 {
@@ -284,6 +284,12 @@ namespace CradleLoader.Preloader
 
                 install.SkippedAssemblies.AddRange(skipped);
                 install.Files.Add(ModLayout.ToStatePath(ModPluginGenerator.Generate(package, entry, pluginDir)));
+
+                // 基类解析不了（多半是依赖的模组包还没装），入口可能没找全：不记哈希，下次启动哈希对不上就重装并重新找。
+                if (entryUnresolved)
+                {
+                    install.Hash = null;
+                }
             }
 
             foreach (IGrouping<string, (string Module, string Relative, ModSourceFile File)> module in content.GroupBy(c => c.Module, StringComparer.OrdinalIgnoreCase))
@@ -376,6 +382,13 @@ namespace CradleLoader.Preloader
                 return;
             }
 
+            // 根本身是联接或符号链接时不枚举：它指向的是别处的文件夹，不是 CradleLoader 建的。
+            if (IsLink(root))
+            {
+                ModPreloader.Logger.LogWarning($"Skipping {root}: it is a link, not a folder created by CradleLoader.");
+                return;
+            }
+
             foreach (string dir in Directory.GetDirectories(root))
             {
                 if (!installed.Contains(Path.GetFileName(dir)))
@@ -413,18 +426,62 @@ namespace CradleLoader.Preloader
 
             try
             {
-                // 文件夹包复制过来的文件可能带只读属性，删目录前先去掉。
-                foreach (string file in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
-                {
-                    File.SetAttributes(file, FileAttributes.Normal);
-                }
-
-                Directory.Delete(dir, true);
+                DeleteTree(dir);
                 return true;
             }
             catch (Exception ex)
             {
                 ModPreloader.Logger.LogWarning($"Could not delete {dir}: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 递归删目录。联接和符号链接只删链接本身、不跟进去：不然会顺着链接把安装根以外的文件也删掉。
+        /// 文件夹包复制过来的文件可能带只读属性，删文件前先去掉；链接文件不去，那样会改到链接指向的文件上。
+        /// </summary>
+        static void DeleteTree(string dir)
+        {
+            if (IsLink(dir))
+            {
+                Directory.Delete(dir, false);
+                return;
+            }
+
+            foreach (string sub in Directory.GetDirectories(dir))
+            {
+                if (IsLink(sub))
+                {
+                    Directory.Delete(sub, false);
+                }
+                else
+                {
+                    DeleteTree(sub);
+                }
+            }
+
+            foreach (string file in Directory.GetFiles(dir))
+            {
+                if (!IsLink(file))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
+                File.Delete(file);
+            }
+
+            Directory.Delete(dir, false);
+        }
+
+        /// <summary>是不是联接或符号链接（重解析点）；取属性失败（路径不存在等）时按不是处理。</summary>
+        static bool IsLink(string path)
+        {
+            try
+            {
+                return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+            }
+            catch (Exception)
+            {
                 return false;
             }
         }

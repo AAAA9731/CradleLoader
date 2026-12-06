@@ -16,6 +16,23 @@ namespace CradleLoader.Res.Runtime
             inFlight.Add(operation);
         }
 
+        /// <summary>
+        /// 同名 title 是否正被一个已请求释放、还没拆完的加载占着。解析完成前就释放时会出现这种情况，
+        /// 此时 <c>PxlsLoader</c> 的 title 还没回收，马上重新加载会失败，调用方应换一个 title 再试。
+        /// </summary>
+        internal static bool IsTitlePendingTeardown(string title)
+        {
+            foreach (PxlsLoadOperation operation in inFlight)
+            {
+                if (operation.IsPendingTeardownOf(title))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static void EnsureSubscribed()
         {
             if (subscribed)

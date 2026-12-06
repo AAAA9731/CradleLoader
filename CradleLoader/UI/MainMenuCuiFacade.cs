@@ -95,7 +95,10 @@ namespace CradleLoader.UI
                 throw new ArgumentNullException(nameof(cui));
             }
 
-            CUIRuntime runtime = CUIRuntime.Of(cui) ?? (UIAPI.Cui.IsRegistered(cui.Name) ? new CUIRuntime(cui) : UIAPI.Cui.Register(cui));
+            CUIRuntime existing = CUIRuntime.Of(cui);
+            CUIRuntime runtime = existing != null && existing.State != CUIState.Destroyed
+                ? existing
+                : UIAPI.Cui.IsRegistered(cui.Name) ? new CUIRuntime(cui) : UIAPI.Cui.Register(cui);
             AddButton(name, runtime, insertIndex);
             return runtime;
         }

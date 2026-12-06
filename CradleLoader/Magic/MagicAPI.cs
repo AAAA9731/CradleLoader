@@ -37,7 +37,8 @@ namespace CradleLoader.Magic
             }
 
             MagicSelector selector = ResolveSelector();
-            return selector != null && selector.isAssigned(registration.Kind);
+            // isObtained 是"已学会"；isAssigned 只表示"在魔法槽里"，学会了但没放进槽的会被当成没学会。
+            return selector != null && selector.isObtained(registration.Kind);
         }
 
         /// <summary>
@@ -63,9 +64,9 @@ namespace CradleLoader.Magic
             MagicKindInjector.Inject();
 
             // 首次授予时原版固定给 grade 0、忽略 max_grade，第二次调用才把等级提到 maxGrade。
-            bool wasAssigned = selector.isAssigned(registration.Kind);
+            bool wasObtained = selector.isObtained(registration.Kind);
             selector.setObtainFlag(registration.Kind, maxGrade);
-            if (!wasAssigned && maxGrade > 0)
+            if (!wasObtained && maxGrade > 0)
             {
                 selector.setObtainFlag(registration.Kind, maxGrade);
             }

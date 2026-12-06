@@ -14,7 +14,7 @@ CradleLoader.AI 用行为树驱动敌人和 NPC：挂到原版敌人、原版 NP
 | 配置目录 | `BepInEx/config/CradleLoader/AI/trees/` 下的 `.cai`，含子目录 |
 | 模组 | 模组程序集里的嵌入资源，资源名以 `.cai` 结尾。CradleToolkit 里是 `AI Behavior (.cai)` 项 |
 
-按内置、配置目录、模组的顺序登记。行为 id 只能登记一次：后面来源的同名 id 报错并跳过。同一来源内重复的 id，后者覆盖前者。
+按内置、配置目录、模组的顺序登记。行为 id 只能登记一次：后面来源的同名 id 报错并跳过。同一个模组程序集里重复的 id，后者覆盖前者。配置目录里每个文件各算一个来源：两个文件用同一个 id 时，后加载的报错跳过；热重载同一个文件时覆盖它原来的行为。
 
 `.cai` 只在启动时读一次，改动后要重启游戏。调试页的 Reload 只用内存中的版本重建运行时。加载完成后检查 SubTree 引用：引用的行为不存在，或引用绕回自己，都报错。
 
@@ -136,7 +136,7 @@ AINpc? guard = AIAPI.Npcs.Spawn(
 AINpc? same = AIAPI.Npcs.Find("guard_1");
 ```
 
-`.cnpc` 是 XML，根元素为 `<CNpc>`，没有子元素。在 CradleToolkit 里用 `NPC (.cnpc)` 项新建，保存时生成注册代码。属性：
+`.cnpc` 是 XML，根元素为 `<CNpc>`，没有子元素。在 CradleToolkit 里用 `NPC (.cnpc)` 项新建，保存时生成注册代码。双击 `.cnpc` 用表单编辑。属性：
 
 | 属性 | 含义 |
 | --- | --- |

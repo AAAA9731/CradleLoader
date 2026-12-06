@@ -270,25 +270,32 @@ namespace CradleLoader.Map.Internal
         {
             for (int i = Pending.Count - 1; i >= 0; i--)
             {
+                // 上一轮的回调可能增删了队列，下标要重新核对。
+                if (i >= Pending.Count) continue;
                 PendingTransition item = Pending[i];
+                if (!ReferenceEquals(item.Owner.curMap, item.Target))
+                {
+                    continue;
+                }
+
+                // 先出队再通知：Complete 会同步触发 Finished 回调，回调里若又对同一张图发起加载，
+                // RequireNotLoading 看到的队列里必须已经没有它，否则会被误拒。
+                Pending.RemoveAt(i);
                 try
                 {
-                    if (!ReferenceEquals(item.Owner.curMap, item.Target))
-                    {
-                        continue;
-                    }
-
                     // 沿用原版换图的回退逻辑，把玩家放到目标图的默认位置。
                     item.Target.getKeyPr()?.setToDefaultPosition(false, item.Target);
-                    item.Transition.Complete();
-                    lastActivity = $"Entered {item.Transition.TargetKey}; full map instance is ready.";
-                    Pending.RemoveAt(i);
                 }
                 catch (Exception ex)
                 {
-                    Fail(i, ex);
+                    lastActivity = $"Loading {item.Transition.TargetKey} failed: {ex.Message}";
+                    item.Transition.Fail(ex);
                     CLAPI.Errors.Report(ex, "CradleLoader.Map transition completion");
+                    continue;
                 }
+
+                lastActivity = $"Entered {item.Transition.TargetKey}; full map instance is ready.";
+                item.Transition.Complete();
             }
         }
 
@@ -300,6 +307,7 @@ namespace CradleLoader.Map.Internal
         {
             for (int i = Pending.Count - 1; i >= 0; i--)
             {
+                if (i >= Pending.Count) continue;
                 PendingTransition item = Pending[i];
                 if (!ReferenceEquals(item.Owner, owner)
                     || ReferenceEquals(item.Target, entered)
@@ -319,6 +327,7 @@ namespace CradleLoader.Map.Internal
         {
             for (int i = Pending.Count - 1; i >= 0; i--)
             {
+                if (i >= Pending.Count) continue;
                 if (ReferenceEquals(Pending[i].Owner, owner))
                 {
                     Fail(i, new InvalidOperationException("The game world was unloaded during the map transition."));
@@ -342,12 +351,13 @@ namespace CradleLoader.Map.Internal
             }
         }
 
+        // 和 CompletePendingTransitions 一样先出队再通知，回调里看到的队列已经不含这一项。
         static void Fail(int index, Exception error)
         {
             PendingTransition item = Pending[index];
-            item.Transition.Fail(error);
-            lastActivity = $"Loading {item.Transition.TargetKey} failed: {error.Message}";
             Pending.RemoveAt(index);
+            lastActivity = $"Loading {item.Transition.TargetKey} failed: {error.Message}";
+            item.Transition.Fail(error);
         }
 
         internal static MapDebugSnapshot GetDebugSnapshot()

@@ -138,6 +138,24 @@ internal static class AiFactions
         return Neutral;
     }
 
+    /// <summary>
+    /// <paramref name="map"/> 上有没有覆盖了阵营、又与敌人侧敌对的非玩家类躯体（比如己方魔物）。
+    /// 原版敌人的射线只有 PR 位，打不到这类躯体（PR 分支只认 <see cref="M2AttackableP"/>），要临时补上 EN 位，见 AIFactionPatches。
+    /// </summary>
+    internal static bool HasNonPlayerBodiesHostileToEnemies(Map2d? map)
+    {
+        if (entries.Count == 0) return false;
+        foreach (KeyValuePair<M2Mover, Entry> pair in entries)
+        {
+            M2Mover mover = pair.Key;
+            if (pair.Value.Faction == null || mover == null || mover.destructed || mover is M2AttackableP) continue;
+            if (map != null && !ReferenceEquals(mover.Mp, map)) continue;
+            if ((SideBits(pair.Value.Faction) & (int)HITTYPE.PR) != 0) return true;
+        }
+
+        return false;
+    }
+
     /// <summary>仅取覆盖的阵营；没有覆盖或覆盖已失效时返回 false。</summary>
     internal static bool TryGetFaction(M2Mover mover, out string? faction)
     {

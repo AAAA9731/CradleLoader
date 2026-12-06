@@ -66,6 +66,9 @@ namespace CradleLoader.Drawing
         /// <summary>跟随的目标这一帧不可用（地图角色没了、Transform 所在物体没激活）：画面临时隐藏，不改写 <see cref="Visible"/>。</summary>
         bool followHidden;
 
+        /// <summary>跟随 Transform 时额外的可见判定（比如 CUI 自定义控件要整块在滚动区的可视范围里）；为 null 时只看目标物体是否激活。</summary>
+        internal Func<bool> FollowVisible { get; set; }
+
         internal DrawingSurface(DrawingSurfaceOptions options)
         {
             Space = options.Space;
@@ -274,7 +277,7 @@ namespace CradleLoader.Drawing
                     PinScreenDepth(z);
                 }
 
-                SetFollowHidden(!followTransform.gameObject.activeInHierarchy);
+                SetFollowHidden(!followTransform.gameObject.activeInHierarchy || (FollowVisible != null && !FollowVisible()));
                 return true;
             }
 

@@ -37,6 +37,13 @@ namespace CradleLoader.Events
                     return false;
                 }
 
+                if (key == EventCommandNames.RecipeUnlock)
+                {
+                    RecipeUnlockCommand.Handle(rER);
+                    __result = true;
+                    return false;
+                }
+
                 if (!EventCommandRegistry.TryGet(key, out EventCommand command))
                 {
                     return true;

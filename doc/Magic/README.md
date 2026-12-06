@@ -104,7 +104,7 @@ private Task RunAsync(MagicRuntimeContext context, CancellationToken cancellatio
 | `IsAlive` | 原版实体还是这次施法的那一个。为 false 后，`Position` 和 `Velocity` 读到最后已知值，写入也只更新这些值，不写回原版实体 |
 | `IsFacingRight` | 施法朝向 |
 | `AimPosition` | 原版为这次施法算出的瞄准点 |
-| `Explode(at, radius, hpDamage, mpDamage = 0)` | 在 `at` 处以 `radius`（格）为半径做爆炸判定，每个敌人最多命中一次；命中了任何东西返回 `true` |
+| `Explode(at, radius, hpDamage, mpDamage = 0)` | 在 `at` 处以 `radius`（格）为半径做爆炸判定，只命中施法者敌对的一侧（玩家放的打敌人，敌人放的打玩家侧，中立阵营放的谁也不打），每个目标最多命中一次；命中了任何东西返回 `true` |
 | `PlaySound(cue)` | 在实体位置播放原版音效 |
 
 ### MagicWorldServices
@@ -155,6 +155,8 @@ missile.AttachImage("effects/fireball.png");       // 模组 Res 目录下的相
 missile.AttachImage("othermod:shared/spark.png");  // 借用别的模组的 Res 图片
 missile.AttachImage(MagicImages.Missile);          // [CLResource] 标的 XX.MImage 字段
 ```
+
+不带前缀的相对路径自动对应声明这条魔法的模组的 Res 目录，不用自己挂载。带前缀的按 `CLAPI.Res.For("othermod")` 取，那个模组要自己挂载过（比如在它的 Awake 里 `CLAPI.Res.For("othermod").MountDefault()`）。特效规格里的图片路径规则相同。
 
 特效要先登记规格，再按 id 挂载。特效的帧用这次施法的 `Clock` 推进，时停时一起停。
 

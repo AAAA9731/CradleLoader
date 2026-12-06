@@ -156,9 +156,10 @@ namespace CradleLoader.UI
                 return false;
             }
 
-            pending.Remove(name);
+            // 创建成功后才删登记：构造函数抛异常时名字留着，下次取时重试并照常抛出真正的原因，而不是报"没有注册"。
             ICUI cui = Create(type);
             runtime = new CUIRuntime(cui);
+            pending.Remove(name);
             namedInstances[name] = runtime;
             return true;
         }

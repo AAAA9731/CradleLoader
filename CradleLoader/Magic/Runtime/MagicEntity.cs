@@ -112,7 +112,8 @@ namespace CradleLoader.Magic.Runtime
         /// <summary>
         /// 以 <paramref name="at"/>（地图坐标）为圆心、<paramref name="radius"/>（格）为半径做爆炸判定。
         /// <paramref name="hpDamage"/>、<paramref name="mpDamage"/> 作为本次攻击的 HP、MP 伤害。
-        /// 每次调用每个敌人最多命中一次，只命中敌人，不伤玩家、不碰墙。命中至少一个敌人时返回 true。
+        /// 只命中施法者敌对的一侧：玩家放的（以及玩家侧阵营放的）打敌人，敌人和敌对阵营放的打玩家侧，中立阵营放的谁也不打；
+        /// 每次调用每个目标最多命中一次，不碰墙，不伤施法者自己。命中至少一个目标时返回 true。
         /// 实体失效、<paramref name="radius"/> 不大于 0，或射线、攻击信息、施法者为空时返回 false。
         /// </summary>
         public bool Explode(Vector2 at, float radius, int hpDamage, int mpDamage = 0)
@@ -141,9 +142,19 @@ namespace CradleLoader.Magic.Runtime
                 // 清掉上一次爆炸留下的命中锁，本次每个目标只命中一次。
                 ray.clearHittedTarget();
 
-                // check_mv_hit 会同时打开 PR 与 EN，这里去掉 PR、墙与 OTHER，只留敌人。
+                // check_mv_hit 会同时打开 PR 与 EN，再按施法时定下的阵营位（MagicItem.hittype）只留对面那一侧：
+                // 玩家侧的魔法（MGHIT.PR）打 EN 型目标（敌人），敌人侧的魔法（MGHIT.EN）打 PR 型目标（玩家），两位都没有（中立）就不打。
+                bool hitsEnemies = (item.hittype & nel.MGHIT.PR) != 0;
+                bool hitsPlayers = (item.hittype & nel.MGHIT.EN) != 0;
+                if (!hitsEnemies && !hitsPlayers)
+                {
+                    return false;
+                }
+
                 ray.check_mv_hit = true;
-                ray.hittype &= ~(m2d.HITTYPE.PR | m2d.HITTYPE.WALL | m2d.HITTYPE.OTHER | m2d.HITTYPE.BERSERK_MYSELF);
+                ray.hittype &= ~(m2d.HITTYPE.WALL | m2d.HITTYPE.OTHER | m2d.HITTYPE.BERSERK_MYSELF);
+                if (!hitsEnemies) ray.hittype &= ~m2d.HITTYPE.EN;
+                if (!hitsPlayers) ray.hittype &= ~m2d.HITTYPE.PR;
 
                 // pr_myself_fire 为真时 CircleCast 会加回 PR | BERSERK_MYSELF，玩家会被命中，所以先关掉。
                 atk.pr_myself_fire = false;

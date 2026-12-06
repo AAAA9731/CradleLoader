@@ -17,9 +17,13 @@ namespace CradleLoader.Preloader
         const string BepInPluginAttribute = "BepInEx.BepInPlugin";
         const string BepInDependencyAttribute = "BepInEx.BepInDependency";
         const string StringTypeName = "System.String";
+        const string ObjectTypeName = "System.Object";
 
         /// <summary><c>BepInEx.DependencyFlags.SoftDependency</c>。</summary>
         const int SoftDependencyFlag = 2;
+
+        /// <summary>沿基类链找依赖的层数上限，防止程序集里出现环或异常长的继承链。</summary>
+        const int MaxBaseDepth = 64;
 
         /// <summary>
         /// 执行请求（执行完删掉请求文件），再扫描 <paramref name="pluginsDir"/> 下所有子目录里的 <c>*.dll</c> 和 <c>*.dll.disabled</c>，
@@ -295,7 +299,7 @@ namespace CradleLoader.Preloader
                 Version = Argument(pluginAttribute, 2),
             };
 
-            foreach (CustomAttribute attribute in type.CustomAttributes.Where(a => a.AttributeType.FullName == BepInDependencyAttribute))
+            foreach (CustomAttribute attribute in DependencyAttributes(type))
             {
                 try
                 {
@@ -308,6 +312,45 @@ namespace CradleLoader.Preloader
             }
 
             return plugin;
+        }
+
+        /// <summary>
+        /// 类型自己和基类链上声明的 <c>[BepInDependency]</c>，和 BepInEx 的规则一致（它用 <c>inherit: true</c> 沿基类收集，到 <c>System.Object</c> 为止）：
+        /// 基类上声明的依赖对派生的插件同样生效。
+        /// </summary>
+        static IEnumerable<CustomAttribute> DependencyAttributes(TypeDefinition type)
+        {
+            TypeDefinition current = type;
+            for (int depth = 0; current != null && depth < MaxBaseDepth; depth++)
+            {
+                foreach (CustomAttribute attribute in current.CustomAttributes)
+                {
+                    if (attribute.AttributeType.FullName == BepInDependencyAttribute)
+                    {
+                        yield return attribute;
+                    }
+                }
+
+                current = BaseDefinition(current);
+            }
+        }
+
+        /// <summary>基类的定义；到 <c>System.Object</c> 为止。基类解析不了（所在程序集找不到或读不了）时返回 null，依赖就只取到这一层。</summary>
+        static TypeDefinition BaseDefinition(TypeDefinition type)
+        {
+            if (type.BaseType == null || type.BaseType.FullName == ObjectTypeName)
+            {
+                return null;
+            }
+
+            try
+            {
+                return type.BaseType.Resolve();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         /// <summary>

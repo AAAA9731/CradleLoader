@@ -72,7 +72,8 @@ namespace CradleLoader.Settings
         /// <summary>
         /// 把所有模组设置字段的当前值写进配置文件。玩家在设置界面确认时会自动调用；
         /// 模组在代码里改了设置字段、又想立刻保存（而不是等玩家下次确认设置）时调它。
+        /// 设置界面还开着时调它不影响"取消"：玩家取消仍回到打开界面时的值，配置文件也会改回去。
         /// </summary>
-        public void Save() => SettingsStore.Commit();
+        public void Save() => SettingsStore.Commit(retakeSnapshot: false);
     }
 }

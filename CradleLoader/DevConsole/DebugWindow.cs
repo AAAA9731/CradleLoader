@@ -48,6 +48,7 @@ namespace CradleLoader.DevConsole
             new AiDebugTab(),
             new CEffectDebugPage.Tab(),
             new MapDebugPage.Tab(),
+            new CraftingDebugTab(),
         };
 
         private static Rect window;

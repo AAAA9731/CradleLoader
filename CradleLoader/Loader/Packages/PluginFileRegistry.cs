@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using BepInEx;
 using BepInEx.Unity.Mono.Bootstrap;
@@ -81,13 +82,36 @@ namespace CradleLoader.Loader.Packages
             return true;
         }
 
-        /// <summary>这个 GUID 的插件这次是否已经由 BepInEx 加载（BepInEx 加载完之后问才准）。</summary>
-        internal static bool IsLoaded(string guid)
+        /// <summary>
+        /// 这一行 dll 这次是否已经由 BepInEx 加载（BepInEx 加载完之后问才准）。光看 GUID 不够：同一个 GUID 的新旧两份 dll 只会加载其中一个，
+        /// 两行都说"已加载"就误导了，所以还要看加载来源是不是这一行的 dll。
+        /// </summary>
+        internal static bool IsLoaded(string guid, string relativePath)
         {
             return guid != null
                    && UnityChainloader.Instance?.Plugins is { } plugins
                    && plugins.TryGetValue(guid, out PluginInfo info)
-                   && info.Instance != null;
+                   && info.Instance != null
+                   && IsFrom(info, relativePath);
+        }
+
+        /// <summary>插件是不是从 <paramref name="relativePath"/> 这个 dll 加载的（路径不分大小写）。<c>Location</c> 为空或路径解析失败时当作不是。</summary>
+        static bool IsFrom(PluginInfo info, string relativePath)
+        {
+            if (string.IsNullOrEmpty(info.Location))
+            {
+                return false;
+            }
+
+            try
+            {
+                string expected = Path.GetFullPath(Path.Combine(BepInEx.Paths.PluginPath, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+                return string.Equals(Path.GetFullPath(info.Location), expected, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         /// <summary>

@@ -11,6 +11,7 @@ namespace CradleLoader.Events
     {
         internal const string TxLoad = "TX_LOAD";
         internal const string PicLoad = "PIC_LOAD";
+        internal const string RecipeUnlock = "CL_RECIPE_UNLOCK";
 
         private static readonly HashSet<string> Vanilla = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -119,7 +120,7 @@ namespace CradleLoader.Events
         /// <summary>key 必须已是大写。</summary>
         internal static bool IsReserved(string key)
         {
-            return key == TxLoad || key == PicLoad || Vanilla.Contains(key);
+            return key == TxLoad || key == PicLoad || key == RecipeUnlock || Vanilla.Contains(key);
         }
     }
 }

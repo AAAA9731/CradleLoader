@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using nel;
 using nel.gm;
+using XX;
 using CradleLoader.Enums;
 
 namespace CradleLoader.EscMenu
@@ -81,5 +82,23 @@ namespace CradleLoader.EscMenu
         internal static float CategoryRowDivisor() => Math.Min(TotalCategoryCount, ScrollThreshold);
 
         internal static bool ShouldScrollCategories => TotalCategoryCount > ScrollThreshold;
+
+        /// <summary>最近一次重建分类列表的那个菜单的 <c>BxCategory</c>（见 Patch_UiGameMenu_remakeLeftCategories）。</summary>
+        internal static Designer CategoryBox;
+
+        /// <summary>
+        /// 代替原版 UiGameMenu 里的 <c>getBtn(int)</c>（见 Patch_UiGameMenu_CategoryButtonByValue）。原版拿分类枚举值当按钮位置用：
+        /// 原版 0..9 两者一样，自定义分类的值从 12 起、按钮位置却从 10 起，按位置取到的是 null 或别的分类的按钮。
+        /// 分类列表上 10 及以上的值改按名字 <c>"categ_" + 值</c> 取（原版和自定义按钮都这样命名）；别的盒子、0..9 照原版按位置取。
+        /// </summary>
+        internal static aBtn ButtonAt(Designer box, int index)
+        {
+            if (index >= VanillaCategoryCount && box != null && ReferenceEquals(box, CategoryBox))
+            {
+                return box.getBtn("categ_" + index);
+            }
+
+            return box.getBtn(index);
+        }
     }
 }

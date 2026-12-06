@@ -63,10 +63,10 @@
     <EmbeddedResource Include="Map\Resources\clmap_shaders.bundle" LogicalName="CradleLoader.Map.Resources.clmap_shaders.bundle" />
   </ItemGroup>
 
-  <!-- 模组管理页（CUI）：ModManager.cui 由 Toolkit 的 CradleCuiGenerator 生成 ModManager.g.cs（不手改），code-behind 与视图模型手写。 -->
+  <!-- 模组管理页（CUI）：ModManager.cui 由 Toolkit 的 CradleCuiGenerator 生成 ModManager.cui.g.cs（不手改），code-behind 与视图模型手写。 -->
   <ItemGroup>
-    <None Update="Loader\ModManager\ModManager.cui" Generator="CradleCuiGenerator" LastGenOutput="ModManager.g.cs" />
-    <Compile Update="Loader\ModManager\ModManager.g.cs" AutoGen="True" DesignTime="True" DependentUpon="ModManager.cui" />
+    <None Update="Loader\ModManager\ModManager.cui" Generator="CradleCuiGenerator" LastGenOutput="ModManager.cui.g.cs" />
+    <Compile Update="Loader\ModManager\ModManager.cui.g.cs" AutoGen="True" DesignTime="True" DependentUpon="ModManager.cui" />
     <Compile Update="Loader\ModManager\ModManager.cui.cs" DependentUpon="ModManager.cui" />
     <Compile Update="Loader\ModManager\ModManagerViewModel.cs" DependentUpon="ModManager.cui" />
   </ItemGroup>

@@ -15,6 +15,12 @@ namespace CradleLoader.UI
     {
         private static readonly ConditionalWeakTable<ICUI, CUIRuntime> handlerIndex = new ConditionalWeakTable<ICUI, CUIRuntime>();
 
+        // 显示中的 CUI 按显示（或拿焦点）的先后排，最后一个在最前。原版 GUI 按 z 排序、z 相同时先后不确定，
+        // 所以给每个宿主分一个 z 槽：步长大于窗口里画布、自定义控件往前占的 0.05，槽数乘步长小于确认框的 CuiDialogLift。
+        private static readonly List<CUIRuntime> stacking = new List<CUIRuntime>();
+        private const float StackStep = 0.06f;
+        private const int StackSlots = 4;
+
         // 切换语言时要枚举全部实例；ConditionalWeakTable 不能枚举，另存一份弱引用列表，扫描时顺手清掉已回收的。
         private static readonly List<WeakReference<CUIRuntime>> liveInstances = new List<WeakReference<CUIRuntime>>();
 
@@ -76,6 +82,7 @@ namespace CradleLoader.UI
 
             family.activate();
             State = CUIState.Shown;
+            BringToFront();
         }
 
         /// <summary>隐藏，不销毁，可以再 <see cref="Show"/>。没在显示时什么都不做。</summary>
@@ -123,7 +130,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>销毁，之后不能再显示。按名字注册过的同时注销名字，之后可以用这个名字再注册。</summary>
+        /// <summary>销毁，之后不能再显示。按名字注册过的同时注销名字，之后可以用这个名字（或同一个 <see cref="ICUI"/> 实例）再注册。</summary>
         /// <exception cref="InvalidOperationException">已销毁。</exception>
         public void Destroy()
         {
@@ -135,6 +142,10 @@ namespace CradleLoader.UI
 
             State = CUIState.Destroyed;
             CUIManager.Unregister(this);
+
+            // 从索引里拿掉：同一个 ICUI 实例之后还能再注册（构造函数用的是不许重复的 Add），Of 也不会再交出这个已销毁的运行时。
+            handlerIndex.Remove(Handler);
+            liveInstances.RemoveAll(entry => !entry.TryGetTarget(out CUIRuntime runtime) || runtime == this);
         }
 
         /// <summary>让这个 CUI 拿到原版的输入焦点；没在显示时什么都不做。</summary>
@@ -147,6 +158,24 @@ namespace CradleLoader.UI
 
             window.Focusable();
             window.Focus();
+            BringToFront();
+        }
+
+        /// <summary>排到显示中的 CUI 最前面，重新给各宿主分 z 槽：最早的在 0（和只开一个时一样），越新越往前，超出槽数的旧窗口都挤在 0。</summary>
+        private void BringToFront()
+        {
+            stacking.Remove(this);
+            stacking.Add(this);
+            stacking.RemoveAll(runtime => runtime.State != CUIState.Shown || runtime.host == null);
+            int count = stacking.Count;
+            for (int i = 0; i < count; i++)
+            {
+                int slot = Math.Max(0, i - Math.Max(0, count - StackSlots));
+                Transform transform = stacking[i].host.transform;
+                Vector3 position = transform.localPosition;
+                position.z = -slot * StackStep;
+                transform.localPosition = position;
+            }
         }
 
         /// <summary>当前是否拿着输入焦点；没构建时为 false。</summary>

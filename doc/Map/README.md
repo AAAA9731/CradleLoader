@@ -63,7 +63,7 @@ labelPoint 的 `focusX`、`focusY` 是焦点，单位是格，从矩形左上角
 - **File** 菜单：`New from vanilla map...` 以原版地图为起点，`Map script...` 编辑 `<script>`，`Save`（Ctrl+S）保存。
 - 图层面板的右键菜单里有 `Set as key layer`，用来设置主层。
 
-保存后，`CradleCmapGenerator` 把 `.cmap` 打包成 `.g.cs`，见下一节。
+保存后，`CradleCmapGenerator` 把 `.cmap` 打包成 `X.cmap.g.cs`，见下一节。
 
 ### 模组图片
 

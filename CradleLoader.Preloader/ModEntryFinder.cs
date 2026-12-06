@@ -23,9 +23,11 @@ namespace CradleLoader.Preloader
         /// 有 <c>[BepInPlugin]</c>、多于一个入口类、入口类不合规时抛 <see cref="ModPackageException"/>。
         /// <paramref name="isGameOrBepInEx"/> 判断某个程序集名是不是游戏、BepInEx 或系统库的程序集：基类链走到那里就说明不是 CLMod 的子类，不用去解析；
         /// 走到别的程序集（本包、别的模组包、普通 BepInEx 插件或库）就用这些程序集所属模块的解析器解析下去，解析不了时记一条警告。
+        /// <paramref name="unresolved"/> 为 true 表示有基类解析不了（多半是依赖的模组包还没装），入口类可能没找全；调用方据此不记哈希，下次启动重新找。
         /// </summary>
-        internal static TypeDefinition Find(IEnumerable<AssemblyDefinition> assemblies, Func<string, bool> isGameOrBepInEx, string packageId)
+        internal static TypeDefinition Find(IEnumerable<AssemblyDefinition> assemblies, Func<string, bool> isGameOrBepInEx, string packageId, out bool unresolved)
         {
+            unresolved = false;
             var candidates = new List<TypeDefinition>();
             foreach (AssemblyDefinition assembly in assemblies)
             {
@@ -36,7 +38,7 @@ namespace CradleLoader.Preloader
                         throw new ModPackageException($"Type '{type.FullName}' has [BepInPlugin]. A mod package must not declare its own BepInEx plugin; derive the entry class from CLMod instead.");
                     }
 
-                    if (type.IsClass && !type.IsValueType && !type.IsInterface && !type.IsAbstract && DerivesFromModBase(type, isGameOrBepInEx, packageId))
+                    if (type.IsClass && !type.IsValueType && !type.IsInterface && !type.IsAbstract && DerivesFromModBase(type, isGameOrBepInEx, packageId, ref unresolved))
                     {
                         candidates.Add(type);
                     }
@@ -98,9 +100,9 @@ namespace CradleLoader.Preloader
         /// <summary>
         /// 沿基类链往上找 CradleLoader 的 CLMod。CradleLoader 里别的类型、游戏/BepInEx/系统库的类型不可能是 CLMod 的子类，到那里就停；
         /// 基类在别的程序集（普通 BepInEx 插件或库、别的模组包）里时解析过去接着找。解析不了的基类当作"不是"，并记一条警告：
-        /// 否则作者只会看到模组"已加载"、入口类却从没运行，查不出原因。
+        /// 否则作者只会看到模组"已加载"、入口类却从没运行，查不出原因。解析不了时把 <paramref name="unresolved"/> 置为 true。
         /// </summary>
-        static bool DerivesFromModBase(TypeDefinition type, Func<string, bool> isGameOrBepInEx, string packageId)
+        static bool DerivesFromModBase(TypeDefinition type, Func<string, bool> isGameOrBepInEx, string packageId, ref bool unresolved)
         {
             TypeReference current = type.BaseType;
             for (int depth = 0; current != null && depth < 64; depth++)
@@ -130,6 +132,8 @@ namespace CradleLoader.Preloader
 
                     if (definition == null)
                     {
+                        // 基类后面可能还有入口类，记下来让安装方不记哈希、下次重找。
+                        unresolved = true;
                         ModPreloader.Logger.LogWarning(
                             $"Mod package '{packageId}': cannot find {current.FullName} (assembly {scope}), the base class of {type.FullName}, so {type.FullName} is not used as the entry class. " +
                             $"If it is meant to be the entry class, put {scope}.dll in the package's Assemblies/ or in BepInEx/plugins, or declare the mod package that provides it as a dependency.");
@@ -174,7 +178,6 @@ namespace CradleLoader.Preloader
     /// （已装好的其它包、BepInEx/plugins 和 patchers 里的插件或库、BepInEx/core、游戏的 Managed；整块读进内存，不占着文件，也不加载进进程）。
     /// 找不到时返回 null，Cecil 会把对应的基类当作解析不了。
     /// 不用 BepInEx 的 <c>TypeLoader.CecilResolver</c>：它按路径读、一直占着文件，还会搜到 <c>plugins/CradleLoader.Mods/</c> 里上次装的、即将被替换的旧文件。
-    /// </summary>
     /// </summary>
     internal sealed class ModAssemblyResolver : IAssemblyResolver
     {

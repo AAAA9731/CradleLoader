@@ -24,6 +24,15 @@ namespace CradleLoader.Save
             /// <summary>提示里显示的模组名。</summary>
             internal string Owner;
             internal object Current;
+
+            /// <summary>
+            /// 读档时读不出来（版本比这份代码新、OnLoaded 抛异常）的原始记录。数据本身没坏，只是这份代码读不了，
+            /// 所以存档时如果本局没改过，要写回原始记录，不能用初始值把它盖掉；模组装回来或修好之后还能读。CRC 坏的不记。
+            /// </summary>
+            internal SavePartitionRecord Unreadable;
+
+            /// <summary>读档失败那一刻初始值序列化后的字节，用来判断本局有没有改过；为 null 表示没法比较。</summary>
+            internal byte[] UnreadableInitial;
         }
 
         static readonly Dictionary<Type, Partition> byType = new Dictionary<Type, Partition>();
@@ -97,6 +106,8 @@ namespace CradleLoader.Save
         {
             foreach (Partition partition in byId.Values)
             {
+                partition.Unreadable = null;
+                partition.UnreadableInitial = null;
                 try
                 {
                     partition.Current = Create(partition.Type);
@@ -153,6 +164,13 @@ namespace CradleLoader.Save
                 {
                     Plugin.Logger.LogWarning($"[CradleLoader] Save data {partition.Id} ({partition.Owner}) was reset to its initial value: {error}");
                     resetOwners.Add(partition.Owner);
+
+                    // 校验和坏的数据本身就不完整，照旧丢弃；其余的数据是完好的，只是这份代码读不了，记下来。
+                    if (!record.PayloadDamaged)
+                    {
+                        partition.Unreadable = record;
+                        partition.UnreadableInitial = TrySerialize(partition);
+                    }
                 }
             }
         }
@@ -172,12 +190,20 @@ namespace CradleLoader.Save
                         throw new InvalidDataException($"{payload.Length} bytes, over the {SaveFormatLimits.MaxPartitionPayload}-byte limit");
                     }
 
-                    records.Add(new SavePartitionRecord(partition.Id, partition.Version, 0, payload));
+                    records.Add(KeepsUnreadable(partition, payload)
+                        ? partition.Unreadable
+                        : new SavePartitionRecord(partition.Id, partition.Version, 0, payload));
                 }
                 catch (Exception ex)
                 {
                     Plugin.Logger.LogWarning($"[CradleLoader] Save data {partition.Id} ({partition.Owner}) was not saved: {ex.Message}");
                     failed.Add(partition.Owner);
+
+                    // 当前值写不出来时，读不出来的原始记录也不能丢：照旧提示，但把原件留在存档里。
+                    if (partition.Unreadable != null)
+                    {
+                        records.Add(partition.Unreadable);
+                    }
                 }
             }
 
@@ -190,6 +216,28 @@ namespace CradleLoader.Save
             }
 
             return SaveContainerWriter.Write(records);
+        }
+
+        /// <summary>
+        /// 读不出来的分区在本局没改过（当前值序列化后和读档时的初始值字节一样）就写回原始记录。
+        /// 初始值没法序列化时无从比较，同样保留原始记录：宁可这局的改动不落盘，也不把还能救回来的数据盖掉。
+        /// </summary>
+        static bool KeepsUnreadable(Partition partition, byte[] payload) =>
+            partition.Unreadable != null
+            && (partition.UnreadableInitial == null || payload.SequenceEqual(partition.UnreadableInitial));
+
+        /// <summary>序列化当前值（读档失败时它还是初始值）；失败返回 <c>null</c>。</summary>
+        static byte[] TrySerialize(Partition partition)
+        {
+            try
+            {
+                return SaveJson.Serialize(partition.Current, partition.Type);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Logger.LogWarning($"[CradleLoader] Save data {partition.Id} ({partition.Owner}) has no serializable initial value: {ex.Message}");
+                return null;
+            }
         }
 
         /// <summary>反序列化一个分区，成功后才替换实例；返回失败原因，成功时为 <c>null</c>。</summary>

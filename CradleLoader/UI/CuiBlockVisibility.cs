@@ -43,7 +43,8 @@ namespace CradleLoader.UI
                     setter.active = true;
                 }
 
-                if (window == null || window.isActive())
+                // 外层面板还藏着时不 bind：按钮看不见却能被方向键选到；等外层面板显示时由它一起 bind。
+                if ((window == null || window.isActive()) && AncestorsShown(owner, window))
                 {
                     Collect(mem.Blk, buttons, onlyShown: true);
                     foreach (aBtn button in buttons)
@@ -120,6 +121,30 @@ namespace CradleLoader.UI
         {
             Transform parent = block.getTransform()?.parent;
             return parent != null ? parent.GetComponentInParent<Designer>(true) : null;
+        }
+
+        /// <summary><paramref name="panel"/> 和它往外到 <paramref name="window"/> 为止的各层面板，在各自父面板的行里都没被藏起来。</summary>
+        static bool AncestorsShown(Designer panel, Designer window)
+        {
+            // 层数上限只防万一出现环。
+            for (int depth = 0; panel != null && panel != window && depth < 64; depth++)
+            {
+                Designer parent = OwnerOf(panel);
+                if (parent == null)
+                {
+                    break;
+                }
+
+                DesignerRowMem.DsnMem mem = parent.Row != null ? parent.Row.getBlockMemory(panel) : null;
+                if (mem != null && !mem.active)
+                {
+                    return false;
+                }
+
+                panel = parent;
+            }
+
+            return true;
         }
 
         static DesignerRowMem.DsnMem MemoryOf(DesignerRowMem row, IDesignerBlock block)

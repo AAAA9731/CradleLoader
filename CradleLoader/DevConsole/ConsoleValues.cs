@@ -95,6 +95,17 @@ namespace CradleLoader.DevConsole
                     return System.Convert.ChangeType(ulong.Parse(number.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture), type, CultureInfo.InvariantCulture);
                 }
 
+                // 小数自己解析：ChangeType 带 AllowThousands，"0,5" 会被静默读成 5。
+                if (type == typeof(float) || type == typeof(double))
+                {
+                    return System.Convert.ChangeType(double.Parse(number, NumberStyles.Float, CultureInfo.InvariantCulture), type, CultureInfo.InvariantCulture);
+                }
+
+                if (type == typeof(decimal))
+                {
+                    return decimal.Parse(number, NumberStyles.Float, CultureInfo.InvariantCulture);
+                }
+
                 return System.Convert.ChangeType(number, type, CultureInfo.InvariantCulture);
             }
 

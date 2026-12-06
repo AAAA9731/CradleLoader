@@ -51,9 +51,20 @@ namespace CradleLoader
                 public static int GetStoryFlag(string key)
                     => string.IsNullOrEmpty(key) || COOK.Osf == null ? 0 : COOK.getSF(key);
 
-                /// <summary>写入剧情标记并返回是否实际写入；改动会发 <c>CLAPI.Game.Callbacks.StoryFlagChanged</c>。</summary>
+                /// <summary>
+                /// 写入剧情标记并返回是否实际写入；改动会发 <c>CLAPI.Game.Callbacks.StoryFlagChanged</c>。
+                /// 原版按字节存，写入前把值夹到 0–255，超出的会悄悄变成边界值，所以这里直接拒绝，不写入。
+                /// </summary>
+                /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="value"/> 不在 0–255 之间。</exception>
                 public static bool SetStoryFlag(string key, int value)
-                    => !string.IsNullOrEmpty(key) && COOK.Osf != null && Run(() => COOK.setSF(key, value));
+                {
+                    if (value < 0 || value > 255)
+                    {
+                        throw new System.ArgumentOutOfRangeException(nameof(value), value, "Story flags are stored as bytes; the value must be 0 to 255.");
+                    }
+
+                    return !string.IsNullOrEmpty(key) && COOK.Osf != null && Run(() => COOK.setSF(key, value));
+                }
 
                 /// <summary>判断剧情标记是否为非零值。</summary>
                 public static bool HasStoryFlag(string key) => GetStoryFlag(key) != 0;

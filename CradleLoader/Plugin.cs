@@ -99,6 +99,7 @@ namespace CradleLoader
             CLAPI.Errors.Guard(AI.AIModule.Initialize, "initializing AI");
             CLAPI.Errors.Guard(Events.EventModule.Initialize, "scanning [CLEventCommand] methods");
             CLAPI.Errors.Guard(Map.Internal.MapRegistry.ScanAll, "scanning [CLCmap] and [CLCmapConnections] classes");
+            CLAPI.Errors.Guard(Crafting.CraftingModule.Initialize, "scanning [CLCraftTable] classes");
 
             CLAPI.Errors.Guard(Settings.SettingsAttributeScanner.ScanAll, "scanning [CLSetting] declarations");
 

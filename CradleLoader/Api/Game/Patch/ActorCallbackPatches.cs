@@ -78,17 +78,21 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary><c>M2Ser.Add</c> 同时处理新增和刷新状态异常两种情况；Prefix 先查找是否已存在，Postfix 据此判断发哪种事件。</summary>
+    /// <summary>
+    /// <c>M2Ser.Add</c> 同时处理新增和刷新状态异常两种情况。Prefix 按位判断是否已经有这个状态，Postfix 据此判断发哪种事件。
+    /// 不用 <c>Find</c>：淡出中的项还在列表里，但在原版的 <c>has</c> 看来已经没有了，再施加应当是新增。
+    /// </summary>
     [HarmonyPatch(typeof(M2Ser), nameof(M2Ser.Add))]
     internal static class Patch_M2Ser_Add_Callbacks
     {
         [HarmonyPrefix]
-        static void Prefix(M2Ser __instance, SER ser, out bool __state) => __state = __instance.Find(ser) != null;
+        static void Prefix(M2Ser __instance, SER ser, out bool __state) => __state = __instance.has(ser);
 
         [HarmonyPostfix]
-        static void Postfix(M2Ser __instance, SER ser, bool __state)
+        static void Postfix(M2Ser __instance, SER ser, bool __state, M2SerItem __result)
         {
-            if (__instance.Mv is not M2Attackable target)
+            // 读档重建时状态是从存档里逐条读回来的，不是有人施加的；Add 没加上（列表未建好）时也没有状态可发。
+            if (GameStateWatch.Rebuilding || __result == null || __instance.Mv is not M2Attackable target)
             {
                 return;
             }
@@ -115,7 +119,8 @@ namespace CradleLoader.API.Patch
         [HarmonyPostfix]
         static void Postfix(M2Ser __instance, SER ser, bool __state)
         {
-            if (!__state || __instance.Mv is not M2Attackable target)
+            // 读档重建时，失效的存档项会被 Cure 一次，那不是玩家身上的状态真的被移除，不发。
+            if (!__state || GameStateWatch.Rebuilding || __instance.Mv is not M2Attackable target)
             {
                 return;
             }

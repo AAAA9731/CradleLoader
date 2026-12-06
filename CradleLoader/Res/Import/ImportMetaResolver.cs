@@ -7,7 +7,8 @@ namespace CradleLoader.Res.Import
 {
     /// <summary>
     /// 旁路 JSON 导入元数据的继承解析：内置默认值 → 挂载根到文件目录逐层的 <c>_import.json</c> → 文件自己的 <c>.import.json</c>，就近覆盖。
-    /// 两级缓存（按目录、按文件路径）只增不减：运行期元数据文件不会变化，因此没有失效机制。
+    /// 两级缓存（按目录、按文件路径）只增不减，键都带上命中它的挂载根：目录链从挂载根起算，同一文件经父根和子根解析的结果可能不同，
+    /// 不分根的话结果就取决于先加载哪个。运行期元数据文件不会变化，因此没有失效机制。
     /// </summary>
     internal static class ImportMetaResolver
     {
@@ -35,7 +36,8 @@ namespace CradleLoader.Res.Import
             Dictionary<string, T> cache, string sectionName, string mountRoot, string absoluteFilePath)
             where T : new()
         {
-            if (cache.TryGetValue(absoluteFilePath, out T cached))
+            string cacheKey = NormalizeDirectory(mountRoot) + "|" + absoluteFilePath;
+            if (cache.TryGetValue(cacheKey, out T cached))
             {
                 return cached;
             }
@@ -62,7 +64,7 @@ namespace CradleLoader.Res.Import
                 settings = new T();
             }
 
-            cache[absoluteFilePath] = settings;
+            cache[cacheKey] = settings;
             return settings;
         }
 
@@ -70,13 +72,13 @@ namespace CradleLoader.Res.Import
         private static JObject BuildDirectoryChain(string mountRoot, string directory)
         {
             string normalizedDirectory = NormalizeDirectory(directory);
-            if (directoryChains.TryGetValue(normalizedDirectory, out JObject cached))
+            string normalizedRoot = NormalizeDirectory(mountRoot);
+            if (directoryChains.TryGetValue(normalizedRoot + "|" + normalizedDirectory, out JObject cached))
             {
                 return cached;
             }
 
             JObject parentChain;
-            string normalizedRoot = NormalizeDirectory(mountRoot);
 
             // 长度比较同时覆盖"正好是挂载根"和"意外跑到根以外"两种情况：根的子目录一定更长。
             bool atOrAboveRoot = normalizedDirectory == null || normalizedDirectory.Length <= normalizedRoot.Length;
@@ -99,7 +101,7 @@ namespace CradleLoader.Res.Import
                 ImportMetaJson.MergeInto(merged, ownDefault);
             }
 
-            directoryChains[normalizedDirectory] = merged;
+            directoryChains[normalizedRoot + "|" + normalizedDirectory] = merged;
             return merged;
         }
 

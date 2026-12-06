@@ -30,8 +30,9 @@ namespace CradleLoader.Loader.Packages
         /// <param name="tempDir">放临时文件的目录（如 <c>BepInEx/CradleLoader/install-tmp</c>），本次在下面建一个专用子目录。</param>
         /// <param name="loadedGuids">这次已经加载的全部 BepInEx 插件 GUID（含 CradleLoader 和模组包生成的），查缺依赖用。</param>
         /// <param name="pluginGuids">下次启动还启用的普通 BepInEx 插件 GUID（不含模组包生成的），查 Id 撞车用。</param>
+        /// <param name="loadedVersions">这次已加载的插件 GUID → 版本串，查依赖的版本范围用；没有就传 null（只查有没有）。</param>
         internal static ZipAnalysis Analyze(string zipPath, string gameVersion, string modsDir, string tempDir,
-            ICollection<string> loadedGuids, ICollection<string> pluginGuids)
+            ICollection<string> loadedGuids, ICollection<string> pluginGuids, IReadOnlyDictionary<string, string> loadedVersions = null)
         {
             var analysis = new ZipAnalysis { ZipPath = zipPath };
             string fileName = Path.GetFileName(zipPath);
@@ -40,6 +41,11 @@ namespace CradleLoader.Loader.Packages
                 analysis.WorkDir = Path.Combine(tempDir, DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
                 RemoveOldWorkDirs(tempDir);
                 Directory.CreateDirectory(analysis.WorkDir);
+
+                // 在读 zip 之前记下长度和修改时间，安装前再比一次，确认期间没被换掉。
+                var info = new FileInfo(zipPath);
+                analysis.ZipLength = info.Length;
+                analysis.ZipWriteTimeUtc = info.LastWriteTimeUtc;
 
                 ZipArchive zip;
                 FileStream stream = null;
@@ -59,7 +65,7 @@ namespace CradleLoader.Loader.Packages
                 using (stream)
                 using (zip)
                 {
-                    ScanZip(analysis, zip, gameVersion, modsDir, loadedGuids, pluginGuids);
+                    ScanZip(analysis, zip, gameVersion, modsDir, loadedGuids, pluginGuids, loadedVersions);
                 }
             }
             catch (Exception ex)
@@ -91,6 +97,17 @@ namespace CradleLoader.Loader.Packages
                 foreach (ZipPackage package in analysis.Packages)
                 {
                     result.Failed.Add((package, ex.Message));
+                }
+
+                return result;
+            }
+
+            // 分析之后、确认之前 zip 可能被换掉了：装的就不是检查过的内容，整批都不装，让玩家重新选。
+            if (!ZipUnchanged(analysis))
+            {
+                foreach (ZipPackage package in analysis.Packages)
+                {
+                    result.Failed.Add((package, "The file changed after it was checked. Install it again."));
                 }
 
                 return result;
@@ -132,6 +149,20 @@ namespace CradleLoader.Loader.Packages
             }
         }
 
+        /// <summary>分析时记下的 zip 长度和修改时间还对得上吗；文件没了或取不到也算变了。</summary>
+        private static bool ZipUnchanged(ZipAnalysis analysis)
+        {
+            try
+            {
+                var info = new FileInfo(analysis.ZipPath);
+                return info.Length == analysis.ZipLength && info.LastWriteTimeUtc == analysis.ZipWriteTimeUtc;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         /// <summary>模组根下的清单路径（相对于根）。</summary>
         private const string ManifestPath = "About/About.xml";
 
@@ -154,7 +185,7 @@ namespace CradleLoader.Loader.Packages
 
         /// <summary>分析已经打开的 zip，结果写进 <paramref name="analysis"/>。遇到整个 zip 都不能装的情况（太大、不安全的路径、本体安装包）直接返回，Packages 留空。</summary>
         private static void ScanZip(ZipAnalysis analysis, ZipArchive zip, string gameVersion, string modsDir,
-            ICollection<string> loadedGuids, ICollection<string> pluginGuids)
+            ICollection<string> loadedGuids, ICollection<string> pluginGuids, IReadOnlyDictionary<string, string> loadedVersions)
         {
             string fileName = Path.GetFileName(analysis.ZipPath);
             if (zip.Entries.Count > MaxEntries)
@@ -266,7 +297,9 @@ namespace CradleLoader.Loader.Packages
             }
 
             // 和 Mods 里现有的同 Id 包比较，决定动作、要替换的旧包和装成的文件名。
+            // 文件名在这一批里一起分配：同批的包不能抢同一个名字（Id 只差大小写时 Windows 上就是同一个文件）。
             List<ModPackageRecord> existing = ModFolder.ReadAll(modsDir);
+            var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (ZipPackage package in winners)
             {
                 List<ModPackageRecord> same = existing
@@ -280,35 +313,77 @@ namespace CradleLoader.Loader.Packages
                 ModPackageRecord newestOld = same.Count == 0 ? null : same.Aggregate((x, y) => CompareVersions(y.Version, x.Version) > 0 ? y : x);
                 package.OldVersion = newestOld?.Version;
                 package.Action = newestOld == null ? ZipPackageAction.New : ActionFor(package.Version, newestOld.Version);
-                package.TargetFileName = ChooseTargetFileName(modsDir, package);
+                package.TargetFileName = ChooseTargetFileName(modsDir, package, reserved);
+                if (package.TargetFileName == null)
+                {
+                    // 候选名都被占了：装上会覆盖无关的文件，所以这个包不装。
+                    string subject = package.Location.Length == 0 ? fileName : package.Location;
+                    analysis.Notes.Add(new ZipNote(ZipNoteKind.InvalidPackage, subject,
+                        "No free file name in the Mods folder (tried " + package.Id + ".cmod to " + package.Id + "-" + package.Version + "-99.cmod)."));
+                    continue;
+                }
+
+                reserved.Add(package.TargetFileName);
             }
 
-            // 缺的依赖：已加载的插件、启用的插件、Mods 里的包、这次要装的包都算有。
-            var available = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            available.UnionWith(loadedGuids);
-            available.UnionWith(pluginGuids);
+            winners.RemoveAll(package => package.TargetFileName == null);
+
+            // 每个 Id 能找到的版本（找不到版本的记 null，表示有但版本未知）。按优先级从低到高放，后放的覆盖前面的：
+            // 已加载和下次启动还启用的普通插件 → 已加载插件的版本 → Mods 里启用的同 Id 包（取最高）→ 这次要装的包（它会替换旧的）。
+            // 禁用的包不算：它不会被加载。
+            var available = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string guid in loadedGuids.Concat(pluginGuids))
+            {
+                if (guid != null)
+                {
+                    available[guid] = null;
+                }
+            }
+
+            if (loadedVersions != null)
+            {
+                foreach (KeyValuePair<string, string> loaded in loadedVersions)
+                {
+                    available[loaded.Key] = loaded.Value;
+                }
+            }
+
+            var modVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (ModPackageRecord p in existing)
             {
-                if (p.Id != null && !ModFolder.IsForOtherGameVersion(p, gameVersion))
+                if (!p.Enabled || p.Id == null || ModFolder.IsForOtherGameVersion(p, gameVersion))
                 {
-                    available.Add(p.Id);
+                    continue;
                 }
+
+                if (!modVersions.TryGetValue(p.Id, out string seen) || CompareVersions(p.Version, seen) > 0)
+                {
+                    modVersions[p.Id] = p.Version;
+                }
+            }
+
+            foreach (KeyValuePair<string, string> mod in modVersions)
+            {
+                available[mod.Key] = mod.Value;
             }
 
             foreach (ZipPackage package in winners)
             {
-                available.Add(package.Id);
+                available[package.Id] = package.Version;
             }
 
             foreach (ZipPackage package in winners)
             {
                 foreach (ModDependencyRecord dependency in package.Dependencies)
                 {
-                    if (!available.Contains(dependency.Id))
+                    string label = dependency.VersionRange == null ? dependency.Id : $"{dependency.Id} ({dependency.VersionRange})";
+                    if (!available.TryGetValue(dependency.Id, out string installed))
                     {
-                        package.MissingDependencies.Add(dependency.VersionRange == null
-                            ? dependency.Id
-                            : $"{dependency.Id} ({dependency.VersionRange})");
+                        package.MissingDependencies.Add(label);
+                    }
+                    else if (dependency.VersionRange != null && installed != null && !VersionSatisfies(installed, dependency.VersionRange))
+                    {
+                        package.OutdatedDependencies.Add((label, installed));
                     }
                 }
 
@@ -422,6 +497,15 @@ namespace CradleLoader.Loader.Packages
                 return null;
             }
 
+            // 外层 zip 的条目数和大小只查了它自己声明的，嵌套包里面还要再查一次，否则靠它绕过上限。
+            // 打不开的不在这里报，交给下面读清单时报 InvalidPackage。
+            if (!NestedWithinLimits(extracted))
+            {
+                TryDeleteFile(extracted);
+                analysis.Notes.Add(new ZipNote(ZipNoteKind.TooLarge, item.Name));
+                return null;
+            }
+
             var record = new ModPackageRecord { SourcePath = extracted };
             bool hasCode;
             try
@@ -516,8 +600,11 @@ namespace CradleLoader.Loader.Packages
             return order == 0 ? ZipPackageAction.Reinstall : ZipPackageAction.Downgrade;
         }
 
-        /// <summary>依次试 Id.cmod、Id-版本.cmod、Id-版本-2.cmod 到 -99，选第一个可用的；都不可用时用最后一个。</summary>
-        private static string ChooseTargetFileName(string modsDir, ZipPackage package)
+        /// <summary>
+        /// 依次试 Id.cmod、Id-版本.cmod、Id-版本-2.cmod 到 -99，选第一个可用的：Mods 里没有同名的文件或文件夹（或者就是要替换的旧包），
+        /// 并且同一批里别的包还没选它。都不可用时返回 null，调用方不装这个包（用最后一个会覆盖无关的文件）。
+        /// </summary>
+        private static string ChooseTargetFileName(string modsDir, ZipPackage package, HashSet<string> reserved)
         {
             var names = new List<string> { package.Id + ".cmod", package.Id + "-" + package.Version + ".cmod" };
             for (int i = 2; i <= 99; i++)
@@ -527,13 +614,13 @@ namespace CradleLoader.Loader.Packages
 
             foreach (string name in names)
             {
-                if (IsFreeName(modsDir, name, package.Replaces))
+                if (!reserved.Contains(name) && IsFreeName(modsDir, name, package.Replaces))
                 {
                     return name;
                 }
             }
 
-            return names[names.Count - 1];
+            return null;
         }
 
         /// <summary>名字可用：Mods 下没有这个文件或文件夹，或者它就是要替换的旧包。</summary>
@@ -546,6 +633,21 @@ namespace CradleLoader.Loader.Packages
             }
 
             return !File.Exists(full) && !Directory.Exists(full);
+        }
+
+        /// <summary>
+        /// 版本是否满足依赖的范围。范围写坏或版本解析不了就当满足，和 ModPackageLoader.VersionSatisfies 一样宽松，不让预检本身出错。
+        /// </summary>
+        private static bool VersionSatisfies(string version, string range)
+        {
+            try
+            {
+                return SemanticVersioning.Range.Parse(range).IsSatisfied(SemanticVersioning.Version.Parse(version));
+            }
+            catch (Exception)
+            {
+                return true;
+            }
         }
 
         /// <summary>同 Id 的候选有 GUID 撞车的吗（不区分大小写）。</summary>
@@ -569,6 +671,37 @@ namespace CradleLoader.Loader.Packages
 
         /// <summary>路径的最后一段（文件名）。</summary>
         private static string LastSegment(string name) => name.Substring(name.LastIndexOf('/') + 1);
+
+        /// <summary>嵌套 .cmod 的条目数和声明的解压总量是否在上限内（和 ScanZip 的检查一样）。打不开时返回 true，由读清单那一步报错。</summary>
+        private static bool NestedWithinLimits(string path)
+        {
+            try
+            {
+                using FileStream stream = File.OpenRead(path);
+                using var archive = new ZipArchive(stream, ZipArchiveMode.Read, false, Encoding.UTF8);
+                if (archive.Entries.Count > MaxEntries)
+                {
+                    return false;
+                }
+
+                long declared = 0;
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    if (entry.Length > MaxTotalBytes - declared)
+                    {
+                        return false;
+                    }
+
+                    declared += entry.Length;
+                }
+
+                return true;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
 
         /// <summary>把 input 拷进 output，<paramref name="total"/> 累计已拷的字节数；超过 MaxTotalBytes 时返回 false。</summary>
         private static bool CopyWithin(Stream input, Stream output, ref long total)
@@ -627,24 +760,66 @@ namespace CradleLoader.Loader.Packages
             }
         }
 
-        /// <summary>装一个包：准备好新文件，放进 Mods，再删掉要替换的旧包。失败时抛异常，由 Install 记下。</summary>
+        /// <summary>
+        /// 装一个包：先把新文件挪到 Mods 里目标旁边的 <c>.installing</c> 文件，再换掉目标，最后删掉要替换的旧包。失败时抛异常，由 Install 记下。
+        /// 不先删旧包：临时文件在 WorkDir，可能和 Mods 不在同一个卷（那时挪动是复制，出错旧包还在）；目标旁边的挪动是改名，和替换在同一个目录里完成。
+        /// 目标是文件时用 File.Replace；目标是文件夹时先改名成备份，新包放不进去就改回来，装好后才删备份，删不掉只记进 NotRemoved。
+        /// </summary>
         private static void InstallPackage(ZipAnalysis analysis, ZipPackage package, string modsDir, ZipInstallResult result)
         {
             string temp = PrepareFile(analysis, package);
             string target = Path.Combine(modsDir, package.TargetFileName);
-            if (File.Exists(target))
+            string staged = target + ".installing";
+            try
             {
-                File.Copy(temp, target, true);
-                File.Delete(temp);
+                TryDeleteFile(staged);
+                File.Move(temp, staged);
+                if (File.Exists(target))
+                {
+                    File.Replace(staged, target, null);
+                }
+                else if (Directory.Exists(target))
+                {
+                    // 备份名以 "." 开头：删不掉留下来时，下次启动扫描 Mods 不会把它当成另一个包（ModFolder.IsPackage 跳过点开头的文件夹）。
+                    string backup = Path.Combine(modsDir, "." + Path.GetFileName(target) + ".old-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                    Directory.Move(target, backup);
+                    try
+                    {
+                        File.Move(staged, target);
+                    }
+                    catch (Exception ex)
+                    {
+                        try
+                        {
+                            Directory.Move(backup, target);
+                        }
+                        catch (Exception restoreError)
+                        {
+                            // 放不回去时两个原因都要留下，并告诉玩家旧包现在在哪。
+                            throw new IOException($"{ex.Message} The old package could not be moved back ({restoreError.Message}); it is now at {backup}.", ex);
+                        }
+
+                        throw;
+                    }
+
+                    try
+                    {
+                        Directory.Delete(backup, true);
+                    }
+                    catch (Exception ex)
+                    {
+                        result.NotRemoved.Add((backup, ex.Message));
+                    }
+                }
+                else
+                {
+                    File.Move(staged, target);
+                }
             }
-            else if (Directory.Exists(target))
+            finally
             {
-                Directory.Delete(target, true);
-                File.Move(temp, target);
-            }
-            else
-            {
-                File.Move(temp, target);
+                // 成功时已经没有了；失败时删掉残留的，旧包不受影响。
+                TryDeleteFile(staged);
             }
 
             string targetFull = Path.GetFullPath(target);
@@ -730,6 +905,12 @@ namespace CradleLoader.Loader.Packages
     {
         /// <summary>玩家选的文件。</summary>
         internal string ZipPath;
+
+        /// <summary>分析时 zip 的字节数；安装前和现在的对一下，变了说明确认期间被换掉了。</summary>
+        internal long ZipLength;
+
+        /// <summary>分析时 zip 的最后修改时间（UTC），和 <see cref="ZipLength"/> 一起用来检查确认期间有没有被换掉。</summary>
+        internal DateTime ZipWriteTimeUtc;
 
         /// <summary>这次分析专用的临时目录（嵌套 .cmod 解出来放这里，安装时的新包也先写在这里）。</summary>
         internal string WorkDir;
@@ -829,6 +1010,12 @@ namespace CradleLoader.Loader.Packages
 
         /// <summary>缺的依赖（About.xml 里写了，现在 Mods、已加载的插件、这个 zip 里都没有），有版本范围时写成 <c>Id (范围)</c>。</summary>
         internal readonly List<string> MissingDependencies = new List<string>();
+
+        /// <summary>
+        /// 依赖找到了，但版本不满足 About.xml 写的范围（只在版本已知时查）：第一项是 <c>Id (范围)</c>，第二项是找到的版本。
+        /// 不影响能不能装，只在确认框里提醒。
+        /// </summary>
+        internal readonly List<(string Dependency, string Installed)> OutdatedDependencies = new List<(string Dependency, string Installed)>();
 
         /// <summary>Id 和某个启用中的普通 BepInEx 插件的 GUID 一样：装了也不会加载。</summary>
         internal bool ConflictsWithPlugin;

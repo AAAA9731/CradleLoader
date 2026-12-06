@@ -17,6 +17,18 @@ namespace CradleLoader.Map.Internal
 
         static readonly List<MapReplacement> rules = new();
 
+        /// <summary>
+        /// 这个世界里每张图的本体实际用的是哪条规则（值为 null：原版，没有规则或编译失败退回了原版）。脚本跟着它走（findings L3 #5）：
+        /// 本体退回原版时脚本也用原版，免得替换脚本去找不存在的标记点；本体读过之后规则再变，脚本也和本体一起等下次进世界再换。
+        /// </summary>
+        static readonly Dictionary<string, MapReplacement> applied = new(StringComparer.Ordinal);
+
+        internal static void MarkApplied(string key, MapReplacement rule) => applied[key] = rule;
+
+        /// <summary>读 key 的脚本时用哪条规则：本体读过就用本体实际用的那条，没读过（比如 @名字 内联别的图）就用当前胜出的。</summary>
+        internal static MapReplacement ScriptRuleOf(string key) =>
+            key != null && applied.TryGetValue(key, out MapReplacement rule) ? rule : WinnerOf(key);
+
         internal static MapReplacement[] Snapshot() => rules.ToArray();
 
         internal static MapReplacement Add(string key, CmapDocument document, int priority, Assembly caller)
@@ -115,6 +127,7 @@ namespace CradleLoader.Map.Internal
         /// <summary>世界卸载：编好的本体是按这个世界的 M2DBase 编的，丢掉缓存，免得旧世界一直被引用。</summary>
         internal static void OnWorldDestructing()
         {
+            applied.Clear();
             foreach (MapReplacement rule in rules)
             {
                 rule.CachedBody = null;

@@ -19,12 +19,14 @@ namespace CradleLoader.Map.Internal
             if (key == null) return true;
 
             CradleLoader.Map.MapReplacement rule = MapReplaceRegistry.WinnerOf(key);
+            MapReplaceRegistry.MarkApplied(key, null);
             if (rule == null) return true;
 
             try
             {
                 byte[] body = MapReplaceRegistry.BodyOf(rule, __instance);
                 rule.LastError = null;
+                MapReplaceRegistry.MarkApplied(key, rule);
                 M.prepareBodyByteArray(body);
                 __result = null;
                 return false;
@@ -40,7 +42,7 @@ namespace CradleLoader.Map.Internal
 
     /// <summary>
     /// 原版读地图脚本（<c>m2d/&lt;key&gt;.cmd</c>）的入口，进图时读一次，<c>@名字</c> 内联也走这里。
-    /// 胜出规则带脚本时返回规则的脚本，否则读原版文件。
+    /// 本体实际用的那条规则（<see cref="MapReplaceRegistry.ScriptRuleOf"/>）带脚本时返回规则的脚本，否则读原版文件。
     /// </summary>
     [HarmonyPatch(typeof(M2DBase), nameof(M2DBase.readMapEventContent), new[] { typeof(string) })]
     internal static class Patch_M2DBase_readMapEventContent_MapReplacements
@@ -50,7 +52,7 @@ namespace CradleLoader.Map.Internal
         {
             try
             {
-                CradleLoader.Map.MapReplacement rule = MapReplaceRegistry.WinnerOf(key);
+                CradleLoader.Map.MapReplacement rule = MapReplaceRegistry.ScriptRuleOf(key);
                 if (rule == null || !rule.ReplacesScript) return true;
 
                 __result = rule.Document.Script;

@@ -147,11 +147,22 @@ namespace CradleLoader.Res
 
                 byte[] bytes = LoadBytes(id, out string absolutePath, out string mountRoot);
                 PxlsImportSettings settings = ImportMetaResolver.ResolvePxls(mountRoot, absolutePath, over);
-                string title = PxlsNaming.BuildTitle(ModId, id.Path);
+                string baseTitle = PxlsNaming.BuildTitle(ModId, id.Path);
+                string title = baseTitle;
                 // 默认前缀必须带上资源自己的 path，不能只用 modId，否则同名 pose（idle/walk）会在不同角色间撞名。
                 string prefix = settings.FrameNamePrefix ?? (ModId + "/" + id.Path + "/");
 
                 PxlCharacter character = PxlsLoader.loadCharacterASync(title, bytes, null, settings.PixelsPerUnit, settings.AutoFlipX);
+                // 解析没完成就被释放的旧加载，会一直占着 title 直到后台解析结束；这种情况换代次后缀再试，不让刚释放又重新拿的调用失败。
+                // 只有 title 确实是被这种待拆除的加载占着时才重试；真泄漏（没有这类加载）仍按原来抛异常。
+                for (int generation = 2;
+                     character == null && generation <= PxlsNaming.MaxTitleGenerations && PxlsPump.IsTitlePendingTeardown(title);
+                     generation++)
+                {
+                    title = PxlsNaming.BuildTitleGeneration(baseTitle, generation);
+                    character = PxlsLoader.loadCharacterASync(title, bytes, null, settings.PixelsPerUnit, settings.AutoFlipX);
+                }
+
                 if (character == null)
                 {
                     throw new ResourceLoadException(

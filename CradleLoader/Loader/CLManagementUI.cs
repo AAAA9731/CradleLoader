@@ -86,11 +86,21 @@ namespace CradleLoader.Loader
             isOpen = true;
         }
 
-        /// <summary>底部"确定"：有要重启才生效的改动（含之前确定时已经改好名的、本次从 zip 装的）就弹确认窗，否则直接关页面。</summary>
+        /// <summary>
+        /// 底部"确定"：有要重启才生效的改动（含之前确定时已经改好名的、本次从 zip 装的）就弹确认窗。
+        /// 没有的话直接关页面，但要先把还没落盘的待办落盘：期望状态和启动时一样，可之前确定时已经改好名的又被玩家改回来了
+        /// （比如 A 改名成功、B 失败，回到列表后取消 B、把 A 勾回启用），这种情况不用重启，却得先改名，否则关页面后磁盘上的状态和列表对不上。
+        /// 改名失败就留在列表，失败原因已经显示在各行上。
+        /// </summary>
         static void RequestApply()
         {
             if (cui.ViewModel.RestartCount == 0)
             {
+                if (cui.ViewModel.HasPending && !cui.ViewModel.ApplyPending())
+                {
+                    return;
+                }
+
                 Close();
                 return;
             }
@@ -200,14 +210,24 @@ namespace CradleLoader.Loader
 
             lastZipDirectory = Path.GetDirectoryName(path);
 
-            // 这次已加载的全部插件 GUID（查缺依赖用），以及下次启动还启用的普通插件 GUID（查 Id 撞车用）。
-            var loaded = new HashSet<string>(CLAPI.Modules.Plugins.Select(p => p.Metadata.GUID), StringComparer.OrdinalIgnoreCase);
+            // 这次已加载的全部插件 GUID 和版本（查缺依赖、依赖的版本范围用；GUID 重复时保留第一个），
+            // 以及下次启动还启用的普通插件 GUID（查 Id 撞车用）。
+            var loadedVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var plugin in CLAPI.Modules.Plugins)
+            {
+                if (plugin.Metadata.GUID != null && !loadedVersions.ContainsKey(plugin.Metadata.GUID))
+                {
+                    loadedVersions.Add(plugin.Metadata.GUID, plugin.Metadata.Version.ToString());
+                }
+            }
+
             var pluginGuids = new HashSet<string>(
                 PluginFileRegistry.All.Where(f => f.EnabledNext).SelectMany(f => f.Plugins).Select(p => p.Guid).Where(g => g != null),
                 StringComparer.OrdinalIgnoreCase);
 
             ZipAnalysis analysis = ModZipInstaller.Analyze(
-                path, GameVersionGuard.BuiltFor ?? GameVersionGuard.Running, ModLayout.ModsDir, ModLayout.InstallTempDir, loaded, pluginGuids);
+                path, GameVersionGuard.BuiltFor ?? GameVersionGuard.Running, ModLayout.ModsDir, ModLayout.InstallTempDir,
+                loadedVersions.Keys, pluginGuids, loadedVersions);
             if (analysis.Packages.Count == 0)
             {
                 ModZipInstaller.Discard(analysis);
@@ -336,7 +356,10 @@ namespace CradleLoader.Loader
             return string.Format(CLAPI.Localization.Text(key), subject, detail);
         }
 
-        /// <summary>安装确认框正文：第一行是包数，之后每个包一行（版本、动作、警告）、没装的项一行一条，最后一行说明写入后要重启。</summary>
+        /// <summary>
+        /// 安装确认框正文：第一行是包数，之后每个包一行（版本、动作、警告）、没装的项一行一条，最后一行说明写入后要重启。
+        /// 警告行超过行数上限被截断时，截断行之后补几行按整个 zip 计数的摘要（含代码、会删旧文件、缺依赖、和插件 Id 相同），免得这些提示被截掉看不见。
+        /// </summary>
         static string BuildInstallMessage(ZipAnalysis analysis)
         {
             var body = new List<string>();
@@ -351,6 +374,11 @@ namespace CradleLoader.Loader
                 if (package.MissingDependencies.Count != 0)
                 {
                     body.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallWarnMissing), string.Join(", ", package.MissingDependencies)));
+                }
+
+                foreach ((string dependency, string installed) in package.OutdatedDependencies)
+                {
+                    body.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallWarnOutdated), dependency, installed));
                 }
 
                 if (package.ConflictsWithPlugin)
@@ -372,6 +400,34 @@ namespace CradleLoader.Loader
 
             var lines = new List<string> { string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallPromptTitle), analysis.Packages.Count) };
             lines.AddRange(Limit(body, 7));
+            if (body.Count > 7)
+            {
+                // 截断后前面包的警告看不见了，按整个 zip 的计数补摘要；计数为 0 的不写，免得空话占行。
+                int codeCount = analysis.Packages.Count(package => package.HasCode);
+                int replaceCount = analysis.Packages.Sum(package => package.Replaces.Count);
+                int missingCount = analysis.Packages.Count(package => package.MissingDependencies.Count != 0 || package.OutdatedDependencies.Count != 0);
+                int conflictCount = analysis.Packages.Count(package => package.ConflictsWithPlugin);
+                if (codeCount != 0)
+                {
+                    lines.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallSummaryCode), codeCount));
+                }
+
+                if (replaceCount != 0)
+                {
+                    lines.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallSummaryReplaces), replaceCount));
+                }
+
+                if (missingCount != 0)
+                {
+                    lines.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallSummaryMissing), missingCount));
+                }
+
+                if (conflictCount != 0)
+                {
+                    lines.Add(string.Format(CLAPI.Localization.Text(ModManagerStrings.InstallSummaryConflict), conflictCount));
+                }
+            }
+
             lines.Add(CLAPI.Localization.Text(ModManagerStrings.InstallPromptFooter));
             return string.Join("\n", lines);
         }

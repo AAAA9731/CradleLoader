@@ -92,7 +92,7 @@ handle.Dispose();
 | `Check` | `check` | 玩家在标记点区域按调查键 | 必填 |
 | `Stand` | `stand` | 玩家踩进标记点区域 | 必填 |
 
-- `lpKey` 可以写成 `层名..key`，只写 `key` 时取第一个匹配的标记点。
+- `lpKey` 可以写成 `层名..key`（层名只能有字母、数字和下划线，原版按这个规则找图层），只写 `key` 时取第一个匹配的标记点。
 - `CheckDescription` 是调查提示文字的 key（原版 `%CHECK_DESC`），只对 `Check` 有效。
 - 进图后核对标记点：在地图里找不到时，撤掉这条登记生成的事件，`MapAPI.Scripts.Bindings` 里的 `LastError` 记原因；下次进图找到了就清掉。
 

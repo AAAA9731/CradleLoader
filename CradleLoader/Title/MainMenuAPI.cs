@@ -208,11 +208,11 @@ namespace CradleLoader.Title
 
         /// <summary>
         /// 玩家本帧是否按下了取消：用原版标题菜单同款的 <c>IN.isCancelPD()</c>（键盘 X / Esc 与手柄，跟随改键），
-        /// 焦点处于文字输入模式时不算，见 <see cref="InputFocus"/>。
+        /// 焦点处于文字输入模式时不算，见 <see cref="InputFocus"/>；CUI 确认框开着（或这一帧刚用掉取消键）时也不算，取消键归确认框。
         /// </summary>
         static bool IsCancelInputPressed()
         {
-            return !InputFocus.IsTyping && IN.isCancelPD();
+            return !InputFocus.IsTyping && !UI.CuiDialog.HoldsCancel && IN.isCancelPD();
         }
 
         /// <summary>走原版"退出游戏"流程（与点标题菜单退出按钮同路径）。先清空 <see cref="CurrentOpenButton"/>，否则每帧的窗口关闭检查会把状态拨回 TOP、覆盖掉 QUIT；场景未初始化或切换失败时退化为直接调用 <c>IN.quitGame()</c>。</summary>

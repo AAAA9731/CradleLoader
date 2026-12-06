@@ -68,9 +68,54 @@ namespace CradleLoader.UI
             nodes.GetOrCreateValue(control).Add(node);
 
             // 跟着占位控件走：位置、深度对齐它，窗口隐藏时跟着隐藏，占位控件销毁（关窗）时 Surface 随之释放。
-            surface.Follow(anchorBlock.getTransform());
+            // 自己画的内容不受原版滚动区的遮罩裁剪：放在可滚动的窗口、面板里时，没有整块落在可视范围内就整块藏起来，免得画到边框和窗口外面。
+            Transform anchorTransform = anchorBlock.getTransform();
+            Designer panel = anchorTransform != null && anchorTransform.parent != null ? anchorTransform.parent.GetComponentInParent<Designer>(true) : null;
+            if (panel != null)
+            {
+                surface.FollowVisible = () => FullyInView(panel.AttachScroll, anchorTransform, width, height);
+            }
+
+            surface.Follow(anchorTransform);
 
             return node;
+        }
+
+        /// <summary>
+        /// 占位块（中心在 <paramref name="block"/> 的原点、宽高为像素）整块在滚动区的可视范围里；不在滚动区里时为 true。
+        /// 可视范围的算法照原版 <c>ScrollBox.isShowing</c>（视口局部坐标，1 单位 = 64 像素），只是不加它放宽的 30 单位余量、改查四个角。
+        /// </summary>
+        static bool FullyInView(ScrollBox scroll, Transform block, float width, float height)
+        {
+            if (scroll == null || scroll.GobView == null || block == null)
+            {
+                return true;
+            }
+
+            float left = scroll.moveable_x * scroll.scroll_x;
+            float top = -scroll.moveable_y * scroll.scroll_y;
+            float right = left + scroll.view_w;
+            float bottom = top - scroll.view_h;
+            const float Slack = 1f / 64f;
+            float halfW = width * 0.5f / 64f;
+            float halfH = height * 0.5f / 64f;
+            Transform view = scroll.GobView.transform;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                var local = new Vector3((corner & 1) == 0 ? -halfW : halfW, (corner & 2) == 0 ? -halfH : halfH, 0f);
+                Vector3 p = view.InverseTransformPoint(block.TransformPoint(local));
+                if (scroll.moveable_x > 0f && (p.x < left - Slack || p.x > right + Slack))
+                {
+                    return false;
+                }
+
+                if (scroll.moveable_y > 0f && (p.y > top + Slack || p.y < bottom - Slack))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 }

@@ -37,6 +37,29 @@ namespace CradleLoader.Loader
         /// </summary>
         public IReadOnlyList<ModPackage> Packages => ModPackageRegistry.All;
 
+        /// <summary>
+        /// 模组的 Id：模组包用 Main.cminfo 里的 Id（打包后是 About.xml 的 Id），普通插件用插件 GUID；程序集不属于任何已加载插件时为 <c>null</c>。
+        /// 拼存进存档或游戏数据的 key 要用这个，不能用 <see cref="ModNameOf"/>：名字是给玩家看的，可能是中文、可能改。
+        /// </summary>
+        internal static string ModIdOf(Assembly assembly)
+        {
+            string id = ModPackageRegistry.Of(assembly)?.Id;
+            if (!string.IsNullOrEmpty(id))
+            {
+                return id;
+            }
+
+            foreach (PluginInfo plugin in CLAPI.Modules.Plugins)
+            {
+                if (plugin.Instance != null && plugin.Instance.GetType().Assembly == assembly)
+                {
+                    return string.IsNullOrEmpty(plugin.Metadata?.GUID) ? null : plugin.Metadata.GUID;
+                }
+            }
+
+            return null;
+        }
+
         /// <summary>给玩家看的模组名：模组包用包名，普通插件用插件名；程序集不属于任何已加载插件时为 <c>null</c>。</summary>
         internal static string ModNameOf(Assembly assembly)
         {

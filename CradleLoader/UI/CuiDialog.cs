@@ -22,10 +22,47 @@ namespace CradleLoader.UI
 
         static readonly Color32 TextColor = new Color32(56, 56, 56, 255);
 
+        // 开着的确认框个数，和最近一次确认框用掉取消键的帧：下面的窗口据此不再处理同一下取消键。
+        static int openCount;
+        static int cancelConsumedFrame = -1;
+
+        /// <summary>
+        /// 有确认框开着，或者这一帧的取消键刚被确认框用掉。转发取消键给下面窗口的地方（标题画面的窗口按钮、ESC 菜单的自定义分类）要先看它：
+        /// 确认框是模态的，取消键只归它。
+        /// </summary>
+        internal static bool HoldsCancel => openCount > 0 || cancelConsumedFrame == Time.frameCount;
+
+        /// <summary>有确认框开着。</summary>
+        internal static bool AnyOpen => openCount > 0;
+
+        internal static void Opened()
+        {
+            openCount++;
+            EscMenu.GameMenuCategoryController.SyncCancelable();
+        }
+
+        internal static void Closed()
+        {
+            if (openCount > 0)
+            {
+                openCount--;
+            }
+
+            EscMenu.GameMenuCategoryController.SyncCancelable();
+        }
+
+        /// <summary>确认框用掉了这一帧的取消键：记下帧号，并清掉原版的按下状态，同一帧后面读 <c>IN.isCancel</c> / <c>IN.isCancelPD</c> 的都读不到。</summary>
+        internal static void ConsumeCancel()
+        {
+            cancelConsumedFrame = Time.frameCount;
+            IN.clearCancelPushDown(true);
+        }
+
         /// <summary>
         /// 弹出确认框：一段说明加"确定""取消"两个按钮。点哪个按钮都先关掉确认框再回调。
         /// 确认框拿走输入焦点、选中"确定"；关掉时把焦点和选中的按钮还给打开前的窗口。
-        /// 确认框盖在所有 CUI 窗口前面，但不拦下面窗口的点击：需要时调用方自己先收起或锁住下面的窗口。
+        /// 确认框盖在所有 CUI 窗口前面。取消键（Esc / X、手柄，跟随改键）归确认框，等同点"取消"，不会再传给下面的窗口；
+        /// 但不拦下面窗口的点击：需要时调用方自己先收起或锁住下面的窗口。
         /// 要在游戏资源加载完之后调用（同 <see cref="CUIRuntime.Show"/>）。
         /// </summary>
         /// <param name="message">说明文字，可以换行；放不下 170 像素高的会被截掉。</param>
@@ -72,6 +109,17 @@ namespace CradleLoader.UI
             var handle = new CuiDialogHandle(host, previousFocus, previousSelection);
             try
             {
+                Action confirmAction = () =>
+                {
+                    handle.Close();
+                    CLAPI.Errors.Guard(() => onConfirm?.Invoke(), "running a CUI dialog's confirm action");
+                };
+                Action cancelAction = () =>
+                {
+                    handle.Close();
+                    CLAPI.Errors.Guard(() => onCancel?.Invoke(), "running a CUI dialog's cancel action");
+                };
+
                 UiBoxDesignerFamily family = host.AddComponent<UiBoxDesignerFamily>();
                 UiBoxDesigner designer = family.Create("CUI.Dialog", 0f, 0f, DialogW, DialogH, -1, 30f, UiBoxDesignerFamily.MASKTYPE.BOX);
                 handle.Window = designer;
@@ -101,8 +149,7 @@ namespace CradleLoader.UI
                     h = ButtonH,
                     fnClick = _ =>
                     {
-                        handle.Close();
-                        CLAPI.Errors.Guard(() => onConfirm?.Invoke(), "running a CUI dialog's confirm action");
+                        confirmAction();
                         return true;
                     },
                 });
@@ -117,8 +164,7 @@ namespace CradleLoader.UI
                         h = ButtonH,
                         fnClick = _ =>
                         {
-                            handle.Close();
-                            CLAPI.Errors.Guard(() => onCancel?.Invoke(), "running a CUI dialog's cancel action");
+                            cancelAction();
                             return true;
                         },
                     });
@@ -130,6 +176,9 @@ namespace CradleLoader.UI
                 designer.Focusable();
                 designer.Focus();
                 confirm.Select();
+
+                // 取消键：有"取消"按钮的等同点它，只有一个按钮的提示框等同点那个按钮。
+                host.AddComponent<CuiDialogCancelKey>().Arm(handle, withCancel ? cancelAction : confirmAction);
             }
             catch
             {
@@ -157,6 +206,7 @@ namespace CradleLoader.UI
             this.host = host;
             this.previousFocus = previousFocus;
             this.previousSelection = previousSelection;
+            CuiDialog.Opened();
         }
 
         internal UiBoxDesigner Window { get; set; }
@@ -173,6 +223,7 @@ namespace CradleLoader.UI
             }
 
             open = false;
+            CuiDialog.Closed();
             if (host == null)
             {
                 return;
@@ -215,6 +266,34 @@ namespace CradleLoader.UI
             {
                 previousSelection.Select(move_scrollbox: false);
             }
+        }
+    }
+
+    /// <summary>确认框开着时每帧看取消键：按下就用掉这一下（下面的窗口读不到）并执行对应按钮的动作。</summary>
+    internal sealed class CuiDialogCancelKey : MonoBehaviour
+    {
+        CuiDialogHandle handle;
+        Action action;
+
+        internal void Arm(CuiDialogHandle owner, Action onCancelKey)
+        {
+            handle = owner;
+            action = onCancelKey;
+        }
+
+        void Update()
+        {
+            // 文字输入中的取消键归输入框（同原版 IN.getKD 挡热键的规则）。
+            if (action == null || handle == null || !handle.IsOpen || InputFocus.IsTyping || !IN.isCancelPD())
+            {
+                return;
+            }
+
+            Action run = action;
+            action = null;
+            CuiDialog.ConsumeCancel();
+            SND.Ui.play("cancel");
+            run();
         }
     }
 

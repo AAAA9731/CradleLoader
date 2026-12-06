@@ -62,10 +62,17 @@ namespace CradleLoader.Map.Scripts
                 owner,
                 handler);
             bindings.Add(binding);
+            MapScriptRevision.Bump();
             return binding;
         }
 
-        internal static void Remove(MapEventBinding binding) => bindings.Remove(binding);
+        internal static void Remove(MapEventBinding binding)
+        {
+            if (bindings.Remove(binding))
+            {
+                MapScriptRevision.Bump();
+            }
+        }
 
         internal static IReadOnlyList<MapEventBinding> Snapshot() => bindings.ToArray();
 
@@ -119,13 +126,16 @@ namespace CradleLoader.Map.Scripts
             string mapKey = map.key;
             foreach (MapEventBinding binding in bindings.Where(b => b.MapKey == mapKey && b.Trigger != MapEventTrigger.Enter).ToArray())
             {
-                if (map.getLabelPoint(binding.LpKey) != null)
+                // 用和原版 %DEFINE_ON_POINT 一样的解析（getPoint），检查结果才和实际绑定一致；
+                // getLabelPoint 按 ".." 拆分层名，会把原版认不出的写法也放过去。
+                if (map.getPoint(binding.LpKey, no_error: true) != null)
                 {
                     binding.LastError = null;
                     continue;
                 }
 
-                binding.LastError = "label point '" + binding.LpKey + "' is not found in map '" + mapKey + "'.";
+                string hint = binding.LpKey != null && binding.LpKey.Contains("..") ? " The layer name before '..' may only contain letters, digits and '_'." : "";
+                binding.LastError = "label point '" + binding.LpKey + "' is not found in map '" + mapKey + "'." + hint;
                 Plugin.Logger.LogWarning($"{Tag} {binding.Owner}: {binding.Trigger} event skipped. {binding.LastError}");
                 M2EventContainer events = map.getEventContainer();
                 M2EventItem? item = events?.Get("CL_MAP_EVENT_" + binding.Id.ToString(CultureInfo.InvariantCulture), no_make: true, no_error: true);

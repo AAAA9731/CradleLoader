@@ -86,12 +86,13 @@ API方法,签名,功能说明
 [静态｜CLAPI.Game.Progress] SetCounter,"static bool SetCounter(string key, uint value)",写入具名全局计数器并返回是否实际写入；键名未定义时不做任何事。
 [静态｜CLAPI.Game.Progress] GetStoryFlag,static int GetStoryFlag(string key),读取剧情标记的整数值；键不存在时返回 0。
 [静态｜CLAPI.Game.Progress] HasStoryFlag,static bool HasStoryFlag(string key),剧情标记是否为非零值。
-[静态｜CLAPI.Game.Progress] SetStoryFlag,"static bool SetStoryFlag(string key, int value)",写入剧情标记并返回是否实际写入；值变化时触发 StoryFlagChanged。
+[静态｜CLAPI.Game.Progress] SetStoryFlag,"static bool SetStoryFlag(string key, int value)",写入剧情标记并返回是否实际写入；值变化时触发 StoryFlagChanged。value 不在 0–255 时抛 ArgumentOutOfRangeException（原版按字节存，超出的会被夹到边界，这里直接拒绝）。
 [静态｜CLAPI.Game.Progress] SetMainProgress,static bool SetMainProgress(int value),推进主进度（原版 PVV，非绝对方式），返回是否实际写入。
 [静态｜CLAPI.Game.Save] RequestAutosave,static bool RequestAutosave(GameAutosaveMode mode = GameAutosaveMode.Normal),请求一次原版自动存档，写入在调用返回前完成；世界还没建好或原版拒绝时返回 false。Force 模式跳过 canSave 检查，调用方要先确认状态安全。
 静态 API｜音频,,
 API方法,签名,功能说明
-[静态｜CLAPI.Game.Audio] Play,"static SndPlayer? Play(string cue, bool loop = false)",用新建的原版播放器播放音效并返回它；同时在播已达上限（32）或原版没播起来时返回 null。播完（或世界卸载）后由 CradleLoader 回收（Dispose），之后不要再用。音量直接读写原版 SND.volume 等。
+[静态｜CLAPI.Game.Audio] Play,"static SndPlayer? Play(string cue, bool loop = false)",用新建的原版播放器播放音效并返回它；同时在播已达上限（32）或原版没播起来时返回 null。loop 为真时播放器停下（循环音效多半是被 CRI 抢走声部）会自动重播，要停请用 Audio.Stop，直接调播放器自己的 Stop 会被重播。不循环的播完后由 CradleLoader 回收（Dispose），世界卸载时全部回收，之后不要再用。音量直接读写原版 SND.volume 等。
+[静态｜CLAPI.Game.Audio] Stop,"static bool Stop(SndPlayer player)",停掉并回收 Play 返回的播放器，循环音效用它来停；播放器不是 Play 建的或已经回收了，返回 false。
 [静态｜CLAPI.Game.Audio.Bgm] Load,"static bool Load(string timing, string cue)",加载指定背景音乐资源；音频系统还没初始化时返回 false，cue 为空抛 ArgumentException。
 [静态｜CLAPI.Game.Audio.Bgm] Play,static bool Play(),开始播放已加载的背景音乐。
 [静态｜CLAPI.Game.Audio.Bgm] Stop,static bool Stop(),停止当前背景音乐。

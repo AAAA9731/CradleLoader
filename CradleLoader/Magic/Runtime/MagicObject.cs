@@ -41,9 +41,10 @@ namespace CradleLoader.Magic.Runtime
             set
             {
                 position = value;
-                if (surface != null)
+                DrawingSurface live = LiveSurface;
+                if (live != null)
                 {
-                    surface.Position = new DrawPoint(value.x, value.y);
+                    live.Position = new DrawPoint(value.x, value.y);
                 }
             }
         }
@@ -82,9 +83,10 @@ namespace CradleLoader.Magic.Runtime
             set
             {
                 active = value;
-                if (surface != null)
+                DrawingSurface live = LiveSurface;
+                if (live != null)
                 {
-                    surface.Visible = value;
+                    live.Visible = value;
                 }
             }
         }
@@ -118,7 +120,7 @@ namespace CradleLoader.Magic.Runtime
                 throw;
             }
 
-            handle.Bind(EnsureSurface().Add(handle.Draw));
+            BindToSurface(handle, handle.Draw);
             attachments.Add(handle);
             return handle;
         }
@@ -129,7 +131,7 @@ namespace CradleLoader.Magic.Runtime
             ThrowIfDisposed();
 
             var handle = new MagicImageHandle(this, image);
-            handle.Bind(EnsureSurface().Add(handle.Draw));
+            BindToSurface(handle, handle.Draw);
             attachments.Add(handle);
             return handle;
         }
@@ -152,7 +154,7 @@ namespace CradleLoader.Magic.Runtime
                 throw;
             }
 
-            handle.Bind(EnsureSurface().Add(handle.Draw));
+            BindToSurface(handle, handle.Draw);
             attachments.Add(handle);
             return handle;
         }
@@ -208,11 +210,27 @@ namespace CradleLoader.Magic.Runtime
             surface = null;
         }
 
+        /// <summary>
+        /// 还能用的 Surface。Surface 的生命周期是 <see cref="DrawLifetime.Map"/>，换图时 Drawing 会先把它释放掉
+        /// （此时魔法可能还在取消泵里收尾），释放后的 Surface 按 Drawing 的约定一碰就抛异常，所以这里当作没有。
+        /// </summary>
+        private DrawingSurface LiveSurface => surface != null && !surface.IsDisposed ? surface : null;
+
+        /// <summary>给挂载件建节点。Surface 已被换图释放时不建，句柄保持未绑定，之后对它的操作都静默跳过。</summary>
+        private void BindToSurface(MagicVisualHandle handle, Action<DrawContext> draw)
+        {
+            DrawingSurface target = EnsureSurface();
+            if (target != null)
+            {
+                handle.Bind(target.Add(draw));
+            }
+        }
+
         private DrawingSurface EnsureSurface()
         {
             if (surface != null)
             {
-                return surface;
+                return surface.IsDisposed ? null : surface;
             }
 
             surface = DrawingAPI.CreateSurface(new DrawingSurfaceOptions

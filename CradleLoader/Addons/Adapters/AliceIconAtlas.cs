@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using CradleLoader.Res;
 using nel;
 using PixelLiner;
 using UnityEngine;
@@ -281,7 +282,8 @@ namespace CradleLoader.Addons.Adapters
                 return null;
             }
 
-            if (texture == null)
+            // 占位纹理（找不到或解码失败时 OwnerScope 给的品红方块）当作没加载，否则会被当成图标放进图集。
+            if (texture == null || texture.name == OwnerScope.PlaceholderName)
             {
                 if (warned.Add(owner))
                 {
@@ -321,6 +323,10 @@ namespace CradleLoader.Addons.Adapters
             int savedRow = space.RowHeight;
             if (!Allocate(space, width, height, out int x, out int y))
             {
+                // Allocate 失败前可能已经换过行，要和拷贝失败一样还原，否则前一行剩下的空间会白白浪费。
+                space.CursorX = savedX;
+                space.CursorY = savedY;
+                space.RowHeight = savedRow;
                 Plugin.Logger.LogWarning("[CradleLoader.Addons] No room left in the atlas for the picture of " + owner + "; using the default.");
                 return null;
             }

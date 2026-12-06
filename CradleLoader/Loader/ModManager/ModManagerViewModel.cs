@@ -655,8 +655,8 @@ namespace CradleLoader.Loader
             }
         }
 
-        /// <summary>dll 里有插件这次已经由 BepInEx 加载（BepInEx 加载完之后问才准）。</summary>
-        bool Loaded => File.Plugins.Any(p => PluginFileRegistry.IsLoaded(p.Guid));
+        /// <summary>dll 里有插件这次已经由 BepInEx 加载、而且加载的就是这个 dll（BepInEx 加载完之后问才准）。</summary>
+        bool Loaded => File.Plugins.Any(p => PluginFileRegistry.IsLoaded(p.Guid, File.RelativePath));
 
         /// <summary>要向玩家说明原因：读不出来，或者启用着却没加载上。</summary>
         bool HasProblem => File.Problem != null || (File.EnabledAtLaunch && File.Plugins.Count > 0 && !Loaded);

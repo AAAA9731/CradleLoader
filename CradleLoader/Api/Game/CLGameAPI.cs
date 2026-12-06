@@ -40,9 +40,9 @@ namespace CradleLoader
                 /// <summary>判断指定输入动作是否在本帧刚刚释放；<paramref name="heldFrames"/> 要求按住时长达标（区分轻点与长按），传 0 表示不限制。</summary>
                 public static bool WasReleased(GameInputAction action, int heldFrames = 0)
                 {
-                    // 负值表示刚松开，绝对值为松开后帧数。
+                    // 松开那一帧是负的按住帧数（方向键是 -1），下一帧归 0；-1024 表示这次松开已被原版吞掉。
                     float v = InputBinding.Value(action);
-                    if (v >= 0f || v < -1f)
+                    if (v >= 0f || v <= -1024f)
                     {
                         return false;
                     }
@@ -467,8 +467,12 @@ namespace CradleLoader
             {
                 /// <summary>
                 /// 用一个新建的原版播放器播放指定音效并返回它；同时在播的音效已达上限、或原版没有播起来时返回 <c>null</c>。
-                /// 播放器播完（循环音效停下）后由 CradleLoader 回收（<c>Dispose</c>），世界卸载时也会停掉回收，之后不要再用。
+                /// <paramref name="loop"/> 为真时，播放器停下来（循环音效不会自己播完，多半是被 CRI 抢走了声部）会自动重播，直到用 <see cref="Stop"/> 停掉或世界卸载；
+                /// 直接调播放器自己的停止方法会被当成意外停下而重播，要停请用 <see cref="Stop"/>。
+                /// 不循环的播放器播完后由 CradleLoader 回收（<c>Dispose</c>）；世界卸载时全部停掉回收。回收之后的播放器不要再用。
                 /// </summary>
+                /// <param name="cue">音效 cue 名。</param>
+                /// <param name="loop">循环播放，见上。</param>
                 /// <exception cref="ArgumentException"><paramref name="cue"/> 为空。</exception>
                 public static SndPlayer Play(string cue, bool loop = false)
                 {
@@ -479,6 +483,11 @@ namespace CradleLoader
 
                     return GameAudioRuntime.Play(cue, loop);
                 }
+
+                /// <summary>
+                /// 停掉并回收 <see cref="Play"/> 返回的播放器，循环音效用它来停。播放器不是 <see cref="Play"/> 建的、或已经回收了，返回 <c>false</c>。
+                /// </summary>
+                public static bool Stop(SndPlayer player) => GameAudioRuntime.Stop(player);
 
                 /// <summary>背景音乐。音频系统初始化（前台播放器建好）之前，控制操作返回 <c>false</c>，读取返回空值。</summary>
                 public static class Bgm

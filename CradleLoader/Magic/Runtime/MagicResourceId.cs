@@ -34,6 +34,12 @@ namespace CradleLoader.Magic.Runtime
 
             try
             {
+                // 没写前缀：自己模组的 Res 目录，单独的命名空间挂一次（同 Map/Internal/MapCustomImages）。带前缀借用别的模组时按原样取。
+                if (resourceId.IndexOf(':') < 0 && owner != null)
+                {
+                    return OwnResources(owner).Texture(path);
+                }
+
                 return CLAPI.Res.For(modId).Texture(path);
             }
             catch (Exception ex)
@@ -41,6 +47,21 @@ namespace CradleLoader.Magic.Runtime
                 throw new MagicResourceException(
                     "Failed to load the magic texture '" + path + "' of mod '" + modId + "'.", ex);
             }
+        }
+
+        static readonly System.Collections.Generic.Dictionary<Assembly, ModResources> ownResources =
+            new System.Collections.Generic.Dictionary<Assembly, ModResources>();
+
+        /// <summary>模组自己的 Res 目录（模组包的 Res/），挂在"程序集名#magic"下，不和模组自己 CLAPI.Res.For(...) 的挂载混在一起。</summary>
+        static ModResources OwnResources(Assembly owner)
+        {
+            if (!ownResources.TryGetValue(owner, out ModResources result))
+            {
+                result = CLAPI.Res.For(owner.GetName().Name + "#magic").Mount(CLAPI.Paths.DefaultResRootOf(owner));
+                ownResources[owner] = result;
+            }
+
+            return result;
         }
 
         internal static void Split(string resourceId, Assembly owner, out string modId, out string path)
