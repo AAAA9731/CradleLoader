@@ -89,7 +89,20 @@ namespace CradleLoader.Addons.Adapters
                 return false;
             }
 
-            binding.Skill.enabled = enabled;
+            // 原版改启用后要重算技能连接：事件 ENABLESKILL 写完立即 resetSkillConnection（NelM2DEventListener.cs:454–455），
+            // 菜单则在退出编辑时 resetSkillConnectionWhole（UiSkillManageBox.cs:176–186）。这里和 CLGameSkillsAPI.SetEnabled 一样当场重算。
+            // 写入和重算包在 SkillStateWatch 里：否则 enabled 的 setter 退出时就派发 SkillChanged，早于重算，与 SkillChangedEventArgs 的约定不符。
+            SkillStateWatch.Instance.Enter();
+            try
+            {
+                binding.Skill.enabled = enabled;
+                M2PrSkill.resetSkillConnectionWhole();
+            }
+            finally
+            {
+                SkillStateWatch.Instance.Exit();
+            }
+
             ObserveSkills(true);
             return true;
         }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using nel;
 using PixelLiner;
+using CradleLoader.API;
 using CradleLoader.Addons.Catalog;
 using CradleLoader.Addons.Definitions;
 using CradleLoader.Addons.Runtime;
@@ -97,14 +98,16 @@ namespace CradleLoader.Addons.Adapters
                 return false;
             }
 
-            info.changeGradeForPrecious(WithActiveBit(info.top_grade, enabled));
-            if (preciousStorage != null)
+            // 写入和原版重算包在 EnhancerChanged 的 Enter/Exit 里，派发时重算已经完成（与 EnhancerChangedEventArgs 的约定一致）。
+            EnhancerStateWatch.Instance.Enter();
+            try
             {
-                ENHA.fineEnhancerStorage(preciousStorage, enhancerStorage);
+                info.changeGradeForPrecious(WithActiveBit(info.top_grade, enabled));
+                RecalculateEnhancers();
             }
-            else
+            finally
             {
-                M2PrSkill.resetSkillConnectionWhole();
+                EnhancerStateWatch.Instance.Exit();
             }
 
             ObserveEnhancers(preciousStorage, enhancerStorage, true);
@@ -120,15 +123,26 @@ namespace CradleLoader.Addons.Adapters
                 return false;
             }
 
-            int count = enhancerStorage.getCount(binding.Item, -1);
-            if (obtained && count == 0)
+            EnhancerStateWatch.Instance.Enter();
+            try
             {
-                enhancerStorage.Add(binding.Item, 1, 0, true, true);
+                int count = enhancerStorage.getCount(binding.Item, -1);
+                if (obtained && count == 0)
+                {
+                    enhancerStorage.Add(binding.Item, 1, 0, true, true);
+                    RecalculateEnhancers();
+                }
+                else if (!obtained && count > 0)
+                {
+                    // 删掉的可能是已装配的插件：原版没有这条路径（REMITEM 等只调 ItemStorage.Reduce，不重算），
+                    // 不补的话已用槽位和 enhancer_bits 会留着旧值。
+                    enhancerStorage.Reduce(binding.Item, count, -1, true);
+                    RecalculateEnhancers();
+                }
             }
-
-            if (!obtained && count > 0)
+            finally
             {
-                enhancerStorage.Reduce(binding.Item, count, -1, true);
+                EnhancerStateWatch.Instance.Exit();
             }
 
             ObserveEnhancers(preciousStorage, enhancerStorage, true);
@@ -264,6 +278,21 @@ namespace CradleLoader.Addons.Adapters
             }
 
             ObserveEnhancers(preciousStorage, storage, false);
+        }
+
+        /// <summary>
+        /// 插件写入后的原版重算（与 <c>CLGameEnhancersAPI</c> 的 Recalculate 一样）：<c>fineEnhancerStorage</c> 重新统计 <c>ENHA.using_slot</c>、
+        /// 重建 <c>enhancer_bits</c> 并清掉装不下的装配位；<c>resetSkillConnectionWhole</c> 把 <c>enhancer_bits</c> 里的效果（anchor、singletask 等）施加到属性上。
+        /// 没有精品存储时无法重算槽位，只做后一步。
+        /// </summary>
+        private void RecalculateEnhancers()
+        {
+            if (preciousStorage != null)
+            {
+                ENHA.fineEnhancerStorage(preciousStorage, enhancerStorage);
+            }
+
+            M2PrSkill.resetSkillConnectionWhole();
         }
 
         /// <summary>原版用 top_grade 的第 2 位（<c>&amp; 2</c>）表示已装配。</summary>
