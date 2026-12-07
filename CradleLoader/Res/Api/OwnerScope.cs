@@ -24,16 +24,19 @@ namespace CradleLoader.Res
             this.owner = owner;
         }
 
+        /// <summary>取原始字节，<paramref name="path"/> 必须自带扩展名。</summary>
         public byte[] Bytes(string path) => Get(
             new ResourceId(owner.ModId, ResourceKind.Bytes, path),
             () => owner.Bytes(path),
             () => (Array.Empty<byte>(), (IDisposable)null));
 
+        /// <summary>取 <c>.png</c>/<c>.jpg</c> 为 <see cref="Texture2D"/>，规则同 <see cref="ModResources.Texture"/>。</summary>
         public Texture2D Texture(string path) => Get(
             new ResourceId(owner.ModId, ResourceKind.Texture, path),
             () => owner.Texture(path),
             CreatePlaceholderTexture);
 
+        /// <summary>取图像并包成 <c>XX.MImage</c>，规则同 <see cref="ModResources.Image"/>。</summary>
         public XX.MImage Image(string path) => Get(
             new ResourceId(owner.ModId, ResourceKind.Image, path),
             () => owner.Image(path),

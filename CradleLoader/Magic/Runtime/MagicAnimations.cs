@@ -10,6 +10,7 @@ namespace CradleLoader.Magic.Runtime
     /// </summary>
     public sealed class MagicAnimationSpec
     {
+        /// <summary>用一张精灵表新建动画规格，其余播放参数用属性设。</summary>
         public MagicAnimationSpec(string textureResourceId)
         {
             TextureResourceId = textureResourceId ?? throw new ArgumentNullException(nameof(textureResourceId));

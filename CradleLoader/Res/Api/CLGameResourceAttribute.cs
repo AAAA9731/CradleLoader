@@ -30,6 +30,7 @@ namespace CradleLoader.Res
     [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
     public sealed class CLGameResourceAttribute : Attribute
     {
+        /// <summary>声明要借用的原版资源，<paramref name="logicalPath"/> 的写法见 <see cref="LogicalPath"/>。</summary>
         public CLGameResourceAttribute(string logicalPath)
         {
             LogicalPath = logicalPath;

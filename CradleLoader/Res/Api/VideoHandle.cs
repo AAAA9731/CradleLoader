@@ -11,6 +11,7 @@ namespace CradleLoader.Res
             AbsolutePath = absolutePath;
         }
 
+        /// <summary>视频文件的绝对路径；<c>null</c> 表示找不到时的占位句柄。</summary>
         public string AbsolutePath { get; }
     }
 }

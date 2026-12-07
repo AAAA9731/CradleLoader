@@ -3,13 +3,20 @@ using System.Linq;
 
 namespace CradleLoader.Map
 {
+    /// <summary>整图 PNG 导出的状态。</summary>
     public enum MapPngExportStatus
     {
+        /// <summary>已排队，还没有开始。</summary>
         Queued,
+        /// <summary>正在通过游戏的换图流程加载目标地图。</summary>
         LoadingMap,
+        /// <summary>目标地图已打开，正在准备场景。</summary>
         PreparingScene,
+        /// <summary>正在捕获并写出 PNG。</summary>
         Rendering,
+        /// <summary>导出完成，PNG 已写入 <see cref="MapPngExport.OutputPath"/>。</summary>
         Completed,
+        /// <summary>导出失败。</summary>
         Failed,
     }
 
@@ -106,12 +113,19 @@ namespace CradleLoader.Map
             Status = MapPngExportStatus.Queued;
         }
 
+        /// <summary>要导出的游戏地图 ID，即地图 key。</summary>
         public string MapId { get; }
+        /// <summary>输出 PNG 的完整路径。</summary>
         public string OutputPath { get; }
+        /// <summary>导出的当前状态。</summary>
         public MapPngExportStatus Status { get; private set; }
+        /// <summary>导出图片的宽度，单位像素。</summary>
         public int Width { get; private set; }
+        /// <summary>导出图片的高度，单位像素。</summary>
         public int Height { get; private set; }
+        /// <summary>导出失败时的异常。</summary>
         public Exception Error { get; private set; }
+        /// <summary>导出是否已经结束（成功或失败）。</summary>
         public bool IsFinished => Status == MapPngExportStatus.Completed || Status == MapPngExportStatus.Failed;
 
         /// <summary>成功或失败时触发一次；回调在 Unity 主线程执行。</summary>

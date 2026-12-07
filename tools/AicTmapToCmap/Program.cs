@@ -25,7 +25,7 @@ internal static class Program
             chips = Path.Combine(gameRoot, "AliceInCradle_Data", "StreamingAssets", "m2d", "__m2d_chips.dat");
         if (string.IsNullOrWhiteSpace(chips) || !File.Exists(chips))
         {
-            Console.Error.WriteLine("找不到 __m2d_chips.dat；请检查 E:\\Projects\\CradleLoader\\aic_path.txt，或使用 --game-root / --chips。");
+            Console.Error.WriteLine("找不到 __m2d_chips.dat；请检查 CradleLoader 仓库根目录的 aic_path.txt，或使用 --game-root / --chips。");
             return 2;
         }
 
@@ -135,7 +135,7 @@ Options:
   --strict              任何转换警告均返回退出码 3
   -h, --help            显示帮助
 
-默认从 E:\Projects\CradleLoader\aic_path.txt 定位游戏。转换器只读取 TMAP 与芯片目录元数据；
+默认从当前目录（或本程序所在目录）往上找 CradleLoader 仓库，读它根目录的 aic_path.txt 定位游戏。转换器只读取 TMAP 与芯片目录元数据；
 CMAP 仅记录 PixelLiner 源路径和地图数据，不复制、导出或打包原版图片素材。
 """);
 }

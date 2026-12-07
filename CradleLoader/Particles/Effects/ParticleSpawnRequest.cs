@@ -12,13 +12,20 @@ namespace CradleLoader.Particles.Effects
             Z = z;
         }
 
+        /// <summary>在地图坐标 (<paramref name="x"/>, <paramref name="y"/>)（格）生成单粒子的请求。</summary>
         public static ParticleSpawnRequest At(float x, float y, float z = 0f) => new ParticleSpawnRequest(x, y, z);
 
+        /// <summary>生成位置的横坐标，地图坐标（格）。</summary>
         public float X { get; }
+        /// <summary>生成位置的纵坐标，地图坐标（格）。</summary>
         public float Y { get; }
+        /// <summary>附加参数，原样传给原版 <c>PtcN</c> 的 <c>_z</c>，含义由粒子模板决定，缺省 0。</summary>
         public float Z { get; }
+        /// <summary>用 <see cref="WithLife"/> 指定的寿命帧数；<c>null</c> 时按模板的 <c>maxt</c>（向上取整，至少 1）。</summary>
         public int? LifeFrames { get; private set; }
+        /// <summary>起播偏移，单位帧，原样传给原版 <c>PtcN</c> 的 <c>_saf</c>。</summary>
         public int StartOffsetFrames { get; private set; }
+        /// <summary>生成所在的特效层，缺省 <see cref="EffectLayer.World"/>，用 <see cref="OnLayer"/> 改。</summary>
         public EffectLayer Layer { get; private set; } = EffectLayer.World;
 
         /// <summary>
@@ -51,6 +58,7 @@ namespace CradleLoader.Particles.Effects
             return this;
         }
 
+        /// <summary>指定生成在哪个特效层，缺省 <see cref="EffectLayer.World"/>；返回自身以便链式调用。</summary>
         public ParticleSpawnRequest OnLayer(EffectLayer layer)
         {
             Layer = layer;

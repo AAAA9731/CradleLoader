@@ -134,6 +134,8 @@ namespace CradleLoader.Settings.UI
         /// 第一页内容建好时（原版 <c>FnCfgTabCreateAfter</c> 委托里）在页尾加"模组设置"按钮，并登记进搜索：
         /// 任一模组有命中时按钮保持可用，否则划去。此时 <c>BxOut</c> 的挂载目标就是 <paramref name="tab"/>。
         /// </summary>
+        /// <param name="cfg">原版设置界面。</param>
+        /// <param name="tab">第一页的内容容器，按钮登记进它的搜索记录。</param>
         /// <param name="key">该页的页签 key（0.30 为 <c>general</c>，0.29 为 null）。</param>
         internal static void AddOpenButton(UiCFG cfg, Designer tab, string key)
         {

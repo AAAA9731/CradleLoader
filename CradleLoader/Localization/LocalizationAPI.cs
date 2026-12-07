@@ -136,6 +136,8 @@ namespace CradleLoader.Localization
         /// 往文案表登记一条文案。<paramref name="key"/> 写裸 key 或 <c>&amp;&amp;key</c> 都行。
         /// 同一个 key 只认第一次登记：CradleLoader 的内置文案在 <c>Plugin.Awake</c> 登记，早于一切 <c>.clang</c>，不会被模组顶掉；后来的记一条警告后丢弃。
         /// </summary>
+        /// <param name="key">文案 key，裸 key 或带 <c>&amp;&amp;</c> 前缀都行；空时什么都不做。</param>
+        /// <param name="text">各语言的文案；null 时什么都不做。</param>
         /// <param name="source">日志前缀，指明是谁在登记。</param>
         internal void Register(string key, LocalizedText text, string source = "[CradleLoader]")
         {

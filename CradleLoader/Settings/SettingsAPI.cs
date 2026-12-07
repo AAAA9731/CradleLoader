@@ -28,6 +28,7 @@ namespace CradleLoader.Settings
         /// <param name="displayName">分区标题，缺省用 <paramref name="modId"/></param>
         /// <param name="order">分区排序权重，小的在前</param>
         /// <param name="owner">声明分区的类所在的程序集，用于区分加载器自己的分区与第三方模组的分区</param>
+        /// <param name="populate">往分组里加设置项的回调，返回加进的设置项数</param>
         internal int Declare(string modId, string displayName, int order, System.Reflection.Assembly owner, Func<SettingGroup, int> populate)
         {
             bool known = byModId.TryGetValue(modId, out SettingGroup group);

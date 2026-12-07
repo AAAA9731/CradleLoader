@@ -9,5 +9,6 @@ namespace CradleLoader.AI.Authoring;
 /// </summary>
 public static class CaiBuiltInBehaviors
 {
+    /// <summary>内置行为 id 列表，目前只有 <c>cl.helper_combat</c>。</summary>
     public static IReadOnlyList<string> Ids { get; } = new[] { "cl.helper_combat" };
 }

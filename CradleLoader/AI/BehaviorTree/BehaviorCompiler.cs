@@ -55,6 +55,7 @@ internal static class BehaviorCompiler
         return new CompiledBehavior(document.Id, document.MainTree, trees, defaults, types, CaiValidator.SubTreeReferences(document));
     }
 
+    /// <param name="tree">要编译的树。</param>
     /// <param name="nodePrefix">展开时为 "行为id/"，否则为空串。</param>
     internal static BehaviorNode CompileTree(CaiTree tree, string nodePrefix)
     {
@@ -212,7 +213,11 @@ internal sealed class BehaviorRuntime
     readonly Dictionary<string, string> parameterTypes;
     /// <summary>有效默认值表（<see cref="BehaviorRepository"/> 解析的结果）；值为 null 表示没有声明默认值。</summary>
     readonly Dictionary<string, object?> defaults;
+    /// <param name="behavior">编译好的行为。</param>
+    /// <param name="actor">行为挂在的 actor。</param>
+    /// <param name="parameters">参数当前值表（默认值加上覆盖），运行时直接读写这张表。</param>
     /// <param name="parameterTypes">有效类型表：本行为与被引用行为的参数合并结果。</param>
+    /// <param name="defaults">有效默认值表，值为 <c>null</c> 表示没有声明默认值。</param>
     internal BehaviorRuntime(CompiledBehavior behavior, AIActor actor, Dictionary<string, object?> parameters,
         Dictionary<string, string> parameterTypes, Dictionary<string, object?> defaults)
     {

@@ -37,6 +37,7 @@ namespace CradleLoader.Res.Pxls
             }
         }
 
+        /// <summary>是否是空标识（<c>default</c>），即没有 <see cref="LogicalPath"/>。</summary>
         public bool IsEmpty => string.IsNullOrEmpty(LogicalPath);
 
         /// <summary>
@@ -70,6 +71,7 @@ namespace CradleLoader.Res.Pxls
             return true;
         }
 
+        /// <summary>同 <see cref="TryParse"/>，但不合法时抛 <see cref="ArgumentException"/>。</summary>
         public static GamePxlsId Parse(string value) =>
             TryParse(value, out GamePxlsId id) ? id : throw new ArgumentException($"`{value}` is not a valid game PXLS logical path.", nameof(value));
 

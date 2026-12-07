@@ -14,6 +14,7 @@ static class CaiGraph
     /// 依次从 <paramref name="roots"/> 出发做深度优先遍历，找到第一个能走出环的起点。
     /// 已判定无环的节点在多个起点之间共享，因此整体是线性的。
     /// </summary>
+    /// <param name="roots">遍历的起点，按顺序逐个试。</param>
     /// <param name="childrenOf">给出某个节点的出边；未知节点应返回空序列。</param>
     /// <param name="cycleAt">找到环时，是发现该环的那个起点；否则为空串。</param>
     internal static bool TryFindCycle(IEnumerable<string> roots, Func<string, IEnumerable<string>> childrenOf,

@@ -14,19 +14,19 @@ namespace CradleLoader.Map
         /// <summary>取得当前打开的地图；没有打开的图（标题画面、尚未进游戏等）时返回 <c>null</c>。</summary>
         public static LiveMap Current => MapRuntime.GetCurrent();
 
-        /// <summary>持久化一张新地图并通过原版预载链路切换；已有 key 会被拒绝。</summary>
+        /// <summary>把草稿编译成地图写盘，并通过原版的异步加载切换过去。key 在本局已存在时抛 <see cref="InvalidOperationException"/>。须在主线程、进入游戏世界后调用，进度看返回的 <see cref="MapTransition"/>。</summary>
         public static MapTransition CreateAndEnter(MapDraft draft)
             => MapRuntime.CreateAndEnter(draft);
 
-        /// <summary>解析 .cmap XML。</summary>
+        /// <summary>解析 .cmap XML 文本，得到可修改的 <see cref="CmapDocument"/>。格式不对时抛 <see cref="CmapFormatException"/>，<paramref name="sourceName"/> 只用在错误信息里。</summary>
         public static CmapDocument ParseCmap(string xml, string sourceName = ".cmap")
             => CmapDocument.Parse(xml, sourceName);
 
-        /// <summary>编译并进入 .cmap；<paramref name="ownerType"/> 用于确认所有权。</summary>
+        /// <summary>编译 .cmap 写盘并进入这张图；同 key 再次调用会重新安装后进入。<paramref name="ownerType"/> 所在程序集是这张图的所有者，key 已属于别的程序集或正在加载时抛 <see cref="InvalidOperationException"/>。须在主线程、进入游戏世界后调用。</summary>
         public static MapTransition LoadAndEnterCmap(CmapDocument document, Type ownerType)
             => MapRuntime.LoadAndEnterCmap(document, ownerType, document?.ToXml());
 
-        /// <summary>从 XML 文本加载并进入 .cmap。</summary>
+        /// <summary>解析 .cmap XML 文本后按 <see cref="LoadAndEnterCmap(CmapDocument, Type)"/> 进入。XML 不合法时抛 <see cref="CmapFormatException"/>。</summary>
         public static MapTransition LoadAndEnterCmap(string xml, Type ownerType, string sourceName = ".cmap")
         {
             CmapDocument document = CmapDocument.Parse(xml, sourceName);

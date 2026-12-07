@@ -11,6 +11,7 @@ namespace CradleLoader.Map.Elements
     [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
     public sealed class CLMapElementAttribute : Attribute
     {
+        /// <summary>创建一个原件登记特性，指定它认领的标记点 key 前缀。</summary>
         /// <param name="prefix">标记点 key 的前缀，只含字母、数字、下划线，不以 <c>Exit</c> 开头。</param>
         public CLMapElementAttribute(string prefix)
         {

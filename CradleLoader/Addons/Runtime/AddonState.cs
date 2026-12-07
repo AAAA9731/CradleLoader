@@ -4,9 +4,12 @@ using CradleLoader.Save;
 
 namespace CradleLoader.Addons.Runtime
 {
+    /// <summary>插件和技能的获得、开关状态。</summary>
     public interface IAddonStateStore
     {
+        /// <summary>插件或技能是否已获得；技能即是否已学会。</summary>
         bool IsObtained(string id);
+        /// <summary>插件或技能是否开着。</summary>
         bool IsEnabled(string id);
     }
 

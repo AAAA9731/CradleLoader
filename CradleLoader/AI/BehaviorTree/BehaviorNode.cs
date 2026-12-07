@@ -6,21 +6,33 @@ using m2d;
 
 namespace CradleLoader.AI;
 
+/// <summary>行为树节点一次 Tick 的结果。</summary>
 public enum NodeStatus
 {
+    /// <summary>成功结束。</summary>
     Success,
+    /// <summary>失败结束。</summary>
     Failure,
+    /// <summary>还没结束，下一次 Tick 接着运行。</summary>
     Running,
 }
 
+/// <summary>行为（或正在运行的节点）被中止的原因。</summary>
 public enum AbortReason
 {
+    /// <summary>挂了新行为，旧行为被替换。</summary>
     Replaced,
+    /// <summary>行为被卸下，或 actor 被解除。</summary>
     Detached,
+    /// <summary>NPC 被撤除。</summary>
     Despawned,
+    /// <summary>躯体所在的地图关闭，actor 被释放。</summary>
     CharacterDestroyed,
+    /// <summary><c>.cai</c> 热重载，用新版本重建行为。</summary>
     ConfigReload,
+    /// <summary>行为被停用（含抛异常后自动停用），或组合节点切换分支时中止没跑完的子节点。</summary>
     NativeStateChanged,
+    /// <summary>预留：目前没有代码以这个原因中止。</summary>
     Shutdown,
 }
 
@@ -41,7 +53,7 @@ internal sealed class BehaviorContext
     internal long TickIndex { get; set; }
 }
 
-/// <summary>行为节点共用的距离判定。用平方比较，免去开方；<paramref name="range"/> 由调用方按各自语义夹取。</summary>
+/// <summary>行为节点共用的距离判定。用平方比较，免去开方；<c>range</c> 由调用方按各自语义夹取。</summary>
 internal static class BehaviorGeometry
 {
     internal static bool WithinRange(AIActor actor, M2Attackable target, double range)

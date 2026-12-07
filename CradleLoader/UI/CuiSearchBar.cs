@@ -46,8 +46,10 @@ namespace CradleLoader.UI
         /// <summary>
         /// 在 <paramref name="designer"/> 的新一行放一个搜索栏，放完换行。<paramref name="fieldWidth"/> 不大于 0 时输入框占满标签和说明之间的宽度。
         /// </summary>
+        /// <param name="designer">要放搜索栏的窗口或面板。</param>
         /// <param name="name">输入框在窗口里的检索名，标签和说明文字用它加后缀；为空时三个块都由原版按序号起名（列表区里用）。</param>
         /// <param name="hint">右边说明文字的初始内容，可以写 <c>&amp;&amp;key</c>；为 null 或空串时显示"输入关键字筛选"的默认提示。</param>
+        /// <param name="fieldWidth">输入框宽，像素；不大于 0 时占满标签和说明之间的宽度。</param>
         public static CuiSearchBar Add(UiBoxDesigner designer, string name, string hint = null, float fieldWidth = 0f)
         {
             if (designer == null)

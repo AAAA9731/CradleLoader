@@ -66,6 +66,8 @@ namespace CradleLoader.UI
         /// 要在游戏资源加载完之后调用（同 <see cref="CUIRuntime.Show"/>）。
         /// </summary>
         /// <param name="message">说明文字，可以换行；放不下 170 像素高的会被截掉。</param>
+        /// <param name="onConfirm">点"确定"后调用，可为 null；抛的异常被记日志、不外传。</param>
+        /// <param name="onCancel">点"取消"或按取消键后调用，可为 null；抛的异常被记日志、不外传。用 <see cref="CuiDialogHandle.Close"/> 关掉时不调用。</param>
         /// <param name="confirmText">确定按钮的文字，为 null 时用原版的"确定"（<c>&amp;&amp;Submit</c>）。</param>
         /// <param name="cancelText">取消按钮的文字，为 null 时用原版的"取消"（<c>&amp;&amp;Cancel</c>）。</param>
         /// <exception cref="InvalidOperationException">游戏资源还没加载完。</exception>
@@ -77,6 +79,8 @@ namespace CradleLoader.UI
         /// <summary>
         /// 弹出只有一个按钮的提示框（CradleLoader 自己用，比如模组管理页说明 zip 为什么装不了）。其余同 <see cref="Confirm"/>：点按钮先关掉再回调 <paramref name="onClose"/>。
         /// </summary>
+        /// <param name="message">说明文字，规则同 <see cref="Confirm"/>。</param>
+        /// <param name="onClose">点按钮或按取消键后调用，可为 null。</param>
         /// <param name="buttonText">按钮文字，为 null 时用原版的"确定"（<c>&amp;&amp;Submit</c>）。</param>
         internal static CuiDialogHandle Notice(string message, Action onClose = null, string buttonText = null)
         {

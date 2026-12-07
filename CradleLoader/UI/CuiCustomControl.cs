@@ -33,6 +33,7 @@ namespace CradleLoader.UI
             }
         }
 
+        /// <summary>把 <paramref name="control"/> 挂到占位控件上，建一个跟随它的屏幕 Surface 并立即画第一次，返回绘制节点。生成代码调用，一般不用手动调。</summary>
         /// <param name="anchor">占位用的 <see cref="DsnDataImg"/>；不要再手动给它 Assign 图片。</param>
         /// <param name="anchorBlock"><c>designer.addImg(anchor)</c> 的返回值，用来取占位控件的运行期 Transform。</param>
         /// <param name="control">实际绘制内容的后端实现。</param>

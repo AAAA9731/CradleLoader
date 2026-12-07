@@ -8,7 +8,7 @@ namespace CradleLoader.Res.Import
 {
     /// <summary>
     /// Newtonsoft.Json 引用游戏自带的版本，不走 NuGet，避免程序集身份冲突。
-    /// 用 <see cref="JObject.Merge(JToken, JsonMergeSettings)"/> + <see cref="MergeNullValueHandling.Merge"/> 实现三态语义：JSON 键缺席=不覆盖，显式 <c>null</c>=重置为内置默认，有值=覆盖。
+    /// 用 <see cref="JContainer.Merge(object, JsonMergeSettings)"/> + <see cref="MergeNullValueHandling.Merge"/> 实现三态语义：JSON 键缺席=不覆盖，显式 <c>null</c>=重置为内置默认，有值=覆盖。
     /// </summary>
     internal static class ImportMetaJson
     {

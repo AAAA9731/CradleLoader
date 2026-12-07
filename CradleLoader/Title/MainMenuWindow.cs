@@ -16,6 +16,7 @@ namespace CradleLoader.Title
         /// <summary>取消按钮的默认文案：游戏自带的"取消"。</summary>
         internal const string DefaultCancelLabel = "&&Cancel";
 
+        /// <summary>用三个必需的回调描述一个窗口；确定按钮、文案、提示行用属性另设。</summary>
         /// <param name="open">点下按钮后打开窗口</param>
         /// <param name="isOpen">窗口是否仍打开；每帧探测，返回 false 时标题菜单归位</param>
         /// <param name="onCancel">取消：玩家按下游戏的取消键，或点底部"取消"按钮时调用；通常应关闭窗口</param>

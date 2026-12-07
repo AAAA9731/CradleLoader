@@ -14,6 +14,7 @@ namespace CradleLoader.Res.Pxls
         private PxlCharacter character;
         private XX.MImage image;
 
+        /// <summary>借用的原版 PXLS 标识。</summary>
         public GamePxlsId Id { get; }
 
         /// <summary>最近一次命中的 <c>PxlsLoader</c> title，诊断时能看出命中的是哪个键；还没命中过时为 <c>null</c>。</summary>
@@ -39,6 +40,7 @@ namespace CradleLoader.Res.Pxls
             }
         }
 
+        /// <summary>原版当前是否已加载这个角色，即 <see cref="Character"/> 不为 <c>null</c>；每次读取都重新查。</summary>
         public bool IsReady => Character != null;
 
         /// <summary>借用已经撤销；此后 <see cref="IsReady"/> 恒为 false。</summary>
@@ -55,10 +57,10 @@ namespace CradleLoader.Res.Pxls
             this.image = image;
         }
 
-        /// <summary>不要跨帧缓存返回值。</summary>
+        /// <summary>按名字取原版角色里的姿势；未就绪或没有这个姿势时返回 <c>null</c>。不要跨帧缓存返回值。</summary>
         public PxlPose GetPose(string name) => Character?.getPoseByName(name);
 
-        /// <summary>原版帧名直接就是全局键，不像模组资源那样需要加前缀。</summary>
+        /// <summary>按原版帧名从全局帧表取帧，未就绪时返回 <c>null</c>。原版帧名直接就是全局键，不像模组资源那样需要加前缀。</summary>
         public PxlFrame GetFrame(string frameName) => IsReady ? XX.MTRX.getPF(frameName) : null;
 
         /// <summary>

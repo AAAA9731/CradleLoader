@@ -38,7 +38,7 @@ namespace CradleLoader.Title
         /// <summary>在主菜单添加一个按钮。</summary>
         /// <param name="name">按钮名称；写 <c>&amp;&amp;key</c> 按当前语言显示（原版按钮也是这么写的），key 只能由字母、数字和下划线组成</param>
         /// <param name="onClick">点下按钮后的回调</param>
-        /// <param name="insertIndex">插入位置，-1（默认）为追加到最后；不能小于 2（原版写死的前两个按钮之前）</param>
+        /// <param name="insertIndex">插入位置，-1（默认）为追加到最后；否则取 2 到当前按钮数（不能插在原版写死的前两个按钮之前）</param>
         /// <exception cref="ArgumentException">名称为空</exception>
         /// <exception cref="ArgumentNullException"><paramref name="onClick"/> 为 null</exception>
         /// <exception cref="ArgumentOutOfRangeException">插入位置非法</exception>

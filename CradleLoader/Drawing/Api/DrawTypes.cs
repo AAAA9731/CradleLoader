@@ -9,7 +9,9 @@ namespace CradleLoader.Drawing
     /// </summary>
     public enum DrawSpace
     {
+        /// <summary>挂在 GUI 上，不随镜头移动；只能用 <see cref="DrawPlane.Background"/>、<see cref="DrawPlane.Hud"/>、<see cref="DrawPlane.Overlay"/>。</summary>
         Screen,
+        /// <summary>挂在当前地图上，随镜头移动；只能用 World 开头的平面。</summary>
         Map,
     }
 
@@ -60,14 +62,17 @@ namespace CradleLoader.Drawing
     /// <summary>Drawing 公共坐标值，单位是像素（Y 向上）；只有 Map Surface 的锚点用它装原版地图坐标，见 <see cref="DrawSpace"/>。</summary>
     public readonly struct DrawPoint : IEquatable<DrawPoint>
     {
+        /// <summary>按横、纵坐标构造一个点，单位通常是像素。</summary>
         public DrawPoint(float x, float y)
         {
             X = x;
             Y = y;
         }
 
+        /// <summary>横坐标，向右为正。</summary>
         public float X { get; }
 
+        /// <summary>纵坐标，向上为正。</summary>
         public float Y { get; }
 
         public bool Equals(DrawPoint other) => X.Equals(other.X) && Y.Equals(other.Y);
@@ -83,9 +88,10 @@ namespace CradleLoader.Drawing
         public static bool operator !=(DrawPoint left, DrawPoint right) => !left.Equals(right);
     }
 
-    /// <summary>轴对齐矩形，左下角为原点方向与 ver029 一致（Y 向上）。</summary>
+    /// <summary>轴对齐矩形，用中心点（<see cref="X"/>、<see cref="Y"/>）加宽高表示。Y 向上，与原版一致；单位随用处而定，绘制目标是像素，图片取样矩形是贴图像素。</summary>
     public readonly struct DrawRect : IEquatable<DrawRect>
     {
+        /// <summary>按中心点和宽高构造；想按左下角构造用 <see cref="FromCorner"/>。</summary>
         public DrawRect(float x, float y, float width, float height)
         {
             X = x;
@@ -100,18 +106,25 @@ namespace CradleLoader.Drawing
         /// <summary>矩形中心的纵坐标。</summary>
         public float Y { get; }
 
+        /// <summary>宽，单位同坐标。</summary>
         public float Width { get; }
 
+        /// <summary>高，单位同坐标。</summary>
         public float Height { get; }
 
+        /// <summary>左边横坐标，<c>X - Width / 2</c>。</summary>
         public float Left => X - Width * 0.5f;
 
+        /// <summary>右边横坐标，<c>X + Width / 2</c>。</summary>
         public float Right => X + Width * 0.5f;
 
+        /// <summary>下边纵坐标，<c>Y - Height / 2</c>。</summary>
         public float Bottom => Y - Height * 0.5f;
 
+        /// <summary>上边纵坐标，<c>Y + Height / 2</c>（Y 向上，所以是较大的那个）。</summary>
         public float Top => Y + Height * 0.5f;
 
+        /// <summary>中心点，即 (<see cref="X"/>, <see cref="Y"/>)。</summary>
         public DrawPoint Center => new DrawPoint(X, Y);
 
         /// <summary>按左下角+宽高构造，避免调用方手动换算中心点。</summary>
@@ -148,8 +161,10 @@ namespace CradleLoader.Drawing
     /// </summary>
     public readonly struct DrawTransform : IEquatable<DrawTransform>
     {
+        /// <summary>恒等变换：不平移、不旋转、缩放为 1。</summary>
         public static readonly DrawTransform Identity = new DrawTransform(default, 0f, 1f, 1f);
 
+        /// <summary>按平移、旋转、缩放构造变换，未给的分量取不旋转、不缩放。</summary>
         public DrawTransform(DrawPoint translation, float rotation = 0f, float scaleX = 1f, float scaleY = 1f)
         {
             Translation = translation;
@@ -158,15 +173,19 @@ namespace CradleLoader.Drawing
             ScaleY = scaleY;
         }
 
+        /// <summary>平移量，单位像素，Y 向上。</summary>
         public DrawPoint Translation { get; }
 
         /// <summary>旋转角度，弧度制，逆时针为正。</summary>
         public float Rotation { get; }
 
+        /// <summary>横向缩放倍数，1 为原大小。</summary>
         public float ScaleX { get; }
 
+        /// <summary>纵向缩放倍数，1 为原大小。</summary>
         public float ScaleY { get; }
 
+        /// <summary>只平移、不旋转不缩放的变换，<paramref name="translation"/> 单位是像素。</summary>
         public static DrawTransform FromTranslation(DrawPoint translation) => new DrawTransform(translation);
 
         public bool Equals(DrawTransform other)

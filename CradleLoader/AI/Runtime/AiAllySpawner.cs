@@ -13,7 +13,7 @@ using XX;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 己方魔物的生成（<see cref="Allies.Spawn"/>）。流程与原版 <c>SummonerPlayer</c> 的突然出场一致，但不经召唤器：
+/// 己方魔物的生成（<see cref="AIAPI.Allies.Spawn"/>）。流程与原版 <c>SummonerPlayer</c> 的突然出场一致，但不经召唤器：
 /// 资源载好（<see cref="Prepare"/>）→ <c>NDAT.createByKey</c> → 设位置、key、smn_xorsp → <c>assignMover</c>（里面调 appear，NAI 在 appear 里创建）
 /// → <c>setTo</c> → <c>quitSummonAndAppear</c>。Summoner 为 null，原版召唤器的计数与回调都不会执行。
 /// </summary>

@@ -6,8 +6,10 @@ using CradleLoader.Addons.Runtime;
 
 namespace CradleLoader.Addons.Definitions
 {
+    /// <summary>定义的基类，构造后只读。</summary>
     public abstract class AddonDefinition
     {
+        /// <summary>构造定义的公共部分，由子类调用。</summary>
         protected AddonDefinition(string id, Type behaviorType, Assembly providerAssembly)
         {
             Id = id;
@@ -15,10 +17,13 @@ namespace CradleLoader.Addons.Definitions
             ProviderAssembly = providerAssembly;
         }
 
+        /// <summary>定义的 id，格式见 <see cref="AddonIdentifier"/>。</summary>
         public string Id { get; }
 
+        /// <summary>回调所在的类型（定义文件旁边 <c>X.citem.cs</c> 里的类），没有回调时为 null。</summary>
         public Type BehaviorType { get; }
 
+        /// <summary>定义所在的程序集，即模组的 dll。</summary>
         public Assembly ProviderAssembly { get; }
 
         /// <summary>
@@ -222,6 +227,7 @@ namespace CradleLoader.Addons.Definitions
         public float DigestRate { get; }
     }
 
+    /// <summary>物品定义，构造后只读。</summary>
     public sealed class ItemDefinition : AddonDefinition, IItemDescriptor
     {
         internal ItemDefinition(
@@ -260,19 +266,25 @@ namespace CradleLoader.Addons.Definitions
             Food = food;
         }
 
+        /// <summary>物品的名字，可以是文字，也可以是 <c>&amp;&amp;key</c> 形式的文案键。</summary>
         public string NameKey { get; }
 
+        /// <summary>物品的说明，可以是文字，也可以是文案键。</summary>
         public string DescriptionKey { get; }
 
+        /// <summary>物品的图标，写原版物品图标编号（<c>MTR.AItemIcon</c> 的下标）的数字串。</summary>
         public string Icon { get; }
 
         /// <summary>图标颜色（见 <see cref="AddonColor"/>），空串时用原版按图标给的颜色。</summary>
         public string Color { get; }
 
+        /// <summary>物品的售价。</summary>
         public int Price { get; }
 
+        /// <summary>物品一格最多能叠的个数。</summary>
         public int StackLimit { get; }
 
+        /// <summary>物品的分类，即原版 <c>NelItem.CATEG</c> 的标志名。</summary>
         public string Category { get; }
 
         /// <summary>使用效果，没有时为 null。</summary>
@@ -296,15 +308,20 @@ namespace CradleLoader.Addons.Definitions
         /// <summary>食物信息，<see cref="Kind"/> 不是 <c>Food</c> 时为 null。</summary>
         public ItemFoodInfo Food { get; }
 
+        /// <summary>物品的来源，自定义物品恒为 <see cref="ContentOrigin.Addon"/>。</summary>
         public ContentOrigin Origin => ContentOrigin.Addon;
 
+        /// <summary>对应的原版物品 key；自定义物品没有，恒为 null。</summary>
         public string NativeKey => null;
 
+        /// <summary>是否只读（原版镜像为 true）；自定义物品恒为 false。</summary>
         public bool IsReadOnly => false;
 
+        /// <summary>是否是虚拟物品，即原版没有这件物品，只是为原版技能书补的占位；自定义物品恒为 false。</summary>
         public bool IsVirtual => false;
     }
 
+    /// <summary>插件定义，构造后只读。</summary>
     public sealed class PluginDefinition : AddonDefinition, IPluginDescriptor
     {
         internal PluginDefinition(
@@ -325,21 +342,30 @@ namespace CradleLoader.Addons.Definitions
             Cost = cost;
         }
 
+        /// <summary>所属物品的 id。</summary>
         public string ItemId { get; }
 
+        /// <summary>插件的名字，可以是文字，也可以是文案键。</summary>
         public string TitleKey { get; }
 
+        /// <summary>插件的说明，可以是文字，也可以是文案键。</summary>
         public string DescriptionKey { get; }
 
+        /// <summary>插件图标，原版插件图标的帧名。</summary>
         public string Icon { get; }
 
+        /// <summary>装上要占的插槽数。</summary>
         public int Cost { get; }
 
+        /// <summary>插件的来源，自定义插件恒为 <see cref="ContentOrigin.Addon"/>。</summary>
         public ContentOrigin Origin => ContentOrigin.Addon;
+        /// <summary>对应的原版 key；自定义插件没有，恒为 null。</summary>
         public string NativeKey => null;
+        /// <summary>是否只读（原版镜像为 true）；自定义插件恒为 false。</summary>
         public bool IsReadOnly => false;
     }
 
+    /// <summary>技能定义，构造后只读。</summary>
     public sealed class SkillDefinition : AddonDefinition, ISkillDescriptor
     {
         internal SkillDefinition(
@@ -370,21 +396,30 @@ namespace CradleLoader.Addons.Definitions
         /// <summary>技能菜单里列在哪个分页。</summary>
         public AddonSkillTab Tab { get; }
 
+        /// <summary>所属物品的 id。</summary>
         public string ItemId { get; }
 
+        /// <summary>技能的名字，可以是文字，也可以是文案键。</summary>
         public string TitleKey { get; }
 
+        /// <summary>技能的说明，可以是文字，也可以是文案键。</summary>
         public string DescriptionKey { get; }
 
+        /// <summary>技能书的图标，原版物品图标编号的数字串。</summary>
         public string Icon { get; }
 
+        /// <summary>技能的解锁时机，见 <see cref="AddonSkillUnlockPolicy"/>。</summary>
         public AddonSkillUnlockPolicy Unlock { get; }
 
+        /// <summary>技能的来源，自定义技能恒为 <see cref="ContentOrigin.Addon"/>。</summary>
         public ContentOrigin Origin => ContentOrigin.Addon;
+        /// <summary>对应的原版 key；自定义技能没有，恒为 null。</summary>
         public string NativeKey => null;
+        /// <summary>是否只读（原版镜像为 true）；自定义技能恒为 false。</summary>
         public bool IsReadOnly => false;
     }
 
+    /// <summary>物品定义的构建器。</summary>
     public sealed class ItemDefinitionBuilder
     {
         private readonly string id;
@@ -422,14 +457,17 @@ namespace CradleLoader.Addons.Definitions
         private Assembly providerAssembly;
         private Func<XX.MImage> iconImage;
 
+        /// <summary>物品的 id。</summary>
         public ItemDefinitionBuilder(string id) => this.id = id;
 
+        /// <summary>设置定义所在的程序集（模组的 dll）。</summary>
         public ItemDefinitionBuilder SetProviderAssembly(Assembly assembly)
         {
             providerAssembly = assembly;
             return this;
         }
 
+        /// <summary>设置名字、说明和图标，写法见 <see cref="ItemDefinition.NameKey"/> 和 <see cref="ItemDefinition.Icon"/>。</summary>
         public ItemDefinitionBuilder SetPresentation(string nameKey, string descriptionKey, string icon)
         {
             this.nameKey = nameKey ?? string.Empty;
@@ -445,6 +483,7 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
+        /// <summary>设置售价、叠加上限和分类，对应 <see cref="ItemDefinition.Price"/>、<see cref="ItemDefinition.StackLimit"/>、<see cref="ItemDefinition.Category"/>。</summary>
         public ItemDefinitionBuilder SetInventory(int price, int stackLimit, string category)
         {
             this.price = price;
@@ -607,12 +646,14 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
+        /// <summary>设置回调类型。</summary>
         public ItemDefinitionBuilder SetBehavior(Type type)
         {
             behaviorType = type;
             return this;
         }
 
+        /// <summary>校验并生成物品定义。</summary>
         public ItemDefinition Build()
         {
             if (kind == AddonItemKind.Chest && behaviorType != null)
@@ -810,6 +851,7 @@ namespace CradleLoader.Addons.Definitions
         }
     }
 
+    /// <summary>插件定义的构建器。</summary>
     public sealed class PluginDefinitionBuilder
     {
         private readonly string id;
@@ -822,20 +864,24 @@ namespace CradleLoader.Addons.Definitions
         private Assembly providerAssembly;
         private Func<XX.MImage> iconImage;
 
+        /// <summary>插件的 id。</summary>
         public PluginDefinitionBuilder(string id) => this.id = id;
 
+        /// <summary>设置定义所在的程序集（模组的 dll）。</summary>
         public PluginDefinitionBuilder SetProviderAssembly(Assembly assembly)
         {
             providerAssembly = assembly;
             return this;
         }
 
+        /// <summary>设置所属物品的 id，格式见 <see cref="AddonIdentifier"/>。</summary>
         public PluginDefinitionBuilder SetOwnerItem(string value)
         {
             itemId = value ?? string.Empty;
             return this;
         }
 
+        /// <summary>设置名字、说明和图标，写法同 <see cref="PluginDefinition.TitleKey"/> 和 <see cref="PluginDefinition.Icon"/>。</summary>
         public PluginDefinitionBuilder SetPresentation(string title, string description, string iconValue)
         {
             titleKey = title ?? string.Empty;
@@ -844,6 +890,7 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
+        /// <summary>设置装上要占的插槽数，须 ≥ 0，默认 1。</summary>
         public PluginDefinitionBuilder SetCost(int value)
         {
             cost = value;
@@ -857,12 +904,14 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
+        /// <summary>设置回调类型，要实现 <see cref="IPluginBehavior"/>。</summary>
         public PluginDefinitionBuilder SetBehavior(Type type)
         {
             behaviorType = type;
             return this;
         }
 
+        /// <summary>校验并生成插件定义。</summary>
         public PluginDefinition Build()
         {
             AddonDefinitionGuard.Validate(id, providerAssembly, behaviorType, typeof(IPluginBehavior));
@@ -883,6 +932,7 @@ namespace CradleLoader.Addons.Definitions
         }
     }
 
+    /// <summary>技能定义的构建器。</summary>
     public sealed class SkillDefinitionBuilder
     {
         private readonly string id;
@@ -897,20 +947,24 @@ namespace CradleLoader.Addons.Definitions
         private Assembly providerAssembly;
         private Func<XX.MImage> iconImage;
 
+        /// <summary>技能的 id。</summary>
         public SkillDefinitionBuilder(string id) => this.id = id;
 
+        /// <summary>设置定义所在的程序集（模组的 dll）。</summary>
         public SkillDefinitionBuilder SetProviderAssembly(Assembly assembly)
         {
             providerAssembly = assembly;
             return this;
         }
 
+        /// <summary>设置所属物品的 id，格式见 <see cref="AddonIdentifier"/>。</summary>
         public SkillDefinitionBuilder SetOwnerItem(string value)
         {
             itemId = value ?? string.Empty;
             return this;
         }
 
+        /// <summary>设置名字、说明和图标，写法同 <see cref="SkillDefinition.TitleKey"/> 和 <see cref="SkillDefinition.Icon"/>。</summary>
         public SkillDefinitionBuilder SetPresentation(string title, string description, string iconValue)
         {
             titleKey = title ?? string.Empty;
@@ -919,6 +973,7 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
+        /// <summary>设置什么时候学会，默认 <see cref="AddonSkillUnlockPolicy.ConsumeOwnerItem"/>。</summary>
         public SkillDefinitionBuilder SetUnlock(AddonSkillUnlockPolicy value)
         {
             unlock = value;
@@ -946,12 +1001,14 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
+        /// <summary>设置回调类型。</summary>
         public SkillDefinitionBuilder SetBehavior(Type type)
         {
             behaviorType = type;
             return this;
         }
 
+        /// <summary>校验并生成技能定义。</summary>
         public SkillDefinition Build()
         {
             AddonDefinitionGuard.Validate(id, providerAssembly, behaviorType,
@@ -988,8 +1045,10 @@ namespace CradleLoader.Addons.Definitions
         }
     }
 
+    /// <summary>定义校验不通过时抛出的异常。</summary>
     public sealed class AddonDefinitionException : Exception
     {
+        /// <summary>消息写明是哪个定义、哪一项不对。</summary>
         public AddonDefinitionException(string message) : base(message) { }
     }
 }

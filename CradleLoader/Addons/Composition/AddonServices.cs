@@ -11,19 +11,24 @@ namespace CradleLoader.Addons.Composition
         Transient,
     }
 
+    /// <summary>标在实现 <see cref="IAddonModule"/> 的类上，让 Addons 找到它。</summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class AddonModuleAttribute : Attribute { }
 
+    /// <summary>模组的服务登记入口，实现它并标上 <see cref="AddonModuleAttribute"/>。</summary>
     public interface IAddonModule
     {
+        /// <summary>在这里登记服务。</summary>
         void Configure(AddonServiceCollection services);
     }
 
+    /// <summary>服务登记表，登记的服务注入给回调所在的类。</summary>
     public sealed class AddonServiceCollection
     {
         private readonly Dictionary<Type, AddonServiceDescriptor> descriptors =
             new Dictionary<Type, AddonServiceDescriptor>();
 
+        /// <summary>登记一个已经建好的单例。</summary>
         public void AddSingleton<TService>(TService instance) where TService : class
         {
             if (instance == null)
@@ -34,12 +39,13 @@ namespace CradleLoader.Addons.Composition
             Add(new AddonServiceDescriptor(typeof(TService), instance.GetType(), AddonServiceLifetime.Singleton, instance));
         }
 
-        /// <summary>只有按 TService 取服务才拿到同一个实例；构造参数写的是 TImplementation 时会另建一个新实例。</summary>
+        /// <summary>登记一个单例服务，第一次取时新建 <typeparamref name="TImplementation"/>，之后都给同一个实例。只有按 TService 取服务才拿到同一个实例；构造参数写的是 TImplementation 时会另建一个新实例。</summary>
         public void AddSingleton<TService, TImplementation>()
             where TImplementation : class, TService =>
             Add(new AddonServiceDescriptor(
                 typeof(TService), typeof(TImplementation), AddonServiceLifetime.Singleton, null));
 
+        /// <summary>登记一个瞬态服务，每次取服务都新建一个 <typeparamref name="TImplementation"/>。</summary>
         public void AddTransient<TService, TImplementation>()
             where TImplementation : class, TService =>
             Add(new AddonServiceDescriptor(

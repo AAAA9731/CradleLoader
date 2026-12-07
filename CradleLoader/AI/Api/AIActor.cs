@@ -42,6 +42,7 @@ public class AIActor
 
     /// <summary>M2Attackable 躯体；原版 M2EventItem NPC 返回 null。</summary>
     public M2Attackable? Character => IsValid ? body.Attackable : null;
+    /// <summary>躯体所在的地图（挂上时绑定）；actor 失效时为 <c>null</c>。</summary>
     public Map2d? Map => IsValid ? body.Map : null;
 
     /// <summary>躯体的阵营，判定规则见 <c>AIAPI.Factions.Of</c>。躯体失效时为 neutral。</summary>
@@ -51,23 +52,38 @@ public class AIActor
     internal Map2d? BoundMap => body.Map;
     internal M2Mover Mover => body.Mover;
 
+    /// <summary>躯体的 x 坐标，即原版 <c>M2Mover.x</c>，地图坐标（单位格）；失效时为 0。</summary>
     public float X => IsValid ? body.X : 0f;
+    /// <summary>躯体的 y 坐标，即原版 <c>M2Mover.y</c>，地图坐标（单位格）；失效时为 0。</summary>
     public float Y => IsValid ? body.Y : 0f;
+    /// <summary>横向速度，即原版 <c>M2Mover.vx</c>，单位格/帧；失效时为 0。</summary>
     public float VelocityX => IsValid ? body.VelocityX : 0f;
+    /// <summary>纵向速度，即原版 <c>M2Mover.vy</c>，单位格/帧；失效时为 0。</summary>
     public float VelocityY => IsValid ? body.VelocityY : 0f;
+    /// <summary>躯体碰撞箱的宽，单位格，即原版半宽 <c>M2Mover.sizex</c> 的两倍；碰撞箱以 <see cref="X"/>、<see cref="Y"/> 为中心。</summary>
     public float Width => IsValid ? body.Width : 0f;
+    /// <summary>躯体碰撞箱的高，单位格，即原版半高 <c>M2Mover.sizey</c> 的两倍；碰撞箱以 <see cref="X"/>、<see cref="Y"/> 为中心。</summary>
     public float Height => IsValid ? body.Height : 0f;
+    /// <summary>躯体当前朝向（原版 <c>is_right</c>）；失效时为 <see cref="GameFacing.Right"/>。</summary>
     public GameFacing Facing => (!IsValid || body.IsRight) ? GameFacing.Right : GameFacing.Left;
+    /// <summary>当前体力；原版 NPC（<c>M2EventItem</c>）没有体力，和失效时一样为 0。</summary>
     public int Hp => IsValid ? body.Hp : 0;
+    /// <summary>体力上限；原版 NPC 和失效时为 0。</summary>
     public int MaxHp => IsValid ? body.MaxHp : 0;
+    /// <summary>当前魔力；原版 NPC 和失效时为 0。</summary>
     public int Mp => IsValid ? body.Mana : 0;
+    /// <summary>魔力上限；原版 NPC 和失效时为 0。</summary>
     public int MaxMp => IsValid ? body.MaxMana : 0;
 
     /// <summary>原版 M2EventItem NPC 没有血量概念，只要存在就视为存活。</summary>
     public bool IsAlive => IsValid && body.IsAlive;
+    /// <summary>躯体在原版里的 key（<c>M2Mover.key</c>）；失效时为 <c>null</c>。</summary>
     public string? Key => IsValid ? body.Key : null;
+    /// <summary>当前挂着的行为 id；没挂行为或失效时为 <c>null</c>。</summary>
     public string? BehaviorId => IsValid ? behavior?.BehaviorId : null;
+    /// <summary>行为是否挂着且启用。</summary>
     public bool IsBehaviorEnabled => IsValid && behavior != null && behaviorEnabled;
+    /// <summary>当前目标；没设、目标已销毁或所在地图已关闭时为 <c>null</c>。</summary>
     public M2Attackable? Target => IsValid && IsTargetAlive(target) ? target : null;
 
     /// <summary>接管本 actor 的替换规则；由手动 <see cref="AttachBehavior"/> 挂上的行为为 null。</summary>
@@ -116,14 +132,17 @@ public class AIActor
     /// </summary>
     public void SetVelocity(Vector2 velocity) { EnsureUsable(); body.SetVelocity(velocity.x, velocity.y); }
 
+    /// <summary>设朝向，走原版 <c>setAim</c>。</summary>
     public void SetFacing(GameFacing facing, bool forceSprite = false)
     {
         EnsureUsable();
         body.SetFacing(facing == GameFacing.Right, forceSprite);
     }
 
+    /// <summary>躯体当前姿势是否为 <paramref name="pose"/>（原版 <c>SpPoseIs</c>）；失效或 <paramref name="pose"/> 为空时返回 <c>false</c>。</summary>
     public bool PoseIs(string pose) => IsValid && !string.IsNullOrEmpty(pose) && body.PoseIs(pose);
 
+    /// <summary>切换躯体的姿势（原版 <c>SpSetPose</c>）。</summary>
     public bool SetPose(string pose)
     {
         EnsureUsable();
@@ -139,12 +158,16 @@ public class AIActor
         return !string.IsNullOrEmpty(anchorKey) && body.MoveToLabel(anchorKey);
     }
 
+    /// <summary>恢复体力（原版 <c>cureHp</c>）；<paramref name="amount"/> 不大于 0 时不做事，原版 NPC 上无效果。</summary>
     public void HealHp(int amount) { EnsureUsable(); if (amount > 0) body.CureHp(amount); }
+    /// <summary>恢复魔力（原版 <c>cureMp</c>）；<paramref name="amount"/> 不大于 0 时不做事，原版 NPC 上无效果。</summary>
     public void HealMp(int amount) { EnsureUsable(); if (amount > 0) body.CureMp(amount); }
     /// <summary>覆盖躯体的阵营，效果同 <c>AIAPI.Factions.Set</c>，原版 NPC 也适用。阵营 id 未登记时抛出异常。</summary>
     public void SetFaction(string faction) { EnsureUsable(); AiFactions.SetFaction(Mover, faction); }
 
+    /// <summary>直接扣体力（原版 <c>applyHpDamage</c>），不走受击流程，返回实际扣掉的量。</summary>
     public int DamageHp(int amount, bool force = false) { EnsureUsable(); return amount <= 0 ? 0 : body.ApplyHpDamage(amount, force); }
+    /// <summary>直接扣魔力（原版 <c>applyMpDamage</c>），返回实际扣掉的量。</summary>
     public int DamageMp(int amount, bool force = false) { EnsureUsable(); return amount <= 0 ? 0 : body.ApplyMpDamage(amount, force); }
 
     /// <summary>
@@ -173,6 +196,7 @@ public class AIActor
 
     internal MagicItem? CastMagicItem(string magicId) => IsValid ? AiMagic.Cast(body.Attackable, magicId) : null;
 
+    /// <summary>挂上并启用行为 <paramref name="behaviorId"/>，替换已挂的行为，之后由行为树接管移动。</summary>
     public bool AttachBehavior(string behaviorId, IReadOnlyDictionary<string, object?>? parameters = null)
     {
         EnsureUsable();
@@ -191,6 +215,7 @@ public class AIActor
         return true;
     }
 
+    /// <summary>卸下当前行为，参数覆盖一并清掉，移动交还原版；没挂行为时返回 <c>false</c>。</summary>
     public bool DetachBehavior()
     {
         EnsureUsable();
@@ -204,6 +229,7 @@ public class AIActor
         return true;
     }
 
+    /// <summary>启用或停用当前行为。</summary>
     public void SetBehaviorEnabled(bool enabled)
     {
         EnsureUsable();
@@ -212,6 +238,7 @@ public class AIActor
         body.SetMovementControlled(behaviorEnabled);
     }
 
+    /// <summary>设当前目标；原版敌人的瞄准目标（<c>NAI.AimPr</c>）也同步改。</summary>
     public bool SetTarget(M2Attackable target)
     {
         EnsureUsable();
@@ -224,6 +251,7 @@ public class AIActor
         return true;
     }
 
+    /// <summary>清除当前目标，原版敌人的瞄准目标也一并清掉。</summary>
     public void ClearTarget() { EnsureUsable(); target = null; SyncNativeAim(null); }
 
     /// <summary>
@@ -255,6 +283,7 @@ public class AIActor
         => type == typeof(int) || type == typeof(long) || type == typeof(float) || type == typeof(double)
            || type == typeof(short) || type == typeof(byte) || type == typeof(decimal);
 
+    /// <summary>覆盖当前行为的一个参数，换行为前一直有效，热重载后保留。</summary>
     public bool SetBehaviorParameter<T>(string key, T value)
     {
         EnsureUsable();
@@ -382,6 +411,7 @@ public class AIActor
         if (body.Attackable is NelEnemy enemy && enemy.getAI() is NAI nai) nai.AimPr = aim;
     }
 
+    /// <summary>actor 已失效时抛 <see cref="InvalidAIInstanceException"/>；公开的写操作开头都调它。</summary>
     protected void EnsureUsable()
     {
         if (!IsValid) throw new InvalidAIInstanceException(GetType().Name);

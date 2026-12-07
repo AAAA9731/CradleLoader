@@ -70,7 +70,10 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>执行单个订阅者：异常经 <see cref="CLAPI.Errors.Report"/> 上报（以 <paramref name="label"/> 为上下文），不影响其它订阅者。</summary>
+        /// <summary>执行单个订阅者：异常经 <see cref="CradleLoader.Errors.ErrorsAPI.Report"/> 上报（以 <paramref name="label"/> 为上下文），不影响其它订阅者。</summary>
+        /// <param name="handler">要执行的订阅者。</param>
+        /// <param name="sender">原样传给订阅者的 sender。</param>
+        /// <param name="data">原样传给订阅者的事件数据。</param>
         /// <param name="label">错误记录里显示的名字，由调用方预先拼好（例如 <c>Callback: MapChanged</c>）。</param>
         internal static void Invoke<TData>(EventHandler<TData> handler, object sender, TData data, string label)
         {

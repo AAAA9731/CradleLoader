@@ -28,7 +28,9 @@ namespace CradleLoader.Enums
         /// 只往前分配：已分出的值一直归原来的键，新键只拿比记录里所有值都大的数，删掉的模组留下的数也不再分给别人。
         /// 适合数值会写进存档的枚举：重新编号会让存档内容错位。
         /// </summary>
+        /// <param name="start">分配起点（含）；可以低于已定义的最大值，已定义的值会被跳过。</param>
         /// <param name="max">能分到的最大值（含）；缺省是底层类型的上限。存档里按更窄的类型存时要设，例如按 ushort 存就是 65535。</param>
+        /// <param name="isTaken">额外的占用判定，返回 true 的值不分配；与"原版枚举已定义这个值"叠加。缺省 null 表示不加判定。</param>
         public static EnumAllocation Persistent(long start, long? max = null, Func<long, bool> isTaken = null)
             => new(start, max, persist: true, isTaken);
 

@@ -11,7 +11,8 @@ namespace CradleLoader.Localization
     {
         readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <param name="neutral">所有语言都未匹配时显示的兜底文本，建议填英文。</param>
+        /// <summary>新建一条文案，各语言的覆盖之后用索引器加。</summary>
+        /// <param name="neutral">所有语言都未匹配时显示的兜底文本，建议填英文；null 当空串。</param>
         public LocalizedText(string neutral) => Neutral = neutral ?? "";
 
         /// <summary>兜底文本，永远非 null。</summary>

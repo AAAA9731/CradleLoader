@@ -6,7 +6,7 @@ namespace CradleLoader.Events
 {
     /// <summary>
     /// 内置命令 <c>CL_RECIPE_UNLOCK &lt;配方 key&gt;</c>：让玩家学会一条配方（放一本配方书进贵重品栏，不弹获得提示）。
-    /// key 是 <see cref="CraftingAPI.KeyOf"/> 的结果，或原版配方的 key。配方不存在、世界没开始时报警告。
+    /// key 是 <see cref="CradleLoader.Crafting.CraftingAPI.KeyOf"/> 的结果，或原版配方的 key。配方不存在、世界没开始时报警告。
     /// </summary>
     internal static class RecipeUnlockCommand
     {

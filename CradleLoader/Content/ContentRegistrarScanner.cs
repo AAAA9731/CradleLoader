@@ -3,8 +3,8 @@ using System;
 namespace CradleLoader.Content
 {
     /// <summary>
-    /// 扫描标了 <typeparamref name="TAttr"/> 的类，逐个实例化后交给回调。只管发现和调用，
-    /// 注册协议由 <typeparamref name="TRegistrar"/> 自己定。
+    /// 扫描插件里标了指定特性的类，逐个实例化后交给回调。只管发现和调用，
+    /// 注册协议由调用方指定的注册器类型（<c>TRegistrar</c>）自己定。
     /// </summary>
     internal static class ContentRegistrarScanner
     {

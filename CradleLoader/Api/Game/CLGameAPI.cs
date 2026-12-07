@@ -10,6 +10,7 @@ using XX;
 
 namespace CradleLoader
 {
+    /// <summary>CradleLoader 公开 API 的总入口：各模块的功能从它的静态成员取，例如 <see cref="Game"/>、<see cref="Errors"/>。</summary>
     public static partial class CLAPI
     {
         /// <summary>
@@ -226,9 +227,17 @@ namespace CradleLoader
             /// <summary>物品定义的查询入口。</summary>
             public static class Items
             {
-                /// <summary>按物品键名取得原版物品定义；本版本没有这个物品、或物品表还没建好时返回 <c>null</c>（不写游戏日志）。</summary>
+                /// <summary>按原版物品 key 或模组的物品、插件、技能 id 取得物品定义；找不到、或物品表还没建好时返回 <c>null</c>（不写游戏日志）。</summary>
                 public static NelItem Find(string itemKey)
-                    => string.IsNullOrEmpty(itemKey) || NelItem.OData == null ? null : NelItem.GetById(itemKey, no_error: true);
+                {
+                    if (string.IsNullOrEmpty(itemKey) || NelItem.OData == null)
+                    {
+                        return null;
+                    }
+
+                    return NelItem.GetById(itemKey, no_error: true)
+                        ?? NelItem.GetById(Addons.Adapters.AliceItemCatalogAdapter.NativeKeyOfAddonId(Addons.AddonRuntime.Catalog, itemKey), no_error: true);
+                }
             }
 
             /// <summary>物品存储容器。其余容器（贵重物品、强化物品、住宅仓库）直接从原版 <c>NelM2DBase.IMNG</c> 取。</summary>

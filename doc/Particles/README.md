@@ -90,7 +90,7 @@ Sparks_spark
 | --- | --- |
 | `At(x, y)` | 固定的地图坐标 |
 | `Following(target, onTargetLost = StopTimeline)` | 跟随一个 `IMapDrawTarget`，如 `MagicObject`、`MagicEntity`。目标没了按 `onTargetLost` 处理 |
-| `Follow(owner, point)` | 跟随原版的角色或怪物（`IEfPInteractale`），`point` 是 `EffectFollowPoint`：`Caster`、`Target`、`Hip`、`Head`、`Source`、`Destination`、`MagicCircle`。与 `Following` 不能同用 |
+| `Follow(owner, point)` | 跟随原版的角色或怪物（`IEfPInteractale`），`point` 是 `EffectFollowPoint`：`Caster`、`Target`、`Hip`、`Head`、`MagicPosition`（魔法当前位置；旧名 `Source` 已过时，效果相同）、`Destination`、`MagicCircle`，各值取的是哪个点见 API 注释。与 `Following` 不能同用 |
 | `OnLayer(layer)` | `EffectLayer.World`（普通层，默认）或 `WorldTop`（顶层） |
 | `Set(key, value)` | 本次播放的变量，值是数字或字符串，脚本里用 `&key` 引用 |
 

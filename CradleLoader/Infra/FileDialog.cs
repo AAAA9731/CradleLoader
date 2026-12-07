@@ -56,6 +56,7 @@ namespace CradleLoader.Infra
         /// <param name="filterName">过滤器的说明（如"模组包 (*.zip;*.cmod)"）。</param>
         /// <param name="filterPattern">过滤器的通配（如 <c>*.zip;*.cmod</c>）。另外总会加一项"*.*"。</param>
         /// <param name="initialDirectory">开始的目录；为 null 或不存在时用 <see cref="DownloadsFolder"/>，再不行由系统决定。</param>
+        /// <param name="error">出错原因（英文）；成功或玩家取消时为 null。</param>
         internal static string OpenFile(string title, string filterName, string filterPattern, string initialDirectory, out string error)
         {
             error = null;

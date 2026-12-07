@@ -8,6 +8,7 @@ namespace CradleLoader.Magic.Runtime
     /// <summary>资源 Id 解析或加载失败时抛出，结束当前施法，不影响其它魔法。</summary>
     public sealed class MagicResourceException : Exception
     {
+        /// <summary>用说明文字和可选的内层异常新建。</summary>
         public MagicResourceException(string message, Exception inner = null) : base(message, inner) { }
     }
 

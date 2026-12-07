@@ -19,6 +19,7 @@ namespace CradleLoader.Res
     {
         private readonly MountTable mountTable = new MountTable();
 
+        /// <summary>传给 <see cref="ResAPI.For"/> 的模组 id，也是这里取到的资源的 <see cref="ResourceId.ModId"/>。</summary>
         public string ModId { get; }
 
         /// <summary>"拿了不还"入口，见 <see cref="OwnerScope"/>。</summary>
@@ -54,6 +55,7 @@ namespace CradleLoader.Res
             return this;
         }
 
+        /// <summary>当前挂载点的快照，按探测顺序排列：优先级高的在前，相同时后挂载的在前。</summary>
         public IReadOnlyList<MountInfo> Mounts
         {
             get
@@ -68,6 +70,7 @@ namespace CradleLoader.Res
             }
         }
 
+        /// <summary>按挂载顺序和扩展名探测 <paramref name="id"/> 对应的文件，不加载；找到时返回 <c>true</c> 并给出绝对路径。</summary>
         public bool TryResolve(ResourceId id, out string absolutePath) =>
             mountTable.TryResolve(id, out absolutePath, out _);
 

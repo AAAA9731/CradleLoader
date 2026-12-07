@@ -10,10 +10,12 @@ namespace CradleLoader.UI
     [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
     public sealed class CUIAutoRegistrationAttribute : Attribute
     {
+        /// <summary>手写的 <see cref="ICUI"/> 用：启动时就创建实例并按 <see cref="ICUI.Name"/> 注册。</summary>
         public CUIAutoRegistrationAttribute()
         {
         }
 
+        /// <summary>生成代码用：启动时只登记名字，第一次按名字取时才创建实例。</summary>
         /// <param name="fileName">.cui 的文件名（不带扩展名），名字是"模组 Id/文件名"。</param>
         public CUIAutoRegistrationAttribute(string fileName)
         {

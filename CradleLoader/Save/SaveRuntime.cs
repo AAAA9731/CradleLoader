@@ -122,7 +122,12 @@ namespace CradleLoader.Save
             resetOwners.Clear();
         }
 
+        /// <summary>
+        /// 从一份存档读回模组数据：先全部重置为初始值，再逐个分区读回。
+        /// 读不了的分区保持初始值并记下来；没安装的模组的分区原样留着，下次存档时写回。
+        /// </summary>
         /// <param name="data">存档全部字节，可以比 <paramref name="length"/> 长。</param>
+        /// <param name="length">有效字节数。</param>
         internal static void Load(byte[] data, int length)
         {
             ResetForNewGame();

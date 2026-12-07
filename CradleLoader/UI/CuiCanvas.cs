@@ -10,14 +10,23 @@ namespace CradleLoader.UI
     /// <summary>画布里控件按哪个角或边对齐：X、Y 是离这个锚点的距离（右、下锚点时往里算）。</summary>
     public enum CuiAnchor
     {
+        /// <summary>对齐画布左上角：控件离左边 x、离上边 y。</summary>
         TopLeft,
+        /// <summary>对齐画布上边中点：控件水平居中后偏移 x、离上边 y。</summary>
         Top,
+        /// <summary>对齐画布右上角：控件离右边 x、离上边 y。</summary>
         TopRight,
+        /// <summary>对齐画布左边中点：控件离左边 x、竖直居中后偏移 y。</summary>
         Left,
+        /// <summary>对齐画布中心：控件水平、竖直都居中后偏移 x、y。</summary>
         Center,
+        /// <summary>对齐画布右边中点：控件离右边 x、竖直居中后偏移 y。</summary>
         Right,
+        /// <summary>对齐画布左下角：控件离左边 x、离下边 y。</summary>
         BottomLeft,
+        /// <summary>对齐画布下边中点：控件水平居中后偏移 x、离下边 y。</summary>
         Bottom,
+        /// <summary>对齐画布右下角：控件离右边 x、离下边 y。</summary>
         BottomRight,
     }
 
@@ -67,7 +76,10 @@ namespace CradleLoader.UI
         /// 在 <paramref name="designer"/> 当前位置开一块 <paramref name="width"/>×<paramref name="height"/> 的画布，之后放进 designer 的控件都进这块画布，直到 <see cref="End"/>。
         /// 画布本身在流式里占一个块的位置，前后照常换行；在另一块画布里开时，它就是那块画布里的一个块（先 <see cref="At"/> 登记它的位置）。
         /// </summary>
+        /// <param name="designer">要放画布的 Designer。</param>
         /// <param name="name">画布在窗口里的检索名，同一个窗口里不能重复。</param>
+        /// <param name="width">画布宽，像素，必须大于 0。</param>
+        /// <param name="height">画布高，像素，必须大于 0。</param>
         /// <param name="scroll">内容超出画布高度时可以滚动；滚动范围取最靠下的控件。</param>
         /// <returns>画布自己的子面板（原版 Designer）。</returns>
         public static Designer Begin(Designer designer, string name, float width, float height, bool scroll = false)
@@ -149,7 +161,10 @@ namespace CradleLoader.UI
         /// 在画布里开一块流式面板：它在画布里按 <see cref="At"/> 登记的位置放（先 At 再 BeginPanel），里面的控件照原版从左往右、一行一行排，列表区放在这里面。
         /// 在流式窗口里直接开也行，就是一块固定大小的子面板。用 <see cref="End"/> 结束。
         /// </summary>
+        /// <param name="designer">要放面板的 Designer。</param>
         /// <param name="name">面板在窗口里的检索名，同一个窗口里不能重复。</param>
+        /// <param name="width">面板宽，像素，必须大于 0。</param>
+        /// <param name="height">面板高，像素，必须大于 0。</param>
         /// <param name="scroll">内容超出面板高度时可以滚动。</param>
         /// <returns>面板自己的子面板（原版 Designer）。</returns>
         public static Designer BeginPanel(Designer designer, string name, float width, float height, bool scroll = false)
@@ -251,8 +266,10 @@ namespace CradleLoader.UI
         }
 
         /// <summary>登记下一个放进当前画布的控件的位置。</summary>
+        /// <param name="designer">画布所在的 Designer，即 <see cref="Begin"/> 传入或返回的那个。</param>
         /// <param name="x">离锚点的水平距离，像素。左、中锚点往右为正，右锚点往左为正。</param>
         /// <param name="y">离锚点的竖直距离，像素。上、中锚点往下为正，下锚点往上为正。</param>
+        /// <param name="anchor">控件按画布的哪个角或边对齐，缺省左上角。</param>
         /// <exception cref="InvalidOperationException">不在 <see cref="Begin"/> 和 <see cref="End"/> 之间。</exception>
         public static void At(Designer designer, float x, float y, CuiAnchor anchor = CuiAnchor.TopLeft)
         {

@@ -6,7 +6,7 @@ namespace CradleLoader.Res.Pxls
     /// <summary>帧名注册策略。<c>XX.MTRX.OMeshImages</c> 是全局扁平表，同名帧会被后写者静默覆盖。</summary>
     public enum FrameNamePolicy
     {
-        /// <summary>默认：每个帧名前加 <c>"&lt;modId&gt;/"</c> 前缀，避免撞名。</summary>
+        /// <summary>默认：每个帧名前加前缀，避免撞名。前缀缺省是 <c>"&lt;modId&gt;/&lt;path&gt;/"</c>，可用 <see cref="Import.PxlsImportSettings.FrameNamePrefix"/> 改。</summary>
         Prefixed,
 
         /// <summary>

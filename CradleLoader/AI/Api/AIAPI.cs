@@ -9,18 +9,27 @@ using UnityEngine;
 
 namespace CradleLoader.AI;
 
+/// <summary>AI 行为框架的入口：生成 NPC、给躯体挂行为树、管理阵营、生成己方魔物、替换原版敌人和 NPC 的行为。</summary>
 public static class AIAPI
 {
+    /// <summary>生成和查找由 CradleLoader 生成的 NPC（<see cref="AINpc"/>）。</summary>
     public static class Npcs
     {
+        /// <summary>
+        /// 在 <paramref name="map"/> 的 <paramref name="position"/>（地图坐标，单位格）生成一个 NPC。
+        /// </summary>
         public static AINpc? Spawn(string definitionId, Map2d map, Vector2 position, string? instanceKey = null)
             => SpawnWithOptionalKey(NpcSpawnRequest.At(definitionId, map, position), instanceKey);
 
+        /// <summary>在 <paramref name="map"/> 的具名锚点（标签点）<paramref name="anchorKey"/> 上生成一个 NPC。</summary>
         public static AINpc? SpawnAtAnchor(string definitionId, Map2d map, string anchorKey, string? instanceKey = null)
             => SpawnWithOptionalKey(NpcSpawnRequest.AtAnchor(definitionId, map, anchorKey), instanceKey);
 
+        /// <summary>按 <paramref name="request"/> 生成一个 NPC，可同时指定 key、朝向、行为、参数和阵营。</summary>
         public static AINpc? Spawn(NpcSpawnRequest request) => NpcSpawner.Spawn(request);
+        /// <summary>按实例 key 找已生成的 NPC；<paramref name="map"/> 省略时查当前地图，找不到或已失效时返回 <c>null</c>。</summary>
         public static AINpc? Find(string instanceKey, Map2d? map = null) => AIActorRegistry.FindNpc(instanceKey, map);
+        /// <summary>列出一张地图上仍有效的已生成 NPC；<paramref name="map"/> 省略时为当前地图，没有当前地图时返回空列表。</summary>
         public static IReadOnlyList<AINpc> GetAll(Map2d? map = null) => AIActorRegistry.GetNpcs(map);
 
         static AINpc? SpawnWithOptionalKey(NpcSpawnRequest request, string? instanceKey)
@@ -30,8 +39,10 @@ public static class AIAPI
         }
     }
 
+    /// <summary>给已有的躯体（原版敌人、原版 NPC、<c>.cnpc</c> 躯体等）挂上 <see cref="AIActor"/>，以及查找和解除。</summary>
     public static class Actors
     {
+        /// <summary>挂到一个 <c>M2Attackable</c> 躯体上（原版敌人，或 <c>.cnpc</c>、<c>custom.basic</c> 的躯体），返回它的 <see cref="AIActor"/>。</summary>
         public static AIActor? Attach(M2Attackable character) => AIActorRegistry.Attach(character);
 
         /// <summary>
@@ -40,10 +51,15 @@ public static class AIAPI
         /// </summary>
         public static AIActor? Attach(M2EventItem npc) => AIActorRegistry.AttachNpc(npc);
 
+        /// <summary>找挂在 <paramref name="character"/> 上的 <see cref="AIActor"/>；没挂或已失效时返回 <c>null</c>。</summary>
         public static AIActor? Find(M2Attackable character) => AIActorRegistry.Find(character);
+        /// <summary>找挂在原版 NPC <paramref name="npc"/> 上的 <see cref="AIActor"/>；没挂或已失效时返回 <c>null</c>。</summary>
         public static AIActor? Find(M2EventItem npc) => AIActorRegistry.Find(npc);
+        /// <summary>列出一张地图上仍有效的全部 actor（含 <see cref="Npcs"/> 生成的 NPC）；<paramref name="map"/> 省略时为当前地图。</summary>
         public static IReadOnlyList<AIActor> GetAll(Map2d? map = null) => AIActorRegistry.GetActors(map);
+        /// <summary>解除挂在 <paramref name="character"/> 上的 actor，还原原版 AI；没挂时返回 <c>false</c>。</summary>
         public static bool Detach(M2Attackable character) => AIActorRegistry.Detach(character);
+        /// <summary>解除挂在原版 NPC <paramref name="npc"/> 上的 actor，还原原版 MovePat；没挂时返回 <c>false</c>。</summary>
         public static bool Detach(M2EventItem npc) => AIActorRegistry.Detach(npc);
     }
 
@@ -99,6 +115,10 @@ public static class AIAPI
         /// 生成的敌人不经召唤器，原版召唤器的计数与回调都不会触发。
         /// </summary>
         /// <param name="enemyId">原版 ENEMYID 名，如 <c>SLIME_0</c>。</param>
+        /// <param name="position">出生位置，地图坐标（单位格）。</param>
+        /// <param name="behaviorId">要挂的行为 id；为 <c>null</c> 时不挂行为，只设阵营和色调。</param>
+        /// <param name="faction">阵营 id，须已登记（见 <see cref="Factions.Define"/>），默认 <see cref="Factions.Player"/>。</param>
+        /// <param name="map">目标地图；省略时为当前地图，传别的地图会失败。</param>
         public static AIActor? Spawn(string enemyId, Vector2 position, string? behaviorId = null, string faction = Factions.Player, Map2d? map = null)
             => AiAllySpawner.Spawn(enemyId, position, behaviorId, faction, map);
 

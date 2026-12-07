@@ -40,8 +40,13 @@ internal abstract class MoverBody : IAiBody
     public float Y => Mover.y;
     public float VelocityX => Mover.vx;
     public float VelocityY => Mover.vy;
-    public float Width => Mover.getSpWidth();
-    public float Height => Mover.getSpHeight();
+    // 原版碰撞箱是以 (x, y) 为中心的半宽 sizex、半高 sizey（mleft = x - sizex 等），单位格；
+    // getSpWidth/getSpHeight 在原版里没有类覆写，总是 0，不能用。
+    // Size() 在躯体进地图前调用时先存像素，appear 时才除以 CLENM（divide_clen_size），这里一并换算。
+    public float Width => HalfToCells(Mover.sizex) * 2f;
+    public float Height => HalfToCells(Mover.sizey) * 2f;
+
+    float HalfToCells(float half) => Mover.divide_clen_size ? half / Mover.CLENM : half;
     public bool IsRight => Mover.is_right;
     public float StepTS => Mover.TS;
 

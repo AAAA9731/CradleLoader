@@ -12,6 +12,8 @@ namespace CradleLoader.UI
         readonly Action execute;
         readonly Func<bool> canExecute;
 
+        /// <summary>用执行动作和可选的判断条件创建命令。</summary>
+        /// <param name="execute">点击时执行的动作，不能为 <c>null</c>。</param>
         /// <param name="canExecute">为 null 时总能执行。</param>
         public CuiCommand(Action execute, Func<bool> canExecute = null)
         {
@@ -19,11 +21,13 @@ namespace CradleLoader.UI
             this.canExecute = canExecute;
         }
 
+        /// <summary>能否执行可能变了；由 <see cref="RaiseCanExecuteChanged"/> 触发，绑定的按钮据此刷新锁定状态。</summary>
         public event EventHandler CanExecuteChanged;
 
+        /// <summary>现在能不能执行：没给判断条件时总是 <c>true</c>，否则调用它。</summary>
         public bool CanExecute(object parameter) => canExecute == null || canExecute();
 
-        /// <summary>不能执行时什么都不做。</summary>
+        /// <summary>执行命令；不能执行时什么都不做。</summary>
         public void Execute(object parameter)
         {
             if (CanExecute(parameter))
@@ -32,6 +36,7 @@ namespace CradleLoader.UI
             }
         }
 
+        /// <summary>判断条件依赖的数据变了时调用，触发 <see cref="CanExecuteChanged"/>，让按钮刷新锁定状态。</summary>
         public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -41,6 +46,8 @@ namespace CradleLoader.UI
         readonly Action<T> execute;
         readonly Func<T, bool> canExecute;
 
+        /// <summary>用带参数的执行动作和可选的判断条件创建命令。</summary>
+        /// <param name="execute">点击时执行的动作，参数是绑定这一行的数据项，不能为 <c>null</c>。</param>
         /// <param name="canExecute">为 null 时总能执行。</param>
         public CuiCommand(Action<T> execute, Func<T, bool> canExecute = null)
         {
@@ -48,12 +55,13 @@ namespace CradleLoader.UI
             this.canExecute = canExecute;
         }
 
+        /// <summary>能否执行可能变了；由 <see cref="RaiseCanExecuteChanged"/> 触发，绑定的按钮据此刷新锁定状态。</summary>
         public event EventHandler CanExecuteChanged;
 
-        /// <summary>参数不是 <typeparamref name="T"/>（也不是 null）时返回 false。</summary>
+        /// <summary>按参数判断现在能不能执行。参数不是 <typeparamref name="T"/> 时返回 false；参数为 null 只在 <typeparamref name="T"/> 可为 null 时算合法。</summary>
         public bool CanExecute(object parameter) => TryCast(parameter, out T value) && (canExecute == null || canExecute(value));
 
-        /// <summary>不能执行时什么都不做。</summary>
+        /// <summary>执行命令；不能执行时什么都不做。</summary>
         public void Execute(object parameter)
         {
             if (TryCast(parameter, out T value) && (canExecute == null || canExecute(value)))
@@ -62,6 +70,7 @@ namespace CradleLoader.UI
             }
         }
 
+        /// <summary>判断条件依赖的数据变了时调用，触发 <see cref="CanExecuteChanged"/>，让按钮刷新锁定状态。</summary>
         public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 
         static bool TryCast(object parameter, out T value)

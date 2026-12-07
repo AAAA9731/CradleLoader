@@ -30,6 +30,7 @@ namespace CradleLoader.Settings
     [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
     public sealed class CLSettingAttribute : Attribute
     {
+        /// <summary>把字段声明为设置项，<paramref name="label"/> 是界面上显示的名字。</summary>
         public CLSettingAttribute(string label) => Label = label;
 
         /// <summary>界面上显示的名字；<c>&amp;&amp;</c> 开头视为本地化键。</summary>
@@ -77,6 +78,7 @@ namespace CradleLoader.Settings
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class CLSettingGroupAttribute : Attribute
     {
+        /// <summary>声明这个类的设置项归哪个模组分区；几个类写同一个 <paramref name="modId"/> 时合进同一个分区。</summary>
         public CLSettingGroupAttribute(string modId, string displayName = null)
         {
             ModId = modId;

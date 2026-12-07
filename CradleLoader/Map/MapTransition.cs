@@ -2,10 +2,14 @@ using System;
 
 namespace CradleLoader.Map
 {
+    /// <summary>换图操作的状态。</summary>
     public enum MapTransitionStatus
     {
+        /// <summary>仍在进行中，尚未完成也未失败。</summary>
         Pending,
+        /// <summary>切换成功完成。</summary>
         Completed,
+        /// <summary>切换失败，原因见 <see cref="MapTransition.Error"/>。</summary>
         Failed,
     }
 

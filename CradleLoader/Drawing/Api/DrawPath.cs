@@ -39,24 +39,28 @@ namespace CradleLoader.Drawing
     {
         readonly List<DrawPathCommand> commands = new();
 
+        /// <summary>在 <paramref name="point"/> 开始一条新子路径，返回自身以便链式调用。</summary>
         public DrawPath MoveTo(DrawPoint point)
         {
             commands.Add(new DrawPathCommand(DrawPathVerb.Move, point, default, default));
             return this;
         }
 
+        /// <summary>从当前点画直线到 <paramref name="point"/>，返回自身以便链式调用。</summary>
         public DrawPath LineTo(DrawPoint point)
         {
             commands.Add(new DrawPathCommand(DrawPathVerb.Line, point, default, default));
             return this;
         }
 
+        /// <summary>从当前点画一段二次贝塞尔曲线到 <paramref name="end"/>，返回自身以便链式调用。</summary>
         public DrawPath QuadraticTo(DrawPoint control, DrawPoint end)
         {
             commands.Add(new DrawPathCommand(DrawPathVerb.Quadratic, control, end, default));
             return this;
         }
 
+        /// <summary>从当前点画一段三次贝塞尔曲线到 <paramref name="end"/>，返回自身以便链式调用。</summary>
         public DrawPath CubicTo(DrawPoint control0, DrawPoint control1, DrawPoint end)
         {
             commands.Add(new DrawPathCommand(DrawPathVerb.Cubic, control0, control1, end));
@@ -76,8 +80,10 @@ namespace CradleLoader.Drawing
     /// <summary>路径的渲染方式：可以只填充、只描边或两者都要。</summary>
     public sealed class DrawPathStyle
     {
+        /// <summary>填充颜色；<c>null</c> 表示不填充。</summary>
         public DrawPaint? Fill { get; set; }
 
+        /// <summary>描边样式；<c>null</c> 表示不描边。</summary>
         public DrawStroke? Stroke { get; set; }
 
     }

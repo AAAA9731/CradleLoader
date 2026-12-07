@@ -17,6 +17,7 @@ namespace CradleLoader.Map
             this.element = element;
         }
 
+        /// <summary>判断这个元素是否仍在当前地图上。</summary>
         public bool IsValid
         {
             get
@@ -26,13 +27,21 @@ namespace CradleLoader.Map
             }
         }
 
+        /// <summary>元素的种类，即图块或装饰图。</summary>
         public MapElementKind Kind => element is M2Picture ? MapElementKind.Picture : MapElementKind.Chip;
+        /// <summary>元素所在图层的名字。</summary>
         public string LayerName => Read(static e => e.Lay?.name, null);
+        /// <summary>元素的图像来源，即原版 <c>M2Puts.src</c>。</summary>
         public string ImageSource => Read(static e => e.src, null);
+        /// <summary>元素的 X 坐标，单位格。</summary>
         public float X => Read(e => e is M2Picture ? e.mapcx : e.mapx, 0f);
+        /// <summary>元素的 Y 坐标，单位格。</summary>
         public float Y => Read(e => e is M2Picture ? e.mapcy : e.mapy, 0f);
+        /// <summary>元素的旋转量。</summary>
         public int Rotation => Read(static e => e.rotation, 0);
+        /// <summary>元素是否翻转。</summary>
         public bool Flip => Read(static e => e.flip, false);
+        /// <summary>元素的不透明度，百分比，0 到 100。</summary>
         public int OpacityPercent => Read(static e => (int)e.opacity, 0);
 
         /// <summary>移动图元；Chip 使用格坐标，Picture 使用中心坐标。</summary>

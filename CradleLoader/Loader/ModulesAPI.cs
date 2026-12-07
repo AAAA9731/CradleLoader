@@ -23,7 +23,7 @@ namespace CradleLoader.Loader
 
         /// <summary>
         /// 已加载插件所在的程序集，加上已加载模组包 <c>Assemblies/</c> 里的全部程序集（去重，含 CradleLoader 自己）；
-        /// 各类扫描器的默认作用域，见 <see cref="TypesAPI.InPlugins"/>。
+        /// 各类扫描器的默认作用域，见 <see cref="CradleLoader.Infra.TypesAPI.InPlugins"/>。
         /// </summary>
         public IEnumerable<Assembly> PluginAssemblies
             => Plugins.Select(p => p.Instance?.GetType().Assembly)

@@ -30,9 +30,13 @@ namespace CradleLoader.DevConsole
     /// <summary>设置里"控制台显示日志"的档位。</summary>
     public enum ConsoleLogLevel
     {
+        /// <summary>不转发 BepInEx 日志。</summary>
         Off,
+        /// <summary>只转发错误日志（Error 和 Fatal）。</summary>
         Errors,
+        /// <summary>转发错误和警告，默认是这一档。</summary>
         Warnings,
+        /// <summary>转发全部日志，包括普通信息。</summary>
         All,
     }
 

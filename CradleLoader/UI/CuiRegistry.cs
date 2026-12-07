@@ -20,12 +20,14 @@ namespace CradleLoader.UI
         /// <exception cref="System.ArgumentException">同名 CUI 已注册。</exception>
         public CUIRuntime Register(ICUI cui) => CUIManager.Register(cui);
 
+        /// <summary>按名字取共享的运行时实例；自动注册了、还没创建的这时才创建（构造函数抛的异常照常抛出）。</summary>
         /// <exception cref="System.ArgumentException"><paramref name="name"/> 没有注册。</exception>
         public CUIRuntime Get(string name) => CUIManager.Get(name);
 
-        /// <summary>没有注册时返回 false。</summary>
+        /// <summary>同 <see cref="Get"/>，但没有注册时返回 false 而不抛异常。</summary>
         public bool TryGet(string name, out CUIRuntime runtime) => CUIManager.TryGet(name, out runtime);
 
+        /// <summary>名字是否已注册（自动注册了、还没创建实例的也算）；只查不创建。</summary>
         public bool IsRegistered(string name) => CUIManager.IsRegistered(name);
 
         /// <summary>显示；还没构建时先构建（GetUIWindow + BuildUI）。</summary>

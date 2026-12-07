@@ -6,6 +6,7 @@ namespace CradleLoader.Localization
     /// </summary>
     public interface IClangRegistrar
     {
+        /// <summary>把这份 <c>.clang</c> 的全部文案登记进文案表。</summary>
         void Register();
     }
 }

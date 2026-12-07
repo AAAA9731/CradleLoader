@@ -27,9 +27,11 @@ namespace CradleLoader.Save
     [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
     public sealed class CLSaveDataAttribute : Attribute
     {
-        /// <param name="id">分区 ID，在所有模组里唯一，发布后不要改。ASCII 字母、数字和 <c>. - _ /</c>，最长 128 字节，建议写成 <c>模组Id/名字</c>。</param>
+        /// <summary>把类标记为存档数据，分区 ID 是 <paramref name="id"/>。</summary>
+        /// <param name="id">分区 ID，在所有模组里唯一，发布后不要改。ASCII 字母、数字和 <c>. - _ /</c>，最长 128 字节，不能以 <c>/</c> 开头或结尾、不能含 <c>//</c>；建议写成 <c>模组Id/名字</c>。</param>
         public CLSaveDataAttribute(string id) => Id = id;
 
+        /// <summary>分区 ID，存档里按它找回这份数据；规则见构造函数。</summary>
         public string Id { get; }
 
         /// <summary>数据格式版本，1 到 65535。改了成员含义就加一，读档时用 <see cref="ICLSaveDataLoaded.OnLoaded"/> 迁移；存档里的版本比它大时，这份数据恢复成初始值。</summary>

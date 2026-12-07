@@ -15,8 +15,10 @@ namespace CradleLoader.Magic.Definitions
             Value = value;
         }
 
+        /// <summary>属性名，即 <c>.cmagic</c> 里写的名字；是合法的 C# 标识符，同一条魔法里不重复，区分大小写。</summary>
         public string Name { get; }
 
+        /// <summary>属性的值类型，决定 <see cref="Value"/> 里装的是哪种值。</summary>
         public MagicPropertyType Type { get; }
 
         /// <summary>装箱后的值：<see cref="int"/>、<see cref="float"/>、<see cref="bool"/> 或 <see cref="string"/>。</summary>
@@ -45,6 +47,7 @@ namespace CradleLoader.Magic.Definitions
             }
         }
 
+        /// <summary>自定义属性的条数；没有自定义属性时为 0。</summary>
         public int Count => entries.Count;
 
         /// <summary>按声明顺序取；顺序与 <c>.cmagic</c> 里的行顺序一致。</summary>
@@ -63,6 +66,7 @@ namespace CradleLoader.Magic.Definitions
             return false;
         }
 
+        /// <summary>按 <c>.cmagic</c> 里的行顺序逐条枚举。</summary>
         public IEnumerator<MagicPropertyEntry> GetEnumerator() => entries.GetEnumerator();
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

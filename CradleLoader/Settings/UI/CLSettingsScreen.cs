@@ -131,6 +131,9 @@ namespace CradleLoader.Settings.UI
         /// <summary>
         /// 一行文字，样式同原版 <c>UiCFG.P()</c>，但不调用它：<c>UiCFG.P()</c> 把参数当本地化键走 <c>TX.Get</c>，查不到时返回空串，模组的字面量会画成空白。这里收的是已求值的文案。
         /// </summary>
+        /// <param name="box">画在这个原版面板里，先换行再画。</param>
+        /// <param name="text">已求值的文案，原样显示。</param>
+        /// <param name="name">文字块的控件名。</param>
         /// <param name="width">文字块宽度：标签用固定的标签栏宽度，分区标题铺满整行</param>
         /// <returns>画出来的文字块，供 <see cref="SettingsSearchFilter"/> 登记，不匹配时划去。</returns>
         internal static FillBlock Caption(UiBoxDesigner box, string text, string name, float width)

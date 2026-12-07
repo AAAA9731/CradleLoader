@@ -9,10 +9,13 @@ namespace CradleLoader.Drawing
     /// <summary>创建 <see cref="DrawingSurface"/> 时的固定参数；创建后不能再改 Space/Plane/Lifetime。</summary>
     public sealed class DrawingSurfaceOptions
     {
+        /// <summary>坐标空间，缺省 <see cref="DrawSpace.Screen"/>。</summary>
         public DrawSpace Space { get; set; } = DrawSpace.Screen;
 
+        /// <summary>画在哪个平面，缺省 <see cref="DrawPlane.Hud"/>；必须和 <see cref="Space"/> 配套，见 <see cref="DrawPlane"/>。</summary>
         public DrawPlane Plane { get; set; } = DrawPlane.Hud;
 
+        /// <summary>什么时候自动释放，缺省 <see cref="DrawLifetime.Scene"/>。</summary>
         public DrawLifetime Lifetime { get; set; } = DrawLifetime.Scene;
 
         /// <summary>
@@ -89,6 +92,7 @@ namespace CradleLoader.Drawing
             DrawingSurfaceRegistry.Register(this);
         }
 
+        /// <summary>是否已释放，手动 <see cref="Dispose"/> 或按 <see cref="DrawLifetime"/> 自动释放后为 <c>true</c>。</summary>
         public bool IsDisposed => disposed;
 
         /// <summary>录制一个节点：<paramref name="draw"/> 在这里以及每次 <c>Invalidate()</c> 时都会被调用一次。</summary>

@@ -12,6 +12,7 @@ namespace CradleLoader.Map
 
         internal LiveMap(Map2d map) => this.map = map;
 
+        /// <summary>判断这个句柄是否仍指向当前地图。</summary>
         public bool IsValid
         {
             get
@@ -27,8 +28,11 @@ namespace CradleLoader.Map
             }
         }
 
+        /// <summary>这个句柄所指地图的 key。</summary>
         public string Key => Read(static value => value.key, null, requireValid: false);
+        /// <summary>地图的宽度，单位格。</summary>
         public int Width => Read(static value => value.clms, 0);
+        /// <summary>地图的高度，单位格。</summary>
         public int Height => Read(static value => value.rows, 0);
 
         /// <summary>枚举当前所有 CP/PIC。返回的是调用时的快照。</summary>

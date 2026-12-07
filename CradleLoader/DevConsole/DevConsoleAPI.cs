@@ -72,6 +72,7 @@ namespace CradleLoader.DevConsole
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
     public sealed class CLCommandAttribute : Attribute
     {
+        /// <summary>把方法登记为名为 <paramref name="name"/> 的控制台命令。</summary>
         public CLCommandAttribute(string name) => Name = name;
 
         /// <summary>命令名，输入时不分大小写。模组的命令建议带模组名前缀，如 <c>mymod.spawn</c>。</summary>

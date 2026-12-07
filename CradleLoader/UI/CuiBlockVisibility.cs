@@ -21,6 +21,8 @@ namespace CradleLoader.UI
         /// 设 <paramref name="block"/> 的显隐，返回放它的面板（要重排行的那个）；状态没变、或面板的行管理器里没有这个块时返回 null。
         /// 按钮组按它在行里的载体块找；带数值框的滑条（addSliderCT）连数值框一起藏。
         /// </summary>
+        /// <param name="block">要显示或隐藏的块。</param>
+        /// <param name="visible"><c>true</c> 显示，<c>false</c> 隐藏（不占位置）。</param>
         /// <param name="window">块所在的窗口：找不到放块的面板时用它；它没在显示时放出来的按钮不 bind，等窗口显示时原版一起 bind。</param>
         internal static Designer Set(IDesignerBlock block, bool visible, Designer window)
         {

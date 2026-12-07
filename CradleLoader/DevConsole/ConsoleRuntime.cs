@@ -10,19 +10,33 @@ namespace CradleLoader.DevConsole
     /// <summary>呼出控制台的热键（设置里选）。</summary>
     public enum ConsoleHotkey
     {
+        /// <summary>反引号键（<c>`</c>），默认的呼出热键。</summary>
         BackQuote,
+        /// <summary>F1 键，可作为呼出热键。</summary>
         F1,
+        /// <summary>F2 键，可作为呼出热键。</summary>
         F2,
+        /// <summary>F3 键，可作为呼出热键。</summary>
         F3,
+        /// <summary>F4 键，可作为呼出热键。</summary>
         F4,
+        /// <summary>F5 键，可作为呼出热键。</summary>
         F5,
+        /// <summary>F6 键，可作为呼出热键。</summary>
         F6,
+        /// <summary>F7 键，可作为呼出热键。</summary>
         F7,
+        /// <summary>F8 键，可作为呼出热键。</summary>
         F8,
+        /// <summary>F9 键，可作为呼出热键。</summary>
         F9,
+        /// <summary>F10 键，可作为呼出热键。</summary>
         F10,
+        /// <summary>F11 键，可作为呼出热键。</summary>
         F11,
+        /// <summary>F12 键，可作为呼出热键。</summary>
         F12,
+        /// <summary>Insert 键，可作为呼出热键。</summary>
         Insert,
     }
 

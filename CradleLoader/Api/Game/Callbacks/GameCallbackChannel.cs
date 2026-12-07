@@ -5,7 +5,7 @@ namespace CradleLoader.API
 {
     /// <summary>
     /// 一个回调事件背后的订阅表；公开的 <c>event</c> 只把 add/remove 转到这里。
-    /// 补丁在原版调用栈里同步发布，每个订阅者单独 try/catch，异常经 <see cref="CLAPI.Errors.Report"/> 上报，不影响其它订阅者和原版流程。
+    /// 补丁在原版调用栈里同步发布，每个订阅者单独 try/catch，异常经 <see cref="CradleLoader.Errors.ErrorsAPI.Report"/> 上报，不影响其它订阅者和原版流程。
     /// 负荷只在有订阅者时构造；内部订阅者（<see cref="AddEarly"/>）先于公开订阅者调用。只在 Unity 主线程用，不加锁。
     /// </summary>
     internal sealed class GameCallbackChannel<TData> where TData : GameEventArgs

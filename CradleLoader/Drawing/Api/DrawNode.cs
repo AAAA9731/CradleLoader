@@ -66,6 +66,7 @@ namespace CradleLoader.Drawing
             }
         }
 
+        /// <summary>节点是否显示，默认 <c>true</c>。</summary>
         public bool Visible
         {
             get

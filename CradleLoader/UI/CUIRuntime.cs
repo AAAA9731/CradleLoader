@@ -24,8 +24,10 @@ namespace CradleLoader.UI
         // 切换语言时要枚举全部实例；ConditionalWeakTable 不能枚举，另存一份弱引用列表，扫描时顺手清掉已回收的。
         private static readonly List<WeakReference<CUIRuntime>> liveInstances = new List<WeakReference<CUIRuntime>>();
 
+        /// <summary>这个运行时实例对应的 <see cref="ICUI"/>，一个 <see cref="ICUI"/> 至多一个运行时实例。</summary>
         public ICUI Handler { get; }
 
+        /// <summary>当前生命周期状态，初始为 <see cref="CUIState.Unbuilt"/>。</summary>
         public CUIState State { get; private set; } = CUIState.Unbuilt;
 
         private GameObject host;
@@ -35,6 +37,8 @@ namespace CradleLoader.UI
         /// <summary>构建出来的窗口；没构建时为 null。</summary>
         internal UiBoxDesigner Window => window;
 
+        /// <summary>为 <paramref name="handler"/> 建一个运行时实例，状态为 <see cref="CUIState.Unbuilt"/>，第一次 <see cref="Show"/> 时才构建。</summary>
+        /// <exception cref="ArgumentNullException"><paramref name="handler"/> 为 <c>null</c>。</exception>
         /// <exception cref="ArgumentException">这个 <paramref name="handler"/> 已经有运行时实例。</exception>
         public CUIRuntime(ICUI handler)
         {

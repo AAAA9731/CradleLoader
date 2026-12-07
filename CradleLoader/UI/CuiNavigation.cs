@@ -8,9 +8,13 @@ namespace CradleLoader.UI
     /// <summary>方向键的方向，取值和原版的 AIM 一样（左 0、上 1、右 2、下 3）。</summary>
     public enum CuiDirection
     {
+        /// <summary>左，原版 AIM 值 0。</summary>
         Left = 0,
+        /// <summary>上，原版 AIM 值 1。</summary>
         Up = 1,
+        /// <summary>右，原版 AIM 值 2。</summary>
         Right = 2,
+        /// <summary>下，原版 AIM 值 3。</summary>
         Down = 3,
     }
 
@@ -31,10 +35,13 @@ namespace CradleLoader.UI
             this.panel = panel;
         }
 
+        /// <summary>把单个按钮当作一端（滑条、输入框也是按钮）。</summary>
         public static implicit operator CuiNavTarget(aBtn button) => new CuiNavTarget(button, null, null);
 
+        /// <summary>把一组按钮（单选、多选、按钮组的容器）当作一端，取组里的全部按钮。</summary>
         public static implicit operator CuiNavTarget(BtnContainer<aBtn> container) => new CuiNavTarget(null, container, null);
 
+        /// <summary>把一块面板（画布、流式面板）当作一端，取直接放在它里面的按钮。</summary>
         public static implicit operator CuiNavTarget(Designer panel) => new CuiNavTarget(null, null, panel);
 
         /// <summary>这一端的按钮和它们最终的位置；一组按钮时是组里的全部。</summary>

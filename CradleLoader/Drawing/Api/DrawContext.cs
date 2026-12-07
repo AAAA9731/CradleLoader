@@ -80,7 +80,7 @@ namespace CradleLoader.Drawing
             });
         }
 
-        /// <summary><paramref name="text"/> 必须是已求值的字面量文本，不接受本地化 key；为空时什么都不画。</summary>
+        /// <summary>在 <paramref name="position"/> 画一段文本，按 <paramref name="style"/> 的对齐方式以这个点为锚。<paramref name="text"/> 必须是已求值的字面量文本，不接受本地化 key；为空时什么都不画。样式在调用时复制一份。</summary>
         public void DrawText(string text, DrawPoint position, TextStyle style)
         {
             EnsureUsable();

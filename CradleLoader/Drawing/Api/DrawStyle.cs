@@ -5,13 +5,16 @@ namespace CradleLoader.Drawing
     /// <summary>填充颜色。<see cref="ColorArgb"/> 是 0xAARRGGBB 顺序的 32 位颜色，与 ver029 的颜色码一致。</summary>
     public readonly struct DrawPaint : IEquatable<DrawPaint>
     {
+        /// <summary>按 0xAARRGGBB 颜色创建填充，例如 <c>0xFFFF0000</c> 是不透明红色。</summary>
         public DrawPaint(uint colorArgb)
         {
             ColorArgb = colorArgb;
         }
 
+        /// <summary>填充颜色，0xAARRGGBB。</summary>
         public uint ColorArgb { get; }
 
+        /// <summary>按 0xAARRGGBB 颜色创建填充，等同于构造函数。</summary>
         public static DrawPaint FromArgb(uint colorArgb) => new DrawPaint(colorArgb);
 
         public bool Equals(DrawPaint other) => ColorArgb == other.ColorArgb;
@@ -30,6 +33,7 @@ namespace CradleLoader.Drawing
     /// <summary>描边样式：颜色 + 粗细（像素）。</summary>
     public readonly struct DrawStroke : IEquatable<DrawStroke>
     {
+        /// <summary>用颜色和线宽构造描边。</summary>
         public DrawStroke(uint colorArgb, float thickness)
         {
             if (thickness <= 0f)
@@ -41,8 +45,10 @@ namespace CradleLoader.Drawing
             Thickness = thickness;
         }
 
+        /// <summary>描边颜色，0xAARRGGBB。</summary>
         public uint ColorArgb { get; }
 
+        /// <summary>线宽，单位像素；构造时已拒绝小于等于 0 的值。</summary>
         public float Thickness { get; }
 
         public bool Equals(DrawStroke other) => ColorArgb == other.ColorArgb && Thickness.Equals(other.Thickness);
@@ -74,6 +80,7 @@ namespace CradleLoader.Drawing
     /// </remarks>
     public sealed class DrawImage
     {
+        /// <summary>包装一张贴图；<paramref name="texture"/> 为 <c>null</c> 时抛 <see cref="ArgumentNullException"/>。</summary>
         public DrawImage(UnityEngine.Texture2D texture)
         {
             Texture = texture ?? throw new ArgumentNullException(nameof(texture));
@@ -81,14 +88,17 @@ namespace CradleLoader.Drawing
 
         internal UnityEngine.Texture2D Texture { get; }
 
+        /// <summary>贴图宽，单位像素，即 <c>Texture2D.width</c>。</summary>
         public int PixelWidth => Texture.width;
 
+        /// <summary>贴图高，单位像素，即 <c>Texture2D.height</c>。</summary>
         public int PixelHeight => Texture.height;
     }
 
     /// <summary>图片绘制的可选样式：着色与源矩形裁切（像素坐标，<c>null</c> 表示整张贴图）。</summary>
     public sealed class DrawImageStyle
     {
+        /// <summary>着色，0xAARRGGBB，作为顶点色乘到贴图颜色上。</summary>
         public uint TintArgb { get; set; } = 0xFFFFFFFFu;
 
         /// <summary>

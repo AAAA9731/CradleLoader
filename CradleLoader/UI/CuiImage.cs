@@ -12,7 +12,10 @@ namespace CradleLoader.UI
     public static class CuiImage
     {
         /// <summary>把 <paramref name="image"/> 装进 <paramref name="data"/>，并换算 UvRect 与 scale。</summary>
+        /// <param name="data">要装图的图片控件数据，不能为 null。</param>
         /// <param name="image">为 null 时保持 MI = null，不绘制也不抛异常。</param>
+        /// <param name="uvX">归一化 Uv 起点横坐标，乘贴图宽换成像素。</param>
+        /// <param name="uvY">归一化 Uv 起点纵坐标，乘贴图高换成像素。</param>
         /// <param name="uvW">归一化 Uv 宽；&lt;= 0 视为 1。</param>
         /// <param name="uvH">归一化 Uv 高；&lt;= 0 视为 1。</param>
         /// <param name="boxWidth">声明宽（swidth）；&lt;= 0 表示不做缩放适配。</param>

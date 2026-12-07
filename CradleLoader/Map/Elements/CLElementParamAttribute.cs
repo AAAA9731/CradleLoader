@@ -10,6 +10,7 @@ namespace CradleLoader.Map.Elements
     [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = false)]
     public sealed class CLElementParamAttribute : Attribute
     {
+        /// <summary>创建一个参数特性，指定要读取的标记点说明键名。</summary>
         /// <param name="key">标记点说明里的键名。</param>
         public CLElementParamAttribute(string key)
         {

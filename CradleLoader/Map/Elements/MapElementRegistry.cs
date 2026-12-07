@@ -90,7 +90,7 @@ namespace CradleLoader.Map.Elements
         }
 
         /// <summary>
-        /// 标记点 key 匹配某个登记前缀时建原件，否则返回 null。由 <see cref="MapElementPatches"/> 挂在 <c>FnCreateLp</c> 前面。
+        /// 标记点 key 匹配某个登记前缀时建原件，否则返回 null。由 <see cref="Patch_NelM2DBase_ctor_MapElements"/> 挂在 <c>FnCreateLp</c> 前面。
         /// </summary>
         internal static M2LabelPoint? TryCreate(string? key, M2MapLayer lay)
         {

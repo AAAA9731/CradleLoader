@@ -34,6 +34,7 @@ namespace CradleLoader.Res
     [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
     public sealed class CLResourceAttribute : Attribute
     {
+        /// <summary>声明这个字段要填入的资源，<paramref name="path"/> 相对类上 <see cref="CLResourceFolderAttribute"/> 指定的文件夹。</summary>
         public CLResourceAttribute(string path)
         {
             Path = path;

@@ -7,6 +7,7 @@ namespace CradleLoader.Particles.Effects
     {
         internal EffectAPI() { }
 
+        /// <summary>.ceffect 文件登记与已登记目录。</summary>
         public EffectFileAPI Files { get; } = new EffectFileAPI();
 
         /// <summary>key 是否已注册为单粒子模板。</summary>

@@ -10,6 +10,7 @@ namespace CradleLoader.Magic.Definitions
     /// </summary>
     public sealed class MagicDefinitionException : Exception
     {
+        /// <summary>用说明文字新建异常；说明里写着是哪条魔法、哪一项不合法。</summary>
         public MagicDefinitionException(string message) : base(message) { }
     }
 
@@ -37,6 +38,7 @@ namespace CradleLoader.Magic.Definitions
         private Func<XX.MImage> iconImage;
         private Func<MagicTaskCallback> behaviorFactory;
 
+        /// <summary>开始组装 id 为 <paramref name="id"/> 的魔法定义。</summary>
         public MagicDefinitionBuilder(string id)
         {
             this.id = id;

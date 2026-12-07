@@ -6,9 +6,13 @@ namespace CradleLoader.Magic.Authoring
     /// <summary>自定义静态属性支持的类型。生成器按此决定 C# 属性类型与字面量写法。</summary>
     public enum MagicPropertyType
     {
+        /// <summary>32 位整数，C# 类型 <c>int</c>。</summary>
         Int,
+        /// <summary>单精度浮点，C# 类型 <c>float</c>；不能是 NaN 或无穷。</summary>
         Float,
+        /// <summary>布尔，C# 类型 <c>bool</c>；文本只认小写 <c>true</c>、<c>false</c>。</summary>
         Bool,
+        /// <summary>字符串，C# 类型 <c>string</c>；空串合法。</summary>
         String,
     }
 

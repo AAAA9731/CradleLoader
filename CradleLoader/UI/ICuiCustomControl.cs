@@ -19,14 +19,17 @@ namespace CradleLoader.UI
     /// <summary>传给 <see cref="ICuiCustomControl.Draw"/> 的占位尺寸：.cui 里为这个 Custom 元素声明的像素宽高。</summary>
     public readonly struct CuiCustomControlBounds
     {
+        /// <summary>用宽高构造，单位像素；一般由 CradleLoader 传给 <see cref="ICuiCustomControl.Draw"/>，不用自己构造。</summary>
         public CuiCustomControlBounds(float width, float height)
         {
             Width = width;
             Height = height;
         }
 
+        /// <summary>占位宽，像素。</summary>
         public float Width { get; }
 
+        /// <summary>占位高，像素。</summary>
         public float Height { get; }
     }
 }

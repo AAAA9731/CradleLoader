@@ -9,10 +9,14 @@ namespace CradleLoader.Res
     /// </summary>
     public readonly struct ResourceId : IEquatable<ResourceId>
     {
+        /// <summary>所属 <see cref="ModResources"/> 的 <c>modId</c>，区分大小写。</summary>
         public string ModId { get; }
+        /// <summary>资源种类，决定探测哪些扩展名和得到什么对象。</summary>
         public ResourceKind Kind { get; }
+        /// <summary>挂载相对路径，已规范化：反斜杠换成 <c>/</c>、去掉首尾空白和首尾斜杠、合并连续斜杠、转小写。</summary>
         public string Path { get; }
 
+        /// <summary>构造资源身份，<paramref name="path"/> 会被规范化（见 <see cref="Path"/>）。</summary>
         public ResourceId(string modId, ResourceKind kind, string path)
         {
             if (string.IsNullOrEmpty(modId))

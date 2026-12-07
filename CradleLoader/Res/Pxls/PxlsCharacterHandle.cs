@@ -14,14 +14,19 @@ namespace CradleLoader.Res.Pxls
         private Action<PxlsCharacterHandle> ready;
         private Action<PxlsCharacterHandle> faulted;
 
+        /// <summary>这个 PXLS 的资源身份。</summary>
         public ResourceId Id { get; }
 
         /// <summary><c>PxlsLoader</c> 全局 title 字典里的键，见 <see cref="PxlsNaming.BuildTitle"/>。</summary>
         public string Title { get; }
 
+        /// <summary>加载已完成，<see cref="Character"/>、<see cref="Image"/> 可用。</summary>
         public bool IsReady { get; private set; }
+        /// <summary>加载已失败，原因见 <see cref="Error"/>；与 <see cref="IsReady"/> 不会同时为 <c>true</c>。</summary>
         public bool IsFaulted { get; private set; }
+        /// <summary>加载失败的原因；没失败时为 <c>null</c>。</summary>
         public ResourceLoadException Error { get; private set; }
+        /// <summary>这个 PXLS 引用的外部 PNG 贴图张数，就绪后才有值；0 表示贴图内嵌在 PXLS 里。</summary>
         public int ExternalTextureCount { get; private set; }
 
         /// <summary>未就绪为 <c>null</c>。</summary>
@@ -60,7 +65,7 @@ namespace CradleLoader.Res.Pxls
             this.framePrefix = framePrefix ?? "";
         }
 
-        /// <summary>不要跨帧缓存返回值。</summary>
+        /// <summary>按名字取角色里的姿势；未就绪或没有这个姿势时返回 <c>null</c>。不要跨帧缓存返回值。</summary>
         public PxlPose GetPose(string name) => Character?.getPoseByName(name);
 
         /// <summary>按 <see cref="QualifiedFrameName"/> 从全局 <c>XX.MTRX.getPF</c> 取当前注册的帧；<see cref="FrameNamePolicy.None"/> 下恒返回 <c>null</c>。</summary>

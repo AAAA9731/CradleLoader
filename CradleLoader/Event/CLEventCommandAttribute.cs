@@ -18,6 +18,7 @@ namespace CradleLoader.Events
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
     public sealed class CLEventCommandAttribute : Attribute
     {
+        /// <summary>把方法登记为名为 <paramref name="name"/> 的事件命令；命名规则见 <see cref="Name"/>。</summary>
         public CLEventCommandAttribute(string name) => Name = name;
 
         /// <summary>命令名。不分大小写，内部按大写保存；只含字母、数字、下划线，且不能以数字开头，也不能与原版或内置命令同名。</summary>

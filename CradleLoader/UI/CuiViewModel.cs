@@ -10,6 +10,7 @@ namespace CradleLoader.UI
     /// </summary>
     public abstract class CuiViewModel : INotifyPropertyChanged
     {
+        /// <summary>某个属性的值变了时触发；属性名为 null 或空串表示所有属性都可能变了。</summary>
         public event PropertyChangedEventHandler PropertyChanged;
 
         /// <summary>赋值；新值和旧值相等时什么都不做，返回 false。</summary>

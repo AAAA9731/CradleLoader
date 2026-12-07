@@ -43,10 +43,15 @@ namespace CradleLoader.Particles.Effects
             };
         }
 
+        /// <summary>起播横坐标，地图坐标（格）。</summary>
         public float X { get; }
+        /// <summary>起播纵坐标，地图坐标（格）。</summary>
         public float Y { get; }
+        /// <summary>播放所在的特效层，缺省 <see cref="EffectLayer.World"/>，用 <see cref="OnLayer"/> 改。</summary>
         public EffectLayer Layer { get; private set; } = EffectLayer.World;
+        /// <summary><see cref="Follow"/> 指定的原版对象；为 <c>null</c> 时按 <see cref="DrawTarget"/> 或固定坐标播放。</summary>
         public IEfPInteractale Owner { get; private set; }
+        /// <summary><see cref="Follow"/> 指定的锚点；没跟随原版对象时为 <see cref="EffectFollowPoint.None"/>。</summary>
         public EffectFollowPoint FollowPoint { get; private set; } = EffectFollowPoint.None;
 
         /// <summary><see cref="Following"/> 指定的可追踪目标；没用那条路径时为 <c>null</c>。</summary>
@@ -73,6 +78,7 @@ namespace CradleLoader.Particles.Effects
             return this;
         }
 
+        /// <summary>指定播放在哪个特效层，缺省 <see cref="EffectLayer.World"/>；返回自身以便链式调用。</summary>
         public EffectPlayRequest OnLayer(EffectLayer layer)
         {
             Layer = layer;

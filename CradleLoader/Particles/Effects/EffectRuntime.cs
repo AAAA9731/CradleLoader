@@ -42,6 +42,7 @@ namespace CradleLoader.Particles.Effects
 
         internal static EffectRuntime Completed(string key) => new EffectRuntime(key);
 
+        /// <summary>播放时用的时间线或粒子 key。</summary>
         public string Key { get; }
 
         /// <summary>
@@ -59,6 +60,7 @@ namespace CradleLoader.Particles.Effects
             }
         }
 
+        /// <summary>当前状态：在播为 <see cref="EffectRuntimeState.Playing"/>，主动停过为 <see cref="EffectRuntimeState.Stopped"/>，否则为 <see cref="EffectRuntimeState.Completed"/>。</summary>
         public EffectRuntimeState State
         {
             get
@@ -83,6 +85,7 @@ namespace CradleLoader.Particles.Effects
             _stopped = true;
         }
 
+        /// <summary>等同于 <see cref="Stop"/>，按缺省的 <see cref="EffectStopMode.IncludeSpawnedEffects"/> 停止。</summary>
         public void Dispose() => Stop();
     }
 }

@@ -178,7 +178,10 @@ namespace CradleLoader.Particles.Effects
             EffectFollowPoint.Target => PTCThread.StFollow.FOLLOW_T,
             EffectFollowPoint.Hip => PTCThread.StFollow.FOLLOW_HIP,
             EffectFollowPoint.Head => PTCThread.StFollow.FOLLOW_HEAD,
+#pragma warning disable CS0618 // Source 是 1.0.0 的旧名，仍要照常映射
             EffectFollowPoint.Source => PTCThread.StFollow.FOLLOW_S,
+#pragma warning restore CS0618
+            EffectFollowPoint.MagicPosition => PTCThread.StFollow.FOLLOW_S,
             EffectFollowPoint.Destination => PTCThread.StFollow.FOLLOW_D,
             EffectFollowPoint.MagicCircle => PTCThread.StFollow.FOLLOW_MAGICCIRCLE,
             _ => PTCThread.StFollow.NO_FOLLOW,

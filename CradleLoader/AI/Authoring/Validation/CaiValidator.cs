@@ -15,6 +15,9 @@ public static partial class CaiValidator
     public const int MaxTrees = 256;
     public const int MaxNodes = 10000;
 
+    /// <summary>校验一份 .cai 文档，返回全部诊断（错误和警告）；有没有错误用 <see cref="HasErrors"/> 判断。</summary>
+    /// <param name="document">要校验的文档；为 <c>null</c> 时返回一条 CAI0001 错误。</param>
+    /// <param name="catalog">节点目录；为 <c>null</c> 时不检查节点类型是否认识。</param>
     /// <param name="resolveBehavior">按行为 id 找别的行为文档（编辑器用项目里的 .cai 和内置行为）。给了才检查被引用的行为在不在、会不会绕回本行为；
     /// 为 null 时只检查 SubTree 不引用自身，跨行为的检查在全部加载后做（<c>BehaviorRepository.CheckReferences</c>）。</param>
     public static IReadOnlyList<CaiDiagnostic> Validate(CaiDocument? document, CaiNodeCatalog? catalog = null,

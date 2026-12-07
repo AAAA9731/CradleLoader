@@ -24,20 +24,30 @@ namespace CradleLoader.Addons.Authoring
     /// </summary>
     public enum AddonItemKind
     {
+        /// <summary>普通物品。</summary>
         Item,
+        /// <summary>魔法杖，进入原版的法杖表，可以装备。</summary>
         Staff,
+        /// <summary>手雷，像原版手雷一样投掷。</summary>
         Grenade,
+        /// <summary>宝箱，开箱时随机出一件奖品。</summary>
         Chest,
+        /// <summary>食物，吃或喝下去，效果经原版的胃结算。</summary>
         Food,
     }
 
     /// <summary>技能列在游戏技能菜单的哪个分页（原版 <c>SkillManager.SKILL_CTG</c> 的前五个）。</summary>
     public enum AddonSkillTab
     {
+        /// <summary>攻击分页，默认值。</summary>
         Attack,
+        /// <summary>魔法分页。</summary>
         Magic,
+        /// <summary>防御分页。</summary>
         Defense,
+        /// <summary>HP 分页。</summary>
         HP,
+        /// <summary>MP 分页。</summary>
         MP,
     }
 
@@ -963,6 +973,7 @@ namespace CradleLoader.Addons.Authoring
     /// <summary>宝箱的一行奖品。不可变。</summary>
     public sealed class AddonChestPrize
     {
+        /// <summary>新建一行宝箱奖品。</summary>
         public AddonChestPrize(string item, int count, int grade, int weight)
         {
             Item = item;

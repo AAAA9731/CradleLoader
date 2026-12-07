@@ -20,6 +20,7 @@ namespace CradleLoader.Res
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class CLResourceFolderAttribute : Attribute
     {
+        /// <summary>声明这个类的资源文件夹，<paramref name="folder"/> 的基准目录见 <see cref="Folder"/>。</summary>
         public CLResourceFolderAttribute(string folder)
         {
             Folder = folder;

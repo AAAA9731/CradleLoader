@@ -80,6 +80,7 @@ namespace CradleLoader.API
         /// <summary>存档槽位；未知时为 -1。</summary>
         public int Slot { get; }
 
+        /// <summary>写入是否成功：原版 <c>SVD.saveBinary</c> 返回 <c>null</c> 时为 <c>true</c>，返回失败原因时为 <c>false</c>。</summary>
         public bool Succeeded { get; }
     }
 
@@ -91,6 +92,7 @@ namespace CradleLoader.API
             Succeeded = succeeded;
         }
 
+        /// <summary>自动保存是否成功：原版 <c>COOK.autoSave</c> 返回了提示行且 <c>COOK.save_failure_announce</c> 为空时为 <c>true</c>。</summary>
         public bool Succeeded { get; }
     }
 
@@ -108,6 +110,7 @@ namespace CradleLoader.API
         /// <summary>切换前的语言代码；首次探到语言时为 <c>null</c>。</summary>
         public string Previous { get; }
 
+        /// <summary>切换后的语言代码，即原版 <c>TX.getCurrentFamily().key</c>，如 <c>en</c>、<c>zh-cn</c>；不会为空。</summary>
         public string Current { get; }
     }
 
@@ -119,6 +122,7 @@ namespace CradleLoader.API
             Action = action;
         }
 
+        /// <summary>被按下的动作。</summary>
         public GameInputAction Action { get; }
     }
 
@@ -131,6 +135,7 @@ namespace CradleLoader.API
             HeldFrames = heldFrames;
         }
 
+        /// <summary>被释放的动作。</summary>
         public GameInputAction Action { get; }
 
         /// <summary>这次按住持续了多少帧。</summary>
@@ -166,6 +171,7 @@ namespace CradleLoader.API
             Map = map;
         }
 
+        /// <summary>事件所指的地图；<see cref="CLAPI.Game.Callbacks.MapClosed"/> 里可能不是当前地图（例如子地图）。</summary>
         public Map2d Map { get; }
     }
 
@@ -179,6 +185,7 @@ namespace CradleLoader.API
             IsNight = isNight;
         }
 
+        /// <summary>变化后是否为夜晚，即原版 <c>NightController.isNight()</c>（时段 <c>dlevel % 16</c> 大于等于 9）。</summary>
         public bool IsNight { get; }
     }
 
@@ -191,8 +198,10 @@ namespace CradleLoader.API
             Current = current;
         }
 
+        /// <summary>变化前的夜色程度，含义同 <see cref="Current"/>。</summary>
         public float Previous { get; }
 
+        /// <summary>变化后的夜色程度，即原版 <c>NightController.night_level</c>：白天为 0，夜晚为 1 到 1.5，两者之间的时段为 0.5 到 0.75。</summary>
         public float Current { get; }
     }
 
@@ -205,8 +214,10 @@ namespace CradleLoader.API
             Current = current;
         }
 
+        /// <summary>变化前的危险等级，含义同 <see cref="Current"/>。</summary>
         public float Previous { get; }
 
+        /// <summary>变化后的危险等级，同 <see cref="CLAPI.Game.World.DangerLevel"/>：原版 <c>getDangerLevel()</c>，即（基础危险度 + 附加危险度）/ 16，上限 10。</summary>
         public float Current { get; }
     }
 
@@ -257,10 +268,13 @@ namespace CradleLoader.API
             Grade = grade;
         }
 
+        /// <summary>获得的物品。</summary>
         public NelItem Item { get; }
 
+        /// <summary>实际放进背包（背包满时溢出到家中仓库）的数量，大于 0；放不下的部分不计。</summary>
         public int Count { get; }
 
+        /// <summary>品质，0 到 4。</summary>
         public int Grade { get; }
     }
 
@@ -279,10 +293,13 @@ namespace CradleLoader.API
         /// <summary>原版生成的掉落物对象。</summary>
         public NelItemManager.NelItemDrop Drop { get; }
 
+        /// <summary>掉落的物品。</summary>
         public NelItem Item { get; }
 
+        /// <summary>这个掉落物里的物品数量，即原版 <c>dropManual</c> 收到的 <c>count</c>。</summary>
         public int Count { get; }
 
+        /// <summary>品质，0 到 4。</summary>
         public int Grade { get; }
 
         /// <summary>掉落时的地图坐标。</summary>
@@ -302,13 +319,16 @@ namespace CradleLoader.API
             Grade = grade;
         }
 
+        /// <summary>物品进出的存储（背包、仓库等任一 <c>ItemStorage</c>）；只关心某个存储时按它过滤。</summary>
         public ItemStorage Storage { get; }
 
+        /// <summary>进出的物品。</summary>
         public NelItem Item { get; }
 
         /// <summary>实际进出的数量，总是正数；方向看事件种类。</summary>
         public int Count { get; }
 
+        /// <summary>品质，0 到 4。</summary>
         public int Grade { get; }
     }
 
@@ -321,8 +341,10 @@ namespace CradleLoader.API
             Destination = destination;
         }
 
+        /// <summary>转出物品的存储，即调用原版 <c>tranferItems</c> 的那一个。</summary>
         public ItemStorage Source { get; }
 
+        /// <summary>接收物品的存储。</summary>
         public ItemStorage Destination { get; }
     }
 
@@ -335,6 +357,7 @@ namespace CradleLoader.API
             NewCapacityRows = newCapacityRows;
         }
 
+        /// <summary>被清空的存储。</summary>
         public ItemStorage Storage { get; }
 
         /// <summary>清空后的容量行数。</summary>
@@ -351,11 +374,13 @@ namespace CradleLoader.API
             Result = result;
         }
 
+        /// <summary>被使用的物品。</summary>
         public NelItem Item { get; }
 
+        /// <summary>使用的那一件的品质，0 到 4。</summary>
         public int Grade { get; }
 
-        /// <summary>原版 <c>NelItem.Use</c> 返回的结果码；含义由物品自身决定，非零一般表示确实生效。</summary>
+        /// <summary>原版 <c>NelItem.Use</c> 返回的结果码，总是非零（为 0 表示没有生效，不发事件）；具体值的含义由物品种类决定。</summary>
         public int Result { get; }
     }
 
@@ -369,10 +394,13 @@ namespace CradleLoader.API
             Current = current;
         }
 
+        /// <summary>余额变化的货币。</summary>
         public GameCurrency Currency { get; }
 
+        /// <summary>变化前的余额。</summary>
         public uint Previous { get; }
 
+        /// <summary>变化后的余额。</summary>
         public uint Current { get; }
 
         /// <summary>本次变化量（可为负）。</summary>
@@ -395,6 +423,7 @@ namespace CradleLoader.API
             CurrentPhase = currentPhase;
         }
 
+        /// <summary>任务的 key，即原版 <c>QuestProgress.Q.key</c>。</summary>
         public string QuestKey { get; }
 
         /// <summary>原版的任务进度对象（追踪列表里的那一行）。</summary>
@@ -403,6 +432,7 @@ namespace CradleLoader.API
         /// <summary>变化前的阶段；任务刚开始时为 -1。</summary>
         public int PreviousPhase { get; }
 
+        /// <summary>变化后的阶段，即原版 <c>QuestProgress.phase</c>；大于等于任务的 <c>end_phase</c> 时任务算完成。</summary>
         public int CurrentPhase { get; }
     }
 
@@ -415,6 +445,7 @@ namespace CradleLoader.API
             Progress = progress;
         }
 
+        /// <summary>被移除任务的 key。</summary>
         public string QuestKey { get; }
 
         /// <summary>被移除的那一行进度对象（已不在任何列表里）。</summary>
@@ -443,10 +474,13 @@ namespace CradleLoader.API
             Current = current;
         }
 
+        /// <summary>旗标名，即原版 <c>COOK.setSF</c> 的 <c>key</c>。</summary>
         public string Key { get; }
 
+        /// <summary>变化前的值，0 到 255；没设过的旗标为 0。</summary>
         public int Previous { get; }
 
+        /// <summary>变化后的值，0 到 255（原版写入时截到这个范围）。</summary>
         public int Current { get; }
     }
 
@@ -492,6 +526,7 @@ namespace CradleLoader.API
             IsPlaying = isPlaying;
         }
 
+        /// <summary>变化后前台背景音乐是否在响，即原版 <c>BGM.isFrontPlaying()</c>。</summary>
         public bool IsPlaying { get; }
     }
 
@@ -504,6 +539,7 @@ namespace CradleLoader.API
             Player = player;
         }
 
+        /// <summary>播放的音效 cue 名，即传给 <see cref="CLAPI.Game.Audio.Play"/> 的那个。</summary>
         public string Cue { get; }
 
         /// <summary>这次播放用的原版播放器；播完后由 CradleLoader 回收（<c>Dispose</c>），之后不要再用。</summary>
@@ -520,19 +556,26 @@ namespace CradleLoader.API
             Current = current;
         }
 
+        /// <summary>变化的音量通道。</summary>
         public GameVolumeChannel Channel { get; }
 
+        /// <summary>变化前的音量，0 到 100。</summary>
         public int Previous { get; }
 
+        /// <summary>变化后的音量，0 到 100。</summary>
         public int Current { get; }
     }
 
     /// <summary>音量通道。</summary>
     public enum GameVolumeChannel
     {
+        /// <summary>总音量，对应原版 <c>SND.master_volume</c>。</summary>
         Master,
+        /// <summary>音效音量，对应原版 <c>SND.volume</c>。</summary>
         Sfx,
+        /// <summary>语音音量，对应原版 <c>SND.voice_volume</c>。</summary>
         Voice,
+        /// <summary>背景音乐音量，对应原版 <c>SND.bgm_volume</c>。</summary>
         Bgm,
     }
 
@@ -551,8 +594,10 @@ namespace CradleLoader.API
         /// <summary>挨打的角色（玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>）。</summary>
         public M2Attackable Target { get; }
 
+        /// <summary>这次结算前后的体力差（之前减之后）。</summary>
         public int HpDealt { get; }
 
+        /// <summary>这次结算前后的魔力差（之前减之后）。</summary>
         public int MpDealt { get; }
     }
 
@@ -566,11 +611,13 @@ namespace CradleLoader.API
             HpAfter = hpAfter;
         }
 
+        /// <summary>损失体力的对象，任一 <c>M2Attackable</c>：玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>。</summary>
         public M2Attackable Target { get; }
 
-        /// <summary>实际扣掉的体力值（已经过抗性、护盾与无敌帧裁剪）。</summary>
+        /// <summary>实际扣掉的体力值，即原版 <c>applyHpDamage</c> 的返回值，大于 0。原版按剩余体力封顶（目标的 <c>overkill</c> 为真时不封顶）；目标无敌时返回 0，不发事件。</summary>
         public int Amount { get; }
 
+        /// <summary>扣完之后的体力值。</summary>
         public int HpAfter { get; }
     }
 
@@ -584,10 +631,13 @@ namespace CradleLoader.API
             MpAfter = mpAfter;
         }
 
+        /// <summary>损失魔力的对象，任一 <c>M2Attackable</c>：玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>。</summary>
         public M2Attackable Target { get; }
 
+        /// <summary>实际扣掉的魔力值，即原版 <c>applyMpDamage</c> 的返回值，大于 0；原版已按剩余魔力封顶。</summary>
         public int Amount { get; }
 
+        /// <summary>扣完之后的魔力值。</summary>
         public int MpAfter { get; }
     }
 
@@ -601,10 +651,13 @@ namespace CradleLoader.API
             MpRestored = mpRestored;
         }
 
+        /// <summary>恢复的对象，任一 <c>M2Attackable</c>：玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>。</summary>
         public M2Attackable Target { get; }
 
+        /// <summary>实际恢复的体力值（原版 <c>cureHp</c> 前后的差）。</summary>
         public int HpRestored { get; }
 
+        /// <summary>实际恢复的魔力值（原版 <c>cureMp</c> 前后的差）。</summary>
         public int MpRestored { get; }
     }
 
@@ -617,6 +670,7 @@ namespace CradleLoader.API
             Velocity = velocity;
         }
 
+        /// <summary>被击退的角色：玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>。</summary>
         public M2Attackable Target { get; }
 
         /// <summary>本次施加的击退初速度，即原版 <c>addKnockbackVelocity</c> 收到的 <c>v0</c>：正值往右（+x），负值往左。</summary>
@@ -635,6 +689,7 @@ namespace CradleLoader.API
             Status = status;
         }
 
+        /// <summary>状态效果所在的角色，任一 <c>M2Attackable</c>。</summary>
         public M2Attackable Target { get; }
 
         /// <summary>原版的状态效果编号。</summary>
@@ -651,10 +706,13 @@ namespace CradleLoader.API
             Current = current;
         }
 
+        /// <summary>状态变化的玩家角色。</summary>
         public PR Player { get; }
 
+        /// <summary>变化前的状态。</summary>
         public PR.STATE Previous { get; }
 
+        /// <summary>变化后的状态。</summary>
         public PR.STATE Current { get; }
     }
 
@@ -666,6 +724,7 @@ namespace CradleLoader.API
             Player = player;
         }
 
+        /// <summary>死亡或复活的玩家角色。</summary>
         public PR Player { get; }
     }
 
@@ -679,10 +738,13 @@ namespace CradleLoader.API
             Current = current;
         }
 
+        /// <summary>状态变化的敌人。</summary>
         public NelEnemy Enemy { get; }
 
+        /// <summary>变化前的状态。</summary>
         public NelEnemy.STATE Previous { get; }
 
+        /// <summary>变化后的状态。</summary>
         public NelEnemy.STATE Current { get; }
     }
 
@@ -694,6 +756,7 @@ namespace CradleLoader.API
             Enemy = enemy;
         }
 
+        /// <summary>死亡的敌人。</summary>
         public NelEnemy Enemy { get; }
     }
 
@@ -711,14 +774,19 @@ namespace CradleLoader.API
             IsActive = isActive;
         }
 
+        /// <summary>状态变化的插件。</summary>
         public ENHA.Enhancer Enhancer { get; }
 
+        /// <summary>变化前是否已获得。</summary>
         public bool WasObtained { get; }
 
+        /// <summary>变化后是否已获得。</summary>
         public bool IsObtained { get; }
 
+        /// <summary>变化前是否已启用。</summary>
         public bool WasActive { get; }
 
+        /// <summary>变化后是否已启用；未获得时总是 <c>false</c>。</summary>
         public bool IsActive { get; }
     }
 
@@ -737,14 +805,19 @@ namespace CradleLoader.API
             CurrentManipBits = currentManipBits;
         }
 
+        /// <summary>状态变化的技能。</summary>
         public PrSkill Skill { get; }
 
+        /// <summary>变化前是否已获得。</summary>
         public bool WasObtained { get; }
 
+        /// <summary>变化后是否已获得。</summary>
         public bool IsObtained { get; }
 
+        /// <summary>变化前是否启用，即原版 <c>PrSkill.enabled</c>。</summary>
         public bool WasEnabled { get; }
 
+        /// <summary>变化后是否启用。</summary>
         public bool IsEnabled { get; }
 
         /// <summary>变化前的原版 <c>manip_bits</c>：bit 0 是启用位，bit (n+1) 是第 n 个操作方式。</summary>

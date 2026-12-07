@@ -77,6 +77,13 @@ namespace CradleLoader.Settings.UI
             }
         }
 
+        /// <summary>
+        /// 画一个设置项的一行：左边标签，右边按类型选的原版控件（开关、滑条、选项、文本框）。
+        /// 不认识的设置项类型记一条警告后跳过。
+        /// </summary>
+        /// <param name="cfg">原版设置界面。</param>
+        /// <param name="box">画在这个原版面板里，先换行再画。</param>
+        /// <param name="setting">要画的设置项。</param>
         /// <param name="row">本行的标签和控件登记在这里，搜索不匹配时整行划去；见 <see cref="SettingsSearchFilter"/>。</param>
         internal static void Render(UiCFG cfg, UiBoxDesigner box, SettingDefinition setting,
                                     SettingsSearchFilter.RowRecorder row)

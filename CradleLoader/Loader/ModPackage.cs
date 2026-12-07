@@ -48,7 +48,7 @@ namespace CradleLoader.Loader
         /// <summary>是不是文件夹形式的包。</summary>
         public bool IsFolder { get; internal set; }
 
-        /// <summary>名字不带 <c>.disabled</c> 后缀；改动要重启游戏才生效。</summary>
+        /// <summary>包是否启用，即名字不带 <c>.disabled</c> 后缀。改动要重启游戏才生效。</summary>
         public bool Enabled { get; internal set; }
 
         /// <summary>本次启动的加载状态。</summary>
