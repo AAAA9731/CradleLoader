@@ -6,8 +6,8 @@ using XX;
 namespace CradleLoader.Title.Patch
 {
     /// <summary>
-    /// 主菜单按钮被点击后，将点击事件分发给 MainMenuAPI 中对应按钮注册的回调
-    /// 未注册回调的按钮（如原版自带按钮）不受影响，仍走游戏原有逻辑
+    /// Dispatches a main menu button click to the callback registered for that button in MainMenuAPI.
+    /// Buttons without a registered callback (such as the vanilla buttons) are unaffected and keep the game's own logic.
     /// </summary>
     [HarmonyPatch(typeof(SceneTitleTemp), nameof(SceneTitleTemp.fnChangedTopCateg))]
     internal static class Patch_SceneTitleTemp_fnChangedTopCateg
@@ -24,7 +24,7 @@ namespace CradleLoader.Title.Patch
             aBtn btn = _B.Get(cur_value);
             if (mainMenu.TryGetCallback(btn.title, out Action callback))
             {
-                // 捕获异常防止一个坏的按钮回调影响主菜单其余按钮的正常响应。
+                // Catch exceptions so one bad button callback does not break the other main menu buttons.
                 try
                 {
                     callback();

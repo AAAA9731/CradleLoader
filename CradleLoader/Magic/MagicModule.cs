@@ -3,7 +3,7 @@ using CradleLoader.Magic.Runtime;
 
 namespace CradleLoader.Magic
 {
-    /// <summary>自定义魔法的启动入口：发现模组的魔法定义、注入 MKind 条目，并每帧驱动取消泵。</summary>
+    /// <summary>Startup entry of custom magic: discovers mod magic definitions, injects MKind entries, and drives the cancellation pump every frame.</summary>
     internal static class MagicModule
     {
         static bool initialized;

@@ -9,7 +9,7 @@ using CradleLoader.Map.Debugging;
 
 namespace CradleLoader.Map.Internal
 {
-    /// <summary>主线程上的地图转场与 .cmap 所有权账本。</summary>
+    /// <summary>Main-thread ledger of map transitions and .cmap ownership.</summary>
     internal static class MapRuntime
     {
         sealed class PendingTransition
@@ -35,7 +35,7 @@ namespace CradleLoader.Map.Internal
 
         static readonly List<PendingTransition> Pending = new();
         static readonly Dictionary<string, OwnedMap> Owned = new(StringComparer.Ordinal);
-        // 本世界已安装的 .cmap，世界卸载时清空。
+        // .cmap files installed in this world; cleared when the world unloads.
         static readonly HashSet<string> installedThisWorld = new(StringComparer.Ordinal);
         static int mainThreadId;
         static string lastActivity = "No .cmap activity in this session.";
@@ -123,8 +123,8 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 世界就绪（<c>NelM2DBase.LoadAfter</c> 之后、第一张图进入之前）：安装连接图涉及的登记图，只装不进。
-        /// 大地图列表已在 <c>M2DInitializeLoader.LoadMapList</c> 里填好，<c>WM</c> 已创建。
+        /// World ready (after <c>NelM2DBase.LoadAfter</c>, before the first map is entered): installs the registered maps used by the connection graph, without entering them.
+        /// The big map list is already filled in <c>M2DInitializeLoader.LoadMapList</c>, and <c>WM</c> has been created.
         /// </summary>
         internal static void OnWorldReady(M2DBase m2d)
         {
@@ -148,8 +148,8 @@ namespace CradleLoader.Map.Internal
         internal static bool IsInstalledThisWorld(string key) => installedThisWorld.Contains(key);
 
         /// <summary>
-        /// 代码发起的换图：开始异步加载，并让 SceneGame 进入"换图中"（同原版 PlayerCheckPoint 回检查点的写法）。
-        /// 必须设 <c>transferring_game_stopping</c>，否则 M2DBase.loadMapAsync 在锁定异步加载时直接返回，换图不推进。
+        /// Map change started by code: starts async loading and puts SceneGame into "changing map" (the same way vanilla PlayerCheckPoint returns to a checkpoint).
+        /// <c>transferring_game_stopping</c> must be set, otherwise M2DBase.loadMapAsync returns immediately while async loading is locked and the map change never progresses.
         /// </summary>
         internal static void BeginLoad(M2DBase m2d, Map2d target)
         {
@@ -184,8 +184,8 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 安装：复制文档、对连接图里从本图出发的门写 goto/jump_at、登记模组图片、编译、写盘，然后换成新的 Map2d。
-        /// 不开始异步加载，也不进图。返回写出的 TMAP 路径。
+        /// Install: copies the document, writes goto/jump_at for doors in the connection graph that start from this map, registers mod images, compiles, writes to disk, then swaps in a new Map2d.
+        /// Does not start async loading or enter the map. Returns the path of the written TMAP.
         /// </summary>
         static string Install(M2DBase m2d, CmapDocument document, Assembly owner, string xml)
         {
@@ -212,14 +212,14 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 丢掉 <paramref name="key"/> 的 Map2d 并换成新对象，下次读取时重新读本体和脚本。
-        /// 当前图被换掉时先 <c>changeMap(null)</c>。
+        /// Drops the Map2d of <paramref name="key"/> and swaps in a new object, so the map body and script are reread next time.
+        /// If the current map is replaced, <c>changeMap(null)</c> is called first.
         /// </summary>
         internal static void RebuildMapObject(M2DBase m2d, string key)
         {
             var maps = m2d.getMapObject();
             Map2d old = maps.Get(key);
-            // 整张换掉，避免沿用旧 Map2d 的运行时池和标记点状态。
+            // Replace the whole object, so the old Map2d's runtime pools and marker state are not carried over.
             if (old != null)
             {
                 if (ReferenceEquals(m2d.curMap, old))
@@ -250,8 +250,8 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 打开了一张地图。<c>MapChanged</c> 是在原版切图流程中间同步发的，玩家还没落位；
-        /// 收尾排到 CradleLoader 的下一次每帧派发，那时 <c>changeMap</c> 已经跑完。
+        /// A map was opened. <c>MapChanged</c> fires synchronously in the middle of the vanilla map change, before the player is placed;
+        /// finishing is queued for CradleLoader's next per-frame dispatch, when <c>changeMap</c> has finished.
         /// </summary>
         static void OnMapChanged(object sender, CradleLoader.API.MapChangedEventArgs data)
         {
@@ -265,7 +265,7 @@ namespace CradleLoader.Map.Internal
         {
             for (int i = Pending.Count - 1; i >= 0; i--)
             {
-                // 上一轮的回调可能增删了队列，下标要重新核对。
+                // Callbacks of the previous round may have added or removed queue entries, so recheck the index.
                 if (i >= Pending.Count) continue;
                 PendingTransition item = Pending[i];
                 if (!ReferenceEquals(item.Owner.curMap, item.Target))
@@ -273,12 +273,12 @@ namespace CradleLoader.Map.Internal
                     continue;
                 }
 
-                // 先出队再通知：Complete 会同步触发 Finished 回调，回调里若又对同一张图发起加载，
-                // RequireNotLoading 看到的队列里必须已经没有它，否则会被误拒。
+                // Dequeue before notifying: Complete fires the Finished callback synchronously, and if the callback starts loading the same map again,
+                // RequireNotLoading must not see it in the queue, or it would be wrongly rejected.
                 Pending.RemoveAt(i);
                 try
                 {
-                    // 沿用原版换图的回退逻辑，把玩家放到目标图的默认位置。
+                    // Use the vanilla map change fallback and put the player at the target map's default position.
                     item.Target.getKeyPr()?.setToDefaultPosition(false, item.Target);
                 }
                 catch (Exception ex)
@@ -295,8 +295,8 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 由 <c>M2DBase.loadMapAsyncFinalize</c> 的补丁在加载队列清空的那一刻调用：<paramref name="entered"/> 是原版这次要进的图，
-        /// 同一个世界里其余还在等的目标都被原版丢下了（只进最新的那张，或者根本没有要进的）。
+        /// Called by the <c>M2DBase.loadMapAsyncFinalize</c> patch when the load queue empties: <paramref name="entered"/> is the map vanilla enters this time;
+        /// other targets still waiting in the same world were dropped by vanilla (it only enters the newest one, or none at all).
         /// </summary>
         internal static void OnLoadingFinished(M2DBase owner, Map2d entered)
         {
@@ -317,7 +317,7 @@ namespace CradleLoader.Map.Internal
 
         }
 
-        /// <summary>由 <c>NelM2DBase.destruct</c> 的补丁调用：这个世界要卸载了，还在等的转场全部失败。</summary>
+        /// <summary>Called by the <c>NelM2DBase.destruct</c> patch: this world is unloading, and all pending transitions fail.</summary>
         internal static void OnWorldDestructing(M2DBase owner)
         {
             for (int i = Pending.Count - 1; i >= 0; i--)
@@ -346,7 +346,7 @@ namespace CradleLoader.Map.Internal
             }
         }
 
-        // 和 CompletePendingTransitions 一样先出队再通知，回调里看到的队列已经不含这一项。
+        // As in CompletePendingTransitions, dequeue before notifying, so callbacks see a queue without this entry.
         static void Fail(int index, Exception error)
         {
             PendingTransition item = Pending[index];

@@ -19,39 +19,39 @@ namespace CradleLoader.Addons.Authoring
     }
 
     /// <summary>
-    /// 物品的种类：普通物品；魔法杖（进入原版的法杖表，可以装备）；手雷（投掷，见 <see cref="AddonGrenadeTypes"/>）；
-    /// 宝箱（开箱随机出一件奖品，见 <see cref="AddonChestPrizes"/>）；食物（吃或喝，见 <see cref="AddonFoodEffects"/>）。
+    /// Kind of item: plain item; staff (added to the game's staff table and equippable); grenade (thrown; see <see cref="AddonGrenadeTypes"/>);
+    /// chest (gives a random prize when opened; see <see cref="AddonChestPrizes"/>); food (eaten or drunk; see <see cref="AddonFoodEffects"/>).
     /// </summary>
     public enum AddonItemKind
     {
-        /// <summary>普通物品。</summary>
+        /// <summary>A plain item.</summary>
         Item,
-        /// <summary>魔法杖，进入原版的法杖表，可以装备。</summary>
+        /// <summary>A staff, added to the game's staff table and equippable.</summary>
         Staff,
-        /// <summary>手雷，像原版手雷一样投掷。</summary>
+        /// <summary>A grenade, thrown like the vanilla grenades.</summary>
         Grenade,
-        /// <summary>宝箱，开箱时随机出一件奖品。</summary>
+        /// <summary>A chest that gives a random prize when opened.</summary>
         Chest,
-        /// <summary>食物，吃或喝下去，效果经原版的胃结算。</summary>
+        /// <summary>Food, eaten or drunk; its effects go through the game's stomach.</summary>
         Food,
     }
 
-    /// <summary>技能列在游戏技能菜单的哪个分页（原版 <c>SkillManager.SKILL_CTG</c> 的前五个）。</summary>
+    /// <summary>Which tab of the game's skill menu a skill is listed under (the first five of the game's <c>SkillManager.SKILL_CTG</c>).</summary>
     public enum AddonSkillTab
     {
-        /// <summary>攻击分页，默认值。</summary>
+        /// <summary>Attack tab; the default.</summary>
         Attack,
-        /// <summary>魔法分页。</summary>
+        /// <summary>Magic tab.</summary>
         Magic,
-        /// <summary>防御分页。</summary>
+        /// <summary>Defense tab.</summary>
         Defense,
-        /// <summary>HP 分页。</summary>
+        /// <summary>HP tab.</summary>
         HP,
-        /// <summary>MP 分页。</summary>
+        /// <summary>MP tab.</summary>
         MP,
     }
 
-    /// <summary>触发键的组合修饰键，按位组合。</summary>
+    /// <summary>Modifier keys of a trigger combination, combined bitwise.</summary>
     [Flags]
     public enum AddonKeyModifiers
     {
@@ -62,28 +62,28 @@ namespace CradleLoader.Addons.Authoring
     }
 
     /// <summary>
-    /// 技能的触发键：组合里的键全部按住的那一刻，技能的 OnTrigger 触发一次。几个键用 <c>+</c> 连，大小写有区别，空串表示被动技能。
+    /// Trigger keys of a skill: the moment all keys of the combination are held, the skill's OnTrigger fires once. Join several keys with <c>+</c>; case-sensitive; an empty string means a passive skill.
     /// <list type="bullet">
-    /// <item>游戏按键：小写，和原版文本里 <c>&lt;key z/&gt;</c> 的名字一样（<c>z x c a s d lsh ta ba la ra</c>，方向为上下左右）。跟随玩家的按键设置，手柄也能用。</item>
-    /// <item>键盘按键：Input System 的键名，见 <see cref="AddonSkillKeys.All"/>，可以写几个，如 <c>E+Q</c>。</item>
+    /// <item>Game buttons: lowercase, the same names as <c>&lt;key z/&gt;</c> in the game's text (<c>z x c a s d lsh ta ba la ra</c>, directions being up, down, left, right). They follow the player's key bindings and work with gamepads.</item>
+    /// <item>Keyboard keys: Input System key names, see <see cref="AddonSkillKeys.All"/>; several are allowed, such as <c>E+Q</c>.</item>
     /// </list>
-    /// <c>Ctrl</c>、<c>Shift</c>、<c>Alt</c> 需要至少一个键盘按键，按下的修饰键要和写的完全一致。两类可以混用，如 <c>ba+Ctrl+G</c>。
-    /// 编辑器录键用 <see cref="AddonSkillKeys.TryFromPressed"/>：按下的键都有游戏按键时录成游戏按键，否则整组录成键盘按键。
+    /// <c>Ctrl</c>, <c>Shift</c> and <c>Alt</c> need at least one keyboard key, and the held modifiers must match exactly. The two kinds can be mixed, such as <c>ba+Ctrl+G</c>.
+    /// The editor records keys with <see cref="AddonSkillKeys.TryFromPressed"/>: if every pressed key has a game button it records game buttons, otherwise the whole set as keyboard keys.
     /// </summary>
     public static class AddonSkillKeys
     {
-        /// <summary>能用作键盘按键的键名，按规范写法的顺序排列。</summary>
+        /// <summary>Key names usable as keyboard keys, in canonical order.</summary>
         public static readonly string[] All = BuildAll();
 
-        /// <summary>游戏按键，按规范写法的顺序排列。</summary>
+        /// <summary>Game buttons, in canonical order.</summary>
         public static readonly string[] GameButtons = { "lsh", "ta", "ba", "la", "ra", "z", "x", "c", "a", "s", "d" };
 
         public static bool IsValidOptional(string value) =>
             string.IsNullOrWhiteSpace(value) || TryParse(value, out _, out _, out _);
 
         /// <summary>
-        /// 拆成游戏按键、修饰键和键盘按键。空段、重复、不认识的名字，或只有修饰键时返回 false，三个输出都是空。
-        /// 大小写有区别：<c>a</c> 是游戏按键 A，<c>A</c> 是键盘的 A 键。
+        /// Splits into game buttons, modifiers and keyboard keys. Returns false with all three outputs empty for empty segments, duplicates, unknown names, or modifiers only.
+        /// Case-sensitive: <c>a</c> is game button A, <c>A</c> is the keyboard A key.
         /// </summary>
         public static bool TryParse(string value, out string[] gameButtons, out AddonKeyModifiers modifiers, out string[] keys)
         {
@@ -154,8 +154,8 @@ namespace CradleLoader.Addons.Authoring
         }
 
         /// <summary>
-        /// 按规范写法拼起来：游戏按键在前，然后是 Ctrl、Shift、Alt 和键盘按键。没有键盘按键时修饰键不写；什么都没有时为空串。
-        /// 不认识的名字忽略。
+        /// Joins in canonical form: game buttons first, then Ctrl, Shift, Alt and keyboard keys. Modifiers are omitted without keyboard keys; empty string when there is nothing.
+        /// Unknown names are ignored.
         /// </summary>
         public static string Compose(IEnumerable<string> gameButtons, AddonKeyModifiers modifiers, IEnumerable<string> keys)
         {
@@ -189,7 +189,7 @@ namespace CradleLoader.Addons.Authoring
             return string.Join("+", parts);
         }
 
-        /// <summary>游戏默认键位下，这个键盘键对应的游戏按键；没有时为空串。</summary>
+        /// <summary>Game button this keyboard key maps to under the game's default bindings; empty string if none.</summary>
         public static string DefaultGameButton(string key) => key switch
         {
             "Z" => "z",
@@ -207,9 +207,9 @@ namespace CradleLoader.Addons.Authoring
         };
 
         /// <summary>
-        /// 把录到的按键（Input System 的键名，左右修饰键都算）拼成写法，编辑器的录键用它。
-        /// 按下的键都有游戏按键（见 <see cref="DefaultGameButton"/>）时录成游戏按键；否则整组录成键盘按键。
-        /// 失败时返回 false，<paramref name="error"/> 是给模组作者看的提示。
+        /// Turns recorded keys (Input System key names, left and right modifiers both count) into the written form; used by the editor's key recording.
+        /// If every pressed key has a game button (see <see cref="DefaultGameButton"/>) it records game buttons; otherwise the whole set as keyboard keys.
+        /// Returns false on failure, with <paramref name="error"/> as a hint for the mod author.
         /// </summary>
         public static bool TryFromPressed(IEnumerable<string> pressed, out string spec, out string error)
         {
@@ -269,15 +269,15 @@ namespace CradleLoader.Addons.Authoring
             return true;
         }
 
-        /// <summary>编辑器里显示的样子：<c>ba+z</c> → ↓ + Z，<c>Ctrl+Digit1</c> → Ctrl + 1。写法不对时原样返回。</summary>
+        /// <summary>How it looks in the editor: <c>ba+z</c> → ↓ + Z, <c>Ctrl+Digit1</c> → Ctrl + 1. Malformed input is returned as is.</summary>
         public static string Display(string value) => Render(value, " + ", ButtonLabel, KeyLabel);
 
         /// <summary>
-        /// 原版技能菜单操作说明栏的写法：游戏按键写成 <c>&lt;key z/&gt;</c> 标签（原版按玩家的按键设置画图标），键盘按键写字。写法不对时原样返回。
+        /// Form used in the controls column of the game's skill menu: game buttons as <c>&lt;key z/&gt;</c> tags (the game draws icons per the player's bindings), keyboard keys as text. Malformed input is returned as is.
         /// </summary>
         public static string GameText(string value) => Render(value, "+", button => "<key " + button + "/>", KeyLabel);
 
-        /// <summary>游戏按键在编辑器里的名字。</summary>
+        /// <summary>Name of a game button in the editor.</summary>
         public static string ButtonLabel(string button) => button switch
         {
             "lsh" => "LShift",
@@ -288,7 +288,7 @@ namespace CradleLoader.Addons.Authoring
             _ => button.ToUpperInvariant(),
         };
 
-        /// <summary>键盘按键的显示名，如 <c>Digit1</c> → 1、<c>UpArrow</c> → ↑；没有专门写法的原样返回。</summary>
+        /// <summary>Display name of a keyboard key, such as <c>Digit1</c> → 1, <c>UpArrow</c> → ↑; keys without a special form are returned as is.</summary>
         public static string KeyLabel(string key)
         {
             if (key.Length == 6 && key.StartsWith("Digit", StringComparison.Ordinal) && char.IsDigit(key[5]))
@@ -405,16 +405,16 @@ namespace CradleLoader.Addons.Authoring
         }
     }
 
-    /// <summary>技能什么时候解锁。</summary>
+    /// <summary>When a skill is unlocked.</summary>
     public enum AddonSkillUnlockPolicy
     {
-        /// <summary>获得所属物品时。</summary>
+        /// <summary>When its item is obtained.</summary>
         OwnItem,
 
-        /// <summary>所属物品使用成功时。</summary>
+        /// <summary>When its item is used successfully.</summary>
         ConsumeOwnerItem,
 
-        /// <summary>只由代码调 <c>CLAddonsAPI.SetSkillObtained</c>。</summary>
+        /// <summary>Only when code calls <c>CLAddonsAPI.SetSkillObtained</c>.</summary>
         External,
     }
 
@@ -426,13 +426,13 @@ namespace CradleLoader.Addons.Authoring
             : base(message, innerException) { }
     }
 
-    /// <summary>物品颜色：<c>#RRGGBB</c> 或 <c>#AARRGGBB</c>，空串表示用原版按图标给的颜色。</summary>
+    /// <summary>Item color: <c>#RRGGBB</c> or <c>#AARRGGBB</c>; an empty string uses the color the game gives by icon.</summary>
     public static class AddonColor
     {
         public static bool IsValidOptional(string value) =>
             string.IsNullOrWhiteSpace(value) || TryParse(value, out _);
 
-        /// <summary>解析成 0xAARRGGBB；只写 6 位时不透明。</summary>
+        /// <summary>Parses to 0xAARRGGBB; opaque when only 6 digits are written.</summary>
         public static bool TryParse(string value, out uint argb)
         {
             argb = 0;
@@ -453,7 +453,7 @@ namespace CradleLoader.Addons.Authoring
         }
     }
 
-    /// <summary>法杖图片模板的尺寸：3 列 4 行的格子，每格一层杖图（同一角度的多层各占一格），默认杖的图在格子正中。</summary>
+    /// <summary>Size of the staff image template: a grid of 3 columns and 4 rows, one staff layer per cell (several layers of one angle each take a cell), with the default staff image centered in its cell.</summary>
     public static class AddonStaffTemplate
     {
         public const int CellWidth = 137;
@@ -465,12 +465,12 @@ namespace CradleLoader.Addons.Authoring
     }
 
     /// <summary>
-    /// 一个或两个非负数：品质 0 和品质 4 的值，写一个数时各品质相同。法杖属性和手雷数值共用这套写法。
+    /// One or two non-negative numbers: the values at grade 0 and grade 4; with one number every grade is the same. Staff attributes and grenade values share this form.
     /// </summary>
     public static class AddonGradeValues
     {
         /// <summary>
-        /// 解析 <c>1</c> 或 <c>1 1.4</c>：一个或两个有限的非负数，用空格分开。空白得到空数组。
+        /// Parses <c>1</c> or <c>1 1.4</c>: one or two finite non-negative numbers separated by spaces. Blank gives an empty array.
         /// </summary>
         public static bool TryParse(string text, out float[] values)
         {
@@ -502,7 +502,7 @@ namespace CradleLoader.Addons.Authoring
             return true;
         }
 
-        /// <summary>写成 <c>1 1.4</c>：不变文化，<c>R</c> 格式，数之间用一个空格。null 和空集合得到空串。</summary>
+        /// <summary>Writes as <c>1 1.4</c>: invariant culture, <c>R</c> format, one space between numbers. null and empty collections give an empty string.</summary>
         public static string Format(IReadOnlyList<float> values)
         {
             if (values == null)
@@ -520,7 +520,7 @@ namespace CradleLoader.Addons.Authoring
         }
     }
 
-    /// <summary>法杖的一项属性，对应原版 <c>CaneManager.CaneItem</c> 的一个字段。不可变。</summary>
+    /// <summary>One staff attribute, matching a field of the game's <c>CaneManager.CaneItem</c>. Immutable.</summary>
     public sealed class AddonStaffStat
     {
         internal AddonStaffStat(string name, string gameField, string label, string defaultValue, bool advanced)
@@ -532,31 +532,31 @@ namespace CradleLoader.Addons.Authoring
             Advanced = advanced;
         }
 
-        /// <summary>XML 属性名，如 <c>NearPower</c>。</summary>
+        /// <summary>XML attribute name, such as <c>NearPower</c>.</summary>
         public string Name { get; }
 
-        /// <summary>原版 <c>CaneManager.CaneItem</c> 的字段名，如 <c>near_power</c>。</summary>
+        /// <summary>Field name in the game's <c>CaneManager.CaneItem</c>, such as <c>near_power</c>.</summary>
         public string GameField { get; }
 
-        /// <summary>英文显示名；原版有名字的沿用原版的名字。</summary>
+        /// <summary>English display name; uses the game's name where it has one.</summary>
         public string Label { get; }
 
-        /// <summary>默认法杖的数值文字，如 <c>1 1.4</c>；空串表示 1。</summary>
+        /// <summary>Value text of the default staff, such as <c>1 1.4</c>; an empty string means 1.</summary>
         public string Default { get; }
 
-        /// <summary>是否为高级属性。</summary>
+        /// <summary>Whether it is an advanced attribute.</summary>
         public bool Advanced { get; }
     }
 
     /// <summary>
-    /// 法杖的属性表，以及数值、颜色和光效路径的解析与拼写。数值是一个或两个非负数，两个数分别是品质 0 和品质 4 的值。
+    /// Staff attribute table, plus parsing and formatting of values, colors and glow paths. Values are one or two non-negative numbers, for grade 0 and grade 4.
     /// </summary>
     public static class AddonStaffStats
     {
-        /// <summary>原版充能光效的颜色（淡青色）。用这个颜色且不写 GlowPath 时，光效与原版完全一样。</summary>
+        /// <summary>The game's charge glow color (pale cyan). With this color and no GlowPath, the glow is exactly vanilla.</summary>
         public const string DefaultColor = "#BAF4FF";
 
-        /// <summary>全部属性，顺序同写进 XML 时的顺序。</summary>
+        /// <summary>All attributes, in the order they are written to XML.</summary>
         public static readonly AddonStaffStat[] All =
         {
             new AddonStaffStat("NearPower", "near_power", "Short-range", "1 1.4", false),
@@ -581,18 +581,18 @@ namespace CradleLoader.Addons.Authoring
             @"\G[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
             RegexOptions.CultureInvariant);
 
-        /// <summary>按 XML 属性名查找，不认识时返回 null。</summary>
+        /// <summary>Looks up by XML attribute name; returns null if unknown.</summary>
         public static AddonStaffStat Find(string name) => All.FirstOrDefault(stat => stat.Name == name);
 
-        /// <summary>解析数值文字，规则见 <see cref="AddonGradeValues.TryParse"/>；空白得到空数组，表示 ×1。</summary>
+        /// <summary>Parses value text by the rules of <see cref="AddonGradeValues.TryParse"/>; blank gives an empty array, meaning ×1.</summary>
         public static bool TryParseValue(string text, out float[] values) => AddonGradeValues.TryParse(text, out values);
 
-        /// <summary>写成数值文字，见 <see cref="AddonGradeValues.Format"/>。</summary>
+        /// <summary>Writes value text; see <see cref="AddonGradeValues.Format"/>.</summary>
         public static string FormatValue(IReadOnlyList<float> values) => AddonGradeValues.Format(values);
 
         /// <summary>
-        /// 解析 <c>NearPower=1 1.4;FarPower=1 1.6</c>。名字必须已知且不重复，数值按 <see cref="TryParseValue"/> 解析。
-        /// 空串得到空字典；数值为空的项跳过，即 ×1。
+        /// Parses <c>NearPower=1 1.4;FarPower=1 1.6</c>. Names must be known and unique; values are parsed with <see cref="TryParseValue"/>.
+        /// An empty string gives an empty dictionary; entries with empty values are skipped, meaning ×1.
         /// </summary>
         public static bool TryParseStats(string text, out Dictionary<string, float[]> stats)
         {
@@ -634,7 +634,7 @@ namespace CradleLoader.Addons.Authoring
             return true;
         }
 
-        /// <summary>写成 <c>Name=value;…</c>，按 <see cref="All"/> 的顺序；空值和不认识的名字丢掉。</summary>
+        /// <summary>Writes <c>Name=value;…</c> in the order of <see cref="All"/>; empty values and unknown names are dropped.</summary>
         public static string ComposeStats(IEnumerable<KeyValuePair<string, string>> stats)
         {
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -662,15 +662,15 @@ namespace CradleLoader.Addons.Authoring
         }
 
         /// <summary>
-        /// 光效形状：SVG 式路径，坐标是相对法杖头的像素，y 向下。命令 <c>M m L l H h V v C c Q q Z z</c>，
-        /// 数字用逗号或空格分开，必须以 <c>M</c> 或 <c>m</c> 开头。空串（或只有空白）合法，表示原版的圆形光效。
+        /// Glow shape: an SVG-style path with coordinates in pixels relative to the staff head, y down. Commands <c>M m L l H h V v C c Q q Z z</c>,
+        /// numbers separated by commas or spaces, starting with <c>M</c> or <c>m</c>. An empty (or blank) string is valid and means the vanilla round glow.
         /// </summary>
         public static bool TryParseGlowPath(string path, out string error) => TryFlattenGlowPath(path, out _, out error);
 
         /// <summary>
-        /// 把光效路径展开成多边形：每个子路径一个数组 <c>x0,y0,x1,y1,…</c>，单位像素，y 向下。
-        /// 每条 C 拆成 12 段，每条 Q 拆成 8 段；子路径自动闭合，少于 3 个点的丢弃。空串得到空列表。
-        /// 语法错误时返回 false，<paramref name="polygons"/> 为空列表。
+        /// Flattens a glow path into polygons: one array <c>x0,y0,x1,y1,…</c> per subpath, in pixels, y down.
+        /// Each C becomes 12 segments and each Q 8; subpaths close automatically, and those with fewer than 3 points are dropped. An empty string gives an empty list.
+        /// Returns false on a syntax error, with <paramref name="polygons"/> an empty list.
         /// </summary>
         public static bool TryFlattenGlowPath(string path, out List<float[]> polygons, out string error)
         {
@@ -752,7 +752,7 @@ namespace CradleLoader.Addons.Authoring
             return true;
         }
 
-        /// <summary>把路径命令展开成子路径的点，只供 <see cref="TryFlattenGlowPath"/> 使用。</summary>
+        /// <summary>Expands path commands into subpath points; used only by <see cref="TryFlattenGlowPath"/>.</summary>
         private sealed class GlowPathBuilder
         {
             private readonly List<float[]> polygons = new List<float[]>();
@@ -763,7 +763,7 @@ namespace CradleLoader.Addons.Authoring
             private float startY;
 
             /// <summary>
-            /// 执行一条命令。多组参数依次处理，M 的第二组起按 L；相对坐标以每组开始时的当前点为原点。
+            /// Runs one command. Several argument groups are handled in turn; from the second group on, M acts as L; relative coordinates are relative to the current point at the start of each group.
             /// </summary>
             public void Apply(char command, IReadOnlyList<float> args)
             {
@@ -812,7 +812,7 @@ namespace CradleLoader.Addons.Authoring
                 }
             }
 
-            /// <summary>结束最后一个子路径，返回全部多边形。</summary>
+            /// <summary>Ends the last subpath and returns all polygons.</summary>
             public List<float[]> Finish()
             {
                 FinishSubpath();
@@ -829,7 +829,7 @@ namespace CradleLoader.Addons.Authoring
 
             private void LineTo(float px, float py) => AddPoint(px, py);
 
-            /// <summary>三次贝塞尔拆成 12 段，依次加入每段的终点（不含起点）。</summary>
+            /// <summary>Splits a cubic Bézier into 12 segments, adding each segment's end point in turn (not the start point).</summary>
             private void CubicTo(float x1, float y1, float x2, float y2, float x3, float y3)
             {
                 float x0 = x;
@@ -846,7 +846,7 @@ namespace CradleLoader.Addons.Authoring
                 }
             }
 
-            /// <summary>二次贝塞尔拆成 8 段，依次加入每段的终点（不含起点）。</summary>
+            /// <summary>Splits a quadratic Bézier into 8 segments, adding each segment's end point in turn (not the start point).</summary>
             private void QuadTo(float x1, float y1, float x2, float y2)
             {
                 float x0 = x;
@@ -859,7 +859,7 @@ namespace CradleLoader.Addons.Authoring
                 }
             }
 
-            /// <summary>闭合当前子路径，当前点回到起点。之后的绘制从起点开始新的子路径。</summary>
+            /// <summary>Closes the current subpath and moves the current point back to its start. Further drawing starts a new subpath from there.</summary>
             private void Close()
             {
                 FinishSubpath();
@@ -874,7 +874,7 @@ namespace CradleLoader.Addons.Authoring
                 y = py;
             }
 
-            /// <summary>去掉和起点重复的末点；少于 3 个点的丢弃，否则写入 polygons。</summary>
+            /// <summary>Drops an end point that repeats the start; drops paths with fewer than 3 points, otherwise writes into polygons.</summary>
             private void FinishSubpath()
             {
                 int count = ring.Count;
@@ -894,7 +894,7 @@ namespace CradleLoader.Addons.Authoring
             }
         }
 
-        /// <summary>命令后面一组参数的个数：Z 为 0，H、V 为 1，C 为 6，Q 为 4，其余为 2。</summary>
+        /// <summary>Number of arguments in one group after a command: 0 for Z, 1 for H and V, 6 for C, 4 for Q, 2 otherwise.</summary>
         private static int ArgumentCount(char command) => char.ToUpperInvariant(command) switch
         {
             'Z' => 0,
@@ -904,7 +904,7 @@ namespace CradleLoader.Addons.Authoring
             _ => 2,
         };
 
-        /// <summary>参数个数是一组的整数倍；Z 不带参数。</summary>
+        /// <summary>The argument count is a whole multiple of the group size; Z takes no arguments.</summary>
         private static bool CompletesArguments(char command, int count)
         {
             int arity = ArgumentCount(command);
@@ -922,7 +922,7 @@ namespace CradleLoader.Addons.Authoring
         }
     }
 
-    /// <summary>手雷的类型，对应原版的一种手雷。不可变。</summary>
+    /// <summary>Grenade type, matching one kind of vanilla grenade. Immutable.</summary>
     public sealed class AddonGrenadeType
     {
         internal AddonGrenadeType(string name, string label, string damage, string mpDamage, string radius)
@@ -934,31 +934,31 @@ namespace CradleLoader.Addons.Authoring
             Radius = radius;
         }
 
-        /// <summary>XML 里 <c>Type</c> 的值：<c>Fire</c>、<c>Stun</c> 或 <c>Magic</c>。</summary>
+        /// <summary>Value of <c>Type</c> in XML: <c>Fire</c>, <c>Stun</c> or <c>Magic</c>.</summary>
         public string Name { get; }
 
-        /// <summary>英文名，即游戏里的物品名。</summary>
+        /// <summary>English name, the item name in the game.</summary>
         public string Label { get; }
 
-        /// <summary>默认的 HP 伤害文字（品质 0 和品质 4），如 <c>220 350</c>。</summary>
+        /// <summary>Default HP damage text (grade 0 and grade 4), such as <c>220 350</c>.</summary>
         public string Damage { get; }
 
-        /// <summary>默认的 MP 伤害文字，如 <c>0</c>。</summary>
+        /// <summary>Default MP damage text, such as <c>0</c>.</summary>
         public string MpDamage { get; }
 
-        /// <summary>默认的爆炸半径文字，单位是格，如 <c>2.9 3.3</c>。</summary>
+        /// <summary>Default explosion radius text in tiles, such as <c>2.9 3.3</c>.</summary>
         public string Radius { get; }
     }
 
     /// <summary>
-    /// 三种原版手雷：Fire 是 throw_bomb，Stun 是 throw_lightbomb，Magic 是 throw_magicbomb。
+    /// The three vanilla grenades: Fire is throw_bomb, Stun is throw_lightbomb, Magic is throw_magicbomb.
     /// </summary>
     public static class AddonGrenadeTypes
     {
-        /// <summary>没写 <c>Type</c> 时用的类型。</summary>
+        /// <summary>Type used when <c>Type</c> is not written.</summary>
         public const string DefaultType = "Fire";
 
-        /// <summary>三种手雷，顺序为 Fire、Stun、Magic。</summary>
+        /// <summary>The three grenades, in the order Fire, Stun, Magic.</summary>
         public static readonly AddonGrenadeType[] All =
         {
             new AddonGrenadeType("Fire", "Grenade", "220 350", "0", "2.9 3.3"),
@@ -966,14 +966,14 @@ namespace CradleLoader.Addons.Authoring
             new AddonGrenadeType("Magic", "Magic Grenade", "7 15", "6 17", "4.5 5.8"),
         };
 
-        /// <summary>按 <c>Type</c> 查找（区分大小写），不认识时返回 null。</summary>
+        /// <summary>Looks up by <c>Type</c> (case-sensitive); returns null if unknown.</summary>
         public static AddonGrenadeType Find(string name) => All.FirstOrDefault(type => type.Name == name);
     }
 
-    /// <summary>宝箱的一行奖品。不可变。</summary>
+    /// <summary>One prize row of a chest. Immutable.</summary>
     public sealed class AddonChestPrize
     {
-        /// <summary>新建一行宝箱奖品。</summary>
+        /// <summary>Creates a chest prize row.</summary>
         public AddonChestPrize(string item, int count, int grade, int weight)
         {
             Item = item;
@@ -982,22 +982,22 @@ namespace CradleLoader.Addons.Authoring
             Weight = weight;
         }
 
-        /// <summary>游戏物品的 key（如 <c>fruit_apple0</c>），或 Addons 物品的 id。</summary>
+        /// <summary>A game item key (such as <c>fruit_apple0</c>) or an Addons item id.</summary>
         public string Item { get; }
 
-        /// <summary>个数，1 到 99。</summary>
+        /// <summary>Count, 1 to 99.</summary>
         public int Count { get; }
 
-        /// <summary>品质，0 到 4。</summary>
+        /// <summary>Grade, 0 to 4.</summary>
         public int Grade { get; }
 
-        /// <summary>权重，1 到 99，即这一行在奖品表里重复的行数。</summary>
+        /// <summary>Weight, 1 to 99: how many times this row is repeated in the prize table.</summary>
         public int Weight { get; }
     }
 
     /// <summary>
-    /// 宝箱的奖品表，写成 <c>item[:count[:grade[:weight]]]|…</c>，如 <c>fruit_apple0:2:0:3|mymod.berry:1:2:1</c>。
-    /// 缺省的个数为 1、品质为 0、权重为 1。
+    /// Prize table of a chest, written as <c>item[:count[:grade[:weight]]]|…</c>, such as <c>fruit_apple0:2:0:3|mymod.berry:1:2:1</c>.
+    /// Defaults: count 1, grade 0, weight 1.
     /// </summary>
     public static class AddonChestPrizes
     {
@@ -1006,8 +1006,8 @@ namespace CradleLoader.Addons.Authoring
         private static readonly Regex PrizeItem = new Regex("^[A-Za-z0-9_./\\-]+$", RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// 解析奖品表。空串得到空列表；空段跳过，每段各部分两边的空白忽略，空的部分取缺省值。
-        /// 格式不对时返回 false，<paramref name="error"/> 是英文说明，列表为空。
+        /// Parses a prize table. An empty string gives an empty list; empty segments are skipped, whitespace around each part is ignored, and empty parts take their defaults.
+        /// Returns false on a bad format, with <paramref name="error"/> an English message and the list empty.
         /// </summary>
         public static bool TryParse(string text, out List<AddonChestPrize> prizes, out string error)
         {
@@ -1065,7 +1065,7 @@ namespace CradleLoader.Addons.Authoring
             return true;
         }
 
-        /// <summary>写成 <c>item:count:grade:weight</c>，四项都写，用 <c>|</c> 连。</summary>
+        /// <summary>Writes <c>item:count:grade:weight</c> with all four parts, joined with <c>|</c>.</summary>
         public static string Compose(IEnumerable<AddonChestPrize> prizes)
         {
             if (prizes == null)
@@ -1080,7 +1080,7 @@ namespace CradleLoader.Addons.Authoring
                 prize.Weight.ToString(CultureInfo.InvariantCulture)));
         }
 
-        /// <summary>缺省（空部分）时取 fallback；写了但不是 min 到 max 的整数时返回 false。</summary>
+        /// <summary>Takes fallback when omitted (empty part); returns false when written but not an integer from min to max.</summary>
         private static bool TryNumber(string[] parts, int index, int fallback, int min, int max, out int value)
         {
             value = fallback;
@@ -1101,14 +1101,14 @@ namespace CradleLoader.Addons.Authoring
         }
     }
 
-    /// <summary>只依赖 BCL，CradleToolkit 通过源码链接复用这一份规则。</summary>
+    /// <summary>Depends only on the BCL; CradleToolkit reuses these rules through a source link.</summary>
     public static class AddonIdentifier
     {
         private static readonly Regex StableId = new Regex(
             "^[a-z][a-z0-9]*(?:[._/-][a-z0-9]+)+$",
             RegexOptions.CultureInvariant);
 
-        /// <summary>C# 关键字（不能直接当类名、命名空间的一段）。</summary>
+        /// <summary>C# keywords (cannot be used directly as a class name or namespace segment).</summary>
         private static readonly System.Collections.Generic.HashSet<string> Keywords = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal)
         {
             "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue",
@@ -1124,8 +1124,8 @@ namespace CradleLoader.Addons.Authoring
             !string.IsNullOrWhiteSpace(value) && StableId.IsMatch(value);
 
         /// <summary>
-        /// C# 标识符：字母（含中文等 Unicode 字母）或下划线开头，后面是字母、数字、下划线和组合字符，不是关键字。
-        /// 和编译器的规则一致，VS 按文件夹名给的命名空间（如 <c>MyMod.物品</c>）也认。
+        /// C# identifier: starts with a letter (including non-ASCII Unicode letters such as Chinese) or underscore, followed by letters, digits, underscores and combining characters, and is not a keyword.
+        /// Matches the compiler's rules, so namespaces VS derives from folder names (such as <c>MyMod.Gegenstände</c>) are accepted too.
         /// </summary>
         public static bool IsValidName(string value)
         {
@@ -1179,14 +1179,14 @@ namespace CradleLoader.Addons.Authoring
     }
 
     /// <summary>
-    /// 物品使用效果和烹饪效果的名字表，与原版物品表的字段对应（VALUE、VALUE2、VALUE3、SER_CURE、SER_APPLY、RECIPEINFO）。
+    /// Name tables for item use effects and cooking effects, matching the fields of the game's item table (VALUE, VALUE2, VALUE3, SER_CURE, SER_APPLY, RECIPEINFO).
     /// </summary>
     public static class AddonItemEffects
     {
-        /// <summary>未写 GradeMultiplier 时的倍率：最高品质（grade 4）时数值为品质 0 的这么多倍。</summary>
+        /// <summary>Multiplier when GradeMultiplier is not written: at the highest grade (grade 4) values are this many times those at grade 0.</summary>
         public const float DefaultGradeMultiplier = 3f;
 
-        /// <summary>状态名（用于 Cure 和 Apply）和英文显示名。原版按 64 位读取状态位，这里列出的状态都能写入。</summary>
+        /// <summary>Status names (for Cure and Apply) and English display names. The game reads status bits as 64 bits, so every status listed here can be written.</summary>
         public static readonly KeyValuePair<string, string>[] Statuses =
         {
             Pair("CONFUSE", "Confusion"),
@@ -1207,7 +1207,7 @@ namespace CradleLoader.Addons.Authoring
             Pair("SEXERCISE", "Aroused"),
         };
 
-        /// <summary>食材类型（RECIPEINFO 的第一项）和英文显示名。</summary>
+        /// <summary>Ingredient types (the first part of RECIPEINFO) and English display names.</summary>
         public static readonly KeyValuePair<string, string>[] CookingTypes =
         {
             Pair("WHEAT", "Grains"),
@@ -1230,7 +1230,7 @@ namespace CradleLoader.Addons.Authoring
             Pair("MILK", "Milk"),
         };
 
-        /// <summary>料理效果（RECIPEINFO 的效果部分）和英文显示名。</summary>
+        /// <summary>Dish effects (the effect part of RECIPEINFO) and English display names.</summary>
         public static readonly KeyValuePair<string, string>[] CookingEffects =
         {
             Pair("MAXHP", "Max HP"),
@@ -1261,7 +1261,7 @@ namespace CradleLoader.Addons.Authoring
             Pair("ITEMDROP_RATIO", "Item drop chance"),
         };
 
-        /// <summary>表里的英文名；表里没有时返回名字本身。</summary>
+        /// <summary>English name from the table; the name itself if it is not in the table.</summary>
         public static string Label(KeyValuePair<string, string>[] table, string name)
         {
             foreach (KeyValuePair<string, string> pair in table)
@@ -1275,13 +1275,13 @@ namespace CradleLoader.Addons.Authoring
             return name;
         }
 
-        /// <summary>表里的名字，按表的顺序。</summary>
+        /// <summary>Names in the table, in table order.</summary>
         public static string[] Names(KeyValuePair<string, string>[] table) =>
             table.Select(pair => pair.Key).ToArray();
 
         /// <summary>
-        /// 解析 <c>|</c> 连接的名字，两边的空白忽略。空串得到空数组；名字不在 <paramref name="allowed"/> 里或重复时返回 false。
-        /// 结果按 <paramref name="allowed"/> 的顺序。
+        /// Parses names joined with <c>|</c>, ignoring surrounding whitespace. An empty string gives an empty array; returns false if a name is not in <paramref name="allowed"/> or repeats.
+        /// The result is in the order of <paramref name="allowed"/>.
         /// </summary>
         public static bool TryParseList(string value, IReadOnlyList<string> allowed, out string[] names)
         {
@@ -1308,7 +1308,7 @@ namespace CradleLoader.Addons.Authoring
             return true;
         }
 
-        /// <summary>按 <paramref name="allowed"/> 的顺序用 <c>|</c> 连起来；不在 allowed 里的名字丢掉。</summary>
+        /// <summary>Joins with <c>|</c> in the order of <paramref name="allowed"/>; names not in allowed are dropped.</summary>
         public static string ComposeList(IEnumerable<string> names, IReadOnlyList<string> allowed)
         {
             var chosen = names == null ? new List<string>() : new List<string>(names);
@@ -1316,8 +1316,8 @@ namespace CradleLoader.Addons.Authoring
         }
 
         /// <summary>
-        /// 解析 <c>MAXHP:45|ATK_MAGIC:40</c>。名字取自 <see cref="CookingEffects"/>，数值是 0–1000 的整数。
-        /// 空串得到空数组；格式不对、名字不认识或重复时返回 false。结果保持写的顺序。
+        /// Parses <c>MAXHP:45|ATK_MAGIC:40</c>. Names come from <see cref="CookingEffects"/>; values are integers from 0 to 1000.
+        /// An empty string gives an empty array; returns false on a bad format, an unknown name or a repeat. The result keeps the written order.
         /// </summary>
         public static bool TryParseCookingEffects(string value, out KeyValuePair<string, int>[] effects)
         {
@@ -1361,7 +1361,7 @@ namespace CradleLoader.Addons.Authoring
             return true;
         }
 
-        /// <summary>写成 <c>EFFECT:power|…</c>，按给定的顺序。</summary>
+        /// <summary>Writes <c>EFFECT:power|…</c> in the given order.</summary>
         public static string ComposeCookingEffects(IEnumerable<KeyValuePair<string, int>> effects)
         {
             if (effects == null)
@@ -1378,22 +1378,22 @@ namespace CradleLoader.Addons.Authoring
     }
 
     /// <summary>
-    /// 食物的效果：料理效果（<see cref="AddonItemEffects.CookingEffects"/>）加上 EGG_RESIST。
-    /// 写成 <c>NAME:level|…</c>，level 是 -100 到 100 的整数，即这道菜的最终效果等级。
+    /// Food effects: the dish effects (<see cref="AddonItemEffects.CookingEffects"/>) plus EGG_RESIST.
+    /// Written as <c>NAME:level|…</c>, where level is an integer from -100 to 100: the final effect level of the dish.
     /// </summary>
     public static class AddonFoodEffects
     {
-        /// <summary>满胃的饱腹度。</summary>
+        /// <summary>Fullness of a full stomach.</summary>
         public const int MaxFullness = 28;
 
-        /// <summary>效果名和英文显示名：先是料理效果，最后是 EGG_RESIST。</summary>
+        /// <summary>Effect names and English display names: the dish effects first, EGG_RESIST last.</summary>
         public static readonly KeyValuePair<string, string>[] All = AddonItemEffects.CookingEffects
             .Concat(new[] { new KeyValuePair<string, string>("EGG_RESIST", "Egg resistance") })
             .ToArray();
 
         /// <summary>
-        /// 解析效果表。空串得到空列表；空段跳过。名字必须在 <see cref="All"/> 里且不重复，level 是 -100 到 100 的整数。
-        /// 结果保持写的顺序。格式不对时返回 false，<paramref name="error"/> 是英文说明，列表为空。
+        /// Parses an effect table. An empty string gives an empty list; empty segments are skipped. Names must be in <see cref="All"/> and unique; level is an integer from -100 to 100.
+        /// The result keeps the written order. Returns false on a bad format, with <paramref name="error"/> an English message and the list empty.
         /// </summary>
         public static bool TryParse(string text, out List<KeyValuePair<string, int>> effects, out string error)
         {
@@ -1442,7 +1442,7 @@ namespace CradleLoader.Addons.Authoring
             return true;
         }
 
-        /// <summary>写成 <c>NAME:level|…</c>，按给定的顺序。</summary>
+        /// <summary>Writes <c>NAME:level|…</c> in the given order.</summary>
         public static string Compose(IEnumerable<KeyValuePair<string, int>> effects)
         {
             if (effects == null)

@@ -4,21 +4,21 @@ using CradleLoader.Infra;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 一个回调事件背后的订阅表；公开的 <c>event</c> 只把 add/remove 转到这里。
-    /// 补丁在原版调用栈里同步发布，每个订阅者单独 try/catch，异常经 <see cref="CradleLoader.Errors.ErrorsAPI.Report"/> 上报，不影响其它订阅者和原版流程。
-    /// 负荷只在有订阅者时构造；内部订阅者（<see cref="AddEarly"/>）先于公开订阅者调用。只在 Unity 主线程用，不加锁。
+    /// Subscription table behind one callback event; the public <c>event</c> only forwards add/remove here.
+    /// Patches publish synchronously inside the vanilla call stack, each subscriber in its own try/catch; exceptions are reported through <see cref="CradleLoader.Errors.ErrorsAPI.Report"/> without affecting other subscribers or the vanilla flow.
+    /// The payload is built only when there are subscribers; internal subscribers (<see cref="AddEarly"/>) are called before public ones. Unity main thread only, no locking.
     /// </summary>
     internal sealed class GameCallbackChannel<TData> where TData : GameEventArgs
     {
-        /// <summary>报错时显示的名字，构造时拼好，派发时不再分配字符串。</summary>
+        /// <summary>Name shown in error reports, built at construction so dispatching allocates no strings.</summary>
         readonly string label;
 
         event EventHandler<TData> handlers;
 
-        // CradleLoader 自身子系统的先行订阅者，派发时先于 handlers 调用。
+        // Early subscribers from CradleLoader's own subsystems, called before handlers on dispatch.
         event EventHandler<TData> earlyHandlers;
 
-        /// <param name="name">诊断里显示的事件名，例如 <c>MapChanged</c>。</param>
+        /// <param name="name">Event name shown in diagnostics, e.g. <c>MapChanged</c>.</param>
         internal GameCallbackChannel(string name)
         {
             label = "Callback: " + name;
@@ -30,10 +30,10 @@ namespace CradleLoader.API
 
         internal void Remove(EventHandler<TData> handler) => handlers -= handler;
 
-        /// <summary>内部先行订阅：同一次派发里先于公开订阅者调用，供 CradleLoader 自身子系统先于模组更新状态（例如重建文案）。</summary>
+        /// <summary>Internal early subscription: called before public subscribers in the same dispatch, so CradleLoader's own subsystems update state (e.g. rebuild strings) before mods.</summary>
         internal void AddEarly(EventHandler<TData> handler) => earlyHandlers += handler;
 
-        /// <summary>当场发布一次事件；<paramref name="factory"/> 只在有订阅者时才被调用，构造失败就放弃这一次。</summary>
+        /// <summary>Publishes the event once on the spot; <paramref name="factory"/> is called only when there are subscribers, and this publish is dropped if building fails.</summary>
         internal void Publish(Func<TData> factory)
         {
             if (!HasSubscribers)
@@ -57,7 +57,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            // 先行订阅者先跑，再跑公开订阅者；两批各自在调用前取一次订阅表。
+            // Early subscribers run first, then public ones; each batch takes a snapshot of its table before calling.
             InvokeEach(earlyHandlers, data);
             InvokeEach(handlers, data);
         }
@@ -69,7 +69,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            // 逐个调用而不是直接 current(null, data)：多播委托遇到第一个异常就会中断，后面的订阅者收不到。
+            // Call one by one rather than current(null, data) directly: a multicast delegate stops at the first exception and later subscribers would miss it.
             foreach (Delegate handler in current.GetInvocationList())
             {
                 CallbackRuntime.Invoke((EventHandler<TData>)handler, null, data, label);
@@ -77,40 +77,40 @@ namespace CradleLoader.API
         }
     }
 
-    /// <summary><see cref="CLAPI.Game.Callbacks"/> 上各个静态事件背后的订阅表，供补丁直接发布。</summary>
+    /// <summary>Subscription tables behind the static events on <see cref="CLAPI.Game.Callbacks"/>, for patches to publish to directly.</summary>
     internal static class GameCallbackChannels
     {
-        // 世界生命周期与存档
+        // World lifecycle and saves
         internal static readonly GameCallbackChannel<WorldStartedEventArgs> WorldStarted = new(nameof(WorldStarted));
         internal static readonly GameCallbackChannel<WorldEndedEventArgs> WorldEnded = new(nameof(WorldEnded));
         internal static readonly GameCallbackChannel<SaveFailedEventArgs> SaveFailed = new(nameof(SaveFailed));
         internal static readonly GameCallbackChannel<SaveWrittenEventArgs> SaveWritten = new(nameof(SaveWritten));
         internal static readonly GameCallbackChannel<AutosaveCompletedEventArgs> AutosaveCompleted = new(nameof(AutosaveCompleted));
 
-        // 语言与输入
+        // Language and input
         internal static readonly GameCallbackChannel<LocaleChangedEventArgs> LocaleChanged = new(nameof(LocaleChanged));
         internal static readonly GameCallbackChannel<ActionPressedEventArgs> ActionPressed = new(nameof(ActionPressed));
         internal static readonly GameCallbackChannel<ActionReleasedEventArgs> ActionReleased = new(nameof(ActionReleased));
 
-        // 地图
+        // Maps
         internal static readonly GameCallbackChannel<MapChangedEventArgs> MapChanged = new(nameof(MapChanged));
         internal static readonly GameCallbackChannel<MapEventArgs> MapClosed = new(nameof(MapClosed));
         internal static readonly GameCallbackChannel<MapEventArgs> MapActionInitialized = new(nameof(MapActionInitialized));
         internal static readonly GameCallbackChannel<MapEventArgs> MapActionClosed = new(nameof(MapActionClosed));
 
-        // 日夜、天气、危险度
+        // Day/night, weather, danger level
         internal static readonly GameCallbackChannel<DayNightChangedEventArgs> DayNightChanged = new(nameof(DayNightChanged));
         internal static readonly GameCallbackChannel<NightLevelChangedEventArgs> NightLevelChanged = new(nameof(NightLevelChanged));
         internal static readonly GameCallbackChannel<DangerLevelChangedEventArgs> DangerLevelChanged = new(nameof(DangerLevelChanged));
         internal static readonly GameCallbackChannel<WeatherChangedEventArgs> WeatherChanged = new(nameof(WeatherChanged));
 
-        // 剧情事件与菜单
+        // Story events and menus
         internal static readonly GameCallbackChannel<StoryEventArgs> EventOpened = new(nameof(EventOpened));
         internal static readonly GameCallbackChannel<StoryEventArgs> EventClosed = new(nameof(EventClosed));
         internal static readonly GameCallbackChannel<GameMenuEventArgs> GameMenuOpened = new(nameof(GameMenuOpened));
         internal static readonly GameCallbackChannel<GameMenuEventArgs> GameMenuClosed = new(nameof(GameMenuClosed));
 
-        // 物品、存储与货币
+        // Items, storages and currency
         internal static readonly GameCallbackChannel<ItemObtainedEventArgs> ItemObtained = new(nameof(ItemObtained));
         internal static readonly GameCallbackChannel<DropCreatedEventArgs> DropCreated = new(nameof(DropCreated));
         internal static readonly GameCallbackChannel<InventoryChangedEventArgs> ItemAdded = new(nameof(ItemAdded));
@@ -120,7 +120,7 @@ namespace CradleLoader.API
         internal static readonly GameCallbackChannel<ItemUsedEventArgs> ItemUsed = new(nameof(ItemUsed));
         internal static readonly GameCallbackChannel<MoneyChangedEventArgs> MoneyChanged = new(nameof(MoneyChanged));
 
-        // 任务与剧情旗标
+        // Quests and story flags
         internal static readonly GameCallbackChannel<QuestChangedEventArgs> QuestStarted = new(nameof(QuestStarted));
         internal static readonly GameCallbackChannel<QuestChangedEventArgs> QuestUpdated = new(nameof(QuestUpdated));
         internal static readonly GameCallbackChannel<QuestChangedEventArgs> QuestCompleted = new(nameof(QuestCompleted));
@@ -128,13 +128,13 @@ namespace CradleLoader.API
         internal static readonly GameCallbackChannel<FocusedQuestChangedEventArgs> FocusedQuestChanged = new(nameof(FocusedQuestChanged));
         internal static readonly GameCallbackChannel<StoryFlagChangedEventArgs> StoryFlagChanged = new(nameof(StoryFlagChanged));
 
-        // 音频
+        // Audio
         internal static readonly GameCallbackChannel<BgmChangedEventArgs> BgmChanged = new(nameof(BgmChanged));
         internal static readonly GameCallbackChannel<BgmPlaybackChangedEventArgs> BgmPlaybackChanged = new(nameof(BgmPlaybackChanged));
         internal static readonly GameCallbackChannel<SoundPlayedEventArgs> SoundPlayed = new(nameof(SoundPlayed));
         internal static readonly GameCallbackChannel<VolumeChangedEventArgs> VolumeChanged = new(nameof(VolumeChanged));
 
-        // 角色与战斗
+        // Actors and combat
         internal static readonly GameCallbackChannel<DamageAppliedEventArgs> DamageApplied = new(nameof(DamageApplied));
         internal static readonly GameCallbackChannel<HpDamageAppliedEventArgs> HpDamageApplied = new(nameof(HpDamageApplied));
         internal static readonly GameCallbackChannel<MpDamageAppliedEventArgs> MpDamageApplied = new(nameof(MpDamageApplied));
@@ -149,7 +149,7 @@ namespace CradleLoader.API
         internal static readonly GameCallbackChannel<EnemyStateChangedEventArgs> EnemyStateChanged = new(nameof(EnemyStateChanged));
         internal static readonly GameCallbackChannel<EnemyDiedEventArgs> EnemyDied = new(nameof(EnemyDied));
 
-        // 插件与技能
+        // Plugins and skills
         internal static readonly GameCallbackChannel<EnhancerChangedEventArgs> EnhancerChanged = new(nameof(EnhancerChanged));
         internal static readonly GameCallbackChannel<SkillChangedEventArgs> SkillChanged = new(nameof(SkillChanged));
     }

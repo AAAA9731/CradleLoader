@@ -4,24 +4,24 @@ using m2d;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 行为树驱动的躯体。树只经由这里读写位置、速度、朝向、姿势和状态。
-/// 实现：<see cref="AttackableBody"/>（M2Attackable：敌人、城市施法者、自定义 NPC 躯体）、
-/// <see cref="EventItemBody"/>（原版 M2EventItem NPC）。
+/// A body driven by a behavior tree. The tree reads and writes position, velocity, facing, pose and state only through this.
+/// Implementations: <see cref="AttackableBody"/> (M2Attackable: enemies, city casters, custom NPC bodies),
+/// <see cref="EventItemBody"/> (vanilla M2EventItem NPCs).
 /// </summary>
 internal interface IAiBody
 {
-    /// <summary>宿主 mover。失效后仍返回原引用，访问前先看 <see cref="IsValid"/>。</summary>
+    /// <summary>Host mover. Still returns the original reference after becoming invalid; check <see cref="IsValid"/> before use.</summary>
     M2Mover Mover { get; }
 
-    /// <summary>M2Attackable 宿主；原版 M2EventItem 返回 null。</summary>
+    /// <summary>The M2Attackable host; null for vanilla M2EventItems.</summary>
     M2Attackable? Attackable { get; }
 
-    /// <summary>宿主未销毁、未 destruct，且所在地图未关闭。</summary>
+    /// <summary>The host is not destroyed or destructed, and its map is not closed.</summary>
     bool IsValid { get; }
 
     string? Key { get; }
 
-    /// <summary>绑定时的地图，不随有效性变化；地图关闭时注册表据此释放。</summary>
+    /// <summary>Map at binding time, independent of validity; the registry uses it to release on map close.</summary>
     Map2d? Map { get; }
 
     float X { get; }
@@ -37,13 +37,13 @@ internal interface IAiBody
     int Mana { get; }
     int MaxMana { get; }
 
-    /// <summary>步进量 <c>Map2d.TS * baseTS</c>，游戏帧单位：60fps 下 1 即 1/60 秒。</summary>
+    /// <summary>Step amount <c>Map2d.TS * baseTS</c>, in game frames: at 60 fps, 1 is 1/60 s.</summary>
     float StepTS { get; }
 
-    /// <summary>被动反应中（受击、眩晕、吸收、死亡、换阶段等）。这些由原版处理，树暂停。</summary>
+    /// <summary>In a passive reaction (hit, stun, absorb, death, phase change, etc.). The game handles these and the tree pauses.</summary>
     bool IsInPassiveReaction { get; }
 
-    /// <summary>事件状态：有脚本事件在执行，或自己在对话、移动脚本中。树暂停。</summary>
+    /// <summary>Event state: a script event is running, or the body itself is in dialogue or a move script. The tree pauses.</summary>
     bool IsInEvent { get; }
 
     void SetPosition(float x, float y);
@@ -59,6 +59,6 @@ internal interface IAiBody
     int ApplyHpDamage(int amount, bool force);
     int ApplyMpDamage(int amount, bool force);
 
-    /// <summary>行为树开始或停止接管移动。原版 M2EventItem 在此替换或还原 MovePat。</summary>
+    /// <summary>The behavior tree starts or stops controlling movement. Vanilla M2EventItems replace or restore MovePat here.</summary>
     void SetMovementControlled(bool on);
 }

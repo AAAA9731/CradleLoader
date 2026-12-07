@@ -6,8 +6,8 @@ using UnityEngine;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 挂在 <see cref="MagicObject"/> 上的精灵表动画。帧按本次施法的 <see cref="MagicClock"/> 推进，时停、慢放时一起慢。
-    /// 换帧只改取样矩形（<see cref="DrawNode.SetImageSource"/>），不重建节点。
+    /// Sprite sheet animation attached to a <see cref="MagicObject"/>. Frames advance by this cast's <see cref="MagicClock"/>, so they slow down during time stop and slow motion.
+    /// Changing frames only changes the source rectangle (<see cref="DrawNode.SetImageSource"/>); the node is not rebuilt.
     /// </summary>
     public sealed class MagicAnimationHandle : MagicVisualHandle
     {
@@ -41,13 +41,13 @@ namespace CradleLoader.Magic.Runtime
             Offset = new Vector2(spec.OffsetX, spec.OffsetY);
         }
 
-        /// <summary>是否继续推进帧。暂停时停在当前帧上，不隐藏。</summary>
+        /// <summary>Whether frames keep advancing. When paused it stays on the current frame and is not hidden.</summary>
         public bool Playing { get; set; } = true;
 
-        /// <summary>是否循环播放，初值来自 <see cref="MagicAnimationSpec.Loop"/>。</summary>
+        /// <summary>Whether it loops; the initial value comes from <see cref="MagicAnimationSpec.Loop"/>.</summary>
         public bool Loop { get; set; }
 
-        /// <summary>ARGB 染色。</summary>
+        /// <summary>ARGB tint.</summary>
         public uint TintArgb
         {
             get => tintArgb;
@@ -63,13 +63,13 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>非循环动画是否已经播完最后一帧。</summary>
+        /// <summary>Whether a non-looping animation has finished its last frame.</summary>
         public bool IsFinished => !Loop && elapsedFrames >= frameCount * StepFrames;
 
-        /// <summary>一帧持续的游戏帧数，下限保证 <c>FramesPerStep</c> 为 0 或负数时不会除零。</summary>
+        /// <summary>Game frames per animation frame; the lower bound avoids division by zero when <c>FramesPerStep</c> is 0 or negative.</summary>
         private float StepFrames => Math.Max(0.0001f, spec.FramesPerStep);
 
-        /// <summary>回到第一帧重新播。</summary>
+        /// <summary>Starts again from the first frame.</summary>
         public void Restart()
         {
             elapsedFrames = 0f;
@@ -112,7 +112,7 @@ namespace CradleLoader.Magic.Runtime
 
             currentFrame = frame;
 
-            // 节点里只有这一张图，换帧只改取样矩形。SetImageSource 失败时整节点重建。
+            // The node holds only this image, so changing frames only changes the source rectangle. If SetImageSource fails the whole node is rebuilt.
             DrawNode node = Node;
             if (node != null && !node.SetImageSource(0, FrameSource(frame)))
             {
@@ -125,7 +125,7 @@ namespace CradleLoader.Magic.Runtime
             float width = frameWidth * spec.PixelScale;
             float height = frameHeight * spec.PixelScale;
 
-            // DrawRect 的 X/Y 是中心点：目标矩形以对象原点为中心，与 MagicImageHandle 一致。
+            // DrawRect X/Y is the center: the target rectangle is centered on the object origin, same as MagicImageHandle.
             context.DrawImage(
                 image,
                 new DrawRect(0f, 0f, width, height),
@@ -136,7 +136,7 @@ namespace CradleLoader.Magic.Runtime
                 });
         }
 
-        /// <summary>第 <paramref name="frame"/> 帧在贴图上的取样矩形（中心点格式）。</summary>
+        /// <summary>Source rectangle of frame <paramref name="frame"/> on the texture (center format).</summary>
         private DrawRect FrameSource(int frame)
         {
             int column = frame % columns;

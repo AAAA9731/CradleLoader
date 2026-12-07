@@ -5,13 +5,13 @@ using System.Text;
 
 namespace CradleLoader.Save.Format
 {
-    /// <summary>从存档末尾反向定位并解析尾部容器，只管 framing 和 CRC，不解析 payload。拿不准的都判为损坏。</summary>
+    /// <summary>Locates the trailing container backwards from the end of the save and parses it; handles framing and CRC only, not payloads. Anything uncertain is judged corrupt.</summary>
     internal static class SaveContainerReader
     {
         static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
-        /// <param name="data">存档全部字节；允许比 <paramref name="length"/> 长（原版 ByteArray 的底层数组常有富余）。</param>
-        /// <param name="length">存档的有效字节数。</param>
+        /// <param name="data">All bytes of the save; may be longer than <paramref name="length"/> (the game's ByteArray backing array often has spare room).</param>
+        /// <param name="length">Number of valid bytes in the save.</param>
         internal static SaveContainerReadResult Read(byte[] data, int length)
         {
             if (data == null || length < SaveFormatLimits.FooterSize || length > data.Length)
@@ -19,7 +19,7 @@ namespace CradleLoader.Save.Format
                 return SaveContainerReadResult.Absent();
             }
 
-            // 没有结束魔数说明这个存档没有容器，不算损坏。
+            // No end magic means this save has no container, which is not corruption.
             if (!BigEndian.MatchesAscii(data, length, length - SaveFormatLimits.EndMagic.Length, SaveFormatLimits.EndMagic))
             {
                 return SaveContainerReadResult.Absent();
@@ -29,7 +29,7 @@ namespace CradleLoader.Save.Format
             if (!BigEndian.TryReadUInt32(data, length, footerStart, out uint declaredLength)
                 || !BigEndian.TryReadUInt32(data, length, footerStart + 4, out uint declaredCrc))
             {
-                return SaveContainerReadResult.Corrupt("无法读出容器 footer。");
+                return SaveContainerReadResult.Corrupt("Cannot read the container footer.");
             }
 
             int minimum = SaveFormatLimits.HeaderSize + SaveFormatLimits.FooterSize;
@@ -37,36 +37,36 @@ namespace CradleLoader.Save.Format
                 || declaredLength > SaveFormatLimits.MaxContainerLength
                 || declaredLength > (uint)length)
             {
-                return SaveContainerReadResult.Corrupt($"容器长度字段 {declaredLength} 不合法。");
+                return SaveContainerReadResult.Corrupt($"Invalid container length field {declaredLength}.");
             }
 
             int start = length - (int)declaredLength;
             if (!BigEndian.MatchesAscii(data, length, start, SaveFormatLimits.Magic))
             {
-                return SaveContainerReadResult.Corrupt("按 footer 推算出的容器起点没有起始魔数，存档尾部很可能被截断。");
+                return SaveContainerReadResult.Corrupt("No start magic at the container start computed from the footer; the end of the save was probably truncated.");
             }
 
             if (!BigEndian.TryReadUInt16(data, length, start + 8, out ushort formatVersion)
                 || !BigEndian.TryReadUInt16(data, length, start + 10, out ushort headerSize)
                 || !BigEndian.TryReadUInt32(data, length, start + 12, out uint partitionCount))
             {
-                return SaveContainerReadResult.Corrupt("无法读出容器 header。");
+                return SaveContainerReadResult.Corrupt("Cannot read the container header.");
             }
 
             if (formatVersion != SaveFormatLimits.FormatVersion)
             {
                 return SaveContainerReadResult.Unsupported(
-                    $"容器格式版本 {formatVersion} 高于本版本支持的 {SaveFormatLimits.FormatVersion}。");
+                    $"Container format version {formatVersion} is higher than the supported {SaveFormatLimits.FormatVersion}.");
             }
 
             if (headerSize != SaveFormatLimits.HeaderSize)
             {
-                return SaveContainerReadResult.Corrupt($"容器 headerSize 字段 {headerSize} 不合法。");
+                return SaveContainerReadResult.Corrupt($"Invalid container headerSize field {headerSize}.");
             }
 
             if (partitionCount > SaveFormatLimits.MaxPartitions)
             {
-                return SaveContainerReadResult.Corrupt($"分区数量 {partitionCount} 超过上限 {SaveFormatLimits.MaxPartitions}。");
+                return SaveContainerReadResult.Corrupt($"Partition count {partitionCount} exceeds the limit {SaveFormatLimits.MaxPartitions}.");
             }
 
             List<SavePartitionRecord> partitions;
@@ -79,7 +79,7 @@ namespace CradleLoader.Save.Format
                 return SaveContainerReadResult.Corrupt(ex.Message);
             }
 
-            // CRC 覆盖 header + 全部分区 + containerLength 字段。
+            // The CRC covers the header + all partitions + the containerLength field.
             uint actualCrc = Crc32.Compute(data, start, (int)declaredLength - 12);
             bool containerCrcOk = actualCrc == declaredCrc;
 
@@ -94,13 +94,13 @@ namespace CradleLoader.Save.Format
 
             if (!containerCrcOk && !anyDamaged)
             {
-                // 每个 payload 的 CRC 都对，说明坏在 framing 或元数据上，整块都不能信。
-                return SaveContainerReadResult.Corrupt("容器 CRC 校验失败，且没有任何单个分区能定位损坏。");
+                // Every payload CRC is correct, so the damage is in the framing or metadata and nothing can be trusted.
+                return SaveContainerReadResult.Corrupt("Container CRC check failed, and no single partition locates the damage.");
             }
 
             string message = containerCrcOk
                 ? null
-                : "容器 CRC 校验失败，损坏已定位到具体分区。";
+                : "Container CRC check failed; the damage is located in specific partitions.";
 
             return SaveContainerReadResult.Parsed(partitions, anyDamaged, message);
         }
@@ -114,13 +114,13 @@ namespace CradleLoader.Save.Format
             {
                 if (!BigEndian.TryReadUInt16(data, end, offset, out ushort idLength))
                 {
-                    throw new InvalidDataException($"第 {i} 个分区的 idLength 越界。");
+                    throw new InvalidDataException($"idLength of partition {i} is out of bounds.");
                 }
 
                 offset += 2;
                 if (idLength == 0 || idLength > SaveFormatLimits.MaxIdBytes || offset + idLength > end)
                 {
-                    throw new InvalidDataException($"第 {i} 个分区的 idLength 字段 {idLength} 不合法。");
+                    throw new InvalidDataException($"Invalid idLength field {idLength} of partition {i}.");
                 }
 
                 string id;
@@ -130,7 +130,7 @@ namespace CradleLoader.Save.Format
                 }
                 catch (ArgumentException)
                 {
-                    throw new InvalidDataException($"第 {i} 个分区的 ID 不是合法 UTF-8。");
+                    throw new InvalidDataException($"ID of partition {i} is not valid UTF-8.");
                 }
 
                 offset += idLength;
@@ -140,20 +140,20 @@ namespace CradleLoader.Save.Format
                     || !BigEndian.TryReadUInt32(data, end, offset + 4, out uint payloadLength)
                     || !BigEndian.TryReadUInt32(data, end, offset + 8, out uint payloadCrc))
                 {
-                    throw new InvalidDataException($"分区 {id} 的头部越界。");
+                    throw new InvalidDataException($"Header of partition {id} is out of bounds.");
                 }
 
                 offset += 12;
 
-                // 先校验长度再分配，不按可能被改坏的长度申请内存。
+                // Check the length before allocating, so memory is never requested for a possibly corrupted length.
                 if (payloadLength > SaveFormatLimits.MaxPartitionPayload || offset + payloadLength > end)
                 {
-                    throw new InvalidDataException($"分区 {id} 的 payloadLength 字段 {payloadLength} 不合法。");
+                    throw new InvalidDataException($"Invalid payloadLength field {payloadLength} of partition {id}.");
                 }
 
                 if (!seen.Add(id))
                 {
-                    throw new InvalidDataException($"容器里出现重复分区 ID：{id}。");
+                    throw new InvalidDataException($"Duplicate partition ID in the container: {id}.");
                 }
 
                 var payload = new byte[payloadLength];
@@ -168,7 +168,7 @@ namespace CradleLoader.Save.Format
 
             if (offset != end)
             {
-                throw new InvalidDataException($"分区数据没有正好填满容器：剩余 {end - offset} 字节。");
+                throw new InvalidDataException($"Partition data does not exactly fill the container: {end - offset} bytes left.");
             }
 
             return partitions;

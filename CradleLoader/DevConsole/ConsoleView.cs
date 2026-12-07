@@ -8,8 +8,8 @@ using XX;
 namespace CradleLoader.DevConsole
 {
     /// <summary>
-    /// 控制台窗口（IMGUI，盖住屏幕上方约 46%）：输出区、输入行、历史（↑↓，最多 200 条，存盘）、Tab 补全。
-    /// 开着时占住原版的键盘输入（同原版输入框获得焦点时），打字不会触发游戏操作；同时显示鼠标指针和调试窗口（<see cref="DebugWindow"/>）。
+    /// Console window (IMGUI, covering about the top 46% of the screen): output area, input line, history (↑↓, at most 200 entries, saved to disk), Tab completion.
+    /// While open it holds the game's keyboard input (as when a game input field has focus), so typing does not trigger game actions; it also shows the mouse cursor and the debug window (<see cref="DebugWindow"/>).
     /// </summary>
     internal static class ConsoleView
     {
@@ -28,20 +28,20 @@ namespace CradleLoader.DevConsole
         private static bool caretToEnd;
         private static bool greeted;
 
-        // 打开前的鼠标状态，关掉时还原。
+        // Mouse state before opening, restored on close.
         private static bool cursorVisibleBefore;
         private static CursorLockMode cursorLockBefore;
 
-        // 补全：连按 Tab 在候选里轮换，输入被改过就重新算。
+        // Completion: repeated Tab cycles through candidates; recomputed when the input changes.
         private static List<string> completions = new List<string>();
         private static int completionIndex = -1;
         private static string completionBase;
         private static string completionResult;
 
-        // 输出区排版缓存：按行高累加，只画看得见的行。
+        // Output area layout cache: accumulated line heights, only visible lines are drawn.
         private static readonly List<ConsoleLine> shown = new List<ConsoleLine>();
-        private static readonly List<float> bottoms = new List<float>(); // bottoms[i]：第 i 行底边的 y（累加的行高）
-        private static long shownFirst; // shown[0] 的绝对序号
+        private static readonly List<float> bottoms = new List<float>(); // bottoms[i]: y of line i's bottom edge (accumulated line height)
+        private static long shownFirst; // absolute index of shown[0]
         private static int layoutVersion = -1;
         private static float layoutWidth = -1f;
         private static float layoutFont = -1f;
@@ -55,10 +55,10 @@ namespace CradleLoader.DevConsole
 
         internal static bool IsOpen => open;
 
-        /// <summary>开着，或关闭后保护还没结束：原版按键被清掉（见 <see cref="Patch_KEY_UpdatePressing_DevConsole"/>）。</summary>
+        /// <summary>Open, or protection after closing has not ended: the game's key presses are cleared (see <see cref="Patch_KEY_UpdatePressing_DevConsole"/>).</summary>
         internal static bool BlocksGameInput => open || releaseGuard > 0;
 
-        // 关闭后的保护：等所有按键松开，最多 120 帧。
+        // Protection after closing: wait for all keys to be released, at most 120 frames.
         private static int releaseGuard;
 
         private static string HistoryPath => Path.Combine(BepInEx.Paths.ConfigPath, "CradleLoader", "console_history.txt");
@@ -99,13 +99,13 @@ namespace CradleLoader.DevConsole
             Cursor.visible = cursorVisibleBefore;
             Cursor.lockState = cursorLockBefore;
             DebugWindow.Closed();
-            // 让 IMGUI 文本框放掉焦点。
+            // Make the IMGUI text field release focus.
             GUIUtility.keyboardControl = 0;
-            // 关闭那一下的按键（如 Esc）不漏给游戏：把原版输入框的 focus_exist_t 抬到至少 3。
+            // Keep the key that closed it (e.g. Esc) from leaking to the game: raise the game input field's focus_exist_t to at least 3.
             LabeledInputField.focus_exist_t = Mathf.Max(LabeledInputField.focus_exist_t, 3f);
         }
 
-        /// <summary>每帧：开着时一直占住原版键盘输入。</summary>
+        /// <summary>Every frame: holds the game's keyboard input while open.</summary>
         internal static void Tick()
         {
             if (open)
@@ -127,7 +127,7 @@ namespace CradleLoader.DevConsole
                 return;
             }
 
-            // 每次 OnGUI 都设回去：原版 CURS 会改 Cursor.visible。
+            // Set again on every OnGUI: the game's CURS changes Cursor.visible.
             ApplyCursor();
             EnsureStyles();
             GUI.depth = -2000;
@@ -153,7 +153,7 @@ namespace CradleLoader.DevConsole
                 input = edited;
             }
 
-            // 调试窗口的文本框有焦点时不抢回来。
+            // Do not take focus back while a debug window text field has it.
             if (GUI.GetNameOfFocusedControl() != InputName && !DebugWindow.OwnsKeyboard)
             {
                 GUI.FocusControl(InputName);
@@ -170,7 +170,7 @@ namespace CradleLoader.DevConsole
                 caretToEnd = false;
             }
 
-            // 提示行要拼字符串，只在 Repaint 时画。
+            // The hint line builds strings, so it is only drawn on Repaint.
             if (Event.current.type == EventType.Repaint)
             {
                 var hintRect = new Rect(margin, inputRect.yMax + Mathf.Round(margin * 0.5f), panel.width - margin * 2f, hintHeight);
@@ -180,10 +180,10 @@ namespace CradleLoader.DevConsole
             DebugWindow.Draw();
         }
 
-        /// <summary>控制台面板盖住的屏幕高度（像素）。</summary>
+        /// <summary>Screen height covered by the console panel (pixels).</summary>
         internal static float PanelHeight => Mathf.Round(Screen.height * 0.46f);
 
-        /// <summary>控制台开着时显示鼠标指针，并解开锁定。</summary>
+        /// <summary>Shows and unlocks the mouse cursor while the console is open.</summary>
         private static void ApplyCursor()
         {
             Cursor.visible = true;
@@ -203,7 +203,7 @@ namespace CradleLoader.DevConsole
                 + ConsoleRuntime.Hotkey + ": close   (game input is paused while this is open)";
         }
 
-        /// <summary>处理按键；关掉窗口时返回 true。</summary>
+        /// <summary>Handles keys; returns true when the window closes.</summary>
         private static bool HandleKeys()
         {
             Event e = Event.current;
@@ -213,14 +213,14 @@ namespace CradleLoader.DevConsole
             }
 
             KeyCode close = ConsoleRuntime.KeyCodeOf(ConsoleRuntime.Hotkey);
-            // 打开那一下的按键可能还会以字符事件到这里，吞掉，不进输入框。
+            // The key that opened it may still arrive here as a character event; swallow it so it does not enter the input field.
             if (Time.frameCount <= openedFrame + 1 && (e.keyCode == close || (close == KeyCode.BackQuote && (e.character == '`' || e.character == '~'))))
             {
                 e.Use();
                 return false;
             }
 
-            // Esc 总是关。热键是 ` 时，输入为空且调试窗口没有焦点才关，有字就照常打进输入框；热键是其它键时，按它总是关。
+            // Esc always closes. When the hotkey is `, it closes only if the input is empty and the debug window has no focus, otherwise it types into the input field; for other hotkeys, pressing it always closes.
             bool typingInDebug = DebugWindow.OwnsKeyboard;
             bool consoleKey = e.keyCode == close || (close == KeyCode.BackQuote && (e.character == '`' || e.character == '~'));
             if (e.keyCode == KeyCode.Escape || (consoleKey && (close != KeyCode.BackQuote || (input.Length == 0 && !typingInDebug))))
@@ -230,7 +230,7 @@ namespace CradleLoader.DevConsole
                 return true;
             }
 
-            // 调试窗口的文本框有焦点：其余按键留给文本框。
+            // A debug window text field has focus: leave the remaining keys to it.
             if (typingInDebug)
             {
                 return false;
@@ -322,7 +322,7 @@ namespace CradleLoader.DevConsole
         {
             if (completionResult == null || completionResult != input || completions.Count <= 1)
             {
-                // 新一轮：按光标前最后一段找候选（光标总在末尾）。
+                // New round: find candidates for the last segment before the cursor (the cursor is always at the end).
                 completionBase = null;
                 completions = Candidates(input, out completionBase);
                 completionIndex = -1;
@@ -333,7 +333,7 @@ namespace CradleLoader.DevConsole
 
                 if (completions.Count > 1)
                 {
-                    // 先补到公共前缀，再按 Tab 才轮换。
+                    // Complete to the common prefix first; further Tabs cycle.
                     string common = CommonPrefix(completions);
                     string last = input.Substring(completionBase.Length);
                     if (common.Length > last.Length)
@@ -352,7 +352,7 @@ namespace CradleLoader.DevConsole
             caretToEnd = true;
         }
 
-        /// <summary>候选；<paramref name="baseText"/> 是输入里最后一段之前的部分（替换时保留）。</summary>
+        /// <summary>Candidates; <paramref name="baseText"/> is the part of the input before the last segment (kept on replacement).</summary>
         private static List<string> Candidates(string text, out string baseText)
         {
             List<string> tokens;
@@ -451,7 +451,7 @@ namespace CradleLoader.DevConsole
         {
             float width = area.width - 20f * Scale;
             float oldTotal = bottoms.Count == 0 ? 0f : bottoms[bottoms.Count - 1];
-            // 在最底下（或刚提交了命令）时，新输出跟着滚到底；往上翻看时不动。
+            // At the bottom (or just after submitting a command), new output scrolls to the bottom; scrolled up, it stays put.
             bool follow = stickToBottom || scroll.y >= Mathf.Max(0f, oldTotal - area.height) - 1f;
             bool relayout = Math.Abs(layoutWidth - width) > 0.5f || Math.Abs(layoutFont - lineStyle.fontSize) > 0.1f;
             if (relayout)
@@ -465,7 +465,7 @@ namespace CradleLoader.DevConsole
 
             if (relayout || layoutVersion != ConsoleLog.Version)
             {
-                // 只取没排过的新行；日志前面被裁掉的行，这里也去掉，后面的行整体上移。
+                // Take only new lines not yet laid out; lines trimmed from the front of the log are removed here too and the rest shift up.
                 ConsoleLine[] fresh = ConsoleLog.ReadFrom(shownFirst + shown.Count, out long first, out int version);
                 if (first > shownFirst)
                 {
@@ -506,7 +506,7 @@ namespace CradleLoader.DevConsole
             var view = new Rect(0f, 0f, width, Mathf.Max(total, area.height));
             scroll = GUI.BeginScrollView(area, scroll, view, false, true);
 
-            // 只画落在可见范围里的行：从第一个底边越过 scroll.y 的行开始，顶边出了可见区就停。
+            // Draw only lines in the visible range: start at the first line whose bottom edge passes scroll.y, stop when a top edge leaves the visible area.
             int firstVisible = UpperBound(bottoms, scroll.y);
             Color previous = GUI.contentColor;
             for (int i = firstVisible; i < shown.Count; i++)
@@ -525,7 +525,7 @@ namespace CradleLoader.DevConsole
             GUI.EndScrollView();
         }
 
-        /// <summary>第一个大于 target 的下标（values 递增）。</summary>
+        /// <summary>First index greater than target (values ascending).</summary>
         private static int UpperBound(List<float> values, float target)
         {
             int low = 0, high = values.Count;

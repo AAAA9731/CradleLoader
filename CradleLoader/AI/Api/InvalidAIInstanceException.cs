@@ -3,7 +3,7 @@ using System;
 
 namespace CradleLoader.AI;
 
-/// <summary>对已失效的 <see cref="AIActor"/> 调用写操作时抛出：actor 已被解除、NPC 已撤除，或所在地图已关闭。</summary>
+/// <summary>Thrown when a write operation is called on an invalid <see cref="AIActor"/>: the actor was detached, the NPC was despawned, or its map was closed.</summary>
 public sealed class InvalidAIInstanceException : InvalidOperationException
 {
     internal InvalidAIInstanceException(string what)

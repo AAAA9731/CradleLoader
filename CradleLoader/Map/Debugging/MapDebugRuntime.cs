@@ -7,7 +7,7 @@ namespace CradleLoader.Map.Debugging
     {
         static GameObject root;
 
-        /// <summary>第一次画 Map 调试页时调用：建一个常驻的 GameObject 挂 <see cref="MapDebugOverlay"/>，之后直接返回。</summary>
+        /// <summary>Called the first time the Map debug page is drawn: creates a persistent GameObject with <see cref="MapDebugOverlay"/>; returns immediately afterwards.</summary>
         internal static void EnsureOverlay()
         {
             if (root != null)

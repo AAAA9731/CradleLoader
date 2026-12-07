@@ -10,22 +10,22 @@ using BepInEx.Unity.Mono.Bootstrap;
 namespace CradleLoader.Loader.Packages
 {
     /// <summary>
-    /// 模组包在 CradleLoader 本体这一侧的流程。包已由预加载器（CradleLoader.Preloader）在 BepInEx 扫描插件之前装好，
-    /// 由 BepInEx 当作普通插件按依赖顺序加载；生成的插件都依赖 CradleLoader，所以 CradleLoader 的 Awake 一定在它们之前。这里只做三件事：
-    /// Awake 时读状态文件建包列表（模组自己的 Awake 里就能查到自己的包）；BepInEx 每加载一个包就记下来；全部加载完后对账，给没加载上的包找原因。
+    /// CradleLoader-side flow for mod packages. Packages are installed by the preloader (CradleLoader.Preloader) before BepInEx scans plugins,
+    /// and BepInEx loads them as plain plugins in dependency order; generated plugins all depend on CradleLoader, so CradleLoader's Awake always runs first. This does only three things:
+    /// in Awake, reads the state file to build the package list (so a mod's own Awake can find its package); records each package as BepInEx loads it; after everything has loaded, reconciles and finds reasons for packages that did not load.
     /// </summary>
     internal static class ModPackageLoader
     {
-        /// <summary>保护下面两张表：AssemblyResolve 可能在别的线程触发。</summary>
+        /// <summary>Guards the two tables below: AssemblyResolve may fire on another thread.</summary>
         static readonly object sync = new();
 
-        /// <summary>程序集简单名 → 所属的包与它在插件目录里的 dll 路径。</summary>
+        /// <summary>Assembly simple name → owning package and its DLL path in the plugin folder.</summary>
         static readonly Dictionary<string, (ModPackage Package, string Path)> filesByName = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>完整路径 → 已加载的程序集，同一个文件只 LoadFrom 一次。</summary>
+        /// <summary>Full path → loaded assembly; each file is LoadFrom'd only once.</summary>
         static readonly Dictionary<string, Assembly> assembliesByPath = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>由 Plugin.Awake 在版本检查通过后调用：读状态文件建包列表，订阅 BepInEx 的插件加载事件。</summary>
+        /// <summary>Called by Plugin.Awake after the version check passes: reads the state file to build the package list and subscribes to BepInEx's plugin-loaded event.</summary>
         internal static void Install()
         {
             ModsState state = ReadState();
@@ -45,14 +45,14 @@ namespace CradleLoader.Loader.Packages
             UnityChainloader.Instance.Finished += OnFinished;
         }
 
-        /// <summary>由 Plugin.Start 在各模块初始化完之后调用：通知各包的入口类数据已就绪。</summary>
+        /// <summary>Called by Plugin.Start after the modules initialize: tells each package's entry class that data is ready.</summary>
         internal static void NotifyDataLoaded()
         {
             foreach (ModPackage package in ModPackageRegistry.Loaded)
             {
                 if (package.Plugin?.Instance is CLMod mod)
                 {
-                    // 出错时报告里写明是哪个包的 OnDataLoaded。
+                    // On error the report names which package's OnDataLoaded failed.
                     CLAPI.Errors.Guard(
                         mod.InvokeDataLoaded,
                         $"running OnDataLoaded of mod package {package.Id}");
@@ -61,8 +61,8 @@ namespace CradleLoader.Loader.Packages
         }
 
         /// <summary>
-        /// 读预加载器写的状态文件。没有文件说明预加载器没装；文件不是本进程写的说明预加载器这次没跑起来。
-        /// 两种情况都记一条错误（标题画面的错误告知页会列出来），后者仍按旧状态建列表：plugins 里的产物就是那时装的。
+        /// Reads the state file written by the preloader. No file means the preloader is not installed; a file not written by this process means the preloader did not run this time.
+        /// Both cases log an error (listed by the title-screen error notice); in the latter the list is still built from the old state, since the output in plugins was installed then.
         /// </summary>
         static ModsState ReadState()
         {
@@ -94,7 +94,7 @@ namespace CradleLoader.Loader.Packages
             }
             else if (state.GameVersionMismatch)
             {
-                // CradleLoader 自己认为版本对得上（否则走不到这里），预加载器却判定不符、一个包都没装：两边读到的版本不一致，要让玩家知道。
+                // CradleLoader itself thinks the version matches (or it would not get here), yet the preloader decided it does not and installed no package: the two read different versions, so the player must be told.
                 CLAPI.Errors.Report(
                     new InvalidOperationException($"CradleLoader.Preloader (built for {state.GameVersion}) decided that the game version does not match and installed no mod package."),
                     "reading the mod package state written by CradleLoader.Preloader");
@@ -140,7 +140,7 @@ namespace CradleLoader.Loader.Packages
             return package;
         }
 
-        /// <summary>登记各包插件目录里的程序集文件，供 AssemblyResolve 查找。预加载器已保证各包之间不重名。</summary>
+        /// <summary>Registers the assembly files in each package's plugin folder for AssemblyResolve. The preloader already guarantees no name clashes between packages.</summary>
         static void RegisterAssemblyFiles(List<ModPackage> packages)
         {
             lock (sync)
@@ -160,8 +160,8 @@ namespace CradleLoader.Loader.Packages
         }
 
         /// <summary>
-        /// BepInEx 每加载完一个插件调用一次（这时它的 Awake 已经跑过）。是为模组包生成的插件时，标记已加载并加载包里其余的程序集。
-        /// 不能往外抛异常：BepInEx 会把这算成该插件加载失败。
+        /// Called by BepInEx after each plugin loads (its Awake has already run). For plugins generated from mod packages, marks the package loaded and loads the package's other assemblies.
+        /// Must not throw: BepInEx would count that as the plugin failing to load.
         /// </summary>
         static void OnPluginLoaded(PluginInfo info)
         {
@@ -196,25 +196,25 @@ namespace CradleLoader.Loader.Packages
             }
         }
 
-        /// <summary>主线程：预加载器装好了、BepInEx 却没加载的包，查出原因。</summary>
+        /// <summary>Main thread: finds the reasons for packages the preloader installed but BepInEx did not load.</summary>
         static void Reconcile()
         {
             Dictionary<string, PluginInfo> plugins = UnityChainloader.Instance.Plugins;
 
-            // 先统一标成 NotLoaded，再查原因（查依赖时要用到各包的最终状态）。
+            // Mark all as NotLoaded first, then find reasons (the dependency check needs each package's final state).
             List<ModPackage> notLoaded = ModPackageRegistry.All.Where(p => p.State == ModPackageState.Pending).ToList();
             foreach (ModPackage package in notLoaded)
             {
                 if (package.Plugin != null)
                 {
-                    // 包自己的插件已经加载，只是后面登记程序集时出错：不是 Id 冲突（插件表里的同 Id 项就是它自己）。
+                    // The package's own plugin loaded and only registering assemblies failed afterwards: not an Id clash (the same-Id entry in the plugin table is the package itself).
                     package.State = ModPackageState.Failed;
                     SetProblem(package, ModProblemKind.Install, null,
                         "The mod package's plugin was loaded, but registering its assemblies failed; see the log for details.");
                 }
                 else if (plugins.TryGetValue(package.Id, out PluginInfo other))
                 {
-                    // 同 GUID 的普通插件版本更高，BepInEx 加载了它而不是这个包。
+                    // A plain plugin with the same GUID has a higher version, and BepInEx loaded it instead of this package.
                     package.State = ModPackageState.Invalid;
                     SetProblem(package, ModProblemKind.IdConflict, other.Metadata.Name,
                         $"Id '{package.Id}' is already used by the BepInEx plugin '{other.Metadata.Name}'.");
@@ -234,8 +234,8 @@ namespace CradleLoader.Loader.Packages
         }
 
         /// <summary>
-        /// 加载包插件目录里的程序集（按文件名排序）。入口类所在的那个早已随插件加载，这里补上其余的，供各模块扫描。
-        /// 只有 BepInEx 真正加载了的包才走到这里，没加载的包的代码不会进进程。
+        /// Loads the assemblies in the package's plugin folder (sorted by file name). The one with the entry class was loaded with the plugin; this loads the rest for the modules to scan.
+        /// Only packages BepInEx actually loaded get here; code of packages that did not load never enters the process.
         /// </summary>
         static List<Assembly> LoadPackageAssemblies(ModPackage package)
         {
@@ -249,7 +249,7 @@ namespace CradleLoader.Loader.Packages
                 }
                 catch (Exception ex)
                 {
-                    // 只跳过这一个文件，其余程序集照常加载。
+                    // Skip only this file; the other assemblies load as usual.
                     CLAPI.Errors.Report(ex, $"loading {Path.GetFileName(path)} of mod package '{package.Id}'; that file is skipped");
                     continue;
                 }
@@ -267,7 +267,7 @@ namespace CradleLoader.Loader.Packages
             return result;
         }
 
-        /// <summary>按完整路径加载程序集，同一个文件只加载一次。</summary>
+        /// <summary>Loads an assembly by full path, each file only once.</summary>
         static Assembly LoadFile(string path)
         {
             string full = Path.GetFullPath(path);
@@ -283,7 +283,7 @@ namespace CradleLoader.Loader.Packages
             }
         }
 
-        /// <summary>BepInEx 没加载某个包时，按它的依赖查出最可能的原因，给一句话。</summary>
+        /// <summary>When BepInEx did not load a package, finds the most likely reason from its dependencies, as one sentence.</summary>
         static void Diagnose(ModPackage package, Dictionary<string, PluginInfo> plugins)
         {
             foreach (ModDependency dependency in package.Dependencies)
@@ -321,7 +321,7 @@ namespace CradleLoader.Loader.Packages
             package.Problem = problem;
         }
 
-        /// <summary>插件版本是否满足范围。范围本身写坏了就当满足，不让诊断过程再抛错。</summary>
+        /// <summary>Whether a plugin version satisfies a range. A malformed range counts as satisfied, so diagnostics never throw.</summary>
         static bool VersionSatisfies(PluginInfo info, string range)
         {
             try
@@ -350,8 +350,8 @@ namespace CradleLoader.Loader.Packages
         }
 
         /// <summary>
-        /// 包里的程序集依赖别的包的程序集时由这里找到；查不到返回 null。在任意线程上可能被调用。
-        /// 只从装好且没判定失败的包里找（BepInEx 自己的解析器排在前面，通常已经先找到了）。
+        /// Finds assemblies of other packages that a package's assemblies depend on; returns null when not found. May be called on any thread.
+        /// Searches only installed packages not marked failed (BepInEx's own resolver runs first and usually finds it already).
         /// </summary>
         static Assembly ResolveFromPackages(object sender, ResolveEventArgs args)
         {

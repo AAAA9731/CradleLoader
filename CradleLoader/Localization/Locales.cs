@@ -3,15 +3,15 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Localization
 {
-    /// <summary>语言代码的取值规则，内置文案与 <c>.clang</c> 共用这一份。</summary>
+    /// <summary>Rules for language code values, shared by built-in strings and <c>.clang</c>.</summary>
     internal static class Locales
     {
-        /// <summary>游戏默认语言（日文）的 family key，见 <c>localization/___family__.txt</c>。</summary>
+        /// <summary>Family key of the game's default language (Japanese); see <c>localization/___family__.txt</c>.</summary>
         internal const string DefaultFamily = "_";
 
         /// <summary>
-        /// 按语言代码从 <paramref name="values"/> 里取文案：精确匹配 → 按 <c>-</c> 退一级（<c>"zh-cn"</c>→<c>"zh"</c>）
-        /// → 游戏默认语言 <c>"_"</c> 视同 <c>"ja"</c>。空串视为没有这一份。都没有返回 null，由调用方决定兜底文本。
+        /// Picks a string from <paramref name="values"/> by language code: exact match → drop one level at <c>-</c> (<c>"zh-cn"</c>→<c>"zh"</c>)
+        /// → the game's default language <c>"_"</c> counts as <c>"ja"</c>. An empty string counts as missing. Returns null when none matches; the caller decides the fallback text.
         /// </summary>
         internal static string Pick(IReadOnlyDictionary<string, string> values, string locale)
         {
@@ -34,7 +34,7 @@ namespace CradleLoader.Localization
             return locale == DefaultFamily && TryGet(values, "ja", out value) ? value : null;
         }
 
-        /// <summary>游戏当前语言；启动极早期读不到时返回 null（按未知语言处理）。</summary>
+        /// <summary>Current game language; null when it cannot be read very early in startup (treated as an unknown language).</summary>
         internal static string Current
         {
             get

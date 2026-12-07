@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace CradleLoader.DevConsole
 {
-    /// <summary>Magic 页：已登记的自定义魔法（只读）。</summary>
+    /// <summary>Magic tab: registered custom magic (read-only).</summary>
     internal sealed class MagicDebugTab : IDebugTab
     {
         private const float IdWidth = 220f;

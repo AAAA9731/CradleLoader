@@ -4,9 +4,9 @@ using XX;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// 一条文本命令对应的 <see cref="TextRenderer"/> 缓存：Screen 用它直接可见渲染（<c>visible: true</c>，打开 Valotile）；
-    /// Map 用它做隐藏的字形缓存（<c>visible: false</c>，关掉自身 MeshRenderer，只把生成的网格复制到 Effect Mesh，见 <see cref="MapDrawingBackend"/>）。
-    /// 只有文本内容或样式真的变化时才会重新排版，位置/透明度变化都走各自后端的廉价路径。
+    /// <see cref="TextRenderer"/> cache for one text command: Screen uses it for visible rendering (<c>visible: true</c>, Valotile on);
+    /// Map uses it as a hidden glyph cache (<c>visible: false</c>, its own MeshRenderer off, only the generated mesh copied into the Effect Mesh; see <see cref="MapDrawingBackend"/>).
+    /// Relayout happens only when the text or style actually changes; position/opacity changes take each backend's cheap path.
     /// </summary>
     internal sealed class TextMeshCacheEntry
     {
@@ -30,7 +30,7 @@ namespace CradleLoader.Drawing.Internal
 
         internal bool IsDisposed => Host == null;
 
-        /// <summary>按需重新排版：文本与样式都没变时直接返回，不重做字形网格。</summary>
+        /// <summary>Relays out on demand: returns immediately when neither text nor style changed, without rebuilding the glyph mesh.</summary>
         internal void UpdateContent(string text, TextStyle style)
         {
             if (text == lastText && style.Equals(lastStyle))

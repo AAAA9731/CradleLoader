@@ -1,7 +1,7 @@
 namespace CradleLoader.Save.Format
 {
     /// <summary>
-    /// IEEE 802.3 CRC-32（反射式，多项式 0xEDB88320，初值与终值均取反）。存档容器用它校验每个分区的 payload 和整个容器，发现截断和位翻转。
+    /// IEEE 802.3 CRC-32 (reflected, polynomial 0xEDB88320, initial and final values inverted). The save container uses it to check each partition's payload and the whole container, catching truncation and bit flips.
     /// </summary>
     internal static class Crc32
     {

@@ -10,8 +10,8 @@ using UnityEngine;
 namespace CradleLoader.AI.Debugging
 {
     /// <summary>
-    /// Debug 窗口的 AI 页：当前地图上的行为躯体列表，选中躯体的状态、操作按钮、参数和行为树。
-    /// 行为树中本次 Tick 执行过的节点着色为结果，其余节点变暗并显示最近一次结果。
+    /// AI tab of the Debug window: list of bodies with behaviors on the current map, plus the selected body's state, action buttons, parameters and behavior tree.
+    /// Nodes that ran in this Tick are colored by result; other nodes are dimmed and show their latest result.
     /// </summary>
     internal sealed class AiDebugTab : IDebugTab
     {
@@ -24,7 +24,7 @@ namespace CradleLoader.AI.Debugging
         private const float IndentWidth = 16f;
         private const float MarkWidth = 18f;
 
-        // 列表各列占行宽的比例，顺序与 ColumnTitle 一致。
+        // Share of row width for each list column, in the same order as ColumnTitle.
         private static readonly string[] ColumnTitle = { "Key", "Kind", "Source", "Behavior", "State", "HP", "Target" };
         private static readonly float[] ColumnShare = { 0.18f, 0.11f, 0.16f, 0.16f, 0.18f, 0.09f, 0.12f };
         private static readonly Color DimColor = new Color(0.5f, 0.5f, 0.5f);
@@ -45,10 +45,10 @@ namespace CradleLoader.AI.Debugging
         private GUIStyle successStyle;
         private GUIStyle failureStyle;
 
-        /// <summary>躯体列表的高度：窗口高度的 30%，不低于 120。</summary>
+        /// <summary>Height of the body list: 30% of the window height, at least 120.</summary>
         private static float ListHeight => Mathf.Max(120f, DebugWindow.Height * 0.3f);
 
-        /// <summary>行为树的高度：窗口高度的 40%，不低于 160。</summary>
+        /// <summary>Height of the behavior tree: 40% of the window height, at least 160.</summary>
         private static float TreeHeight => Mathf.Max(160f, DebugWindow.Height * 0.4f);
 
         public string Title => "AI";
@@ -66,7 +66,7 @@ namespace CradleLoader.AI.Debugging
         public void Draw()
         {
             EnsureStyles();
-            // 选中的躯体失效时取消选择；只在 Layout 事件里改，避免同一帧内各事件看到的选择不一致。
+            // Deselect when the selected body becomes invalid; changed only in the Layout event so every event in a frame sees the same selection.
             if (Event.current.type == EventType.Layout && selected != null && !selected.IsValid)
             {
                 selected = null;
@@ -164,7 +164,7 @@ namespace CradleLoader.AI.Debugging
             Row("Target", TargetKey(actor));
             if (actor.Character is NelEnemy enemy && enemy.getAI() is NAI nai)
             {
-                // 原版敌人自己的 AI：行为树未接管时由它驱动（如不挂行为的己方魔物），这里显示它是否醒着、瞄准谁、执行什么票据。
+                // The vanilla enemy's own AI: drives it when no behavior tree has taken over (such as allied monsters without a behavior); shows whether it is awake, what it aims at and which ticket it runs.
                 Row("Native AI", NativeAiState(actor, nai));
             }
 
@@ -180,7 +180,7 @@ namespace CradleLoader.AI.Debugging
             DrawTree(actor);
         }
 
-        /// <summary>阵营表与非默认的关系。</summary>
+        /// <summary>Faction table and non-default relations.</summary>
         private void DrawFactions()
         {
             GUILayout.Label("Factions: " + string.Join(", ", AiFactions.Defined), headerStyle);
@@ -293,7 +293,7 @@ namespace CradleLoader.AI.Debugging
             }
         }
 
-        /// <summary>按钮动作排到下一个 Layout 执行；执行时躯体若已失效则跳过。</summary>
+        /// <summary>Queues a button action for the next Layout; skipped if the body has become invalid by then.</summary>
         private static void Queue(AIActor actor, Action<AIActor> action)
         {
             DebugWindow.Later(() =>

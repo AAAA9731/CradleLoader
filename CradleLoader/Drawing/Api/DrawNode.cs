@@ -4,11 +4,11 @@ using CradleLoader.Drawing.Internal;
 namespace CradleLoader.Drawing
 {
     /// <summary>
-    /// 一次 <c>DrawingSurface.Add(...)</c> 得到的节点。节点首次构建或 <see cref="Invalidate"/> 时才
-    /// 重新跑一次构建回调、重做几何/字形缓存；<see cref="Transform"/>/<see cref="Opacity"/>/
-    /// <see cref="Visible"/>/<see cref="Order"/> 与 <see cref="SetImageSource"/> 只更新运行状态，不触发重建。
-    /// 节点自己 <see cref="Dispose"/> 或所属 Surface 被释放（手动或按 <see cref="DrawLifetime"/> 自动）之后，
-    /// 除 <see cref="Dispose"/>/<see cref="IsDisposed"/> 外的成员都抛 <see cref="ObjectDisposedException"/>。
+    /// A node returned by one <c>DrawingSurface.Add(...)</c>. The build callback runs again and geometry/glyph caches are rebuilt only on first build or
+    /// <see cref="Invalidate"/>; <see cref="Transform"/>/<see cref="Opacity"/>/
+    /// <see cref="Visible"/>/<see cref="Order"/> and <see cref="SetImageSource"/> only update runtime state and do not trigger a rebuild.
+    /// After the node is <see cref="Dispose"/>d or its Surface is released (manually or automatically by <see cref="DrawLifetime"/>),
+    /// all members except <see cref="Dispose"/>/<see cref="IsDisposed"/> throw <see cref="ObjectDisposedException"/>.
     /// </summary>
     public sealed class DrawNode : IDisposable
     {
@@ -27,10 +27,10 @@ namespace CradleLoader.Drawing
             Render = createRender(this);
         }
 
-        /// <summary>节点自己已释放，或所属 Surface 已释放。</summary>
+        /// <summary>The node itself or its Surface has been released.</summary>
         public bool IsDisposed => disposed || surface.IsDisposed;
 
-        /// <summary>节点的本地变换（像素），相对 Surface 的锚点。</summary>
+        /// <summary>The node's local transform (pixels), relative to the Surface's anchor.</summary>
         public DrawTransform Transform
         {
             get
@@ -46,7 +46,7 @@ namespace CradleLoader.Drawing
             }
         }
 
-        /// <summary>[0, 1] 的不透明度，与节点里每条命令自己颜色的透明度相乘（路径、图片、文本都一样）。</summary>
+        /// <summary>Opacity in [0, 1], multiplied with the alpha of each command's own color in the node (paths, images and text alike).</summary>
         public float Opacity
         {
             get
@@ -66,7 +66,7 @@ namespace CradleLoader.Drawing
             }
         }
 
-        /// <summary>节点是否显示，默认 <c>true</c>。</summary>
+        /// <summary>Whether the node is shown; defaults to <c>true</c>.</summary>
         public bool Visible
         {
             get
@@ -87,7 +87,7 @@ namespace CradleLoader.Drawing
             }
         }
 
-        /// <summary>同一 Surface 内的绘制顺序，越大越晚画（越靠上）；相同时先添加的先画。</summary>
+        /// <summary>Draw order within the Surface; higher draws later (on top). Ties draw in the order added.</summary>
         public int Order
         {
             get
@@ -107,7 +107,7 @@ namespace CradleLoader.Drawing
             }
         }
 
-        /// <summary>重新跑一次构建回调，重做这个节点的几何/字形缓存。</summary>
+        /// <summary>Runs the build callback again and rebuilds this node's geometry/glyph caches.</summary>
         public void Invalidate()
         {
             EnsureUsable();
@@ -115,10 +115,10 @@ namespace CradleLoader.Drawing
         }
 
         /// <summary>
-        /// 只换这个节点里一张图片的取样矩形（贴图像素，含义同 <see cref="DrawImageStyle.SourcePixelRect"/>），不重跑构建回调，
-        /// 适合精灵表逐帧换画面。图片按构建回调里 <c>DrawImage</c> 的调用顺序从 0 编号。
-        /// 节点还没构建出内容（游戏资源就绪前构建会推迟）或没有这一张图片时返回 <c>false</c>，这时改用 <see cref="Invalidate"/>。
-        /// 之后再 <see cref="Invalidate"/> 时，以构建回调画出来的为准。
+        /// Changes only the source rectangle of one image in this node (texture pixels, same meaning as <see cref="DrawImageStyle.SourcePixelRect"/>) without rerunning the build callback,
+        /// suitable for flipping sprite sheet frames. Images are numbered from 0 in the order of <c>DrawImage</c> calls in the build callback.
+        /// Returns <c>false</c> when the node has no built content yet (building is deferred until game assets are ready) or has no such image; use <see cref="Invalidate"/> then.
+        /// A later <see cref="Invalidate"/> restores what the build callback draws.
         /// </summary>
         public bool SetImageSource(int imageIndex, DrawRect sourcePixelRect)
         {
@@ -126,7 +126,7 @@ namespace CradleLoader.Drawing
             return Render.SetImageSource(imageIndex, sourcePixelRect);
         }
 
-        /// <summary>移除并释放这个节点。可重复调用；所属 Surface 已释放时什么都不做。</summary>
+        /// <summary>Removes and releases this node. Safe to call repeatedly; does nothing if the Surface is already released.</summary>
         public void Dispose()
         {
             if (disposed)
@@ -137,18 +137,18 @@ namespace CradleLoader.Drawing
             surface.RemoveNode(this);
         }
 
-        /// <summary>在 Surface 内的添加序号：同 <see cref="Order"/> 时按它排，保证顺序稳定。</summary>
+        /// <summary>Sequence number of addition within the Surface: the tie-breaker for equal <see cref="Order"/>, keeping order stable.</summary>
         internal int Sequence { get; }
 
         internal Action<DrawContext> Build { get; }
 
-        /// <summary>后端各自的节点对象：烘焙出的几何、文字与图片，以及它们在管线侧的对象。</summary>
+        /// <summary>The backend's own node object: baked geometry, text and images, and their pipeline-side objects.</summary>
         internal RenderNode Render { get; }
 
-        /// <summary>最近一次发起的构建；推迟落地的构建以它判断自己是不是已经过时。</summary>
+        /// <summary>The most recently started build; a deferred build uses it to tell whether it is stale.</summary>
         internal int BuildVersion;
 
-        // 后端读运行状态用，不做释放检查：后端只会在节点还活着时读。
+        // Used by backends to read runtime state; no release check, as backends only read it while the node is alive.
         internal DrawTransform CurrentTransform => transform;
 
         internal float CurrentOpacity => opacity;
@@ -157,7 +157,7 @@ namespace CradleLoader.Drawing
 
         internal int CurrentOrder => order;
 
-        /// <summary>构建回调在 Add 里抛异常、节点被撤回时调用：只标记，不再经过 Surface。</summary>
+        /// <summary>Called when the build callback throws in Add and the node is withdrawn: only marks it, without going through the Surface.</summary>
         internal void MarkDisposed() => disposed = true;
 
         void EnsureUsable()

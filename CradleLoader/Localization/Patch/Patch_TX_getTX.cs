@@ -6,23 +6,23 @@ using XX;
 namespace CradleLoader.Localization.Patch
 {
     /// <summary>
-    /// 让 CradleLoader 文案表（内置文案、<c>.clang</c>、自定义魔法菜单名）里的 key 在原版所有查文本的路径上都能查到：<c>TX.Get</c>、
-    /// <c>&amp;&amp;key</c> 写法（<c>TX.ReplaceTX</c> / <c>STB.AddTxA</c>，主菜单按钮、Designer 按钮标题都走这条）、
-    /// <c>TX.GetA</c> 等最终都调 <c>TX.getTX</c>，所以挂在这里而不是 <c>TX.Get</c> 上。
-    /// 原版优先：原版自己的表（当前语言 → 英文 → 默认语言，与原版回退顺序一致）里有这个 key 就放行走原版；
-    /// 三处都没有才查文案表，查到就直接返回，不让原版记"找不到"；还查不到就放行，原版照常记错误。
-    /// 注意：原版解析 <c>&amp;&amp;key</c> 时 key 只取字母、数字和下划线（<c>TX.isWMatch</c>），
-    /// 带点号的 key 会被截断，要在原版控件里用的 key 只能由这三种字符组成。
+    /// Makes keys in CradleLoader's string table (built-in strings, <c>.clang</c>, custom magic menu names) available on every text lookup path in the game: <c>TX.Get</c>,
+    /// the <c>&amp;&amp;key</c> syntax (<c>TX.ReplaceTX</c> / <c>STB.AddTxA</c>, used by main menu buttons and Designer button titles),
+    /// <c>TX.GetA</c> and so on all end up calling <c>TX.getTX</c>, so the patch goes here rather than on <c>TX.Get</c>.
+    /// The game wins: if the game's own tables (current language → English → default language, the game's fallback order) have the key, the game's path runs;
+    /// only when none of the three has it is the string table checked, and a hit is returned directly so the game logs no "not found"; on a miss the game runs and logs its error as usual.
+    /// Note: when the game parses <c>&amp;&amp;key</c>, the key only takes letters, digits and underscores (<c>TX.isWMatch</c>),
+    /// so keys with dots are cut off; keys meant for vanilla controls may only use those three kinds of characters.
     /// </summary>
     [HarmonyPatch(typeof(TX), nameof(TX.getTX))]
     internal static class Patch_TX_getTX
     {
-        /// <summary>每个 key 一个复用的 <see cref="TX"/>，每次命中时把内容刷成当前语言的文案。</summary>
+        /// <summary>One reused <see cref="TX"/> per key, refreshed with the current language's text on every hit.</summary>
         static readonly Dictionary<string, TX> entries = new(StringComparer.Ordinal);
 
         static bool Prefix(string title, bool no_make, TX.TXFamily NowFam, ref TX __result)
         {
-            // 显式指定语言族的查询（包括原版自己往英文/默认族的回退递归）和"查不到就新建"的查询原样放行，只接管"按当前语言查"。
+            // Lookups with an explicit language family (including the game's own fallback recursion to the English/default family) and "create if missing" lookups pass through untouched; only "look up in the current language" is taken over.
             if (NowFam != null || !no_make || string.IsNullOrEmpty(title))
             {
                 return true;
@@ -55,8 +55,8 @@ namespace CradleLoader.Localization.Patch
         }
 
         /// <summary>
-        /// 原版 <c>TX.getTX</c> 按当前语言查得到这个 key 吗。顺序照搬原版：当前语言族；当前不是默认族时再看英文族（存在且不是当前族），最后看默认族。
-        /// 语言表还没建好（当前族为 null）时按查不到处理。
+        /// Whether the game's <c>TX.getTX</c> finds this key in the current language. Same order as the game: the current language family; when it is not the default family, the English family (if present and not the current one); finally the default family.
+        /// Treated as not found when the language tables are not built yet (current family is null).
         /// </summary>
         static bool VanillaHas(string title)
         {

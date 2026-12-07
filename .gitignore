@@ -361,15 +361,15 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
-# ── CradleLoader ──
-# 本机游戏安装位置：整套构建流程唯一的路径配置，逐机器不同，见仓库根目录的 CradleLoader.props
+# -- CradleLoader --
+# Local game install location: the only path setting of the whole build, different per machine; see CradleLoader.props at the repository root
 aic_path.txt
 
-# AI 编码工具的本机状态
+# Local state of AI coding tools
 .claude/
 .codex/
 .codex-work/
 .agents/
 
-# deploy.ps1 -Package 打出的发布包
+# Release packages built by deploy.ps1 -Package
 /dist/

@@ -7,8 +7,8 @@ using XX;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 自定义 NPC 躯体的共同基类：实现原版 <see cref="M2MagicCaster"/>，让行为树和 <see cref="AIActor.CastMagic"/> 能用它放魔法。
-/// 各成员照原版 NelEnemy 的最简版本，瞄准取挂在它身上的 AI 目标（没有目标就朝面向的方向）。
+/// Common base class of custom NPC bodies: implements the game's <see cref="M2MagicCaster"/> so behavior trees and <see cref="AIActor.CastMagic"/> can cast magic with it.
+/// Each member follows the simplest form of the game's NelEnemy; aiming uses the AI target attached to it (or its facing direction without a target).
 /// </summary>
 internal abstract class CLCasterBody : M2AttackableP, M2MagicCaster
 {
@@ -40,7 +40,7 @@ internal abstract class CLCasterBody : M2AttackableP, M2MagicCaster
 
     public float getCastableMp() => mp;
 
-    // 与原版 NelEnemy.canHoldMagic 一致：只在准备魔法阵时持有魔法。
+    // Same as the game's NelEnemy.canHoldMagic: holds magic only while preparing the magic circle.
     public bool canHoldMagic(MagicItem Mg) => Mg.isPreparingCircle;
 
     public bool isManipulatingMagic(MagicItem Mg) => false;

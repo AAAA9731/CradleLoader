@@ -3,8 +3,8 @@ using System;
 namespace CradleLoader.Map
 {
     /// <summary>
-    /// 标在 VS 生成的 .cmapc 类上，形状同 <see cref="CLCmapAttribute"/>。
-    /// 一个程序集只认第一份，其余记错误日志。所有程序集的连接合并成一张图，只用于 <see cref="CLCmapAttribute"/> 登记的地图。
+    /// Put on the class VS generates for a .cmapc; same shape as <see cref="CLCmapAttribute"/>.
+    /// Only the first one per assembly counts; others log an error. Links from all assemblies are merged into one graph, used only for maps registered with <see cref="CLCmapAttribute"/>.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, Inherited = false)]
     public sealed class CLCmapConnectionsAttribute : Attribute

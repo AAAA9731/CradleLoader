@@ -4,11 +4,11 @@ using System.Collections.Generic;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 搜索框（设置界面与模组管理页共用）的匹配规则，只做字符串判定。调用方须传入已按当前语言求值的显示串（非本地化键、非其它语言译文），确保玩家眼前看到的字才能搜到。
+    /// Matching rules of the search box (shared by the settings UI and the mod manager); string checks only. Callers must pass display strings already evaluated in the current language (not localization keys or other languages' translations), so only the text the player sees is searchable.
     /// </summary>
     internal static class SearchQuery
     {
-        /// <summary>把查询串切成若干条件（空白分隔，AND 语义）；空数组表示无查询，即全部命中。</summary>
+        /// <summary>Splits the query into conditions (whitespace-separated, AND semantics); an empty array means no query, i.e. everything matches.</summary>
         internal static string[] Tokenize(string query)
         {
             if (string.IsNullOrEmpty(query))
@@ -16,14 +16,14 @@ namespace CradleLoader.Infra
                 return [];
             }
 
-            // 全角空格也当分隔符：中日文输入法常打出这个。
-            string[] parts = query.ToLowerInvariant().Split([' ', '\t', '　'], StringSplitOptions.RemoveEmptyEntries);
+            // Full-width spaces are separators too: Chinese and Japanese IMEs often type them.
+            string[] parts = query.ToLowerInvariant().Split([' ', '\t', '\u3000'], StringSplitOptions.RemoveEmptyEntries);
             return parts;
         }
 
         /// <summary>
-        /// <paramref name="haystack"/> 是否满足全部 <paramref name="tokens"/>。
-        /// <paramref name="tokens"/> 为空（没有查询）时恒为 true。
+        /// Whether <paramref name="haystack"/> satisfies all <paramref name="tokens"/>.
+        /// Always true when <paramref name="tokens"/> is empty (no query).
         /// </summary>
         internal static bool Matches(string haystack, IReadOnlyList<string> tokens)
         {
@@ -50,7 +50,7 @@ namespace CradleLoader.Infra
             return true;
         }
 
-        /// <summary>任一 <paramref name="haystacks"/> 单独满足全部条件即算命中（条件不可分散在多个串上）。</summary>
+        /// <summary>Matches when any single one of <paramref name="haystacks"/> satisfies all conditions (conditions cannot be spread across strings).</summary>
         internal static bool MatchesAny(IReadOnlyList<string> tokens, params string[] haystacks)
         {
             if (tokens == null || tokens.Count == 0)
@@ -69,7 +69,7 @@ namespace CradleLoader.Infra
             return false;
         }
 
-        /// <summary>单个条件判定：先按子串，再退回按顺序出现即可的模糊匹配。<paramref name="haystack"/> 须已小写化。</summary>
+        /// <summary>Checks one condition: substring first, then falls back to a fuzzy match where the characters only need to appear in order. <paramref name="haystack"/> must already be lowercase.</summary>
         static bool MatchesOne(string haystack, string token)
         {
             if (string.IsNullOrEmpty(token))

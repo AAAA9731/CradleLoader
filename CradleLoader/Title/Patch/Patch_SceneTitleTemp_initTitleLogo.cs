@@ -4,9 +4,9 @@ using nel.title;
 namespace CradleLoader.Title.Patch
 {
     /// <summary>
-    /// 在标题画面右下角版本号（<c>TxVer</c>，<c>aligny = BOTTOM</c>）下面追加一行 CradleLoader 版本号；
-    /// 直接复用该 <c>TextRenderer</c> 而不另起一个，以沿用其淡入动画和每帧跟随 logo 的定位。
-    /// 换语言会重置该文本，由 <see cref="Patch_SceneTitleTemp_fineTexts"/> 再补一次，文本见 <see cref="TitleVersionLine"/>。
+    /// Appends a CradleLoader version line under the version text at the bottom right of the title screen (<c>TxVer</c>, <c>aligny = BOTTOM</c>);
+    /// it reuses that <c>TextRenderer</c> instead of creating another, to keep its fade-in and per-frame positioning that follows the logo.
+    /// A language change resets the text and <see cref="Patch_SceneTitleTemp_fineTexts"/> appends it again; the text comes from <see cref="TitleVersionLine"/>.
     /// </summary>
     [HarmonyPatch(typeof(SceneTitleTemp), nameof(SceneTitleTemp.initTitleLogo))]
     internal static class Patch_SceneTitleTemp_initTitleLogo

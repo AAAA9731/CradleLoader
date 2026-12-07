@@ -4,10 +4,10 @@ using System.IO;
 
 namespace CradleLoader.Res.Mounts
 {
-    /// <summary>单个模组的挂载列表 + 解析算法。属于 <c>ModResources</c>，每个模组一份。</summary>
+    /// <summary>One mod's mount list plus the resolve algorithm. Owned by <c>ModResources</c>, one per mod.</summary>
     internal sealed class MountTable
     {
-        /// <summary>不做扩展名探测时用的唯一候选后缀（<see cref="ResourceId.Path"/> 原样探测）。</summary>
+        /// <summary>The single candidate suffix when extensions are not probed (<see cref="ResourceId.Path"/> is probed as is).</summary>
         private static readonly string[] NoSuffix = { "" };
 
         private readonly List<DirectoryMount> mounts = new List<DirectoryMount>();
@@ -15,11 +15,11 @@ namespace CradleLoader.Res.Mounts
 
         internal IReadOnlyList<DirectoryMount> Mounts => mounts;
 
-        /// <summary>按 <see cref="DirectoryMount.Priority"/> 降序、同优先级按注册顺序降序排列（后注册的赢）。</summary>
-        /// <remarks>同一物理目录重复挂载是幂等的，直接复用已有条目，避免诊断信息里重复列出同一目录。</remarks>
+        /// <summary>Sorted by <see cref="DirectoryMount.Priority"/> descending, then by registration order descending (later registration wins).</summary>
+        /// <remarks>Mounting the same physical folder again is idempotent and reuses the existing entry, so diagnostics do not list the folder twice.</remarks>
         internal DirectoryMount Add(string absoluteRoot, int priority)
         {
-            // 路径非法时这里就抛；DirectoryMount 的构造函数同样要规范化一次，抛的是同一个异常。
+            // Throws here for an invalid path; the DirectoryMount constructor normalizes again and would throw the same exception.
             string fullPath = Path.GetFullPath(absoluteRoot);
 
             foreach (DirectoryMount existing in mounts)
@@ -42,11 +42,11 @@ namespace CradleLoader.Res.Mounts
             return byPriority != 0 ? byPriority : b.RegistrationOrder.CompareTo(a.RegistrationOrder);
         }
 
-        /// <summary>挂载优先、扩展名次之，命中即停；未命中时 <paramref name="probeLog"/> 记录了所有尝试过的候选。</summary>
+        /// <summary>Mounts first, extensions second, stopping at the first hit; on a miss <paramref name="probeLog"/> records every candidate tried.</summary>
         internal bool TryResolve(ResourceId id, out string absolutePath, out MountProbeLog probeLog) =>
             TryResolve(id, out absolutePath, out _, out probeLog);
 
-        /// <summary>同上，另外带出命中的挂载根目录，供 <see cref="Import.ImportMetaResolver"/> 逐层查找 <c>_import.json</c> 用。</summary>
+        /// <summary>Same as above, and also returns the matching mount root, used by <see cref="Import.ImportMetaResolver"/> to look up <c>_import.json</c> level by level.</summary>
         internal bool TryResolve(ResourceId id, out string absolutePath, out string mountRoot, out MountProbeLog probeLog)
         {
             probeLog = new MountProbeLog(id);
@@ -86,7 +86,7 @@ namespace CradleLoader.Res.Mounts
             return false;
         }
 
-        /// <summary>若 <see cref="ResourceId.Path"/> 已带该 Kind 的候选扩展名，原样探测；否则依次尝试每个候选扩展名。</summary>
+        /// <summary>If <see cref="ResourceId.Path"/> already has a candidate extension of its Kind, probes it as is; otherwise tries each candidate extension in turn.</summary>
         private static IReadOnlyList<string> BuildCandidateSuffixes(ResourceId id)
         {
             IReadOnlyList<string> extensions = id.Kind.CandidateExtensions();

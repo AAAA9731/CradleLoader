@@ -1,7 +1,7 @@
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// CradleLoader.Magic 的日志出口，文案用英文（中文在部分控制台编码下会乱码）。游戏内给玩家看的文字不走这里。
+    /// Log output of CradleLoader.Magic; messages are in English (Chinese garbles under some console encodings). Text shown to players in game does not go through here.
     /// </summary>
     internal static class MagicLog
     {

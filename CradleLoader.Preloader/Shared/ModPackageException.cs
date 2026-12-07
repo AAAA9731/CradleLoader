@@ -2,7 +2,7 @@ using System;
 
 namespace CradleLoader.Loader.Packages
 {
-    /// <summary>模组包自身的问题（清单写错、包损坏、入口类不合规等）；<see cref="Exception.Message"/> 会原样记成这个包没装的原因。</summary>
+    /// <summary>A problem with the mod package itself (bad manifest, corrupted package, invalid entry class, etc.); <see cref="Exception.Message"/> is recorded as is as the reason the package was not installed.</summary>
     internal sealed class ModPackageException : Exception
     {
         internal ModPackageException(string message) : base(message) { }

@@ -25,16 +25,16 @@ internal sealed class CompiledBehavior
     internal string Id { get; }
     internal string MainTree { get; }
     internal Dictionary<string, CaiTree> Trees { get; }
-    /// <summary>本文件声明的参数默认值，不含被引用行为的。有效值见 <see cref="BehaviorRepository"/>。</summary>
+    /// <summary>Parameter defaults declared in this file, not those of referenced behaviors. See <see cref="BehaviorRepository"/> for effective values.</summary>
     internal Dictionary<string, object?> Defaults { get; }
-    /// <summary>本文件声明的参数类型，不含被引用行为的。</summary>
+    /// <summary>Parameter types declared in this file, not those of referenced behaviors.</summary>
     internal Dictionary<string, string> ParameterTypes { get; }
-    /// <summary>SubTree 直接引用的行为 id。</summary>
+    /// <summary>Behavior ids referenced directly by SubTrees.</summary>
     internal IReadOnlyList<string> References { get; }
 
     /// <summary>
-    /// 编译主树得到根节点。被引用的行为在这里才去 <see cref="BehaviorRepository"/> 里找，因为加载顺序不定。
-    /// <paramref name="expanded"/> 为真表示作为别的行为的 SubTree 被展开，节点 id 带 "行为id/" 前缀。
+    /// Compiles the main tree into a root node. Referenced behaviors are looked up in <see cref="BehaviorRepository"/> only here, because load order is not fixed.
+    /// <paramref name="expanded"/> true means it is expanded as another behavior's SubTree, and node ids get a "behaviorId/" prefix.
     /// </summary>
     internal BehaviorNode CreateRoot(bool expanded)
         => BehaviorRepository.WithCreating(Id, () => BehaviorCompiler.CompileTree(Trees[MainTree], expanded ? Id + "/" : string.Empty));
@@ -42,7 +42,7 @@ internal sealed class CompiledBehavior
 
 internal static class BehaviorCompiler
 {
-    /// <summary>内置目录。编译时用于校验，并提供缺省端口值。只读。</summary>
+    /// <summary>Built-in catalog. Used for validation at compile time and supplies default port values. Read-only.</summary>
     static readonly CaiNodeCatalog Catalog = CaiNodeCatalog.CreateBuiltIn();
 
     internal static CompiledBehavior Compile(CaiDocument document)
@@ -55,8 +55,8 @@ internal static class BehaviorCompiler
         return new CompiledBehavior(document.Id, document.MainTree, trees, defaults, types, CaiValidator.SubTreeReferences(document));
     }
 
-    /// <param name="tree">要编译的树。</param>
-    /// <param name="nodePrefix">展开时为 "行为id/"，否则为空串。</param>
+    /// <param name="tree">Tree to compile.</param>
+    /// <param name="nodePrefix">"behaviorId/" when expanded, otherwise an empty string.</param>
     internal static BehaviorNode CompileTree(CaiTree tree, string nodePrefix)
     {
         var nodes = tree.Nodes.ToDictionary(x => x.Id, StringComparer.Ordinal);
@@ -95,14 +95,14 @@ internal static class BehaviorCompiler
                 "CastMagic" => new CastMagicNode(id, String(node, "magic"), Boolean(node, "waitFinish")),
                 _ => throw new InvalidOperationException($"Unsupported behavior node '{node.Type}'."),
             };
-            // SubTree 返回的是被引用行为的根节点，保留它自己的 TypeName。
+            // SubTree returns the referenced behavior's root node, which keeps its own TypeName.
             if (node.Type != "SubTree") compiled.TypeName = node.Type;
             return compiled;
         }
         return CompileNode(tree.Root);
     }
 
-    /// <summary>节点类型在目录中定义的端口缺省值；目录中没有该端口时为 null。</summary>
+    /// <summary>Default port value defined in the catalog for the node type; null if the catalog has no such port.</summary>
     static object? DefaultOf(CaiNode node, string key)
         => Catalog.TryGet(node.Type, out CaiNodeDescriptor descriptor) && descriptor.TryGetPort(key, out CaiPortDescriptor port)
             ? port.DefaultValue
@@ -115,7 +115,7 @@ internal static class BehaviorCompiler
         return Convert.ToDouble(value, CultureInfo.InvariantCulture);
     }
 
-    /// <summary>WeightedSelector 的 weights。缺省为 null，表示等权。校验保证它是非负数组且长度等于子节点数。</summary>
+    /// <summary>WeightedSelector weights. Defaults to null, meaning equal weights. Validation guarantees a non-negative array as long as the child count.</summary>
     static double[]? Weights(CaiNode node)
     {
         if (!node.Ports.TryGetValue("weights", out JToken? value)) return null;
@@ -123,7 +123,7 @@ internal static class BehaviorCompiler
         return items.Select(x => (double)x).ToArray();
     }
 
-    /// <summary>Parallel 的策略端口。SucceedOnOne 与 FailOnOne 映射为 One，SucceedOnAll 与 FailOnAll 映射为 All。</summary>
+    /// <summary>Parallel policy ports. SucceedOnOne and FailOnOne map to One, SucceedOnAll and FailOnAll map to All.</summary>
     static ParallelThreshold Threshold(CaiNode node, string key)
     {
         string? policy = node.Ports.TryGetValue(key, out JToken? value) ? (string?)value : (string?)DefaultOf(node, key);
@@ -151,7 +151,7 @@ internal static class BehaviorCompiler
         return c => checked((int)number(c));
     }
 
-    /// <summary>NativeAction 的 action 端口。值已由校验限定在目录的枚举内，这里只做映射。</summary>
+    /// <summary>NativeAction's action port. Validation already limits the value to the catalog enum; this only maps it.</summary>
     static nel.NAI.TYPE NativeActionType(CaiNode node)
     {
         string name = node.Ports.TryGetValue("action", out JToken? value) ? (string?)value ?? string.Empty : (string?)DefaultOf(node, "action") ?? string.Empty;
@@ -211,13 +211,13 @@ internal sealed class BehaviorRuntime
     readonly BehaviorNode root;
     readonly BehaviorContext context;
     readonly Dictionary<string, string> parameterTypes;
-    /// <summary>有效默认值表（<see cref="BehaviorRepository"/> 解析的结果）；值为 null 表示没有声明默认值。</summary>
+    /// <summary>Effective default table (as resolved by <see cref="BehaviorRepository"/>); a null value means no declared default.</summary>
     readonly Dictionary<string, object?> defaults;
-    /// <param name="behavior">编译好的行为。</param>
-    /// <param name="actor">行为挂在的 actor。</param>
-    /// <param name="parameters">参数当前值表（默认值加上覆盖），运行时直接读写这张表。</param>
-    /// <param name="parameterTypes">有效类型表：本行为与被引用行为的参数合并结果。</param>
-    /// <param name="defaults">有效默认值表，值为 <c>null</c> 表示没有声明默认值。</param>
+    /// <param name="behavior">The compiled behavior.</param>
+    /// <param name="actor">The actor the behavior is attached to.</param>
+    /// <param name="parameters">Current parameter values (defaults plus overrides); the runtime reads and writes this table directly.</param>
+    /// <param name="parameterTypes">Effective type table: parameters of this behavior merged with those of referenced behaviors.</param>
+    /// <param name="defaults">Effective default table; a <c>null</c> value means no declared default.</param>
     internal BehaviorRuntime(CompiledBehavior behavior, AIActor actor, Dictionary<string, object?> parameters,
         Dictionary<string, string> parameterTypes, Dictionary<string, object?> defaults)
     {
@@ -231,7 +231,7 @@ internal sealed class BehaviorRuntime
     internal string BehaviorId { get; }
     internal Dictionary<string, object?> Parameters { get; }
     internal BehaviorNode Root => root;
-    /// <summary>已执行的 Tick 次数。节点的 LastTickIndex 等于它时，说明节点在最近一次 Tick 中执行过。</summary>
+    /// <summary>Number of Ticks run. A node whose LastTickIndex equals it ran in the latest Tick.</summary>
     internal long TickIndex => context.TickIndex;
     internal NodeStatus Tick(float deltaTime)
     {
@@ -247,7 +247,7 @@ internal sealed class BehaviorRuntime
         return true;
     }
     /// <summary>
-    /// 参数恢复为行为声明的默认值。没有声明默认值的删掉，节点改用节点目录的默认值。键不在表里时返回 false。
+    /// Reverts the parameter to the behavior's declared default. Without a declared default it is removed and nodes use the node catalog default. Returns false if the key is not in the table.
     /// </summary>
     internal bool TryRemoveParameter(string key)
     {

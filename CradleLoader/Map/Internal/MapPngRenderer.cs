@@ -17,8 +17,8 @@ namespace CradleLoader.Map.Internal
     }
 
     /// <summary>
-    /// 把游戏现有 M2Camera 完整合成管线的各级 RT 临时重定向到整图尺寸，再做一次单摄像机中心渲染。
-    /// 不复制图层、不拼块，也不重新初始化 Dungeon；finally 会恢复全部 live pipeline 引用。
+    /// Temporarily redirects every RT stage of the game's existing M2Camera compositing pipeline to whole-map size, then does one single-camera centered render.
+    /// Does not copy layers, stitch tiles or reinitialize Dungeon; finally restores all live pipeline references.
     /// </summary>
     internal static class MapPngRenderer
     {

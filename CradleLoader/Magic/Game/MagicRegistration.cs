@@ -4,8 +4,8 @@ using CradleLoader.Magic.Definitions;
 namespace CradleLoader.Magic.Game
 {
     /// <summary>
-    /// 一种自定义魔法在原版侧的登记信息：定义、数字 kind、<see cref="EnumName"/> 和 Notifier 模板。
-    /// 集中在一条记录里，避免各部分分散登记后出现"注册了一半"的魔法（能选中却没有 holder，或有 holder 却读档时被跳过）。
+    /// Vanilla-side registration of one custom magic kind: definition, numeric kind, <see cref="EnumName"/> and Notifier template.
+    /// Kept in one record so no magic ends up "half registered" from separate registrations (selectable without a holder, or with a holder but skipped on save load).
     /// </summary>
     internal sealed class MagicRegistration
     {
@@ -21,13 +21,13 @@ namespace CradleLoader.Magic.Game
 
         internal MGKIND Kind { get; }
 
-        /// <summary>供 <c>FEnum&lt;MGKIND&gt;</c> 双向解析用的大写名字，例如 <c>MYMOD_FIREBALL</c>。</summary>
+        /// <summary>Uppercase name used by <c>FEnum&lt;MGKIND&gt;</c> for two-way parsing, e.g. <c>MYMOD_FIREBALL</c>.</summary>
         internal string EnumName { get; }
 
         /// <summary>
-        /// 显式 Notifier 模板。<c>MagicNotifiearData</c> 在 <c>MGContainer</c> 构造时就已封板，只认原版的几种 kind，
-        /// 所以自定义魔法要用 <c>GetForCaster(Mg, 模板)</c> 这个重载。模板里有一个不绘制、不碰墙和其它物体的空 hit：
-        /// 原版 <c>MagicItem.getAimInitPos</c> 在 <c>Mn</c> 非空时会读 <c>_0</c>。
+        /// Explicit Notifier template. <c>MagicNotifiearData</c> is sealed when <c>MGContainer</c> is constructed and only knows the vanilla kinds,
+        /// so custom magic uses the <c>GetForCaster(Mg, template)</c> overload. The template holds one empty hit that does not draw or touch walls and other objects:
+        /// vanilla <c>MagicItem.getAimInitPos</c> reads <c>_0</c> when <c>Mn</c> is not null.
         /// </summary>
         internal MagicNotifiear NotifierTemplate { get; }
 

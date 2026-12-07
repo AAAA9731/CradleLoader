@@ -9,13 +9,13 @@ namespace CradleLoader
         public static partial class Game
         {
             /// <summary>
-            /// 原版自动存档入口：请求原版立刻自动存档，写入在调用返回前完成。
-            /// 往存档文件里放模组自己的数据是另一个入口 <see cref="CLAPI.Save"/>。
+            /// Vanilla autosave entry: asks the game to autosave right away; the write completes before the call returns.
+            /// Putting a mod's own data into the save file is a different entry point, <see cref="CLAPI.Save"/>.
             /// </summary>
             public static class Save
             {
-                /// <summary>请求自动存档并返回原版是否接受了这次请求；世界还没建好、或原版拒绝时返回 <c>false</c>。Force 模式要求调用方先确认游戏状态安全。</summary>
-                /// <exception cref="ArgumentException"><paramref name="mode"/> 不是本枚举定义的值。</exception>
+                /// <summary>Requests an autosave and returns whether the game accepted the request; <c>false</c> when the world is not built yet or the game refuses. Force mode requires the caller to make sure the game state is safe first.</summary>
+                /// <exception cref="ArgumentException"><paramref name="mode"/> is not a value defined by the enum.</exception>
                 public static bool RequestAutosave(GameAutosaveMode mode = GameAutosaveMode.Normal)
                 {
                     if (!Enum.IsDefined(typeof(GameAutosaveMode), mode))
@@ -29,10 +29,10 @@ namespace CradleLoader
                 }
             }
 
-            /// <summary>原版商店目录（<c>StoreManager</c>）的查询入口；商店目录是进程级对象，建好后一直存在。</summary>
+            /// <summary>Query entry for the game's store catalog (<c>StoreManager</c>); the store catalog is a process-level object that stays once built.</summary>
             public static class Stores
             {
-                /// <summary>按稳定商店键取得原版商店；本版本没有该商店时返回 <c>null</c>（不写游戏日志）。</summary>
+                /// <summary>Gets a vanilla store by stable store key; <c>null</c> when this version has no such store (nothing is written to the game log).</summary>
                 public static StoreManager Find(string storeKey)
                     => string.IsNullOrEmpty(storeKey) ? null : StoreManager.Get(storeKey, no_error: true);
             }

@@ -5,8 +5,8 @@ namespace CradleLoader.Addons.Adapters
     internal static class AdapterSafe
     {
         /// <summary>
-        /// 读取原版对象上的字段：文案系统或场景尚未就绪时个别读取会抛异常，
-        /// 此时退回到稳定的回退值，不能打断整批投影。
+        /// Reads fields of vanilla objects: some reads throw while the text system or scene is not ready yet;
+        /// in that case it falls back to a stable fallback value so the whole projection batch is not interrupted.
         /// </summary>
         internal static T Read<T>(Func<T> read, T fallback)
         {

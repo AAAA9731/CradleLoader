@@ -4,18 +4,18 @@ using System.Collections.Generic;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 一项游戏状态的"写入那一刻"观察。补丁在这项状态的每个写入方法进出时调 <see cref="Enter"/>/<see cref="Exit"/>，
-    /// 最外层那个写入方法退出的那一刻比对一次、有变化当场同步发布；写入方法互相嵌套时只在最外层比一次，中间态不外泄。
-    /// 订阅者在回调里又改了同一项状态时，那次改动在本轮发布结束后再比对一次（最多 <see cref="MaxReruns"/> 轮），不会丢。
+    /// Watches one piece of game state "at the moment of writing". Patches call <see cref="Enter"/>/<see cref="Exit"/> around each write method of that state;
+    /// when the outermost write method exits it is compared once and any change is published synchronously on the spot; nested write methods compare only at the outermost, so intermediate states never leak.
+    /// When a subscriber changes the same state inside its callback, that change is compared again after this round of publishing (up to <see cref="MaxReruns"/> rounds), so it is not lost.
     /// <para>
-    /// 新游戏/读档整体重建世界期间（<see cref="BeginRebuild"/> 到 <see cref="EndRebuild"/>）只记录不发布，
-    /// 重建结束时把当前值记成新基线：存档里的初值不是一次玩家操作。
+    /// While a new game/load rebuilds the whole world (<see cref="BeginRebuild"/> to <see cref="EndRebuild"/>) changes are recorded but not published,
+    /// and at the end the current value becomes the new baseline: initial values from a save are not a player action.
     /// </para>
-    /// 只在 Unity 主线程使用。
+    /// Unity main thread only.
     /// </summary>
     internal abstract class GameStateWatch
     {
-        /// <summary>回调里反复改同一项状态时最多补比几轮，防止两个订阅者互相改值形成死循环。</summary>
+        /// <summary>Most extra comparison rounds when callbacks keep changing the same state, so two subscribers changing each other's values cannot loop forever.</summary>
         const int MaxReruns = 8;
 
         static readonly List<GameStateWatch> All = new();
@@ -33,10 +33,10 @@ namespace CradleLoader.API
             All.Add(this);
         }
 
-        /// <summary>是否正处在新游戏/读档的整体重建里。</summary>
+        /// <summary>Whether a new game/load whole-world rebuild is in progress.</summary>
         internal static bool Rebuilding => rebuildDepth > 0;
 
-        /// <summary>写入方法开始。还没有基线时先把写入前的值记下来，这一次写入才有东西可比。</summary>
+        /// <summary>A write method starts. Without a baseline, records the value before the write first so this write has something to compare against.</summary>
         internal void Enter()
         {
             if (depth++ == 0 && !known)
@@ -45,7 +45,7 @@ namespace CradleLoader.API
             }
         }
 
-        /// <summary>写入方法结束（含抛异常退出）。最外层退出时比对并发布。</summary>
+        /// <summary>A write method ends (including exit by exception). Compares and publishes on the outermost exit.</summary>
         internal void Exit()
         {
             if (depth == 0)
@@ -61,8 +61,8 @@ namespace CradleLoader.API
 
         void Run(bool publish)
         {
-            // 比对时读状态又走进了写入方法（惰性重算的 getter，或订阅者在回调里又写了一次）：不重入，
-            // 记一笔，等外层这一轮比对、发布完再补比一次。
+            // Reading state during comparison went into a write method again (a lazily recomputing getter, or a subscriber writing again in its callback): do not reenter;
+            // note it and compare once more after the outer round finishes comparing and publishing.
             if (observing)
             {
                 rerun = true;
@@ -92,15 +92,15 @@ namespace CradleLoader.API
         }
 
         /// <summary>
-        /// 读当前值并与记下的比：先记下当前值，<paramref name="publish"/> 为 <c>true</c> 时再同步发布变化（订阅者在回调里再改值时，补比那一轮要拿新基线比）。
-        /// 返回是否读到了值：读不到（世界还没建好，或没人订阅不值得比）就不算有基线，下次写入前重新取。
+        /// Reads the current value and compares with the recorded one: records the current value first, then publishes the change synchronously when <paramref name="publish"/> is <c>true</c> (if a subscriber changes the value in its callback, the extra round compares against the new baseline).
+        /// Returns whether a value was read: if not (world not built yet, or nobody subscribes so it is not worth comparing) there is no baseline, and it is fetched again before the next write.
         /// </summary>
         protected abstract bool Observe(bool publish);
 
-        /// <summary>新游戏/读档开始整体重建世界。</summary>
+        /// <summary>A new game/load starts rebuilding the whole world.</summary>
         internal static void BeginRebuild() => rebuildDepth++;
 
-        /// <summary>重建结束：所有观察项把当前值记成基线，不发布。</summary>
+        /// <summary>Rebuild finished: every watch records its current value as the baseline without publishing.</summary>
         internal static void EndRebuild()
         {
             if (rebuildDepth == 0 || --rebuildDepth > 0)

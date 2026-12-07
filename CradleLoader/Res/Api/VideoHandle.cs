@@ -1,8 +1,8 @@
 namespace CradleLoader.Res
 {
     /// <summary>
-    /// 原始 <c>.mp4</c> 视频的轻量句柄，只保留绝对文件路径；播放交给调用方（用 <c>VideoPlayer.url</c> 指向 <see cref="AbsolutePath"/>）。
-    /// <see cref="AbsolutePath"/> 为 <c>null</c> 表示"资源未找到"占位句柄（仅 <see cref="Settings.CLSettings.ResStrictMode"/> 关闭时出现）。
+    /// A lightweight handle to a raw <c>.mp4</c> video holding only the absolute file path; playback is up to the caller (point <c>VideoPlayer.url</c> at <see cref="AbsolutePath"/>).
+    /// <see cref="AbsolutePath"/> of <c>null</c> marks a "resource not found" placeholder handle (only when <see cref="Settings.CLSettings.ResStrictMode"/> is off).
     /// </summary>
     public sealed class VideoHandle
     {
@@ -11,7 +11,7 @@ namespace CradleLoader.Res
             AbsolutePath = absolutePath;
         }
 
-        /// <summary>视频文件的绝对路径；<c>null</c> 表示找不到时的占位句柄。</summary>
+        /// <summary>Absolute path of the video file; <c>null</c> marks the not-found placeholder handle.</summary>
         public string AbsolutePath { get; }
     }
 }

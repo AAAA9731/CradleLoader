@@ -1,4 +1,4 @@
-// 编辑器和加载器共用这份代码。这里关闭可空注解，可能为 null 的返回值在 summary 里写明。
+// Shared by the editor and the loader. Nullable annotations are off here; return values that may be null are noted in the summary.
 #nullable disable
 using System;
 using System.Collections.Generic;
@@ -11,10 +11,10 @@ using System.Xml.Linq;
 namespace CradleLoader.Map.Authoring
 {
     /// <summary>
-    /// .cmapc：一个项目里自定义地图之间的转场连接图，每个项目只有一份。编辑器存盘、生成器和游戏读取共用这份代码。
-    /// 每条 <see cref="CmapcLink"/> 连两个标记点（地图 key + 标记点 key），默认双向。
-    /// 边缘出口（<c>ExitL_/ExitT_/ExitR_/ExitB_</c>）只能连对边的边缘出口（右连左、下连上）；
-    /// 门（<c>ExitD_</c>）可以连到任意标记点；其它标记点只能当落点，所以只能出现在单向连接的终点。
+    /// .cmapc: the transition connection graph between custom maps in a project, one per project. Shared by editor saving, the generator and the game.
+    /// Each <see cref="CmapcLink"/> connects two markers (map key + marker key), two-way by default.
+    /// Edge exits (<c>ExitL_/ExitT_/ExitR_/ExitB_</c>) can only connect to edge exits on the opposite side (right to left, bottom to top);
+    /// doors (<c>ExitD_</c>) can connect to any marker; other markers can only be landing points, so they may only appear as the end of a one-way link.
     /// </summary>
     public sealed class CmapcDocument
     {
@@ -24,7 +24,7 @@ namespace CradleLoader.Map.Authoring
         public int Version { get; set; } = CurrentVersion;
         public List<CmapcLink> Links { get; } = new List<CmapcLink>();
 
-        /// <summary>编辑器里各地图节点的位置，游戏不读。</summary>
+        /// <summary>Positions of map nodes in the editor; not read by the game.</summary>
         public List<CmapcNodePosition> Positions { get; } = new List<CmapcNodePosition>();
 
         public static CmapcDocument Parse(string xml, string sourceName = Extension)
@@ -108,7 +108,7 @@ namespace CradleLoader.Map.Authoring
             return new XDocument(new XDeclaration("1.0", "utf-8", null), root).Declaration + "\n" + root + "\n";
         }
 
-        /// <summary>按走向展开：双向连接给两条，单向给一条。</summary>
+        /// <summary>Expands by direction: two for a two-way link, one for a one-way link.</summary>
         public IEnumerable<CmapcRoute> Routes()
         {
             for (int i = 0; i < Links.Count; i++)
@@ -119,20 +119,20 @@ namespace CradleLoader.Map.Authoring
             }
         }
 
-        /// <summary>从 (map, lp) 出发的那条转场；没有时返回 null。</summary>
+        /// <summary>The transition starting from (map, lp); null when there is none.</summary>
         public CmapcRoute FindRoute(string map, string lp)
             => Routes().FirstOrDefault(r => r.Map == map && r.Lp == lp);
 
         /// <summary>
-        /// 检查连接规则。<paramref name="lookup"/> 按地图 key 找地图文档，找不到返回 null；
-        /// 传 null 时不检查地图和标记点是否存在（只查连接本身的规则）。
-        /// 先剔除自身有错的连接（缺端点、两端同图、端点不存在、出发点不是出口、边缘出口没落到对边），
-        /// 剩下的按登记顺序查出发点冲突；被剔除的连接不占出发点。
+        /// Checks the connection rules. <paramref name="lookup"/> finds a map document by map key and returns null when not found;
+        /// passing null skips checking whether maps and markers exist (only the rules of the links themselves are checked).
+        /// Links with their own errors (missing endpoint, both ends on the same map, endpoint does not exist, start is not an exit, edge exit not landing on the opposite side) are removed first,
+        /// and the rest are checked for start-point conflicts in registration order; removed links do not occupy start points.
         /// </summary>
         public List<CmapcDiagnostic> Validate(Func<string, CmapDocument> lookup)
         {
             var diagnostics = new List<CmapcDiagnostic>();
-            // 自身有错的连接记在这里。它们不参与出发点占用，否则一条无效连接会挤掉同一出口上的有效连接。
+            // Links with their own errors are recorded here. They do not occupy start points, otherwise one invalid link would push out a valid link on the same exit.
             var invalid = new HashSet<int>();
             for (int i = 0; i < Links.Count; i++)
             {
@@ -154,15 +154,15 @@ namespace CradleLoader.Map.Authoring
 
                 if (lookup != null)
                 {
-                    // 两端都要查，不能因为第一端有错就跳过第二端的报错。
+                    // Check both ends; an error on the first end must not skip errors on the second.
                     bool fromBad = CheckEnd(lookup, link.Map, link.Lp, i, name, diagnostics);
                     bool toBad = CheckEnd(lookup, link.ToMap, link.ToLp, i, name, diagnostics);
                     if (fromBad || toBad) invalid.Add(i);
                 }
             }
 
-            // 第一遍：出发点必须是出口，边缘出口只能落到对边。这两种错同样让连接失效。
-            // 已经因为端点无效记过的连接也照查，作者一次看到这条连接的全部问题。
+            // First pass: the start must be an exit, and an edge exit may only land on the opposite side. Both errors also invalidate the link.
+            // Links already recorded for invalid endpoints are still checked, so the author sees all problems of a link at once.
             foreach (CmapcRoute route in Routes())
             {
                 CmapcLink link = Links[route.LinkIndex];
@@ -188,7 +188,7 @@ namespace CradleLoader.Map.Authoring
                 }
             }
 
-            // 第二遍：每个出发点只能去一个地方，只在剩下的连接之间查。
+            // Second pass: each start point may lead to only one place; checked only among the remaining links.
             var departures = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (CmapcRoute route in Routes())
             {
@@ -211,8 +211,8 @@ namespace CradleLoader.Map.Authoring
         }
 
         /// <summary>
-        /// 把从 <paramref name="map"/> 出发的门连接写进门的说明：<c>goto &lt;目标地图&gt;</c> 和 <c>jump_at &lt;落点&gt;</c>，
-        /// 原有的这两行被替换。返回改动的门数。编译地图前调用；边缘出口不在这里处理（运行时补丁按连接图找落点）。
+        /// Writes door links starting from <paramref name="map"/> into the door's description: <c>goto &lt;target map&gt;</c> and <c>jump_at &lt;landing point&gt;</c>,
+        /// replacing existing lines of these two. Returns the number of doors changed. Call before compiling the map; edge exits are not handled here (the runtime patch finds landing points from the connection graph).
         /// </summary>
         public int ApplyDoors(CmapDocument map)
         {
@@ -231,7 +231,7 @@ namespace CradleLoader.Map.Authoring
             return changed;
         }
 
-        // 返回这次是否加了 Error 级诊断（地图不存在或标记点不存在），调用方据此把连接记为无效。
+        // Returns whether an Error diagnostic was added this time (map or marker does not exist); the caller then records the link as invalid.
         private static bool CheckEnd(Func<string, CmapDocument> lookup, string mapKey, string lp, int index, string name, List<CmapcDiagnostic> diagnostics)
         {
             CmapDocument map = lookup(mapKey);
@@ -252,7 +252,7 @@ namespace CradleLoader.Map.Authoring
             => double.TryParse((string)element.Attribute(name), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ? value : 0;
     }
 
-    /// <summary>一条连接。双向时从任一端出发都会落到另一端。</summary>
+    /// <summary>A link. When two-way, starting from either end lands at the other.</summary>
     public sealed class CmapcLink
     {
         public string Map { get; set; } = "";
@@ -264,7 +264,7 @@ namespace CradleLoader.Map.Authoring
         public string Describe() => Map + "/" + Lp + (OneWay ? " -> " : " <-> ") + ToMap + "/" + ToLp;
     }
 
-    /// <summary>有向的一次转场：从 (Map, Lp) 出发，落到 (ToMap, ToLp)。LinkIndex 指回 <see cref="CmapcDocument.Links"/>。</summary>
+    /// <summary>One directed transition: from (Map, Lp) to (ToMap, ToLp). LinkIndex points back into <see cref="CmapcDocument.Links"/>.</summary>
     public sealed class CmapcRoute
     {
         public CmapcRoute(string map, string lp, string toMap, string toLp, int linkIndex)
@@ -283,7 +283,7 @@ namespace CradleLoader.Map.Authoring
         public int LinkIndex { get; }
     }
 
-    /// <summary>编辑器里地图节点的位置（像素），游戏不读。</summary>
+    /// <summary>Position of a map node in the editor (pixels); not read by the game.</summary>
     public sealed class CmapcNodePosition
     {
         public string Map { get; set; } = "";
@@ -293,15 +293,15 @@ namespace CradleLoader.Map.Authoring
 
     public enum CmapcEndpointKind
     {
-        /// <summary>普通标记点，只能当落点。</summary>
+        /// <summary>Plain marker; can only be a landing point.</summary>
         Other,
-        /// <summary>边缘出口 ExitL_/ExitT_/ExitR_/ExitB_。</summary>
+        /// <summary>Edge exit ExitL_/ExitT_/ExitR_/ExitB_.</summary>
         Edge,
-        /// <summary>门 ExitD_。</summary>
+        /// <summary>Door ExitD_.</summary>
         Door,
     }
 
-    /// <summary>按标记点 key 的前缀区分出口种类，规则同原版 M2LpMapTransfer 的 RegTransferLp、RegTransferDoorLp：名字取前缀后第一段不含空白的字符。</summary>
+    /// <summary>Tells exit kinds apart by marker key prefix, same rules as vanilla M2LpMapTransfer's RegTransferLp and RegTransferDoorLp: the name is the first run of non-whitespace characters after the prefix.</summary>
     public static class CmapcEndpoints
     {
         private static readonly Regex EdgePattern = new Regex(@"^Exit([LTRB])_(\S+)", RegexOptions.CultureInvariant);
@@ -315,7 +315,7 @@ namespace CradleLoader.Map.Authoring
             return CmapcEndpointKind.Other;
         }
 
-        /// <summary>边缘出口的方向字母（L/T/R/B）和名字：<c>ExitR_east</c> 给出 'R' 和 "east"。不是边缘出口时返回 false。</summary>
+        /// <summary>Direction letter (L/T/R/B) and name of an edge exit: <c>ExitR_east</c> gives 'R' and "east". Returns false when not an edge exit.</summary>
         public static bool TryParseEdge(string lpKey, out char side, out string name)
         {
             Match match = EdgePattern.Match(lpKey ?? "");
@@ -324,7 +324,7 @@ namespace CradleLoader.Map.Authoring
             return match.Success;
         }
 
-        /// <summary>对边：L 对 R，T 对 B。</summary>
+        /// <summary>Opposite side: L to R, T to B.</summary>
         public static char Opposite(char side)
         {
             switch (side)
@@ -355,7 +355,7 @@ namespace CradleLoader.Map.Authoring
 
         public CmapcSeverity Severity { get; }
 
-        /// <summary>出问题的连接在 <see cref="CmapcDocument.Links"/> 里的下标。</summary>
+        /// <summary>Index of the problem link in <see cref="CmapcDocument.Links"/>.</summary>
         public int LinkIndex { get; }
 
         public string Message { get; }
@@ -367,10 +367,10 @@ namespace CradleLoader.Map.Authoring
         public override string ToString() => Severity + ": " + Message;
     }
 
-    /// <summary>标记点说明（META）按行读写：每行 "键 参数…"。</summary>
+    /// <summary>Reads and writes a marker description (META) by line: each line is "key args...".</summary>
     public static class CmapcMeta
     {
-        /// <summary>把 <paramref name="key"/> 这一行换成 "key value"（没有就加到末尾）；同键的多余行删掉。</summary>
+        /// <summary>Replaces the <paramref name="key"/> line with "key value" (appended if missing); extra lines with the same key are removed.</summary>
         public static string SetLine(string comment, string key, string value)
         {
             var lines = (comment ?? "").Replace("\r\n", "\n").Split('\n').ToList();
@@ -391,7 +391,7 @@ namespace CradleLoader.Map.Authoring
             return string.Join("\n", lines);
         }
 
-        /// <summary>取 <paramref name="key"/> 这一行的参数部分；没有时返回 null。</summary>
+        /// <summary>Gets the argument part of the <paramref name="key"/> line; null when missing.</summary>
         public static string GetLine(string comment, string key)
         {
             foreach (string raw in (comment ?? "").Replace("\r\n", "\n").Split('\n'))

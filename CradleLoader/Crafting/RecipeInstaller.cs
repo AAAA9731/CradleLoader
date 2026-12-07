@@ -9,7 +9,7 @@ using XX;
 
 namespace CradleLoader.Crafting
 {
-    /// <summary>原版 <c>RCP.initScript</c> 读完 <c>Data/recipe</c> 之后，把模组的配方装进同一张表（<c>RCP.ARp</c>）。</summary>
+    /// <summary>After the game's <c>RCP.initScript</c> reads <c>Data/recipe</c>, installs mod recipes into the same table (<c>RCP.ARp</c>).</summary>
     [HarmonyPatch(typeof(RCP), nameof(RCP.initScript))]
     internal static class Patch_RCP_initScript_Crafting
     {
@@ -18,17 +18,17 @@ namespace CradleLoader.Crafting
     }
 
     /// <summary>
-    /// 把扫描通过的配方装进原版配方表。分几遍做，顺序无关：
-    /// 1. 检查 key 和物品 key 是否空闲，建 <c>RCP.Recipe</c> 并加进表（这样本模组配方之间能互相引用）；
-    /// 2. 填材料。任何材料查不到就撤掉这条；被撤掉的配方又被别人引用的，那条也查不到，循环到不再有撤销；
-    /// 3. 只给装成功的配方建配方书物品、登记文案。
-    /// 第 3 遍才建物品，所以撤销时不用回收物品表里的条目。
+    /// Installs scanned recipes into the game's recipe table. Done in several passes, so order does not matter:
+    /// 1. Check that the key and item key are free, create <c>RCP.Recipe</c> and add it to the table (so this mod's recipes can reference each other);
+    /// 2. Fill in ingredients. If any ingredient is not found the recipe is removed; a recipe referencing a removed one then fails too, so this loops until nothing more is removed;
+    /// 3. Create recipe book items and register strings only for recipes installed successfully.
+    /// Items are created only in pass 3, so removal never needs to reclaim item table entries.
     /// </summary>
     internal static class RecipeInstaller
     {
         const string Tag = "[CradleLoader.Crafting]";
 
-        // 配方书的分类、颜色、图标照原版 RCP.initScript；饮品（IsWater）的两种颜色也照原版。
+        // Recipe book category, colors and icon follow the game's RCP.initScript; the two drink (IsWater) colors also follow the game.
         const uint BookCategory = 2097153u;
         const uint BookColor = 4294942310u;
         const uint ActiholWaterColor = 4281388200u;
@@ -52,7 +52,7 @@ namespace CradleLoader.Crafting
 
             public bool IsItemCategory(string name) => FEnum<NelItem.CATEG>.TryParse(name, out _);
 
-            // 合成走原版的 calcCateg，和原版读数据时用的是同一条路。
+            // Combining goes through the game's calcCateg, the same path the game uses when reading data.
             public RCP.RPI_CATEG MakeCategory(IReadOnlyList<string> names) => RCP.calcCateg(string.Join("|", names), out _);
 
             public NelItem.CATEG MakeItemCategory(IReadOnlyList<string> names) => NelItem.calcCateg(string.Join("|", names));
@@ -79,7 +79,7 @@ namespace CradleLoader.Crafting
                 entry.Reason = null;
             }
 
-            // 第 1 遍：建 Recipe 对象并加进表。
+            // Pass 1: create Recipe objects and add them to the table.
             var live = new List<Live>();
             foreach (CraftEntry entry in CraftRegistry.Entries.Where(e => !e.Rejected))
             {
@@ -108,7 +108,7 @@ namespace CradleLoader.Crafting
                 live.Add(new Live { Entry = entry, Recipe = recipe });
             }
 
-            // 第 2 遍：填材料。撤销会让别人的引用失效，所以循环到一轮里没有撤销为止。每一轮都整条重建，免得留下上一轮的半成品。
+            // Pass 2: fill in ingredients. Removals invalidate others' references, so loop until a round has no removal. Each round rebuilds the whole recipe so no half-built state from the previous round is left.
             var resolver = new GameResolver();
             bool changed;
             do
@@ -136,7 +136,7 @@ namespace CradleLoader.Crafting
             }
             while (changed);
 
-            // 第 3 遍：配方书物品和文案，只给装成功的。
+            // Pass 3: recipe book items and strings, only for recipes installed successfully.
             foreach (Live item in live)
             {
                 NelItem book = CreateBook(item.Entry);
@@ -154,7 +154,7 @@ namespace CradleLoader.Crafting
             Plugin.Logger.LogInfo($"{Tag} Installed {installed} custom recipe(s) into the game's recipe table.");
         }
 
-        /// <summary>先按原版物品 key 查；查不到再当作 Addons 物品 id（如 <c>mymod.berry</c>）换算成原版 key 查。合成表里模组物品写的是 Addons id。</summary>
+        /// <summary>Looks up a vanilla item key first; if not found, treats it as an Addons item id (e.g. <c>mymod.berry</c>) and converts it to a vanilla key. Crafting tables refer to mod items by Addons id.</summary>
         static NelItem FindItemByKeyOrAddonId(string key)
         {
             NelItem item = NelItem.GetById(key, no_error: true);
@@ -167,7 +167,7 @@ namespace CradleLoader.Crafting
             return nativeKey == null ? null : NelItem.GetById(nativeKey, no_error: true);
         }
 
-        /// <summary>key 被占用时返回原因，空闲返回 null。</summary>
+        /// <summary>Returns why the key is taken, or null if it is free.</summary>
         static string KeyTaken(CraftEntry entry, List<RCP.Recipe> table)
         {
             if (table.Any(r => r.key == entry.Key))
@@ -209,7 +209,7 @@ namespace CradleLoader.Crafting
         }
 
         /// <summary>
-        /// 原版 <c>%</c> 属性的效果。没写的保留 <c>RCP.Recipe</c> 的默认值；饮品照原版，在 CostReduceRatio 之后再乘 1.35。
+        /// Effects of the game's <c>%</c> properties. Unset ones keep <c>RCP.Recipe</c> defaults; drinks follow the game, multiplying by a further 1.35 after CostReduceRatio.
         /// </summary>
         static void ApplyProperties(RCP.Recipe recipe, CctRecipe cct)
         {
@@ -228,7 +228,7 @@ namespace CradleLoader.Crafting
             recipe.create_count = cct.ResultCount;
         }
 
-        /// <summary>按原版 <c>RCP.initScript</c> 的写法建配方书，编号用扩展物品的 <c>ushort.MaxValue</c>。</summary>
+        /// <summary>Creates a recipe book the way the game's <c>RCP.initScript</c> does, numbered with extended items' <c>ushort.MaxValue</c>.</summary>
         static NelItem CreateBook(CraftEntry entry)
         {
             CctRecipe cct = entry.Recipe;
@@ -252,8 +252,8 @@ namespace CradleLoader.Crafting
         }
 
         /// <summary>
-        /// 配方名和说明写进 CradleLoader 的文案表，原版 <c>Recipe.title</c> 查的 <c>Recipe_title_</c> 和 <c>Recipe_desc_</c> key 就能查到。
-        /// 文案本身可以是 <c>&amp;&amp;key</c>，由文案表求值。炼金类的名字是产出物品的，不登记 title。
+        /// Writes the recipe name and description into CradleLoader's string table, so the <c>Recipe_title_</c> and <c>Recipe_desc_</c> keys the game's <c>Recipe.title</c> looks up resolve.
+        /// The strings themselves can be <c>&amp;&amp;key</c>, resolved by the string table. Alchemy names come from the product item, so no title is registered.
         /// </summary>
         static void RegisterTexts(CraftEntry entry)
         {
@@ -271,7 +271,7 @@ namespace CradleLoader.Crafting
 
         static void RegisterText(string key, string text)
         {
-            // 重新安装（原版重跑 initScript）时文案已经在，不再登记，免得每次都报重复。
+            // On reinstall (the game reruns initScript) the strings already exist; skip registering so duplicates are not reported every time.
             if (!CLAPI.Localization.Contains(key))
             {
                 CLAPI.Localization.Register(key, new LocalizedText(text), Tag);

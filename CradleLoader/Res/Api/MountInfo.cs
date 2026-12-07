@@ -1,11 +1,11 @@
 namespace CradleLoader.Res
 {
-    /// <summary><see cref="ModResources.Mounts"/> 对外暴露的只读挂载点信息。</summary>
+    /// <summary>Read-only mount information exposed by <see cref="ModResources.Mounts"/>.</summary>
     public readonly struct MountInfo
     {
-        /// <summary>挂载根目录的绝对路径（已经 <c>Path.GetFullPath</c> 规范化）。</summary>
+        /// <summary>Absolute path of the mount root (normalized with <c>Path.GetFullPath</c>).</summary>
         public string RootPath { get; }
-        /// <summary>挂载优先级，越大越先探测；相同时后挂载的先探测。</summary>
+        /// <summary>Mount priority; higher is probed first; on ties, later mounts are probed first.</summary>
         public int Priority { get; }
 
         internal MountInfo(string rootPath, int priority)

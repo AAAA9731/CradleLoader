@@ -10,16 +10,16 @@ using XX;
 namespace CradleLoader.Settings.UI
 {
     /// <summary>
-    /// 原版设置界面里的模组设置页：第一页底部加一个"模组设置"按钮，点进去后原版设置窗口从左边往右缩，让出的位置摆一个新窗口列出模组名字，
-    /// 列表最下面是"返回"按钮；原版窗口里换成选中模组的全部分区。
-    /// 右侧内容的做法照搬原版"摇杆灵敏度"子页：页本身是 <c>BxOut</c> 下的一个 tab，打开时用原版 <c>fineTabVisibility</c> 换上它并收起分类页签行。
-    /// 取消键先从右侧回到左侧列表，再按一次回到第一页。每个模组的面板在设置界面构造时就全部建好，切换模组只是换哪块面板参与排版，
-    /// 所以搜索能跨模组判断命中：没有命中的模组在左侧灰掉，面板里不匹配的行划去，"模组设置"按钮在所有模组都没命中时划去。
-    /// 全局单例，同一时刻只有一个设置界面立着。
+    /// The mod settings page inside the game's settings screen: a "Mod Settings" button at the bottom of the first page; clicking it shrinks the game's settings window from the left and places a new window listing mod names in the freed space,
+    /// with a "Back" button at the bottom of the list; the game's window switches to all sections of the selected mod.
+    /// The right-hand content copies the game's "stick sensitivity" sub-page: the page is a tab under <c>BxOut</c>, swapped in with the game's <c>fineTabVisibility</c> on open while the category tab row is collapsed.
+    /// The cancel key first returns from the right to the list on the left, and a second press returns to the first page. Every mod's panel is built when the settings screen is constructed, and switching mods only changes which panel takes part in layout,
+    /// so search can judge matches across mods: mods without matches are grayed out on the left, non-matching rows in a panel are struck through, and the "Mod Settings" button is struck through when no mod matches.
+    /// A global singleton; only one settings screen stands at a time.
     /// </summary>
     internal static class ModSettingsPage
     {
-        /// <summary>第一页上那个按钮的检索名；带 <c>plrs_</c> 前缀免得撞上原版的名字。原版按这个名字记住返回时该选中谁。</summary>
+        /// <summary>Lookup name of the button on the first page; the <c>plrs_</c> prefix avoids clashing with the game's names. The game uses this name to remember what to select on return.</summary>
         const string OpenButtonName = "plrs_mods";
 
         const string PageName = "plrs_mods_page";
@@ -29,54 +29,54 @@ namespace CradleLoader.Settings.UI
         const string PanelPrefix = "plrs_mods_panel_";
         const string ListButtonPrefix = "plrs_mods_btn_";
 
-        /// <summary>搜索登记里模组面板的页 key 前缀，见 <see cref="SettingsSearchFilter.TabRecorder.Key"/>。</summary>
+        /// <summary>Page key prefix of mod panels in the search records; see <see cref="SettingsSearchFilter.TabRecorder.Key"/>.</summary>
         const string RecordKeyPrefix = "mods/";
 
-        /// <summary>按钮尺寸取原版"按键设置""重置"按钮的值。</summary>
+        /// <summary>Button size, taken from the game's "Key Config" and "Reset" buttons.</summary>
         const float OpenButtonWidth = 246f;
         const float OpenButtonLineHeight = 32f;
 
-        /// <summary>列表窗口顶上标题行与底下"返回"按钮的高度。</summary>
+        /// <summary>Height of the title row at the top of the list window and of the "Back" button at the bottom.</summary>
         const float TitleHeight = 30f;
         const float BackButtonHeight = 32f;
 
-        /// <summary>列表窗口占原版窗口宽度的比例与上下限。</summary>
+        /// <summary>The list window's share of the game window width, with lower and upper limits.</summary>
         const float ListWidthRatio = 0.3f;
         const float ListMinWidth = 170f;
         const float ListMaxWidth = 230f;
         const float ListButtonHeight = 30f;
         const float ListMargin = 4f;
 
-        /// <summary>列表窗口的左右留白；原版窗口的留白（标题画面 28）对这么窄的窗口太宽。</summary>
+        /// <summary>Left/right margin of the list window; the game window's margin (28 on the title screen) is too wide for such a narrow window.</summary>
         const float ListWindowMarginLR = 14f;
 
-        /// <summary>两个窗口之间的间距。</summary>
+        /// <summary>Gap between the two windows.</summary>
         const float WindowGap = 10f;
 
-        /// <summary>出现动画：方向 0（从右往左滑进来），与原版设置面板一致。</summary>
+        /// <summary>Appear animation: direction 0 (slides in from right to left), same as the game's settings panel.</summary>
         const int AppearDir = 0;
         const float AppearLen = 30f;
 
-        /// <summary>面板左右留白，原版分类页（<c>setBoxMainStencil</c>）是 22，面板窄一些，收一点。</summary>
+        /// <summary>Panel left/right margin; the game's category page (<c>setBoxMainStencil</c>) uses 22, and the panel is narrower, so a bit less.</summary>
         const float PanelMarginLR = 12f;
         const float PanelScrollMargin = 8f;
 
         /// <summary>
-        /// 两边滚动区各自的遮罩编号。面板与原版分类页一样用 238（两者不会同时显示），列表另取一个不和原版冲突的值；
-        /// 用同一个值会让一边滚出边界的内容画进另一边。
+        /// Mask IDs of the two scroll areas. The panel uses 238 like the game's category page (the two are never shown together), and the list takes another value that does not clash with the game;
+        /// sharing one value would let content scrolled out of one side draw into the other.
         /// </summary>
         const int PanelStencil = 238;
         const int ListStencil = 236;
 
-        /// <summary>与原版文字同色。</summary>
+        /// <summary>Same color as the game's text.</summary>
         const uint TextColor = 4283780170u;
 
 #if !AIC_030_OR_GREATER
-        /// <summary>0.29 的原版按 key 管理页（<c>UiCFG.OTab</c>），模组设置页也登记一个 key。</summary>
+        /// <summary>The game in 0.29 manages pages by key (<c>UiCFG.OTab</c>), so the mod settings page registers a key too.</summary>
         const string PageKey = "PLRS_MODS";
 #endif
 
-        /// <summary>左侧列表里的一个模组。</summary>
+        /// <summary>One mod in the list on the left.</summary>
         sealed class Mod
         {
             internal Mod(string name)
@@ -103,17 +103,17 @@ namespace CradleLoader.Settings.UI
         static Mod shown;
         static bool open;
 
-        /// <summary>左侧列表窗口：自建一个窗口族挂在原版窗口的父物体下，坐标、深度与原版窗口一致，开关全由这里控制。</summary>
+        /// <summary>The list window on the left: a window family of its own under the game window's parent, with the same coordinates and depth as the game window; opening and closing are controlled entirely here.</summary>
         static GameObject host;
         static UiBoxDesignerFamily family;
         static UiBoxDesigner window;
         static aBtn backButton;
 
-        /// <summary>列表窗口宽度 + 间距，即原版窗口打开模组设置页时要缩掉的宽度。</summary>
+        /// <summary>List window width + gap, i.e. how much the game window shrinks when the mod settings page opens.</summary>
         static float shrink;
         static float listWidth;
 
-        /// <summary>打开前原版窗口的大小与位置，退出时原样放回。</summary>
+        /// <summary>The game window's size and position before opening, restored on exit.</summary>
         static float savedW;
         static float savedH;
         static float savedX;
@@ -125,18 +125,18 @@ namespace CradleLoader.Settings.UI
         static string returnKey;
 #endif
 
-        /// <summary><paramref name="cfg"/> 当前是否停在模组设置页。</summary>
+        /// <summary>Whether <paramref name="cfg"/> is currently on the mod settings page.</summary>
         internal static bool IsOpen(UiCFG cfg) => open && cfg != null && ReferenceEquals(owner, cfg);
 
-        // ================== 构造 ==================
+        // ================== Construction ==================
 
         /// <summary>
-        /// 第一页内容建好时（原版 <c>FnCfgTabCreateAfter</c> 委托里）在页尾加"模组设置"按钮，并登记进搜索：
-        /// 任一模组有命中时按钮保持可用，否则划去。此时 <c>BxOut</c> 的挂载目标就是 <paramref name="tab"/>。
+        /// When the first page's content is built (in the game's <c>FnCfgTabCreateAfter</c> delegate), adds the "Mod Settings" button at the page end and records it for search:
+        /// the button stays usable while any mod matches and is struck through otherwise. At this point <c>BxOut</c>'s attach target is <paramref name="tab"/>.
         /// </summary>
-        /// <param name="cfg">原版设置界面。</param>
-        /// <param name="tab">第一页的内容容器，按钮登记进它的搜索记录。</param>
-        /// <param name="key">该页的页签 key（0.30 为 <c>general</c>，0.29 为 null）。</param>
+        /// <param name="cfg">The game's settings screen.</param>
+        /// <param name="tab">Content container of the first page; the button is recorded in its search records.</param>
+        /// <param name="key">The page's tab key (<c>general</c> in 0.30, null in 0.29).</param>
         internal static void AddOpenButton(UiCFG cfg, Designer tab, string key)
         {
             UiBoxDesigner box = cfg.BxOut;
@@ -161,8 +161,8 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// <c>UiCFG</c> 构造完（所有原版页都已建好）：建出模组设置页和左侧列表窗口，先藏起来。
-        /// 页的宽度是原版分类页的宽度减去打开时窗口缩掉的宽度，高度再加上分类页签行的高度，因为打开时页签行会收起。
+        /// After the <c>UiCFG</c> is constructed (all of the game's pages built): builds the mod settings page and the list window on the left, hidden for now.
+        /// The page width is the game category page's width minus the width the window shrinks by on open, and its height adds the category tab row height, since the tab row collapses on open.
         /// </summary>
         internal static void Build(UiCFG cfg)
         {
@@ -193,7 +193,7 @@ namespace CradleLoader.Settings.UI
             }
             catch
             {
-                // 建到一半的页已经挂在原版窗口里了，先把它藏回去，免得画在第一页下面；之后由调用方 Forget。
+                // The half-built page is already attached to the game window; hide it again so it does not draw below the first page; the caller then Forgets it.
                 try
                 {
                     box.endTab(extend_by_using_size: false);
@@ -218,7 +218,7 @@ namespace CradleLoader.Settings.UI
             page.alignx = ALIGN.LEFT;
             page.init();
 
-            // 面板之间互相顶替，宽高都与页相同。
+            // Panels replace each other and share the page's width and height.
             float panelWidth = page.use_w;
             int settingCount = 0;
             for (int i = 0; i < mods.Count; i++)
@@ -226,12 +226,12 @@ namespace CradleLoader.Settings.UI
                 settingCount += BuildPanel(cfg, mods[i], i, panelWidth, height);
             }
 
-            // 页的大小是定死的，不让 endTab 按内容撑大（各模组面板在建的时候会排成好几行）。
+            // The page size is fixed; do not let endTab grow it to the content (each mod panel lays out in several rows while being built).
             box.endTab(extend_by_using_size: false);
 
             BuildWindow(cfg, box);
 
-            // 只让一块面板参与排版。
+            // Only one panel takes part in layout.
             shown = null;
             Show(mods[0]);
             ConnectListToPanels();
@@ -245,7 +245,7 @@ namespace CradleLoader.Settings.UI
             }
         }
 
-        /// <summary>把已注册的分区按声明它的程序集归到模组名下；CradleLoader 自己的分区排序权重最小，排在最前。</summary>
+        /// <summary>Files registered sections under mod names by their declaring assembly; CradleLoader's own sections have the lowest sort weight and come first.</summary>
         static void Collect()
         {
             var byOwner = new Dictionary<Assembly, Mod>();
@@ -262,7 +262,7 @@ namespace CradleLoader.Settings.UI
             }
         }
 
-        /// <summary>列表里显示的模组名：模组包用包名，普通插件用插件名，都对不上时用分区标题。</summary>
+        /// <summary>Mod name shown in the list: the package name for mod packages, the plugin name for plain plugins, the section title when neither matches.</summary>
         static string NameOf(SettingGroup group)
         {
             if (group.IsLoaderGroup)
@@ -274,8 +274,8 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// 左侧列表窗口：顶上标题，中间是可滚动的模组列表，最下面固定一个"返回"按钮。
-        /// 窗口与原版窗口同高，边框样式取原版窗口的。
+        /// The list window on the left: a title at the top, a scrollable mod list in the middle, and a fixed "Back" button at the bottom.
+        /// The window has the same height as the game window and takes its border style.
         /// </summary>
         static void BuildWindow(UiCFG cfg, UiBoxDesigner box)
         {
@@ -307,7 +307,7 @@ namespace CradleLoader.Settings.UI
             });
             window.Br();
 
-            // use_h 已扣掉标题行和它下面的间距，只需再留出"返回"按钮那一行。
+            // use_h already excludes the title row and the gap below it; only the "Back" button row needs to be left.
             float listHeight = Math.Max(ListButtonHeight,
                 window.use_h - BackButtonHeight - window.item_margin_y_px - 2f);
             Designer list = window.addTab(ListName, window.use_w, listHeight, window.use_w, listHeight, use_scroll: true);
@@ -319,7 +319,7 @@ namespace CradleLoader.Settings.UI
             list.item_margin_x_px = 0f;
             list.item_margin_y_px = ListMargin;
             list.alignx = ALIGN.CENTER;
-            // 上下首尾不在列表里循环，接到"返回"按钮上（见下）。
+            // Up/down at the ends does not loop within the list but goes to the "Back" button (see below).
             list.selectable_loop = 0;
             list.use_button_connection = true;
             list.init();
@@ -327,7 +327,7 @@ namespace CradleLoader.Settings.UI
             for (int i = 0; i < mods.Count; i++)
             {
                 Mod mod = mods[i];
-                // 普通 Designer 的 addButton 建的是基类 aBtn，"row" 皮肤会落到不带高亮的 ButtonSkinRow；原版界面用的是 aBtnNel。
+                // addButton on a plain Designer creates the base aBtn, and the "row" skin falls back to ButtonSkinRow without highlight; the game's UI uses aBtnNel.
                 mod.Button = list.addButtonT<aBtnNel>(new DsnDataButton
                 {
                     name = ListButtonPrefix + i,
@@ -371,7 +371,7 @@ namespace CradleLoader.Settings.UI
                 fnHover = b => CLSettingsScreen.ShowDescription(cfg, b, null),
             });
 
-            // 列表首尾与"返回"按钮首尾相接，上下键能在列表和按钮之间转圈。
+            // The ends of the list and the "Back" button connect, so up/down keys cycle between the list and the button.
             aBtn first = mods[0].Button;
             aBtn last = mods[mods.Count - 1].Button;
             if (first != null && last != null && backButton != null)
@@ -383,7 +383,7 @@ namespace CradleLoader.Settings.UI
             family.deactivate(immediate: true);
         }
 
-        /// <summary>一个模组的面板：配置照原版分类页（<c>UiCFG.setBoxMainStencil</c>），内容经 <c>BxOut</c> 的挂载链画进去。返回设置项条数。</summary>
+        /// <summary>One mod's panel: configured like the game's category page (<c>UiCFG.setBoxMainStencil</c>), content drawn through <c>BxOut</c>'s attach chain. Returns the number of settings.</summary>
         static int BuildPanel(UiCFG cfg, Mod mod, int index, float width, float height)
         {
             UiBoxDesigner box = cfg.BxOut;
@@ -404,11 +404,11 @@ namespace CradleLoader.Settings.UI
             mod.Record = SettingsSearchFilter.OpenTab(panel, RecordKeyPrefix + mod.Name);
             mod.Record.Title = mod.Name;
 
-            // 此刻 BxOut → 页 → 面板是一条挂载链，经 BxOut 加的控件落进面板，名字登记在 BxOut 上。
+            // At this point BxOut → page → panel is an attach chain: controls added through BxOut land in the panel, with names registered on BxOut.
             int count = CLSettingsScreen.Append(cfg, mod.Record, mod.Groups);
             page.endTab();
 
-            // 新建的块默认参与排版；除第一块外先熄掉，免得后面的面板被挤到下一行再往下排。
+            // New blocks take part in layout by default; switch off all but the first so later panels are not pushed to the next row and further down.
             if (index > 0)
             {
                 DesignerRowMem.DsnMem mem = page.getRowManager().getBlockMemory(panel);
@@ -423,7 +423,7 @@ namespace CradleLoader.Settings.UI
             return count;
         }
 
-        /// <summary>左侧按钮按右键进对应面板；面板里左右键用来改值，回列表靠取消键（见 <see cref="Run"/>）。</summary>
+        /// <summary>Right on a list button enters its panel; in the panel left/right change values, and the cancel key returns to the list (see <see cref="Run"/>).</summary>
         static void ConnectListToPanels()
         {
             foreach (Mod mod in mods)
@@ -445,7 +445,7 @@ namespace CradleLoader.Settings.UI
 #endif
         }
 
-        /// <summary>分类页签行连同它下面的间距占的高度；打开模组设置页时这一行收起，页往上占满。</summary>
+        /// <summary>Height of the category tab row plus the gap below it; the row collapses when the mod settings page opens, and the page takes the space.</summary>
         static float TabRowHeight(UiCFG cfg)
         {
 #if AIC_030_OR_GREATER
@@ -456,7 +456,7 @@ namespace CradleLoader.Settings.UI
             return row == null ? 0f : row.get_sheight_px() + cfg.BxOut.item_margin_y_px;
         }
 
-        /// <summary>建好之后藏起来：让原版把当前分类页重新摆一遍，模组设置页不在其中。</summary>
+        /// <summary>Hides after building: lets the game lay out the current category page again, without the mod settings page.</summary>
         static void Hide(UiCFG cfg)
         {
 #if AIC_030_OR_GREATER
@@ -469,7 +469,7 @@ namespace CradleLoader.Settings.UI
 #endif
         }
 
-        // ================== 进出 ==================
+        // ================== Enter and exit ==================
 
         static void Open(UiCFG cfg)
         {
@@ -485,7 +485,7 @@ namespace CradleLoader.Settings.UI
             savedX = box.getBox().get_deperture_x();
             savedY = box.getBox().get_deperture_y();
 #if AIC_030_OR_GREATER
-            // 记下按钮，回来时原版按这个记录选中它。
+            // Remember the button; on return the game selects it from this record.
             cfg.saveCurrentSelectingOnTab();
             returnTo = cfg.CurShowingTab;
             if (cfg.RTabCR != null)
@@ -493,7 +493,7 @@ namespace CradleLoader.Settings.UI
                 cfg.RTabCR.lr_input = false;
             }
 
-            // 先缩窗口再换页：换页时按新宽度排版。右边缘不动，左边缘往右让出列表窗口的位置。
+            // Shrink the window before switching pages, so the switch lays out at the new width. The right edge stays and the left edge moves right to make room for the list window.
             Resize(box, savedW - shrink, savedX + shrink / 2f, animate: true);
             cfg.fineTabVisibility(page, select_memory_selection: false, show_sp_colmnrow: false, hide_rtabCR: true);
             ButtonSkinDesc.showDescBlockInner(cfg, "", 2);
@@ -514,7 +514,7 @@ namespace CradleLoader.Settings.UI
             IN.clearPushDown(strong: true);
         }
 
-        /// <summary>该显示哪个模组：上次看的那个；它被搜索灰掉而别的模组有命中时，换成第一个有命中的。</summary>
+        /// <summary>Which mod to show: the last one viewed; if search grayed it out while another mod matches, the first matching one instead.</summary>
         static Mod Preferred()
         {
             Mod current = shown ?? mods[0];
@@ -537,7 +537,7 @@ namespace CradleLoader.Settings.UI
         static bool IsStruck(Mod mod)
             => SettingsSearchFilter.HasQuery && mod.Record != null && !mod.Record.Matched;
 
-        /// <summary>回到进来之前的分类页，选中"模组设置"按钮。</summary>
+        /// <summary>Returns to the category page from before entering and selects the "Mod Settings" button.</summary>
         internal static void Close(UiCFG cfg)
         {
             if (!IsOpen(cfg))
@@ -547,14 +547,14 @@ namespace CradleLoader.Settings.UI
 
             open = false;
             CLSettingsScreen.ShowDescription(cfg, null, null);
-            // Unity 的假 null：场景卸载时窗口可能已先没了，?. 拦不住。
+            // Unity's fake null: the window may be gone first during scene unload, which ?. cannot catch.
             if (family != null)
             {
                 family.deactivate();
             }
 
             UiBoxDesigner box = cfg.BxOut;
-            // 设置界面正在收起时不做动画，直接放回原位，下次打开由原版自己摆。
+            // While the settings screen is closing, skip the animation and restore the position directly; the game lays it out itself on the next open.
             Resize(box, savedW, savedX, animate: box.isActive());
 #if AIC_030_OR_GREATER
             if (cfg.RTabCR != null)
@@ -566,7 +566,7 @@ namespace CradleLoader.Settings.UI
             returnTo = null;
             cfg.showDescTab();
 
-            // 停在模组设置页期间搜索词变了的话，进来时的分类页可能已被锁住；原版切页那一步当时跳过了，这里补上。
+            // If the search query changed while on the mod settings page, the category page from before may now be locked; the game skipped its page switch then, so do it here.
             SettingsTabs.OnFiltered(SettingsSearchFilter.HasQuery);
 #else
             cfg.fineTabVisibility(string.IsNullOrEmpty(returnKey) ? UiCFG.tab_main : returnKey, select_memory_selection: true);
@@ -575,7 +575,7 @@ namespace CradleLoader.Settings.UI
             IN.clearPushDown(strong: true);
         }
 
-        /// <summary>改原版窗口的宽度和水平位置，高度与纵向位置不变。</summary>
+        /// <summary>Changes the game window's width and horizontal position; height and vertical position stay.</summary>
         static void Resize(UiBoxDesigner box, float width, float x, bool animate)
         {
             if (animate)
@@ -593,8 +593,8 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// <c>runBoxDesignerEdit</c> 前置：停在模组设置页时接管取消键（原版在这里会直接关掉设置界面）。
-        /// 光标在右侧面板里时回到左侧列表，在列表里时回到第一页（同"返回"按钮）。返回 true 表示已接管，原方法不执行。
+        /// Prefix of <c>runBoxDesignerEdit</c>: takes over the cancel key while on the mod settings page (the game would close the settings screen here).
+        /// With the cursor in the right panel it returns to the list on the left; in the list it returns to the first page (same as the "Back" button). Returns true when taken over, skipping the original method.
         /// </summary>
         internal static bool Run(UiCFG cfg)
         {
@@ -603,7 +603,7 @@ namespace CradleLoader.Settings.UI
                 return false;
             }
 
-            // 数值区正在编辑、文本框正在输入时取消键归它们。
+            // While a value field is being edited or a text box typed into, the cancel key belongs to them.
             if (!IN.isCancel() || CtSetter.hasFocus() || InputFocus.IsTyping)
             {
                 return true;
@@ -625,7 +625,7 @@ namespace CradleLoader.Settings.UI
             return true;
         }
 
-        /// <summary>只让 <paramref name="mod"/> 的面板参与排版，左侧对应的名字高亮。</summary>
+        /// <summary>Only <paramref name="mod"/>'s panel takes part in layout, and its name on the left is highlighted.</summary>
         static void Show(Mod mod)
         {
             if (mod == null || page == null || ReferenceEquals(mod, shown))
@@ -646,7 +646,7 @@ namespace CradleLoader.Settings.UI
                         mem.active = active;
                     }
 
-                    // 原版的 active 只在值变化时才开关 GameObject，建面板时 init() 会把它点亮，这里两边对齐。
+                    // The game's active only toggles the GameObject when the value changes, and init() lights it up when the panel is built, so align both here.
                     if (each.Panel.gameObject.activeSelf != active)
                     {
                         each.Panel.gameObject.SetActive(active);
@@ -667,9 +667,9 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// 代替原版 <c>MainBoxRelink</c>（换页时调）：原版把当前页的首末行和标题画面底部的"确定/取消"栏上下相接，
-        /// 但模组设置页的一行是整块面板，原版会把面板里所有控件都接到底栏上，上下键就在面板里走不动了。
-        /// 这里只把正在显示的那块面板的首末行接上去。返回 false 表示当前页不是模组设置页，交给原版。
+        /// Replaces the game's <c>MainBoxRelink</c> (called on page switch): the game links the current page's first and last rows to the "OK/Cancel" bar at the bottom of the title screen,
+        /// but a row of the mod settings page is a whole panel, so the game would link every control in the panel to the bar and up/down could not move inside the panel.
+        /// This links only the first and last rows of the panel being shown. Returns false when the current page is not the mod settings page, leaving it to the game.
         /// </summary>
         internal static bool Relink(UiCFG cfg)
         {
@@ -702,9 +702,9 @@ namespace CradleLoader.Settings.UI
             first?.Select();
         }
 
-        // ================== 搜索 ==================
+        // ================== Search ==================
 
-        /// <summary>"模组设置"按钮的命中条件：任一模组有命中（模组名、分区标题、设置项标签或说明）。</summary>
+        /// <summary>Match condition of the "Mod Settings" button: any mod matches (mod name, section title, setting label or description).</summary>
         static bool AnyModMatches(string[] tokens)
         {
             foreach (SettingGroup group in CLAPI.Settings.Groups)
@@ -718,7 +718,7 @@ namespace CradleLoader.Settings.UI
             return false;
         }
 
-        /// <summary>过滤之后：没有命中的模组在左侧灰掉。面板里的行由搜索过滤自己划。</summary>
+        /// <summary>After filtering: mods with no matches are grayed out on the left. Rows in the panels are struck through by the search filter itself.</summary>
         internal static void OnFiltered(bool querying)
         {
             foreach (Mod mod in mods)
@@ -726,19 +726,19 @@ namespace CradleLoader.Settings.UI
                 mod.Strike?.Set(querying && mod.Record != null && !mod.Record.Matched);
             }
 
-            // 正在看的模组被灰掉了就换到第一个有命中的，免得右边一整块都是划掉的。
+            // If the mod being viewed is grayed out, switch to the first matching one so the right side is not entirely struck through.
             if (shown != null)
             {
                 Show(Preferred());
             }
         }
 
-        // ================== 收尾 ==================
+        // ================== Cleanup ==================
 
-        /// <summary>设置界面收起之前（<c>deactivateDesigner</c>）先退回第一页，下次打开从第一页开始。</summary>
+        /// <summary>Before the settings screen closes (<c>deactivateDesigner</c>), returns to the first page so the next open starts there.</summary>
         internal static void BeforeDeactivate(UiCFG cfg) => Close(cfg);
 
-        /// <summary>界面拆掉（或新的界面开始构造）时松开引用；<paramref name="cfg"/> 为 null 表示无条件。</summary>
+        /// <summary>Drops references when the screen is torn down (or a new screen starts construction); a null <paramref name="cfg"/> means unconditionally.</summary>
         internal static void Forget(UiCFG cfg)
         {
             if (cfg != null && !ReferenceEquals(owner, cfg))
@@ -767,7 +767,7 @@ namespace CradleLoader.Settings.UI
 #endif
         }
 
-        /// <summary>模组填的名字原样显示，去掉 '&lt;' 免得被按钮皮肤当成标签。</summary>
+        /// <summary>Shows mod-supplied names as is, minus '&lt;' so the button skin does not treat it as a tag.</summary>
         static string Plain(string text) => string.IsNullOrEmpty(text) ? "" : text.Replace("<", "");
     }
 }

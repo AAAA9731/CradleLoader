@@ -10,20 +10,20 @@ using XX;
 namespace CradleLoader.Addons.Adapters
 {
     /// <summary>
-    /// 把图片画进原版图集，作为自定义物品、技能书、插件的图标，或技能菜单里的大图；魔法的大图标（转盘、魔法说明）和小图标（菜单、施法 HUD）也走这里。
+    /// Draws images into the game's atlases as icons of custom items, skill books and plugins, or as large images in the skill menu; large magic icons (reel, magic description) and small ones (menu, casting HUD) go through here too.
     /// <para>
-    /// 原版绘制只换 UV 不换材质（<c>MeshDrawer.RotaPF</c> 用网格当前绑定的图集材质），很多地方只传编号（<c>MTR.AItemIcon[n]</c>），
-    /// 所以新图必须和原图放在同一张图集里。图集下方各有一大截空白：<c>_icons</c>（1024×2048，上部约 1330 行有图，放物品和插件图标）、
-    /// <c>_icons_l</c>（2048×4096，上部约 2430 行，放技能大图）。空白处按行排放，再用 <see cref="PxlImage"/>/<see cref="PxlFrame"/> 指向它。
-    /// 物品图标追加到 <c>MTR.AItemIcon</c> 末尾得到新编号，插件图标追加到 <c>ENHA.SqImgIcon</c>，技能大图按 desc_key 追加到 <c>SkillManager.PPose</c>。
+    /// Vanilla drawing swaps only UVs, not materials (<c>MeshDrawer.RotaPF</c> uses the atlas material bound to the mesh), and many places pass only an index (<c>MTR.AItemIcon[n]</c>),
+    /// so new images must be in the same atlas as the originals. Each atlas has a large empty band at the bottom: <c>_icons</c> (1024×2048, roughly the top 1330 rows used, for item and plugin icons),
+    /// <c>_icons_l</c> (2048×4096, roughly the top 2430 rows, for large skill images). Images are packed in rows in the empty space, and a <see cref="PxlImage"/>/<see cref="PxlFrame"/> points at them.
+    /// Item icons are appended to <c>MTR.AItemIcon</c> to get a new index, plugin icons to <c>ENHA.SqImgIcon</c>, and large skill images to <c>SkillManager.PPose</c> by desc_key.
     /// </para>
-    /// 同一源图和尺寸只放一次；放不下或图集格式不认识时返回失败，调用方用默认图。
+    /// The same source image and size is placed only once; when it does not fit or the atlas format is unknown, it fails and the caller uses the default image.
     /// </summary>
     internal static class AliceIconAtlas
     {
         private const int Padding = 2;
 
-        /// <summary>物品图标是单色剪影，代替技能大图时按这个颜色染色。</summary>
+        /// <summary>Item icons are single-color silhouettes; when one stands in for a large skill image it is tinted with this color.</summary>
         private static readonly Color32 Ink = new Color32(0x5A, 0x53, 0x4A, 0xFF);
 
         private static readonly Dictionary<string, int> itemIcons = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -35,10 +35,10 @@ namespace CradleLoader.Addons.Adapters
         private static readonly Dictionary<PxlsImgAtlas, AtlasSpace> spaces = new Dictionary<PxlsImgAtlas, AtlasSpace>();
         private static readonly HashSet<PxlsImgAtlas> unusable = new HashSet<PxlsImgAtlas>();
 
-        /// <summary>源图未载入时每个 owner 只警告一次（每次安装都会走到这里）。</summary>
+        /// <summary>Warns only once per owner when the source image is not loaded (every installation reaches here).</summary>
         private static readonly HashSet<string> warned = new HashSet<string>(StringComparer.Ordinal);
 
-        /// <summary>图集里空着的那一截和排放进度。</summary>
+        /// <summary>The empty band of an atlas and the packing progress.</summary>
         private sealed class AtlasSpace
         {
             internal Texture2D Texture;
@@ -48,7 +48,7 @@ namespace CradleLoader.Addons.Adapters
             internal int RowHeight;
         }
 
-        /// <summary>一块源图：整张纹理或其中一块（UV 归一化），可以染色。</summary>
+        /// <summary>A piece of source image: the whole texture or a part of it (normalized UV), optionally tinted.</summary>
         private readonly struct Source
         {
             internal Source(Texture texture, Rect uv, int width, int height, Color32? tint)
@@ -73,7 +73,7 @@ namespace CradleLoader.Addons.Adapters
             internal string Key => Texture.GetInstanceID() + ":" + Uv + ":" + (Tint?.ToString() ?? "");
         }
 
-        /// <summary>图片尺寸的算法，分别是 <see cref="FitSize"/>、<see cref="PictureSize"/>、<see cref="IconSize"/>。</summary>
+        /// <summary>Image size rules: <see cref="FitSize"/>, <see cref="PictureSize"/> and <see cref="IconSize"/>.</summary>
         private enum Sizing
         {
             Fit,
@@ -81,7 +81,7 @@ namespace CradleLoader.Addons.Adapters
             Icon
         }
 
-        /// <summary>物品（含技能书）图标，返回 <c>MTR.AItemIcon</c> 中的编号。同一 <paramref name="owner"/> 只放一次，之后直接返回缓存的编号。</summary>
+        /// <summary>Icon of an item (skill books included); returns the index in <c>MTR.AItemIcon</c>. Placed only once per <paramref name="owner"/>; later calls return the cached index.</summary>
         internal static bool TryItemIcon(string owner, Func<MImage> image, out int index)
         {
             index = -1;
@@ -105,13 +105,13 @@ namespace CradleLoader.Addons.Adapters
 
             index = sequence.Length;
             PxlFrame frame = Append(sequence, placedImage, string.Empty);
-            // 原版的 <img mesh="itemrow_category.N"> 和提示框按这个名字找图。
+            // The game's <img mesh="itemrow_category.N"> and tooltips look up the image by this name.
             MTRX.assignPxlImages("itemrow_category." + index, frame);
             itemIcons[owner] = index;
             return true;
         }
 
-        /// <summary>插件图标：返回追加到 <c>ENHA.SqImgIcon</c> 的帧。</summary>
+        /// <summary>Plugin icon: returns the frame appended to <c>ENHA.SqImgIcon</c>.</summary>
         internal static PxlFrame EnhancerFrame(string owner, Func<MImage> image)
         {
             if (image == null)
@@ -138,8 +138,8 @@ namespace CradleLoader.Addons.Adapters
         }
 
         /// <summary>
-        /// 技能菜单里的大图，帧名是技能的 desc_key（<c>PrSkill.getPF</c> 按它找）。有 Res 里的图就用它，否则用技能书的物品图标，
-        /// 放大到原版大图的一半左右（整数倍，像素画不糊）。找不到这一帧时技能菜单的 <c>FillImageBlock</c> 会把整张 <c>_icons_l</c> 画出来，所以每个自定义技能都要有。
+        /// Large image in the skill menu; the frame name is the skill's desc_key (<c>PrSkill.getPF</c> looks it up by that). Uses the Res image if there is one, otherwise the skill book's item icon
+        /// scaled up to about half the vanilla large image (by an integer factor so pixel art stays sharp). Without this frame the skill menu's <c>FillImageBlock</c> draws the whole <c>_icons_l</c>, so every custom skill needs one.
         /// </summary>
         internal static PxlFrame SkillPicture(string owner, string frameName, Func<MImage> image, int itemIcon)
         {
@@ -155,7 +155,7 @@ namespace CradleLoader.Addons.Adapters
             }
 
             Source? source = image != null ? FromImage(owner, image) : null;
-            // 配了图但没载入时只能先用技能书图标代替，这一帧不缓存，等图载入后再换成真图。
+            // An image is configured but not loaded: use the skill book icon for now, do not cache the frame, and switch to the real image once it loads.
             bool cache = image == null || source != null;
             if (source == null)
             {
@@ -178,7 +178,7 @@ namespace CradleLoader.Addons.Adapters
             PxlFrame existing = sequence.getFrameByName(frameName);
             if (existing != null)
             {
-                // 同名帧可能是用技能书图标代替时建的：图变了就换上新图，而不是再追加一帧。
+                // A frame with the same name may have been built from the skill book icon: when the image changes, swap in the new one instead of appending another frame.
                 PxlLayer[] layers = existing.ALay;
                 if (layers != null && layers.Length > 0 && layers[0].Img != placedImage)
                 {
@@ -200,7 +200,7 @@ namespace CradleLoader.Addons.Adapters
             return frame;
         }
 
-        /// <summary>魔法大图标，返回新帧在 <c>MTR.AMagicIconL</c> 中的下标（即 <c>icon_index</c>）。同一 <paramref name="owner"/> 只放一次。图未载入或图集放不下时返回 -1，且不缓存，下次调用重试。</summary>
+        /// <summary>Large magic icon; returns the new frame's index in <c>MTR.AMagicIconL</c> (that is, <c>icon_index</c>). Placed only once per <paramref name="owner"/>. Returns -1 without caching if the image is not loaded or the atlas is full; the next call retries.</summary>
         internal static int MagicIconLarge(string owner, Func<MImage> image)
         {
             if (image == null)
@@ -227,7 +227,7 @@ namespace CradleLoader.Addons.Adapters
             return index;
         }
 
-        /// <summary>魔法小图标，返回追加到 <c>MTR.AMagicIconS</c> 的帧（菜单行和施法 HUD 用，对应 <c>MKind.PFSmallIcon</c>）。同一 <paramref name="owner"/> 只放一次。图未载入或图集放不下时返回 null，且不缓存。</summary>
+        /// <summary>Small magic icon; returns the frame appended to <c>MTR.AMagicIconS</c> (used by menu rows and the casting HUD, the <c>MKind.PFSmallIcon</c>). Placed only once per <paramref name="owner"/>. Returns null without caching if the image is not loaded or the atlas is full.</summary>
         internal static PxlFrame MagicIconSmall(string owner, Func<MImage> image)
         {
             if (image == null)
@@ -253,7 +253,7 @@ namespace CradleLoader.Addons.Adapters
             return frame;
         }
 
-        /// <summary>测试和诊断用：图集里放了自定义图的那一块（Unity 纹理坐标，左下为原点）。</summary>
+        /// <summary>For tests and diagnostics: the part of the atlas holding custom images (Unity texture coordinates, origin at bottom left).</summary>
         internal static bool TryGetPlacement(PxlImage image, out Texture2D texture, out RectInt rect)
         {
             texture = null;
@@ -282,7 +282,7 @@ namespace CradleLoader.Addons.Adapters
                 return null;
             }
 
-            // 占位纹理（找不到或解码失败时 OwnerScope 给的品红方块）当作没加载，否则会被当成图标放进图集。
+            // A placeholder texture (the magenta square OwnerScope gives when not found or decoding fails) counts as not loaded; otherwise it would be packed into the atlas as an icon.
             if (texture == null || texture.name == OwnerScope.PlaceholderName)
             {
                 if (warned.Add(owner))
@@ -317,13 +317,13 @@ namespace CradleLoader.Addons.Adapters
                 return existing;
             }
 
-            // Allocate 已推进游标；拷贝失败时要恢复，否则这段空间会丢失。
+            // Allocate has already advanced the cursor; restore it if the copy fails, or that space is lost.
             int savedX = space.CursorX;
             int savedY = space.CursorY;
             int savedRow = space.RowHeight;
             if (!Allocate(space, width, height, out int x, out int y))
             {
-                // Allocate 失败前可能已经换过行，要和拷贝失败一样还原，否则前一行剩下的空间会白白浪费。
+                // Allocate may have moved to a new row before failing; restore it like a failed copy, or the rest of the previous row is wasted.
                 space.CursorX = savedX;
                 space.CursorY = savedY;
                 space.RowHeight = savedRow;
@@ -353,14 +353,14 @@ namespace CradleLoader.Addons.Adapters
             }
 
             var result = new PxlImage(atlas.pChar, default(PxlImage.PxlImageId));
-            // 矩形用 Unity 纹理坐标（左下为原点）。
+            // Rectangles use Unity texture coordinates (origin at bottom left).
             result.set_I(atlas, new Rect(x, y, width, height));
             atlas.pChar.assignImage(result);
             placed[key] = result;
             return result;
         }
 
-        /// <summary>算出图集下方没用到的那一截。纹理未载入时返回 null，下次再试；格式、布局不认识或出错的图集记入 unusable，之后跳过。</summary>
+        /// <summary>Computes the unused band at the bottom of an atlas. Returns null if the texture is not loaded yet and retries next time; atlases with an unknown format or layout, or that error, go into unusable and are skipped afterwards.</summary>
         private static AtlasSpace SpaceOf(PxlsImgAtlas atlas)
         {
             if (spaces.TryGetValue(atlas, out AtlasSpace space))
@@ -378,7 +378,7 @@ namespace CradleLoader.Addons.Adapters
                 var texture = atlas.getImage() as Texture2D;
                 if (texture == null)
                 {
-                    // 纹理还没载入：下次再试。
+                    // Texture not loaded yet: try again next time.
                     return null;
                 }
 
@@ -403,7 +403,7 @@ namespace CradleLoader.Addons.Adapters
                     usedRows = Math.Max(usedRows, entry.y + entry.height);
                 }
 
-                // 图集记录的 y 从上往下数，Unity 纹理从下往上；空着的是纹理底部到 height - usedRows - Padding 的那一截。
+                // Atlas records count y from the top, Unity textures from the bottom; the empty band runs from the texture bottom to height - usedRows - Padding.
                 space = new AtlasSpace { Texture = texture, FreeTop = texture.height - usedRows - Padding };
                 spaces[atlas] = space;
                 Plugin.Logger.LogInfo("[CradleLoader.Addons] Atlas " + atlas.pChar?.title + " " + texture.width + "x" + texture.height + " " + texture.format
@@ -421,7 +421,7 @@ namespace CradleLoader.Addons.Adapters
         private static bool IsUnsupportedFormat(TextureFormat format) =>
             format != TextureFormat.ARGB32 && format != TextureFormat.RGBA32;
 
-        /// <summary>按行从左往右排；一行放不下换行，往上放不下就失败。</summary>
+        /// <summary>Packs left to right in rows; starts a new row when one is full, and fails when there is no room above.</summary>
         private static bool Allocate(AtlasSpace space, int width, int height, out int x, out int y)
         {
             if (space.CursorX + width + Padding > space.Texture.width)
@@ -461,8 +461,8 @@ namespace CradleLoader.Addons.Adapters
         }
 
         /// <summary>
-        /// 图标：不超过同一序列里原版图的大小（取最大的那个），保持比例，只缩小不放大。
-        /// 原版物品图标 1:1 画在 30px 的格子里，大图不缩会盖住整行。
+        /// Icon: no larger than the largest vanilla image in the same sequence, keeping the aspect ratio; only shrinks, never enlarges.
+        /// Vanilla item icons are drawn 1:1 in a 30 px cell, and an unshrunk large image would cover the whole row.
         /// </summary>
         private static (int Width, int Height) FitSize(int width, int height, PxlSequence reference)
         {
@@ -476,7 +476,7 @@ namespace CradleLoader.Addons.Adapters
             return (Math.Max(1, Mathf.RoundToInt(width * scale)), Math.Max(1, Mathf.RoundToInt(height * scale)));
         }
 
-        /// <summary>技能大图：小图按整数倍放大到原版大图的一半左右，大图照 <see cref="FitSize"/> 缩小。</summary>
+        /// <summary>Large skill image: small images are scaled up by an integer factor to about half the vanilla large image; large images shrink as in <see cref="FitSize"/>.</summary>
         private static (int Width, int Height) PictureSize(int width, int height, PxlSequence reference)
         {
             (int maxWidth, int maxHeight) = LargestIn(reference);
@@ -489,7 +489,7 @@ namespace CradleLoader.Addons.Adapters
             return (width * factor, height * factor);
         }
 
-        /// <summary>图标：像素图按整数倍放大，填满原版图标尺寸。</summary>
+        /// <summary>Icon: pixel images are scaled up by an integer factor to fill the vanilla icon size.</summary>
         private static (int Width, int Height) IconSize(int width, int height, PxlSequence reference)
         {
             (int maxWidth, int maxHeight) = LargestIn(reference);
@@ -502,7 +502,7 @@ namespace CradleLoader.Addons.Adapters
             return (width * factor, height * factor);
         }
 
-        /// <summary>经 RenderTexture 读回（源纹理通常不可读），缩放用点采样保留像素画的硬边；需要时再染色。</summary>
+        /// <summary>Reads back through a RenderTexture (source textures are usually not readable); scaling uses point sampling to keep pixel art's hard edges; tints when needed.</summary>
         private static Texture2D Render(Source source, int width, int height, TextureFormat format)
         {
             FilterMode filter = source.Texture.filterMode;
@@ -541,7 +541,7 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>图集可读时连内存里那份一起改（以后谁 Apply 也不会冲掉）；不可读时直接在显存里拷。</summary>
+        /// <summary>When the atlas is readable, the copy in memory changes too (so a later Apply does not wipe it); otherwise copies directly in GPU memory.</summary>
         private static void Write(Texture2D atlas, Texture2D pixels, int x, int y)
         {
             if (atlas.isReadable)
@@ -560,7 +560,7 @@ namespace CradleLoader.Addons.Adapters
             var frame = new PxlFrame(sequence) { name = name };
             var layer = new PxlLayer(frame) { name = "cradleloader", alpha = 100f };
             layer.Img = image;
-            // 原版读帧时奇数边长的图层挪半像素，对齐到像素格。
+            // When reading frames the game shifts layers with odd side lengths by half a pixel to align them to the pixel grid.
             if (image.width % 2 == 1)
             {
                 layer.x += 0.5f;

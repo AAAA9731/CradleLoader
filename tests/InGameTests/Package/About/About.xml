@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Mod Id="cltest.main" Version="1.0.0">
-  <Name>CradleLoader 自动测试</Name>
+  <Name>CradleLoader automated tests</Name>
   <Author>CradleLoader</Author>
-  <Description>在游戏里自动检查 CradleLoader 的各项功能。结果写在 BepInEx\CLTest-report.txt。</Description>
+  <Description>Automatically checks CradleLoader's features in game. Results are written to BepInEx\CLTest-report.txt.</Description>
 </Mod>

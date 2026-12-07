@@ -6,8 +6,8 @@ using XX;
 namespace CradleLoader.Particles.Effects
 {
     /// <summary>
-    /// 把 <see cref="IMapDrawTarget"/> 包成 <see cref="IEfPInteractale"/>，让 SETTER 时间线跟着它走。每次读取现取坐标，不缓存、不插值；
-    /// 与 <see cref="EffectPositionAnchor"/> 不同，后者固定在构造时的位置。只有中心坐标，没有骨骼点。
+    /// Wraps an <see cref="IMapDrawTarget"/> as an <see cref="IEfPInteractale"/> so a SETTER timeline follows it. Reads the position on every access, without caching or interpolation;
+    /// unlike <see cref="EffectPositionAnchor"/>, which stays at the position given at construction. Center position only, no bone points.
     /// </summary>
     internal sealed class EffectDrawTargetAnchor : IEfPInteractale
     {
@@ -34,7 +34,7 @@ namespace CradleLoader.Particles.Effects
                 return true;
             }
 
-            // 目标没了：返回 false，原版本帧不重定位，时间线继续跑（Freeze）。StopTimeline、StopAll 在这里直接 kill St。
+            // Target gone: return false, the game does not reposition this frame and the timeline keeps running (Freeze). StopTimeline and StopAll kill St directly here.
             switch (_onTargetLost)
             {
                 case EffectTargetLostBehavior.StopTimeline:
@@ -71,15 +71,15 @@ namespace CradleLoader.Particles.Effects
         public bool isSoundActive(SndPlayer S) => false;
 
 #if AIC_030_OR_GREATER
-        // 0.30 起 initSetEffect 多一个参数 EfParticle（触发本次回调的粒子）。
+        // Since 0.30 initSetEffect has an extra EfParticle parameter (the particle that triggered this callback).
         public bool initSetEffect(PTCThread Thread, EffectItem Ef, EfParticle Ptc) => true;
 #else
         public bool initSetEffect(PTCThread Thread, EffectItem Ef) => true;
 #endif
 
         /// <summary>
-        /// 读一次目标坐标，成功则更新最后已知位置。目标可能是第三方实现：抛出的异常只上报一次，之后一直按失效处理。
-        /// 原版 <c>PTCThread.run</c> 会 catch 掉异常并返回 false，不在这里截住的话时间线会无声消失。
+        /// Reads the target position once and updates the last known position on success. The target may be a third-party implementation: a thrown exception is reported once, and the target is treated as lost from then on.
+        /// The game's <c>PTCThread.run</c> catches exceptions and returns false, so without catching here the timeline would vanish silently.
         /// </summary>
         private bool TryReadTarget()
         {

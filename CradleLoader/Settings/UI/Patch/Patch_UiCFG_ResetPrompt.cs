@@ -12,8 +12,8 @@ using XX;
 namespace CradleLoader.Settings.UI.Patch
 {
     /// <summary>
-    /// "恢复初始设置"弹窗追加"CradleLoader 设置"和"模组设置"两个勾选项，见 <see cref="SettingsResetPrompt"/>。
-    /// transpiler 改两处：勾选项文字数组在赋给 <c>DsnDataChecks.keys</c> 之前接上两项；弹窗高度常量 270 加上两行。
+    /// Adds two checkboxes, "CradleLoader settings" and "Mod settings", to the "Restore default settings" prompt; see <see cref="SettingsResetPrompt"/>.
+    /// The transpiler changes two places: two items are appended to the checkbox text array before it is assigned to <c>DsnDataChecks.keys</c>, and the prompt height constant 270 grows by two rows.
     /// </summary>
     [HarmonyPatch(typeof(UiCFG), nameof(UiCFG.initResetPrompt))]
     internal static class Patch_UiCFG_initResetPrompt
@@ -66,7 +66,7 @@ namespace CradleLoader.Settings.UI.Patch
         }
     }
 
-    /// <summary>按下"重置"时先重置勾选的 CradleLoader / 模组设置，再交给原版处理原版那几项。</summary>
+    /// <summary>On "Reset", first resets the checked CradleLoader / mod settings, then hands over to the game for its own items.</summary>
     [HarmonyPatch(typeof(UiCFG), nameof(UiCFG.fnClickResetPrompt))]
     internal static class Patch_UiCFG_fnClickResetPrompt
     {

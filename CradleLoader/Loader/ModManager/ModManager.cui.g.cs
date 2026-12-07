@@ -13,12 +13,12 @@ internal partial class MODMANAGER : ICUI
 {
     private string __name;
 
-    /// <summary>按名字共享时的名字：模组 Id/文件名。</summary>
+    /// <summary>Name used for sharing by name: mod Id/file name.</summary>
     public string Name => __name ??= global::CradleLoader.UI.UIAPI.Cui.NameFor(typeof(MODMANAGER).Assembly, "ModManager");
 
     private CradleLoader.Loader.ModManagerViewModel __viewModel = new CradleLoader.Loader.ModManagerViewModel();
 
-    /// <summary>界面绑定的视图模型。换成另一个对象时，已经建好的界面按新对象重建（显示中的立即刷新）。</summary>
+    /// <summary>View model the UI binds to. When set to another object, the built UI is rebuilt for the new object (immediately if shown).</summary>
     public CradleLoader.Loader.ModManagerViewModel ViewModel
     {
         get => __viewModel;

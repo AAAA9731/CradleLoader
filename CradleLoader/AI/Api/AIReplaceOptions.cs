@@ -3,17 +3,17 @@ using System.Collections.Generic;
 
 namespace CradleLoader.AI;
 
-/// <summary>替换规则的选项，见 <see cref="AIAPI.Replace"/>。</summary>
+/// <summary>Options of a replacement rule; see <see cref="AIAPI.Replace"/>.</summary>
 public sealed class AIReplaceOptions
 {
-    /// <summary>传给行为的参数覆盖值，经 <c>AttachBehavior</c> 生效。为 null 时用行为自己的默认值。</summary>
+    /// <summary>Parameter overrides passed to the behavior, applied through <c>AttachBehavior</c>. If null, the behavior's own defaults are used.</summary>
     public IReadOnlyDictionary<string, object?>? Parameters { get; set; }
 
-    /// <summary>同一个对象命中多条规则时，优先级大的胜；相同则后登记的胜。</summary>
+    /// <summary>When an object matches several rules, the higher priority wins; on a tie, the one registered later wins.</summary>
     public int Priority { get; set; }
 
     /// <summary>
-    /// 登记时是否对当前地图上已有的对象立即生效。为 false 时只影响之后出现的对象。
+    /// Whether the rule applies immediately to objects already on the current map when registered. If false, it only affects objects that appear later.
     /// </summary>
     public bool ApplyToExisting { get; set; } = true;
 }

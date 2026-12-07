@@ -6,8 +6,8 @@ using nel;
 namespace CradleLoader.Map.Elements
 {
     /// <summary>
-    /// <c>NelM2DBase</c> 构造时把 <c>FnCreateLp</c> 设为原版工厂。这里在构造之后包一层：登记前缀优先，其余交回原版。
-    /// 每层地图的标记点容器会复制这个委托，所以必须在地图读取之前完成。
+    /// The <c>NelM2DBase</c> constructor sets <c>FnCreateLp</c> to the vanilla factory. This wraps it after construction: registered prefixes first, everything else back to vanilla.
+    /// The marker container of each map layer copies this delegate, so this must happen before maps are read.
     /// </summary>
     [HarmonyPatch(typeof(NelM2DBase), MethodType.Constructor, new[] { typeof(M2ImageContainer), typeof(bool) })]
     internal static class Patch_NelM2DBase_ctor_MapElements

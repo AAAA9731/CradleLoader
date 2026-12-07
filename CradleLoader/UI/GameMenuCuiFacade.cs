@@ -3,19 +3,19 @@ using System;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 把 CUI 的内容接到 ESC 菜单的分类内容区上（<see cref="CLAPI.Game.Menu.AddCategory"/>）。
-    /// 分类内容区的尺寸是固定的，只调用 <see cref="ICUI.BuildUI"/>，不调用 <see cref="ICUI.GetUIWindow"/>，.cui 里声明的窗口宽高不生效。
+    /// Connects CUI content to the category content area of the ESC menu (<see cref="CLAPI.Game.Menu.AddCategory"/>).
+    /// The category content area has a fixed size, so only <see cref="ICUI.BuildUI"/> is called, not <see cref="ICUI.GetUIWindow"/>; the window width and height declared in the .cui have no effect.
     /// </summary>
     public sealed class GameMenuCuiFacade
     {
         internal GameMenuCuiFacade() { }
 
-        /// <summary>在 ESC 菜单左侧加一个分类，内容由 <paramref name="cui"/> 的 <see cref="ICUI.BuildUI"/> 填充。</summary>
-        /// <param name="displayName">分类按钮的文案，可以写 <c>&amp;&amp;key</c>。</param>
-        /// <param name="cui">提供内容的 CUI。</param>
-        /// <param name="canEnter">能否进入这个分类；默认总能进入。</param>
-        /// <param name="insertIndex">添加位置，规则与 <see cref="CLAPI.Game.Menu.AddCategory"/> 一致，-1 加在最后。</param>
-        /// <returns>分配到的 CATEG 整数值。</returns>
+        /// <summary>Adds a category on the left of the ESC menu whose content is filled by <see cref="ICUI.BuildUI"/> of <paramref name="cui"/>.</summary>
+        /// <param name="displayName">Text of the category button; may be <c>&amp;&amp;key</c>.</param>
+        /// <param name="cui">The CUI providing the content.</param>
+        /// <param name="canEnter">Whether the category can be entered; always by default.</param>
+        /// <param name="insertIndex">Insert position, same rules as <see cref="CLAPI.Game.Menu.AddCategory"/>; -1 appends.</param>
+        /// <returns>The assigned CATEG integer value.</returns>
         public int AddCategory(string displayName, ICUI cui, Func<bool> canEnter = null, int insertIndex = -1)
         {
             if (cui == null)
@@ -26,8 +26,8 @@ namespace CradleLoader.UI
             return CLAPI.Game.Menu.AddCategory(displayName, cui.BuildUI, canEnter, insertIndex);
         }
 
-        /// <summary>同上，CUI 按名字（<c>模组 Id/文件名</c>）取；第一次打开这个分类时才取（自动注册的这时才创建）。</summary>
-        /// <exception cref="ArgumentException"><paramref name="cuiName"/> 没有注册。</exception>
+        /// <summary>Same as above, with the CUI looked up by name (<c>mod Id/file name</c>) when the category is first opened (an auto-registered one is created then).</summary>
+        /// <exception cref="ArgumentException"><paramref name="cuiName"/> is not registered.</exception>
         public int AddCategory(string displayName, string cuiName, Func<bool> canEnter = null, int insertIndex = -1)
         {
             if (!CUIManager.IsRegistered(cuiName))

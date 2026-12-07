@@ -17,7 +17,7 @@ internal static class Program
         string input = Path.GetFullPath(options.InputPath!);
         if (!File.Exists(input) && !Directory.Exists(input))
         {
-            Console.Error.WriteLine("输入不存在：" + input); return 2;
+            Console.Error.WriteLine("Input does not exist: " + input); return 2;
         }
         string? gameRoot = WorkspaceDefaults.ResolveGameRoot(options.GameRoot);
         string? chips = options.ChipsPath;
@@ -25,18 +25,18 @@ internal static class Program
             chips = Path.Combine(gameRoot, "AliceInCradle_Data", "StreamingAssets", "m2d", "__m2d_chips.dat");
         if (string.IsNullOrWhiteSpace(chips) || !File.Exists(chips))
         {
-            Console.Error.WriteLine("找不到 __m2d_chips.dat；请检查 CradleLoader 仓库根目录的 aic_path.txt，或使用 --game-root / --chips。");
+            Console.Error.WriteLine("Cannot find __m2d_chips.dat; check aic_path.txt in the CradleLoader repository root, or use --game-root / --chips.");
             return 2;
         }
 
         IReadOnlyList<string> files = ResolveInputs(input, options.Recursive);
         if (files.Count == 0)
         {
-            Console.Error.WriteLine("没有找到 .tmap 文件。目录输入如需递归请添加 --recursive。"); return 2;
+            Console.Error.WriteLine("No .tmap files found. For a folder input, add --recursive to search subfolders."); return 2;
         }
         if (files.Count > 1 && options.MapKey != null)
         {
-            Console.Error.WriteLine("--key 只能用于单文件转换。"); return 2;
+            Console.Error.WriteLine("--key can only be used when converting a single file."); return 2;
         }
 
         ChipCatalog catalog;
@@ -60,13 +60,13 @@ internal static class Program
                 string output = ResolveOutput(input, file, options.OutputPath);
                 if (File.Exists(output) && !options.Force)
                 {
-                    diagnostics.Error("TMAP1001", output, -1, "输出已存在；使用 --force 才会覆盖");
+                    diagnostics.Error("TMAP1001", output, -1, "Output already exists; use --force to overwrite");
                 }
                 else
                 {
                     CmapDocument document = new TmapConverter(file, catalog, diagnostics).Convert();
                     if (!string.IsNullOrWhiteSpace(options.MapKey)) document.Key = options.MapKey;
-                    string xml = document.ToXml(); // 使用 CradleLoader.Map 正式 CMAP 校验器
+                    string xml = document.ToXml(); // uses the official CradleLoader.Map CMAP validator
                     if (!diagnostics.HasErrors)
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
@@ -119,23 +119,23 @@ internal static class Program
     }
 
     private static void PrintHelp() => Console.WriteLine("""
-AicTmapToCmap - AliceInCradle 原版 TMAP v4 → CradleLoader.Map CMAP 转换器
+AicTmapToCmap - converter from AliceInCradle vanilla TMAP v4 to CradleLoader.Map CMAP
 
 Usage:
   AicTmapToCmap <file.tmap> [-o file.cmap] [--key new_map_key] [--force]
   AicTmapToCmap <directory> [-o output-directory] [--recursive] [--force]
 
 Options:
-  -o, --output <path>   输出文件或目录
-  -r, --recursive       递归扫描目录
-  -f, --force           允许覆盖已有 CMAP（永远不会修改输入 TMAP）
-  --game-root <path>    AliceInCradle 游戏根目录
-  --chips <path>        显式指定 __m2d_chips.dat
-  --key <map-key>       单文件转换时改用新 key（便于避开原版 key 的所有权保护）
-  --strict              任何转换警告均返回退出码 3
-  -h, --help            显示帮助
+  -o, --output <path>   output file or folder
+  -r, --recursive       scan folders recursively
+  -f, --force           allow overwriting existing CMAP (the input TMAP is never modified)
+  --game-root <path>    AliceInCradle game root folder
+  --chips <path>        explicit path to __m2d_chips.dat
+  --key <map-key>       use a new key when converting a single file (to avoid the ownership protection of vanilla keys)
+  --strict              return exit code 3 on any conversion warning
+  -h, --help            show help
 
-默认从当前目录（或本程序所在目录）往上找 CradleLoader 仓库，读它根目录的 aic_path.txt 定位游戏。转换器只读取 TMAP 与芯片目录元数据；
-CMAP 仅记录 PixelLiner 源路径和地图数据，不复制、导出或打包原版图片素材。
+By default, looks upward from the current folder (or this program's folder) for the CradleLoader repository and reads aic_path.txt in its root to locate the game. The converter only reads TMAP and chip catalog metadata;
+CMAP only records PixelLiner source paths and map data; vanilla image assets are not copied, exported or packed.
 """);
 }

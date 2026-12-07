@@ -2,18 +2,18 @@ using System;
 
 namespace CradleLoader.Map
 {
-    /// <summary>换图操作的状态。</summary>
+    /// <summary>Status of a map change operation.</summary>
     public enum MapTransitionStatus
     {
-        /// <summary>仍在进行中，尚未完成也未失败。</summary>
+        /// <summary>Still running; neither completed nor failed yet.</summary>
         Pending,
-        /// <summary>切换成功完成。</summary>
+        /// <summary>The switch completed successfully.</summary>
         Completed,
-        /// <summary>切换失败，原因见 <see cref="MapTransition.Error"/>。</summary>
+        /// <summary>The switch failed; see <see cref="MapTransition.Error"/> for why.</summary>
         Failed,
     }
 
-    /// <summary>创建、写盘和切换新地图这一操作的可观察句柄。</summary>
+    /// <summary>Observable handle of the operation creating, writing and switching to a new map.</summary>
     public sealed class MapTransition
     {
         internal MapTransition(string targetKey, string filePath)
@@ -22,18 +22,18 @@ namespace CradleLoader.Map
             FilePath = filePath;
         }
 
-        /// <summary>目标地图 key。</summary>
+        /// <summary>Target map key.</summary>
         public string TargetKey { get; }
-        /// <summary>写出的 .tmap 路径。</summary>
+        /// <summary>Path of the written .tmap.</summary>
         public string FilePath { get; }
-        /// <summary>Pending 直到 Completed 或 Failed。</summary>
+        /// <summary>Pending until Completed or Failed.</summary>
         public MapTransitionStatus Status { get; private set; }
-        /// <summary>失败时的异常；成功或仍在进行中时为 null。</summary>
+        /// <summary>The exception on failure; null on success or while still running.</summary>
         public Exception Error { get; private set; }
-        /// <summary>Status 不再是 Pending 时为 true。</summary>
+        /// <summary>true once Status is no longer Pending.</summary>
         public bool IsFinished => Status != MapTransitionStatus.Pending;
 
-        /// <summary>成功或失败时触发一次。成功在 CradleLoader 下一次回调派发时触发；失败在失败发生的那一刻同步触发。</summary>
+        /// <summary>Raised once on success or failure. Success is raised at CradleLoader's next callback dispatch; failure is raised synchronously the moment it happens.</summary>
         public event Action<MapTransition> Finished;
 
         internal void Complete()

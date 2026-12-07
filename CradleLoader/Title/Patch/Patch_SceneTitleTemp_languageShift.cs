@@ -4,9 +4,9 @@ using nel.title;
 namespace CradleLoader.Title.Patch
 {
     /// <summary>
-    /// 标题告知页（见 <see cref="TitleOverlays"/>）显示期间，屏蔽 LTab/RTab 这对换语言快捷键：
-    /// 告知页只压低了按钮的 alpha，键盘/手柄输入不经过命中判定仍会触发 <c>languageShift</c>，
-    /// 这是"换语言"唯一的键盘入口，故拦在此处而非按键读取处。告知页自身的方向键换语言不受影响。
+    /// While a title notice (see <see cref="TitleOverlays"/>) is shown, blocks the LTab/RTab language-switch shortcuts:
+    /// the notice only lowers the buttons' alpha, and keyboard/gamepad input skips hit testing and would still trigger <c>languageShift</c>,
+    /// which is the only keyboard entry for switching language, so it is blocked here rather than where keys are read. The notice's own arrow-key language switch is unaffected.
     /// </summary>
     [HarmonyPatch(typeof(SceneTitleTemp), nameof(SceneTitleTemp.languageShift))]
     internal static class Patch_SceneTitleTemp_languageShift

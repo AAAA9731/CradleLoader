@@ -11,13 +11,13 @@ using XX;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 一次构建里的数据绑定：把视图模型的属性接到 <see cref="ICUI.BuildUI"/> 建出来的控件上，属性变了控件跟着变；
-    /// 勾选、滑条、输入框、单选是双向的，玩家改了写回视图模型。生成代码在 BuildUI 开头调 <see cref="Begin"/>、结尾调 <see cref="Complete"/>。
-    /// 同一个窗口再次构建或被销毁时，上一次构建的绑定全部退订。
+    /// Data binding for one build: connects view model properties to the controls built by <see cref="ICUI.BuildUI"/> so controls follow property changes;
+    /// checkboxes, sliders, input fields and radio groups are two-way and write the player's changes back to the view model. Generated code calls <see cref="Begin"/> at the start of BuildUI and <see cref="Complete"/> at the end.
+    /// When the same window is built again or destroyed, all bindings of the previous build are unsubscribed.
     /// </summary>
     /// <remarks>
-    /// 数据源实现了 <see cref="INotifyPropertyChanged"/> 才会跟着变，别的对象只在构建时取一次值。通知要在主线程发。
-    /// 属性名为 null 或空串的通知按"所有属性都变了"处理。
+    /// Only a source implementing <see cref="INotifyPropertyChanged"/> is followed; other objects are read once at build time. Notifications must be raised on the main thread.
+    /// A notification with a null or empty property name means "all properties changed".
     /// </remarks>
     public sealed class CuiBinder
     {
@@ -25,23 +25,23 @@ namespace CradleLoader.UI
         readonly UiBoxDesigner designer;
         readonly List<Action> releases = new List<Action>();
 
-        // 说明浮窗要的文字和颜色按按钮存着：DescriptionColor 可能比 Description 晚绑，悬停和变化时各自按按钮取。
+        // Description popup text and color are stored per button: DescriptionColor may be bound after Description, so hover and changes each look them up by button.
         readonly Dictionary<aBtn, Func<string>> descriptionTexts = new Dictionary<aBtn, Func<string>>();
         readonly Dictionary<aBtn, Func<Color32?>> descriptionColors = new Dictionary<aBtn, Func<Color32?>>();
 
-        // 构建期间块还没放完，不能重排行；显隐先记下，Complete 时一起应用。为 null 表示已经 Complete。
+        // During the build the blocks are not all placed, so rows cannot be relaid out; visibility is recorded and applied together in Complete. null means already completed.
         List<Action> deferred = new List<Action>();
 
-        // Complete 应用显隐时改过的面板，应用完立即重排；不在 Complete 里时为 null。
+        // Panels whose visibility changed while Complete applies it, relaid out right after; null outside Complete.
         HashSet<Designer> completing;
 
-        // 显隐改过的面板，退订时交还给 CuiBlockVisibility。
+        // Panels whose visibility was changed; handed back to CuiBlockVisibility on unsubscribe.
         readonly HashSet<Designer> visibilityOwners = new HashSet<Designer>();
 
         bool disposed;
         bool rebuildQueued;
 
-        // 还生效的绑定：视图模型整个换掉时（RebuildFor）要找到同一个 CUI 建在各处的内容，包括 ESC 菜单分类这种不归 CUIRuntime 管的窗口。
+        // Active bindings: when the whole view model is replaced (RebuildFor), content built from the same CUI everywhere must be found, including windows CUIRuntime does not manage such as ESC menu categories.
         static readonly List<CuiBinder> live = new List<CuiBinder>();
 
         CuiBinder(ICUI owner, UiBoxDesigner designer)
@@ -50,7 +50,7 @@ namespace CradleLoader.UI
             this.designer = designer;
         }
 
-        /// <summary>开始 <paramref name="designer"/> 的一次构建：退订它上一次构建的绑定，返回这一次的。</summary>
+        /// <summary>Starts a build of <paramref name="designer"/>: unsubscribes its previous build's bindings and returns this one's.</summary>
         public static CuiBinder Begin(ICUI owner, UiBoxDesigner designer)
         {
             if (owner == null)
@@ -76,8 +76,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 视图模型整个换成另一个对象之后调用（生成代码的 ViewModel setter 调它）：<see cref="CUIRuntime"/> 管的窗口照 <see cref="CUIRuntime.Rebuild"/>
-        /// （显示中原地刷新、隐藏的拆掉），别处用这个 CUI 建的内容（ESC 菜单的分类内容区）下一帧按新视图模型重建，不再绑着旧的。
+        /// Called after the view model is replaced with another object (the generated ViewModel setter calls it): windows managed by <see cref="CUIRuntime"/> behave like <see cref="CUIRuntime.Rebuild"/>
+        /// (refresh in place if shown, torn down if hidden); content built elsewhere from this CUI (the ESC menu category content area) is rebuilt next frame with the new view model instead of staying bound to the old one.
         /// </summary>
         public static void RebuildFor(ICUI owner)
         {
@@ -102,7 +102,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>退订 <paramref name="designer"/> 当前的绑定；窗口拆掉之前调用。</summary>
+        /// <summary>Unsubscribes the current bindings of <paramref name="designer"/>; call before the window is torn down.</summary>
         internal static void Release(UiBoxDesigner designer)
         {
             if (designer == null)
@@ -117,7 +117,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>构建完了：应用构建期间记下的显隐，之后的变化立即生效。</summary>
+        /// <summary>The build is done: applies the visibility recorded during the build; later changes take effect immediately.</summary>
         public void Complete()
         {
             if (deferred == null)
@@ -133,7 +133,7 @@ namespace CradleLoader.UI
                 Run(apply);
             }
 
-            // 不等 LateUpdate：调用方接着就按排好的尺寸显示（CUIRuntime.Show、原地重建）。
+            // Do not wait for LateUpdate: the caller shows the window right away at the laid-out size (CUIRuntime.Show, in-place rebuild).
             foreach (Designer owner in completing)
             {
                 Run(() => owner.rowRemakeCheck());
@@ -142,7 +142,7 @@ namespace CradleLoader.UI
             completing = null;
         }
 
-        /// <summary>现在调一次 <paramref name="apply"/>，之后 <paramref name="source"/> 的 <paramref name="property"/> 每次变化再调。</summary>
+        /// <summary>Calls <paramref name="apply"/> now, then again whenever <paramref name="property"/> of <paramref name="source"/> changes.</summary>
         void On(object source, string property, Action apply)
         {
             if (apply == null)
@@ -155,8 +155,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 文字块（<c>designer.addP</c> 的返回值）的内容。文字块建的时候文字不能为空（可以是一个空格）：
-        /// 原版建空文字的块时不建文字渲染器，之后改什么都显示不出来。
+        /// Content of a text block (returned by <c>designer.addP</c>). The text must not be empty when the block is created (a single space works):
+        /// the game creates no text renderer for a block with empty text, so later changes never show.
         /// </summary>
         public void Text(FillBlock block, object source, string property, Func<string> get)
         {
@@ -177,7 +177,7 @@ namespace CradleLoader.UI
             });
         }
 
-        /// <summary>按钮上显示的标题。</summary>
+        /// <summary>The title shown on the button.</summary>
         public void Title(aBtn button, object source, string property, Func<string> get)
         {
             Require(button, get);
@@ -190,7 +190,7 @@ namespace CradleLoader.UI
             });
         }
 
-        /// <summary>按钮的勾选状态（勾选框、开关一类皮肤）。给了 <paramref name="set"/> 就是双向的：点一下把取反后的值写回去。</summary>
+        /// <summary>The button's checked state (checkbox, toggle and similar skins). With <paramref name="set"/> it is two-way: a click writes back the toggled value.</summary>
         public void Checked(aBtn button, object source, string property, Func<bool> get, Action<bool> set = null)
         {
             Require(button, get);
@@ -206,10 +206,10 @@ namespace CradleLoader.UI
             {
                 button.addClickFn(clicked =>
                 {
-                    // 锁住的按钮有的皮肤点了照样回调（没有点击音效的那些），这里自己挡掉，同原版 fnAutoCheck。
+                    // Some skins still fire the callback when a locked button is clicked (those without a click sound); block it here, as the game's fnAutoCheck does.
                     if (!disposed && !clicked.isLocked())
                     {
-                        // 数据源不发通知时也要把勾画对，写完按读到的值再设一次。
+                        // Even if the source sends no notification, the check mark must be right: after writing, set it again from the value read back.
                         Run(() =>
                         {
                             set(!get());
@@ -223,8 +223,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 鼠标移到按钮上时，在窗口右边的说明浮窗里显示这段文字（和原版设置页的说明框一样，移开后仍显示最后一项）；
-        /// 文字为空时收起浮窗。显示中的说明变了会就地更新。
+        /// When the mouse is over the button, shows this text in the description popup to the right of the window (like the game's settings page description box; the last item stays shown after moving away);
+        /// empty text hides the popup. A change to the description being shown updates in place.
         /// </summary>
         public void Description(aBtn button, object source, string property, Func<string> get)
         {
@@ -251,7 +251,7 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 说明文字的颜色（RRGGBBAA 或 Color32，null 用默认色），和 <see cref="Description"/> 配对用：浮窗正显示这个按钮的说明时颜色变了就地更新。
+        /// Color of the description text (RRGGBBAA or Color32; null uses the default color), paired with <see cref="Description"/>: if the color changes while the popup shows this button's description, it updates in place.
         /// </summary>
         public void DescriptionColor(aBtn button, object source, string property, Func<Color32?> get)
         {
@@ -267,7 +267,7 @@ namespace CradleLoader.UI
             });
         }
 
-        /// <summary>按钮能不能点：false 时锁住（变灰，点了没反应），按钮仍留在原位、方向键还能走到。</summary>
+        /// <summary>Whether the button can be clicked: false locks it (grayed out, clicks do nothing); the button stays in place and arrow keys can still reach it.</summary>
         public void Enabled(aBtn button, object source, string property, Func<bool> get)
         {
             Require(button, get);
@@ -281,24 +281,24 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 点击执行 <paramref name="get"/> 取到的命令；<see cref="ICommand.CanExecute"/> 为 false 时按钮锁住，
-        /// <see cref="ICommand.CanExecuteChanged"/> 时刷新。<paramref name="source"/> 的 <paramref name="property"/> 换了命令时跟着换；
-        /// 命令为 null 时按钮不锁、点了什么都不做。<paramref name="parameter"/> 原样传给命令（列表行一般传这一行的数据项）。
-        /// 参数在构建时取一次就定死了；要跟着视图模型属性变的，用下面接 <c>Func&lt;object&gt;</c> 的重载。
+        /// A click executes the command returned by <paramref name="get"/>; the button is locked while <see cref="ICommand.CanExecute"/> is false
+        /// and refreshed on <see cref="ICommand.CanExecuteChanged"/>. When <paramref name="property"/> of <paramref name="source"/> switches to another command, the button follows;
+        /// a null command leaves the button unlocked and a click does nothing. <paramref name="parameter"/> is passed to the command unchanged (list rows usually pass the row's data item).
+        /// The parameter is read once at build time and then fixed; for one that follows a view model property, use the overload below taking <c>Func&lt;object&gt;</c>.
         /// </summary>
         public void Command(aBtn button, object source, string property, Func<ICommand> get, object parameter = null)
             => Command(button, source, property, get, () => parameter);
 
         /// <summary>
-        /// 和上面的重载一样，但 <paramref name="parameter"/> 在 CanExecute 和 Execute 时才调用取值，
-        /// 所以绑到会变的视图模型属性（如 <c>{Binding SelectedItem}</c>）时，按钮拿到的是当前值。<paramref name="parameter"/> 为 null 或返回 null 时传 null。
+        /// Same as the overload above, but <paramref name="parameter"/> is called for its value only at CanExecute and Execute time,
+        /// so when bound to a changing view model property (such as <c>{Binding SelectedItem}</c>) the button gets the current value. A null <paramref name="parameter"/> or a null return passes null.
         /// </summary>
         public void Command(aBtn button, object source, string property, Func<ICommand> get, Func<object> parameter)
             => BindCommand(button, source, property, get, parameter);
 
         /// <summary>
-        /// 和上面的重载一样，并且 <paramref name="parameterSource"/> 的 <paramref name="parameterProperty"/> 变了（参数绑的视图模型属性，
-        /// 如 <c>{Binding SelectedItem}</c>）时重新查 <see cref="ICommand.CanExecute"/>，按钮的锁定状态跟着参数走（和 WPF 一样）。
+        /// Same as the overload above, and also re-queries <see cref="ICommand.CanExecute"/> when <paramref name="parameterProperty"/> of <paramref name="parameterSource"/> changes (the view model property the parameter is bound to,
+        /// such as <c>{Binding SelectedItem}</c>), so the button's locked state follows the parameter (as in WPF).
         /// </summary>
         public void Command(aBtn button, object source, string property, Func<ICommand> get, Func<object> parameter, object parameterSource, string parameterProperty)
         {
@@ -306,7 +306,7 @@ namespace CradleLoader.UI
             Watch(parameterSource, parameterProperty, refresh);
         }
 
-        /// <summary>绑命令，返回按当前命令和参数刷新锁定状态的动作。</summary>
+        /// <summary>Binds a command; returns an action that refreshes the locked state from the current command and parameter.</summary>
         Action BindCommand(aBtn button, object source, string property, Func<ICommand> get, Func<object> parameter)
         {
             Require(button, get);
@@ -356,7 +356,7 @@ namespace CradleLoader.UI
 
             button.addClickFn(clicked =>
             {
-                // 锁住的按钮有的皮肤点了照样回调；命令也不一定自己查 CanExecute（WPF 的按钮也是先查再执行）。
+                // Some skins still fire the callback on a locked button, and a command does not necessarily check CanExecute itself (WPF buttons also check before executing).
                 ICommand command = current;
                 if (!disposed && command != null && !clicked.isLocked())
                 {
@@ -377,8 +377,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 块（文字、按钮、输入框、滑条、图片、按钮组、画布、面板）显示与否。藏起来的块不占位置，同一行后面的块往前挪；
-        /// 里面的按钮方向键走不到。滑条连数值框一起藏。
+        /// Whether a block (text, button, input field, slider, image, button group, canvas, panel) is shown. A hidden block takes no space and later blocks in the same row move up;
+        /// arrow keys cannot reach the buttons inside. A slider is hidden together with its value box.
         /// </summary>
         public void Visible(IDesignerBlock block, object source, string property, Func<bool> get)
         {
@@ -396,7 +396,7 @@ namespace CradleLoader.UI
                     return;
                 }
 
-                // 原版 Designer.LateUpdate 按这个标记重排：同一帧里多个块变了（搜索筛选列表）只排一次。
+                // The game's Designer.LateUpdate relays out by this flag: several blocks changing in one frame (search filtering a list) relay out only once.
                 owner.row_remake_flag = true;
                 visibilityOwners.Add(owner);
                 completing?.Add(owner);
@@ -415,7 +415,7 @@ namespace CradleLoader.UI
             {
                 if (deferred != null)
                 {
-                    // apply 执行时才取值，记一次就够；BuildUI 中途抛异常时 Complete 不会来，不能越攒越多。
+                    // apply reads its value only when run, so recording it once is enough; if BuildUI throws partway Complete never comes, so it must not pile up.
                     if (!deferred.Contains(apply))
                     {
                         deferred.Add(apply);
@@ -428,7 +428,7 @@ namespace CradleLoader.UI
             });
         }
 
-        /// <summary>搜索栏整行的显隐：标签、输入框、说明文字一起藏、一起现。</summary>
+        /// <summary>Visibility of a whole search bar row: the label, input field and description text hide and show together.</summary>
         public void Visible(CuiSearchBar bar, object source, string property, Func<bool> get)
         {
             Require(bar, get);
@@ -437,13 +437,13 @@ namespace CradleLoader.UI
             Visible(bar.Status, source, property, get);
         }
 
-        /// <summary>滑条的值。给了 <paramref name="set"/> 就是双向的：玩家拖动后写回去。</summary>
+        /// <summary>The slider value. With <paramref name="set"/> it is two-way: written back after the player drags.</summary>
         public void Value(aBtnMeter slider, object source, string property, Func<float> get, Action<float> set = null)
         {
             Require(slider, get);
             On(source, property, () =>
             {
-                // aBtnMeter.setValue 不触发 changed 回调，不会绕回来。
+                // aBtnMeter.setValue does not fire the changed callback, so it does not loop back.
                 if (slider != null && slider.getValue() != get())
                 {
                     slider.setValue(get());
@@ -461,7 +461,7 @@ namespace CradleLoader.UI
                         {
                             set(current);
 
-                            // 视图模型没照收（钳制、取整）：返回 false 原版不挪滑条，再摆到视图模型的值（它不发通知时也对）。
+                            // The view model did not take the value as is (clamped, rounded): return false so the game does not move the slider, then set it to the view model's value (correct even if it sends no notification).
                             float value = get();
                             if (value != current)
                             {
@@ -477,8 +477,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 输入框的内容。给了 <paramref name="set"/> 就是双向的：玩家停手 <c>DsnDataInput.changed_delay_maxt</c> 帧（默认 60）
-        /// 之后写回去，和原版 fnChangedDelay 的时机一样。视图模型的值没变时不动输入框（玩家打到一半、还没写回去的字不会被冲掉）。
+        /// Content of an input field. With <paramref name="set"/> it is two-way: written back after the player pauses for <c>DsnDataInput.changed_delay_maxt</c> frames (default 60),
+        /// the same timing as the game's fnChangedDelay. The input field is left alone when the view model value did not change (half-typed text not yet written back is not overwritten).
         /// </summary>
         public void Text(LabeledInputField field, object source, string property, Func<string> get, Action<string> set = null)
         {
@@ -487,7 +487,7 @@ namespace CradleLoader.UI
             On(source, property, () =>
             {
                 string value = get() ?? "";
-                // 比如"所有属性都变了"的通知：这一项的值没变就不动。
+                // For example an "all properties changed" notification: if this item's value did not change, leave it.
                 if (value == shown)
                 {
                     return;
@@ -496,7 +496,7 @@ namespace CradleLoader.UI
                 shown = value;
                 if (field != null && field.text != value)
                 {
-                    // 程序改的值不必再触发 fnChangedDelay。
+                    // Values set by code need not fire fnChangedDelay again.
                     field.setValue(value, call_changed_delay: false);
                 }
             });
@@ -515,7 +515,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>单选组选中第几项（从 0 数，-1 表示都没选）。给了 <paramref name="set"/> 就是双向的。</summary>
+        /// <summary>Index of the selected item in a radio group (from 0; -1 means none). With <paramref name="set"/> it is two-way.</summary>
         public void Selected(BtnContainerRadio<aBtn> radio, object source, string property, Func<int> get, Action<int> set = null)
         {
             Require(radio, get);
@@ -531,8 +531,8 @@ namespace CradleLoader.UI
             {
                 radio.addChangedFn((container, previous, current) =>
                 {
-                    // 原版的回滚发生在所有回调跑完之后：OnChanged 返回 false 时控件会退回旧选项。
-                    // 所以这里不能立刻写 current，要排到下一次派发再写控件的实际值，视图模型和控件才对得上。
+                    // The game rolls back after all callbacks have run: when OnChanged returns false the control reverts to the old option.
+                    // So current cannot be written right away; the control's actual value is written on the next dispatch so the view model and control agree.
                     Infra.CallbackRuntime.Enqueue(() =>
                     {
                         if (!disposed)
@@ -547,8 +547,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 列表的数据源：<paramref name="property"/> 换成另一个集合，或者集合发出 <see cref="INotifyCollectionChanged"/>（增删、清空），
-        /// 下一帧把整个界面按新数据重建一次；同一帧里多次变化只重建一次。行本身由生成代码在构建时逐项建出来。
+        /// The list's data source: when <paramref name="property"/> switches to another collection, or the collection raises <see cref="INotifyCollectionChanged"/> (add, remove, clear),
+        /// the whole UI is rebuilt from the new data next frame; several changes in one frame rebuild only once. Rows themselves are built item by item by generated code at build time.
         /// </summary>
         public void Items(object source, string property, Func<IEnumerable> get)
         {
@@ -568,8 +568,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 下一帧按视图模型现在的状态重建整个界面（重新跑一遍 BuildUI）。窗口在显示时原地刷新，不重开、不重播出现动画；
-        /// 由 <see cref="CUIRuntime"/> 管的窗口隐藏着时拆掉，下次显示再建。
+        /// Rebuilds the whole UI next frame from the view model's current state (runs BuildUI again). A shown window refreshes in place, not reopened, no appear animation replayed;
+        /// a hidden window managed by <see cref="CUIRuntime"/> is torn down and rebuilt on the next show.
         /// </summary>
         public void RequestRebuild()
         {
@@ -590,8 +590,8 @@ namespace CradleLoader.UI
                 return;
             }
 
-            // 窗口里的输入框正在打字（比如搜索框改了查询串、视图模型重新填了列表）：重建会把它连同输入状态一起销毁，
-            // 玩家接着打的字就成了操作键。等它失焦（回车、取消、点别处）再重建。
+            // An input field in the window is being typed into (for example the search box changed the query and the view model refilled the list): rebuilding would destroy it with its input state,
+            // and the player's further keystrokes would become commands. Rebuild once it loses focus (Enter, cancel, clicking elsewhere).
             LabeledInputField typing = LabeledInputField.CurFocused;
             if (typing != null && typing.transform.IsChildOf(designer.transform))
             {
@@ -607,17 +607,17 @@ namespace CradleLoader.UI
                 return;
             }
 
-            // 不归 CUIRuntime 管的窗口（ESC 菜单的分类内容区）：没在显示就不动，宿主下次显示会自己重新 BuildUI。
+            // Windows not managed by CUIRuntime (the ESC menu category content area): leave them if not shown; the host runs BuildUI again the next time it shows.
             if (designer.isActive())
             {
                 RebuildInPlace(owner, designer);
             }
         }
 
-        /// <summary>在原窗口里重跑 BuildUI：清空内容再建，窗口尺寸不动。键盘选中的按钮在窗口里时，重建后选中同一位置的按钮。</summary>
+        /// <summary>Reruns BuildUI in the same window: clears the content and builds again, keeping the window size. If the keyboard-selected button is in the window, the button at the same position is selected after the rebuild.</summary>
         internal static void RebuildInPlace(ICUI owner, UiBoxDesigner designer)
         {
-            // 按钮跟着旧内容一起销毁，只能按"窗口里第几个能选的按钮"对回去。
+            // Buttons are destroyed with the old content, so they can only be matched back by "the Nth selectable button in the window".
             aBtn selected = aBtn.PreSelected;
             int selectedIndex = selected != null && designer.isContainElement(selected)
                 ? CuiBlockVisibility.Selectable(designer).IndexOf(selected)
@@ -627,7 +627,7 @@ namespace CradleLoader.UI
             designer.init();
             owner.BuildUI(designer);
 
-            // UiBoxDesigner.Clear 会让窗口从零尺寸重新展开一次；原地刷新内容时不要这个动画。
+            // UiBoxDesigner.Clear makes the window expand again from zero size; an in-place content refresh does not want that animation.
             designer.getBox().wh_animZero(true, true, 1f);
 
             if (selectedIndex >= 0)
@@ -658,14 +658,14 @@ namespace CradleLoader.UI
             releases.Clear();
             CuiBlockVisibility.Forget(visibilityOwners);
 
-            // 说明浮窗显示的是这个窗口的按钮时收起来：按钮要么被重建、要么跟窗口一起没了。
+            // If the description popup is showing a button of this window, hide it: the button is either rebuilt or gone with the window.
             try
             {
                 CuiDetailPopup.Find(designer)?.Forget(designer);
             }
             catch (Exception)
             {
-                // 窗口正在销毁时找不到窗口族，浮窗会跟着窗口族一起没，不用管。
+                // While the window is being destroyed its family cannot be found; the popup goes away with the family, nothing to do.
             }
         }
 
@@ -687,14 +687,14 @@ namespace CradleLoader.UI
             releases.Add(() => notifier.PropertyChanged -= onPropertyChanged);
         }
 
-        /// <summary>按钮说明的颜色；没绑 DescriptionColor 时为 null（用默认色）。</summary>
+        /// <summary>The button's description color; null (default color) when DescriptionColor is not bound.</summary>
         Color32? ColorOf(aBtn button) => descriptionColors.TryGetValue(button, out Func<Color32?> get) ? get() : null;
 
         static void SetLocked(aBtn button, bool locked)
         {
             if (button.isLocked() != locked)
             {
-                // no_change_binding: true 只锁不藏；false 会把按钮 hide() 掉，方向键也走不到。
+                // no_change_binding: true only locks without hiding; false would hide() the button so arrow keys cannot reach it.
                 button.SetLocked(locked, true, no_change_binding: true);
             }
         }
@@ -715,7 +715,7 @@ namespace CradleLoader.UI
         }
     }
 
-    /// <summary>挂在窗口上，记着它当前生效的绑定；窗口销毁时退订。</summary>
+    /// <summary>Attached to a window; holds its currently active bindings and unsubscribes them when the window is destroyed.</summary>
     internal sealed class CuiBinderHost : MonoBehaviour
     {
         CuiBinder binder;
@@ -729,7 +729,7 @@ namespace CradleLoader.UI
         void OnDestroy() => Replace(null);
     }
 
-    /// <summary>攒着等下一帧重建的绑定，在 CUI 根节点的 LateUpdate 里统一处理。</summary>
+    /// <summary>Bindings waiting to be rebuilt next frame, processed together in the CUI root's LateUpdate.</summary>
     internal sealed class CuiRebuildQueue : MonoBehaviour
     {
         static readonly List<CuiBinder> queued = new List<CuiBinder>();
@@ -762,7 +762,7 @@ namespace CradleLoader.UI
                 return;
             }
 
-            // 重建过程中还可能有新的请求（BuildUI 里改了视图模型），留到下一帧。
+            // New requests may arrive during rebuilding (BuildUI changed the view model); they wait for the next frame.
             CuiBinder[] batch = queued.ToArray();
             queued.Clear();
             foreach (CuiBinder binder in batch)

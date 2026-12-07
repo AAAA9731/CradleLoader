@@ -10,16 +10,16 @@ using System.Xml.Linq;
 namespace CradleLoader.Loader.Packages
 {
     /// <summary>
-    /// 状态文件 <c>BepInEx/CradleLoader/mods-state.xml</c>：预加载器每次启动写一遍本次扫描到的每个包和处理结果，
-    /// CradleLoader 本体在 Awake 读它建模组包列表；下次启动时预加载器再用它判断哪些包没变、哪些要删。
-    /// 预加载器与本体共用这一份源文件。
+    /// State file <c>BepInEx/CradleLoader/mods-state.xml</c>: on every launch the preloader writes each package it scanned and the result,
+    /// CradleLoader reads it in Awake to build the mod package list, and on the next launch the preloader uses it to decide which packages are unchanged and which to delete.
+    /// Shared source file between the preloader and CradleLoader.
     /// </summary>
     internal static class ModStateFile
     {
-        /// <summary>格式版本；不认识的格式按"没有上次的记录"处理（全部重装）。</summary>
+        /// <summary>Format version; an unknown format is treated as "no previous record" (everything is reinstalled).</summary>
         internal const string Format = "1";
 
-        /// <summary>读状态文件；文件不存在、格式不对或读不出来时返回 null。</summary>
+        /// <summary>Reads the state file; returns null when the file is missing, malformed or unreadable.</summary>
         internal static ModsState Read(string path)
         {
             if (!File.Exists(path))
@@ -51,7 +51,7 @@ namespace CradleLoader.Loader.Packages
                 state.Packages.Add(ReadPackage(element));
             }
 
-            // 旧版本写的状态文件没有这一节，读出来就是没有插件记录。
+            // State files written by older versions lack this section, which reads as no plugin records.
             foreach (XElement element in root.Elements("PluginFile"))
             {
                 state.Plugins.Add(ReadPluginFile(element));
@@ -60,7 +60,7 @@ namespace CradleLoader.Loader.Packages
             return state;
         }
 
-        /// <summary>写状态文件：先写临时文件再替换，写到一半出错不会留下半个文件。</summary>
+        /// <summary>Writes the state file: writes a temp file and then replaces, so an error halfway never leaves half a file.</summary>
         internal static void Write(string path, ModsState state)
         {
             var root = new XElement("ModsState",
@@ -92,7 +92,7 @@ namespace CradleLoader.Loader.Packages
                 new XDocument(root).Save(writer);
             }
 
-            // 旧文件在时用 File.Replace，同一卷上一步换过去，失败时旧文件还完整（先删再移，中间出错就没有状态文件了）。
+            // When the old file exists, File.Replace swaps it in one step on the same volume and keeps the old file intact on failure (delete-then-move would leave no state file if it failed in between).
             if (File.Exists(path))
             {
                 File.Replace(temp, path, null);
@@ -157,7 +157,7 @@ namespace CradleLoader.Loader.Packages
             AddAttribute(element, "Version", package.Version);
             AddAttribute(element, "GameVersion", package.GameVersion);
 
-            // 自由文本放元素里：属性值里的换行读回来会变成空格。
+            // Free text goes in elements: line breaks in attribute values read back as spaces.
             AddElement(element, "Name", package.Name);
             AddElement(element, "Author", package.Author);
             AddElement(element, "Description", package.Description);
@@ -272,48 +272,48 @@ namespace CradleLoader.Loader.Packages
             => attribute != null && Enum.TryParse(attribute.Value, out T value) ? value : fallback;
     }
 
-    /// <summary>一次启动的整理结果。</summary>
+    /// <summary>Sorting result of one launch.</summary>
     internal sealed class ModsState
     {
-        /// <summary>写这份状态的预加载器：版本、编译时针对的游戏版本、BepInEx 版本、生成格式。变了就把所有包重装一遍。</summary>
+        /// <summary>The preloader that wrote this state: version, target game version, BepInEx version, generation format. All packages are reinstalled when it changes.</summary>
         internal string Loader;
 
-        /// <summary>预加载器认定的当前游戏版本。</summary>
+        /// <summary>The current game version according to the preloader.</summary>
         internal string GameVersion;
 
-        /// <summary>写这份状态的游戏进程 Id；CradleLoader 据此判断预加载器本次启动是否运行过。</summary>
+        /// <summary>Id of the game process that wrote this state; CradleLoader uses it to tell whether the preloader ran this launch.</summary>
         internal int ProcessId;
 
-        /// <summary>预加载器发现自己不是为正在运行的游戏版本编译的：本次没有装任何包，上次装的也都删了。</summary>
+        /// <summary>The preloader found it was not compiled for the running game version: no packages were installed this launch, and last time's were all deleted.</summary>
         internal bool GameVersionMismatch;
 
-        /// <summary>本次扫描到的包，按 <c>Mods/</c> 里的文件名排序；别的游戏版本的包、同 Id 里较旧的包不在其中。</summary>
+        /// <summary>Packages scanned this launch, sorted by file name in <c>Mods/</c>; packages for other game versions and older packages with the same Id are not included.</summary>
         internal readonly List<ModPackageRecord> Packages = new List<ModPackageRecord>();
 
-        /// <summary><c>BepInEx/plugins/</c> 下的普通 BepInEx 插件 dll（含禁用的），按相对路径排序；CradleLoader 自己和模组包生成的不在其中。</summary>
+        /// <summary>Ordinary BepInEx plugin dlls under <c>BepInEx/plugins/</c> (including disabled ones), sorted by relative path; CradleLoader itself and plugins generated for mod packages are not included.</summary>
         internal readonly List<PluginFileRecord> Plugins = new List<PluginFileRecord>();
     }
 
     /// <summary>
-    /// <c>BepInEx/plugins/</c> 下的一个插件 dll（CradleLoader 自己和模组包生成的除外），预加载器每次启动时扫描。
-    /// 模组管理页里只能整个 dll 启用或禁用：禁用就是改名成 <c>.dll.disabled</c>，BepInEx 只加载 <c>*.dll</c>。
+    /// A plugin dll under <c>BepInEx/plugins/</c> (excluding CradleLoader itself and plugins generated for mod packages), scanned by the preloader on every launch.
+    /// The mod manager can only enable or disable a whole dll: disabling renames it to <c>.dll.disabled</c>, and BepInEx only loads <c>*.dll</c>.
     /// </summary>
     internal sealed class PluginFileRecord
     {
-        /// <summary>相对 <c>BepInEx/plugins/</c> 的路径（<c>/</c> 分隔），按启用时的文件名记：以 <c>.dll</c> 结尾，不带 <c>.disabled</c>。</summary>
+        /// <summary>Path relative to <c>BepInEx/plugins/</c> (<c>/</c>-separated), recorded by the enabled file name: ends with <c>.dll</c>, without <c>.disabled</c>.</summary>
         internal string RelativePath;
 
-        /// <summary>文件现在是 <c>.dll</c>（启用）还是 <c>.dll.disabled</c>（禁用）。</summary>
+        /// <summary>Whether the file is currently <c>.dll</c> (enabled) or <c>.dll.disabled</c> (disabled).</summary>
         internal bool Enabled;
 
-        /// <summary>dll 里带 <c>[BepInPlugin]</c> 的类；读不出 dll 时为空。</summary>
+        /// <summary>Classes in the dll with <c>[BepInPlugin]</c>; empty when the dll cannot be read.</summary>
         internal readonly List<PluginRecord> Plugins = new List<PluginRecord>();
 
-        /// <summary>读不出这个 dll、或者这次启动执行启停请求失败时的原因（英文整句）；没有时为 null。</summary>
+        /// <summary>Reason the dll could not be read or this launch's enable/disable request failed (a full English sentence); null when none.</summary>
         internal string Problem;
     }
 
-    /// <summary>dll 里的一个 BepInEx 插件：<c>[BepInPlugin]</c> 的三项和它的 <c>[BepInDependency]</c>。</summary>
+    /// <summary>A BepInEx plugin in the dll: the three fields of <c>[BepInPlugin]</c> and its <c>[BepInDependency]</c> entries.</summary>
     internal sealed class PluginRecord
     {
         internal string Guid;
@@ -322,68 +322,68 @@ namespace CradleLoader.Loader.Packages
         internal readonly List<PluginDependencyRecord> Dependencies = new List<PluginDependencyRecord>();
     }
 
-    /// <summary>插件的一项 <c>[BepInDependency]</c>。</summary>
+    /// <summary>One <c>[BepInDependency]</c> of a plugin.</summary>
     internal sealed class PluginDependencyRecord
     {
         internal string Guid;
 
-        /// <summary>软依赖：缺了它插件照样加载。</summary>
+        /// <summary>Soft dependency: the plugin still loads without it.</summary>
         internal bool Soft;
 
-        /// <summary>版本范围（如 <c>&gt;=1.0.0</c>）；null 表示不限。</summary>
+        /// <summary>Version range (e.g. <c>&gt;=1.0.0</c>); null means any.</summary>
         internal string VersionRange;
     }
 
-    /// <summary>预加载阶段对一个包的处理结果。</summary>
+    /// <summary>Result of processing one package during preload.</summary>
     internal enum ModRecordState
     {
-        /// <summary>名字带 <c>.disabled</c>，没有装；清单有误也归这里（原因照记），不算失败。</summary>
+        /// <summary>Name has <c>.disabled</c>, not installed; manifest errors also land here (the reason is still recorded) and do not count as failures.</summary>
         Disabled,
 
-        /// <summary>启用的包 About.xml 缺失或有误，没有装。</summary>
+        /// <summary>About.xml of an enabled package is missing or invalid; not installed.</summary>
         Invalid,
 
-        /// <summary>在循环依赖上，或解包、生成插件时出错，没有装。</summary>
+        /// <summary>On a dependency cycle, or an error while unpacking or generating the plugin; not installed.</summary>
         Failed,
 
-        /// <summary>已装好，等 BepInEx 加载。</summary>
+        /// <summary>Installed, waiting for BepInEx to load it.</summary>
         Installed,
     }
 
-    /// <summary>没加载的原因分类；标题画面的加载失败告知页按它给出本地化的一句话。</summary>
+    /// <summary>Category of the reason a package did not load; the title screen's load failure notice uses it to give a localized sentence.</summary>
     internal enum ModProblemKind
     {
         None,
 
-        /// <summary>About.xml 缺失或有误。</summary>
+        /// <summary>About.xml missing or invalid.</summary>
         Manifest,
 
-        /// <summary>Id 和已安装的普通 BepInEx 插件重复；Subject 是那个插件的名字。</summary>
+        /// <summary>Id clashes with an installed ordinary BepInEx plugin; Subject is that plugin's name.</summary>
         IdConflict,
 
-        /// <summary>在循环依赖上。</summary>
+        /// <summary>On a dependency cycle.</summary>
         Cycle,
 
-        /// <summary>解包或生成插件时出错。</summary>
+        /// <summary>Error while unpacking or generating the plugin.</summary>
         Install,
 
-        /// <summary>缺少依赖；Subject 是依赖的 Id。</summary>
+        /// <summary>Missing dependency; Subject is the dependency's Id.</summary>
         MissingDependency,
 
-        /// <summary>依赖的版本不符；Subject 是依赖的 Id。</summary>
+        /// <summary>Dependency version mismatch; Subject is the dependency's Id.</summary>
         DependencyVersion,
 
-        /// <summary>依赖的包自己没加载；Subject 是依赖的 Id。</summary>
+        /// <summary>A dependency package did not load itself; Subject is the dependency's Id.</summary>
         DependencyNotLoaded,
 
-        /// <summary>其它原因（BepInEx 没加载生成的插件等）。</summary>
+        /// <summary>Other reasons (BepInEx did not load the generated plugin, etc.).</summary>
         Other,
     }
 
-    /// <summary>一个包的清单信息与处理结果。</summary>
+    /// <summary>Manifest info and processing result of one package.</summary>
     internal sealed class ModPackageRecord
     {
-        /// <summary><c>Mods/</c> 里的完整路径（<c>.cmod</c> 文件或文件夹）。</summary>
+        /// <summary>Full path in <c>Mods/</c> (a <c>.cmod</c> file or a folder).</summary>
         internal string SourcePath;
         internal bool IsFolder;
         internal bool Enabled;
@@ -399,12 +399,12 @@ namespace CradleLoader.Loader.Packages
 
         internal ModRecordState State;
 
-        /// <summary>没装的原因（英文，一句话）；正常时为 null。</summary>
+        /// <summary>Reason it was not installed (English, one sentence); null when fine.</summary>
         internal string Problem;
         internal ModProblemKind ProblemKind;
         internal string ProblemSubject;
 
-        /// <summary>装好的产物；没装时为 null。</summary>
+        /// <summary>Installed output; null when not installed.</summary>
         internal ModInstallRecord Install;
 
         internal void Fail(ModRecordState state, ModProblemKind kind, string problem, string subject = null)
@@ -417,7 +417,7 @@ namespace CradleLoader.Loader.Packages
         }
     }
 
-    /// <summary>About.xml 里的一项依赖。</summary>
+    /// <summary>One dependency from About.xml.</summary>
     internal sealed class ModDependencyRecord
     {
         internal ModDependencyRecord(string id, string versionRange)
@@ -428,26 +428,26 @@ namespace CradleLoader.Loader.Packages
 
         internal string Id { get; }
 
-        /// <summary>BepInEx 的版本范围（如 <c>&gt;=1.0.0</c>）；null 表示不限。</summary>
+        /// <summary>BepInEx version range (e.g. <c>&gt;=1.0.0</c>); null means any.</summary>
         internal string VersionRange { get; }
     }
 
-    /// <summary>一个包装好后的产物清单。</summary>
+    /// <summary>Output list of one installed package.</summary>
     internal sealed class ModInstallRecord
     {
-        /// <summary>包的 MD5（.cmod 文件本身；文件夹包按相对路径与内容整体计算）。</summary>
+        /// <summary>MD5 of the package (the .cmod file itself; folder packages are computed over relative paths and contents as a whole).</summary>
         internal string Hash;
 
-        /// <summary>放进插件目录的包内程序集文件名（如 <c>HatMod.dll</c>），不含生成的插件。</summary>
+        /// <summary>File names of the package's assemblies copied into the plugin folder (e.g. <c>HatMod.dll</c>), excluding the generated plugin.</summary>
         internal readonly List<string> Assemblies = new List<string>();
 
-        /// <summary>因同名程序集已由别处提供而没放进插件目录的程序集名（不含扩展名）。</summary>
+        /// <summary>Names (without extension) of assemblies not copied into the plugin folder because an assembly with the same name is provided elsewhere.</summary>
         internal readonly List<string> SkippedAssemblies = new List<string>();
 
-        /// <summary>这个包独占的目录（相对 BepInEx 根目录）：插件目录和各模块的内容目录；删包时整个删掉。</summary>
+        /// <summary>Folders owned by this package (relative to the BepInEx root): the plugin folder and each module's content folder; deleted whole when the package is removed.</summary>
         internal readonly List<string> Directories = new List<string>();
 
-        /// <summary>产出的全部文件（相对 BepInEx 根目录）；有一个不见了就重装。</summary>
+        /// <summary>All output files (relative to the BepInEx root); a reinstall happens if any is missing.</summary>
         internal readonly List<string> Files = new List<string>();
     }
 }

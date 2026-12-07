@@ -6,7 +6,7 @@ using XX;
 
 namespace CradleLoader.Particles
 {
-    /// <summary>自定义粒子与特效：登记模组嵌入的 .ceffect，交给原版粒子加载器。</summary>
+    /// <summary>Custom particles and effects: registers .ceffect files embedded in mods and hands them to the vanilla particle loader.</summary>
     internal static class ParticlesModule
     {
         static bool initialized;
@@ -27,7 +27,7 @@ namespace CradleLoader.Particles
                 if (snapshot.Files.Count != 0)
                 {
 #if AIC_030_OR_GREATER
-                    // 0.30 的参数说明见 CEffectParticleScriptPatch。
+                    // For the 0.30 parameters see CEffectParticleScriptPatch.
                     EfParticleManager.addAdditionalFile(CEffectParticleScriptPatch.ProductionRuntimeFile, null, null);
 #else
                     EfParticleManager.addAdditionalFile(CEffectParticleScriptPatch.ProductionRuntimeFile);

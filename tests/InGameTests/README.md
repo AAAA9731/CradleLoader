@@ -1,36 +1,36 @@
-# CradleLoader 游戏内测试
+# CradleLoader in-game tests
 
-`cltest.main` 是一个 .cmod 模组包，装进游戏后跑 `Src\` 里的测试，结果写进 `BepInEx\CLTest-report.txt`。
+`cltest.main` is a .cmod mod package; once installed in the game it runs the tests in `Src\` and writes the results to `BepInEx\CLTest-report.txt`.
 
-这里只放当前要验证的测试：要测什么，就为它单独写一个测试文件，测完把文件移走，不攒成一整套每次都跑的测试。平时 `Src\` 里只有测试框架：`Framework.cs`（`[Test]`、`Check`、`Wait`、运行器）和 `TestMod.cs`（入口、面板、报告）。
+Only the tests currently being verified live here: for whatever needs testing, write a separate test file for it, and move the file out when done, rather than accumulating a full suite that runs every time. Normally `Src\` only holds the test framework: `Framework.cs` (`[Test]`, `Check`, `Wait`, the runner) and `TestMod.cs` (entry point, panel, report).
 
-## 写测试
+## Writing tests
 
-在 `Src\` 里新建一个文件，给静态方法标 `[Test(Stage.Startup 或 Stage.World, "名字")]`。Startup 在标题画面跑；World 等玩家读档或开始新游戏后跑，没有 World 测试时 Startup 跑完就结束。
+Create a file in `Src\` and mark static methods with `[Test(Stage.Startup or Stage.World, "name")]`. Startup runs on the title screen; World runs after the player loads a save or starts a new game; without World tests, it ends once Startup finishes.
 
-方法可以返回 `void`，也可以返回 `IEnumerator` 跨帧等待（`yield return null` 等一个游戏帧，`yield return Wait.Until(...)` 等条件）。帧都是游戏的逻辑帧（`IN.totalframe`）：开了垂直同步时它比渲染帧少，`Wait.Frames`、`Wait.Until` 和 `TimeoutFrames` 都按它数。用 `Check.*` 断言，用 `Check.Skip` 跳过；改动了游戏状态的，在 `finally` 里还原。需要玩家操作时给 `TestMod.Hint` 赋值，面板上会显示。
+Methods can return `void`, or `IEnumerator` to wait across frames (`yield return null` waits one game frame, `yield return Wait.Until(...)` waits for a condition). Frames are always the game's logic frames (`IN.totalframe`): with vsync on there are fewer of them than render frames, and `Wait.Frames`, `Wait.Until` and `TimeoutFrames` all count them. Assert with `Check.*` and skip with `Check.Skip`; tests that change game state restore it in `finally`. When player action is needed, assign `TestMod.Hint` and it is shown on the panel.
 
-测试能访问 CradleLoader 的 internal 成员（项目里用 Publicizer 公开了 CradleLoader）。
+Tests can access CradleLoader's internal members (the project publicizes CradleLoader with Publicizer).
 
-## 部署
+## Deploying
 
 ```
-.\deploy.ps1                                   # 先部署 CradleLoader 本体
-dotnet build tests\InGameTests -t:DeployTests  # 再放测试包
+.\deploy.ps1                                   # deploy CradleLoader itself first
+dotnet build tests\InGameTests -t:DeployTests  # then put in the test package
 ```
 
-`DeployTests` 把 `CLTest.Main.cmod` 复制到游戏的 `Mods\`，预加载器在下次启动时装好。
+`DeployTests` copies `CLTest.Main.cmod` into the game's `Mods\`, and the preloader installs it on the next launch.
 
-## 运行
+## Running
 
-1. 启动游戏，左上角出现测试面板，标题画面先跑 Startup 阶段。
-2. 有 World 阶段的测试时，按面板提示读档或开始新游戏。
-3. 面板显示"全部完成"即结束。结果同时写进 `BepInEx\LogOutput.log`（以 `[CLTest]` 开头）。
+1. Start the game; the test panel appears in the top-left corner, and the Startup stage runs first on the title screen.
+2. When there are World stage tests, load a save or start a new game as the panel prompts.
+3. It is finished when the panel shows "All done". Results are also written to `BepInEx\LogOutput.log` (starting with `[CLTest]`).
 
-## 清理
+## Cleanup
 
 ```
 dotnet build tests\InGameTests -t:RemoveTests
 ```
 
-删掉 `Mods\` 里的 `CLTest.Main.cmod`；预加载器下次启动时会清掉它装好的文件。测试改过设置的话，`BepInEx\config\CradleLoader\cltest.cfg` 要手动删。
+Deletes `CLTest.Main.cmod` from `Mods\`; the preloader removes the files it installed on the next launch. If tests changed settings, delete `BepInEx\config\CradleLoader\cltest.cfg` by hand.

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 游戏层的会话级服务：资源就绪门控、世界的开始/结束，以及由 <see cref="Plugin"/> 驱动的每帧泵。
+    /// Session-level services of the game layer: asset readiness gating, world start/end, and the per-frame pump driven by <see cref="Plugin"/>.
     /// </summary>
     internal static class GameSessionRuntime
     {
@@ -12,12 +12,12 @@ namespace CradleLoader.API
 
         static bool readyAnnounced;
 
-        /// <summary>当前是否有一个已经开始、还没结束的世界；保证 <c>WorldStarted</c>/<c>WorldEnded</c> 成对出现。</summary>
+        /// <summary>Whether a world has started and not yet ended; keeps <c>WorldStarted</c>/<c>WorldEnded</c> paired.</summary>
         static bool worldActive;
 
         /// <summary>
-        /// 游戏资源是否已完全就绪；此前碰 <c>MTRX.OMI</c>/<c>OMeshImages</c> 会 NullReferenceException。
-        /// 读的是 <c>MTRX.loaded</c> 字段，不是 <c>MTRX.prepared</c>：那个 getter 有副作用，会推进加载阶段。
+        /// Whether game assets are fully ready; touching <c>MTRX.OMI</c>/<c>OMeshImages</c> before that throws NullReferenceException.
+        /// Reads the <c>MTRX.loaded</c> field, not <c>MTRX.prepared</c>: that getter has side effects and advances the loading stage.
         /// </summary>
         internal static bool IsReady
         {
@@ -25,12 +25,12 @@ namespace CradleLoader.API
             {
                 try
                 {
-                    // MTRX.loaded 等于 7 才算全部就绪：图标、Shader、私有初始化与音频 sheet 都完成。
+                    // Fully ready only when MTRX.loaded equals 7: icons, shaders, private initialization and audio sheets are all done.
                     return XX.MTRX.loaded == 7;
                 }
                 catch (Exception ex)
                 {
-                    // 极早期访问游戏内部状态若抛异常，当作"还没好"处理，避免拖垮整条初始化链路。
+                    // If touching game internals very early throws, treat it as "not ready yet" so the whole initialization chain is not brought down.
                     Plugin.Logger.LogWarning(
                         $"[CradleLoader] Exception while probing asset readiness; treating it as not ready: {ex.Message}");
                     return false;
@@ -38,13 +38,13 @@ namespace CradleLoader.API
             }
         }
 
-        /// <summary>当前是否有一个已经开始、还没结束的世界（新游戏或读档之后，回标题之前）。</summary>
+        /// <summary>Whether a world has started and not yet ended (after a new game or load, before returning to title).</summary>
         internal static bool IsWorldActive => worldActive;
 
-        /// <summary>注册一个"等就绪后执行"的回调；已就绪则立即执行，否则排队等资源就绪后统一执行。</summary>
+        /// <summary>Registers a callback to run once ready; runs it immediately if already ready, otherwise queues it to run when assets become ready.</summary>
         internal static void WhenReady(Action action)
         {
-            // 刚就绪、排着的那批还没跑完时，新来的也排在它们后面，保持注册顺序。
+            // While the batch queued at readiness has not finished running, new ones queue behind them to keep registration order.
             if (IsReady && pendingReady.Count == 0)
             {
                 action();
@@ -55,8 +55,8 @@ namespace CradleLoader.API
         }
 
         /// <summary>
-        /// 由 <c>MTRX.prepared</c> 的补丁在资源加载走到最后一步（<c>MTRX.loaded</c> 变成 7）的那一刻调用，只有第一次算数。
-        /// 排着的"就绪后执行"回调进回调队列，不在原版加载流程的调用栈里跑。
+        /// Called by the <c>MTRX.prepared</c> patch at the moment asset loading reaches the last step (<c>MTRX.loaded</c> becomes 7); only the first call counts.
+        /// Queued "run once ready" callbacks go into the callback queue instead of running inside the vanilla loading call stack.
         /// </summary>
         internal static void OnAssetsReady()
         {
@@ -71,17 +71,17 @@ namespace CradleLoader.API
             Infra.CallbackRuntime.Enqueue(DrainReady);
         }
 
-        /// <summary>由 <see cref="Plugin.Update"/> 每帧调用：回收播完的音效，派发排队的内部回调。</summary>
+        /// <summary>Called every frame by <see cref="Plugin.Update"/>: reclaims finished sounds and dispatches queued internal callbacks.</summary>
         internal static void Pump()
         {
             GameAudioRuntime.Pump();
             Infra.CallbackRuntime.Drain();
         }
 
-        /// <summary>由 <see cref="Plugin.LateUpdate"/> 每帧调用：兜底 Update 之后、LateUpdate 之前发生的任何入队。</summary>
+        /// <summary>Called every frame by <see cref="Plugin.LateUpdate"/>: catches anything queued after Update and before LateUpdate.</summary>
         internal static void PumpLate() => Infra.CallbackRuntime.Drain();
 
-        /// <summary>世界（新游戏或读档）建好了。</summary>
+        /// <summary>The world (new game or load) has been built.</summary>
         internal static void WorldStarted(bool fromSave)
         {
             worldActive = true;
@@ -89,7 +89,7 @@ namespace CradleLoader.API
             GameCallbackChannels.WorldStarted.Publish(() => new WorldStartedEventArgs(fromSave));
         }
 
-        /// <summary>世界要卸载了（回标题，或在游戏里读档前丢掉当前世界）；没有开始过的世界不发。</summary>
+        /// <summary>The world is about to unload (back to title, or dropping the current world before an in-game load); not published for a world that never started.</summary>
         internal static void WorldEnding()
         {
             if (!worldActive)
@@ -109,7 +109,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            // 先复制再清空：避免回调内部再次调用 WhenReady 新加入的项被这轮 Clear 误删。
+            // Copy first, then clear: items added by WhenReady calls inside callbacks must not be wiped by this round's Clear.
             var toRun = new List<Action>(pendingReady);
             pendingReady.Clear();
 

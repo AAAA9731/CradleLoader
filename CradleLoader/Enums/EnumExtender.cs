@@ -8,13 +8,13 @@ using XX;
 namespace CradleLoader.Enums
 {
     /// <summary>
-    /// 一个原版枚举的扩展值登记表：分配不与原版和其它模组冲突的值，并把"名字 ⇄ 值"写进原版的名字解析。
-    /// 从 <see cref="EnumsAPI.For{TEnum}(EnumAllocation)"/> 取，每个枚举类型全局唯一一份，所有模组共用，彼此不会撞值。
+    /// Registry of extended values for a vanilla enum: allocates values that do not clash with vanilla or other mods, and writes "name ⇄ value" into the game's name lookup.
+    /// Obtained from <see cref="EnumsAPI.For{TEnum}(EnumAllocation)"/>; one instance per enum type, shared by all mods so their values never collide.
     /// <para>
-    /// 原版几乎都经 <c>XX.FEnum&lt;T&gt;</c> 在名字和值之间互查：值 → 名字靠公开的 <c>PreDefineToStr</c>，
-    /// 名字 → 值查私有缓存 <c>Ostr</c>（经 Krafs.Publicizer 直接写入，与原版自身回写缓存的方式一致）。
-    /// 只登记一半会出现"画得出来、点下去没反应"，所以两边总是一起写。
-    /// <c>Enum.ToString()</c> / <c>Enum.Parse</c> 这类 BCL 调用不经过 <c>FEnum</c>，扩展值在那里仍是数字。
+    /// The game almost always maps between names and values through <c>XX.FEnum&lt;T&gt;</c>: value → name via the public <c>PreDefineToStr</c>,
+    /// name → value via the private cache <c>Ostr</c> (written directly through Krafs.Publicizer, the same way the game writes back to its own cache).
+    /// Registering only one side gives "draws fine, does nothing when clicked", so both sides are always written together.
+    /// BCL calls such as <c>Enum.ToString()</c> / <c>Enum.Parse</c> do not go through <c>FEnum</c>; extended values stay numbers there.
     /// </para>
     /// </summary>
     public sealed class EnumExtender<TEnum> where TEnum : struct, Enum
@@ -24,13 +24,13 @@ namespace CradleLoader.Enums
         readonly Dictionary<string, EnumExtension<TEnum>> byName = new(StringComparer.Ordinal);
         readonly Dictionary<long, EnumExtension<TEnum>> byNumber = new();
 
-        /// <summary>持久化文件里读到的"键 → 值"，本局还没登记的也保留，写回时不丢。</summary>
+        /// <summary>"Key → value" pairs read from the persistence file; entries not registered this session are kept so they are not lost on write-back.</summary>
         readonly Dictionary<string, long> persisted = new(StringComparer.Ordinal);
 
-        /// <summary>持久化分配下一个可用的数：不小于起点，也大于记录里出现过的所有值；只增不减。</summary>
+        /// <summary>Next free number for persistent allocation: not below the start and above every recorded value; it only increases.</summary>
         long nextPersisted;
 
-        /// <summary><see cref="Capacity"/> 的缓存：初值是原版按枚举值开数组时的长度（最大非负已定义值 + 1），每登记一个新值时取大。</summary>
+        /// <summary>Cache of <see cref="Capacity"/>: starts at the length vanilla uses for arrays indexed by the enum (highest non-negative defined value + 1) and grows as new values are registered.</summary>
         int capacity;
 
         readonly long minValue;
@@ -38,7 +38,7 @@ namespace CradleLoader.Enums
         readonly long maxDefined;
         readonly string persistPath;
 
-        /// <summary>持久化文件存在却读不出来时为真：此时拒绝分配，免得重新编号把存档里的内容弄乱。</summary>
+        /// <summary>True when the persistence file exists but cannot be read: allocation is refused so renumbering does not corrupt save contents.</summary>
         readonly string brokenReason;
 
         internal EnumExtender(EnumAllocation allocation, string stateDirectory)
@@ -56,7 +56,7 @@ namespace CradleLoader.Enums
 
             if (allocation.Persist)
             {
-                // 起点可低于已定义的最大值，已定义的数由 IsTaken 跳过。
+                // The start may be below the highest defined value; defined numbers are skipped by IsTaken.
                 nextPersisted = allocation.Start ?? maxDefined + 1;
                 persistPath = Path.Combine(stateDirectory, "enums", typeof(TEnum).FullName + ".txt");
                 try
@@ -71,27 +71,27 @@ namespace CradleLoader.Enums
             }
         }
 
-        /// <summary>这个枚举的分配方式。</summary>
+        /// <summary>This enum's allocation mode.</summary>
         internal EnumAllocation Allocation { get; }
 
         /// <summary>
-        /// 能否分配新值。持久化文件存在却读不出来时为 false：此时 <see cref="Add"/> 会抛异常，
-        /// 宁可本局不注册，也不重新编号把存档里的内容弄乱。
+        /// Whether new values can be allocated. False when the persistence file exists but cannot be read: <see cref="Add"/> then throws,
+        /// skipping registration this session rather than renumbering and corrupting save contents.
         /// </summary>
         public bool IsAvailable => brokenReason == null;
 
-        /// <summary>本局已登记的扩展值，按登记先后。</summary>
+        /// <summary>Extended values registered this session, in registration order.</summary>
         public IReadOnlyList<EnumExtension<TEnum>> Extensions => extensions;
 
-        /// <summary>按枚举值开数组所需的长度：原版的最大非负已定义值 + 1 与已分配的最大值 + 1 取大者。</summary>
+        /// <summary>Array length needed to index by enum value: the larger of vanilla's highest non-negative defined value + 1 and the highest allocated value + 1.</summary>
         public int Capacity => capacity;
 
         /// <summary>
-        /// 登记一个扩展值。同一个 <paramref name="key"/> 重复登记返回已有的那个。
+        /// Registers an extended value. Registering the same <paramref name="key"/> again returns the existing one.
         /// </summary>
-        /// <param name="key">唯一键；持久化的分配以它为准，只允许非空且不含换行与 '='。</param>
-        /// <param name="owner">附带的对象，供按值反查（<see cref="EnumExtension{TEnum}.Owner"/>）。</param>
-        /// <param name="name">写进原版名字解析的名字，缺省用 <paramref name="key"/>；不能与原版成员同名、不能是纯数字。</param>
+        /// <param name="key">Unique key; persistent allocation is keyed by it. Must be non-empty and contain no newline or '='.</param>
+        /// <param name="owner">Attached object, for reverse lookup by value (<see cref="EnumExtension{TEnum}.Owner"/>).</param>
+        /// <param name="name">Name written into the game's name lookup; defaults to <paramref name="key"/>. Must not match a vanilla member name or be purely numeric.</param>
         public EnumExtension<TEnum> Add(string key, object owner = null, string name = null)
         {
             ValidateKey(key);
@@ -129,22 +129,22 @@ namespace CradleLoader.Enums
             return extension;
         }
 
-        /// <summary>按键查。</summary>
+        /// <summary>Looks up by key.</summary>
         public bool TryGet(string key, out EnumExtension<TEnum> extension)
         {
             extension = null;
             return key != null && byKey.TryGetValue(key, out extension);
         }
 
-        /// <summary>按值查；原版值或未登记的值返回 false。</summary>
+        /// <summary>Looks up by value; returns false for vanilla or unregistered values.</summary>
         public bool TryGet(TEnum value, out EnumExtension<TEnum> extension)
             => byNumber.TryGetValue(ToNumber(value), out extension);
 
-        /// <summary>按值查附带的对象，类型不符或不是扩展值时返回 null。</summary>
+        /// <summary>Looks up the attached object by value; null if the type does not match or the value is not an extended one.</summary>
         public TOwner OwnerOf<TOwner>(TEnum value) where TOwner : class
             => TryGet(value, out EnumExtension<TEnum> extension) ? extension.Owner as TOwner : null;
 
-        /// <summary>把按枚举值索引的数组撑到 <see cref="Capacity"/>，已有内容保留。</summary>
+        /// <summary>Grows an array indexed by enum value to <see cref="Capacity"/>, keeping existing contents.</summary>
         public void EnsureCapacity<T>(ref T[] array)
         {
             int capacity = Capacity;
@@ -158,7 +158,7 @@ namespace CradleLoader.Enums
             }
         }
 
-        // ================== 分配 ==================
+        // ================== Allocation ==================
 
         long AllocateNumber(string key)
         {
@@ -167,7 +167,7 @@ namespace CradleLoader.Enums
                 return AllocatePersisted(key);
             }
 
-            // 不持久化：每局从已定义值之后重新排，跳过被占的。
+            // Not persisted: renumbered after the defined values each session, skipping taken ones.
             for (long candidate = maxDefined + 1; candidate <= maxValue; candidate++)
             {
                 if (!IsTaken(candidate))
@@ -180,8 +180,8 @@ namespace CradleLoader.Enums
         }
 
         /// <summary>
-        /// 持久化分配：记录里有这个键就一直用原来的数，不改号；那个数被别的东西占了就拒绝登记。
-        /// 新键从 <see cref="nextPersisted"/> 往上找第一个空着的数。
+        /// Persistent allocation: a key already in the record always keeps its number; if that number is taken by something else, registration is refused.
+        /// New keys get the first free number upward from <see cref="nextPersisted"/>.
         /// </summary>
         long AllocatePersisted(string key)
         {
@@ -222,22 +222,22 @@ namespace CradleLoader.Enums
             }
             catch (Exception e)
             {
-                // 判定本身出错时保守地当作已占用。
+                // If the check itself fails, conservatively treat the value as taken.
                 Plugin.Logger.LogWarning($"[CradleLoader.Enums] {typeof(TEnum).FullName}: the occupancy check for {number} threw: {e.Message}");
                 return true;
             }
         }
 
-        // ================== 名字 ==================
+        // ================== Names ==================
 
         static void BindNames(EnumExtension<TEnum> extension)
         {
             try
             {
-                // 值 → 名字。
+                // Value → name.
                 FEnum<TEnum>.PreDefineToStr(extension.Value, extension.Name);
 
-                // 名字 → 值：缓存惰性初始化，先逼它建出来再塞自己那一条。
+                // Name → value: the cache is lazily initialized, so force it to be built before inserting our entry.
                 if (FEnum<TEnum>.Ostr == null)
                 {
                     FEnum<TEnum>.Init();
@@ -258,7 +258,7 @@ namespace CradleLoader.Enums
                 throw new ArgumentException("The name cannot be empty.", nameof(name));
             }
 
-            // 纯数字会被 Enum.TryParse 当成数值，与"按名字查"混淆。
+            // Purely numeric names would be parsed as numbers by Enum.TryParse, confusing name lookup.
             if (long.TryParse(name, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
             {
                 throw new ArgumentException($"The name '{name}' of {typeof(TEnum).FullName} cannot be numeric.", nameof(name));
@@ -283,7 +283,7 @@ namespace CradleLoader.Enums
             }
         }
 
-        // ================== 持久化 ==================
+        // ================== Persistence ==================
 
         void Load()
         {
@@ -336,7 +336,7 @@ namespace CradleLoader.Enums
                     text.Append(pair.Key).Append('=').Append(pair.Value.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
                 }
 
-                // 先写临时文件再换过去：写到一半崩溃时旧文件还完整，不会丢行。
+                // Write a temp file first and then swap it in: if writing crashes halfway, the old file is still intact and no lines are lost.
                 Directory.CreateDirectory(Path.GetDirectoryName(persistPath));
                 string temp = persistPath + ".tmp";
                 File.WriteAllText(temp, text.ToString(), new UTF8Encoding(false));
@@ -355,7 +355,7 @@ namespace CradleLoader.Enums
             }
         }
 
-        // ================== 数值换算 ==================
+        // ================== Numeric conversion ==================
 
         static long ToNumber(TEnum value) => Convert.ToInt64(value, CultureInfo.InvariantCulture);
 

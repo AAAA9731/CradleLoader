@@ -12,37 +12,37 @@ using XX;
 
 namespace CradleLoader.Loader
 {
-    /// <summary>标题菜单"设置"按钮后的"CradleLoader"模组管理页：列出 <c>Mods/</c> 下各模组包的启停状态并可切换，BepInEx 插件 dll 一节只能启停，顶部可以从 zip 安装。界面由 <c>ModManager.cui</c> 描述（生成类 <see cref="MODMANAGER"/>），数据和逻辑在 <see cref="ModManagerViewModel"/>。模组包的启停改动只缓存在内存里，点"确定"才改名落盘并重启游戏；"取消"放弃改动。</summary>
+    /// <summary>The "CradleLoader" mod manager page after the title menu's "Settings" button: lists the enabled state of each mod package under <c>Mods/</c> and lets the player toggle it; the BepInEx plugin DLL section can only be toggled; packages can be installed from zip at the top. The UI is described by <c>ModManager.cui</c> (generated class <see cref="MODMANAGER"/>), data and logic are in <see cref="ModManagerViewModel"/>. Mod package toggles are only cached in memory; "OK" renames them on disk and restarts the game, "Cancel" discards them.</summary>
     internal static class CLManagementUI
     {
-        /// <summary>按钮键就是产品名的 <c>&amp;&amp;key</c>：原版按钮经 <c>TX.getTX</c> 查表，由 <see cref="Localization.Patch.Patch_TX_getTX"/> 按当前语言给出产品名（中文为"摇篮模组"）。</summary>
+        /// <summary>The button key is the product name's <c>&amp;&amp;key</c>: vanilla buttons look it up through <c>TX.getTX</c>, and <see cref="Localization.Patch.Patch_TX_getTX"/> returns the product name in the current language (localized in Chinese).</summary>
         const string ButtonName = CLStrings.Name;
 
-        /// <summary>确认窗弹着时的操作提示行：此刻取消键的含义是"退回列表"。每次用时现拼，玩家可能随时在标题画面换语言。</summary>
+        /// <summary>Control hint line while the confirm dialog is open: the cancel key now means "back to the list". Built on each use, since the player may switch language on the title screen at any time.</summary>
         static string PromptHint =>
             $"{KeyHint.Cancel} {CLAPI.Localization.Text(ModManagerStrings.CmdBack)}";
 
-        /// <summary>页面实例，第一次打开时建出来，之后复用（视图模型跟着留着）。</summary>
+        /// <summary>Page instance, built on first open and reused afterwards (the view model stays with it).</summary>
         static MODMANAGER cui;
 
-        /// <summary>页面的运行时：显示、隐藏、构建都经它。</summary>
+        /// <summary>Runtime of the page: showing, hiding and building all go through it.</summary>
         static CUIRuntime runtime;
 
-        /// <summary>"需要重启"确认框；没弹过或已经关掉时为 null 或 <see cref="CuiDialogHandle.IsOpen"/> 为 false。</summary>
+        /// <summary>The "restart required" confirm dialog; null or <see cref="CuiDialogHandle.IsOpen"/> false when never shown or already closed.</summary>
         static CuiDialogHandle prompt;
 
         static bool isOpen;
 
-        /// <summary>选好的 zip 分析完、等玩家在安装确认框里同意的结果；没有时为 null。</summary>
+        /// <summary>Analysis of the picked zip waiting for the player to agree in the install confirm dialog; null when there is none.</summary>
         static ZipAnalysis pendingInstall;
 
-        /// <summary>上一次选 zip 的文件夹，下次对话框从这里开始。</summary>
+        /// <summary>Folder of the last picked zip; the next dialog starts there.</summary>
         static string lastZipDirectory;
 
-        /// <summary>登记标题菜单入口按钮；<c>insertIndex: 3</c> 把它放在"设置"后面，与其它模组何时注册按钮无关。</summary>
+        /// <summary>Registers the title menu entry button; <c>insertIndex: 3</c> puts it after "Settings", regardless of when other mods register buttons.</summary>
         internal static void RegisterButton()
         {
-            // 文案传本地化键，由主菜单在显示时解析，跟随玩家可能已切换的语言；提示行按这两个按钮自动拼出。
+            // Text is passed as localization keys and resolved by the main menu when shown, following a language the player may have switched to; the hint line is built from these two buttons.
             CLAPI.MainMenu.AddWindowButton(ButtonName, new MainMenuWindow(Open, () => isOpen, OnCancel)
             {
                 OnSubmit = RequestApply,
@@ -51,7 +51,7 @@ namespace CradleLoader.Loader
             }, insertIndex: 3);
         }
 
-        /// <summary>取消键与底部"取消"按钮。确认窗弹着时只作用于确认窗本身（此时底部按钮条已收起，只可能是取消键），不越过它去关页面。</summary>
+        /// <summary>Cancel key and bottom "Cancel" button. While the confirm dialog is open it acts only on the dialog (the bottom button bar is hidden then, so it can only be the cancel key) and does not close the page past it.</summary>
         static void OnCancel()
         {
             if (prompt?.IsOpen == true)
@@ -72,7 +72,7 @@ namespace CradleLoader.Loader
             CancelAll();
         }
 
-        /// <summary>第一次打开时建出页面；每次打开都从磁盘现状重新开始，不继承上次被放弃的改动。</summary>
+        /// <summary>Builds the page on first open; every open starts again from the current disk state, without carrying over changes discarded last time.</summary>
         static void Open()
         {
             if (cui == null)
@@ -87,10 +87,10 @@ namespace CradleLoader.Loader
         }
 
         /// <summary>
-        /// 底部"确定"：有要重启才生效的改动（含之前确定时已经改好名的、本次从 zip 装的）就弹确认窗。
-        /// 没有的话直接关页面，但要先把还没落盘的待办落盘：期望状态和启动时一样，可之前确定时已经改好名的又被玩家改回来了
-        /// （比如 A 改名成功、B 失败，回到列表后取消 B、把 A 勾回启用），这种情况不用重启，却得先改名，否则关页面后磁盘上的状态和列表对不上。
-        /// 改名失败就留在列表，失败原因已经显示在各行上。
+        /// Bottom "OK": if there are changes that need a restart (including those already renamed on an earlier OK and packages installed from zip this run), shows the confirm dialog.
+        /// Otherwise closes the page, but first writes pending changes to disk: the desired state equals the launch state, yet something renamed on an earlier OK was switched back by the player
+        /// (e.g. A renamed successfully and B failed; back in the list B was canceled and A re-enabled); no restart is needed, but the rename must happen, or the disk would not match the list after closing.
+        /// If a rename fails the page stays on the list; failure reasons are already shown on the rows.
         /// </summary>
         static void RequestApply()
         {
@@ -108,7 +108,7 @@ namespace CradleLoader.Loader
             ShowRestartPrompt();
         }
 
-        /// <summary>底部"取消"（以及取消键）：无条件放弃本次全部改动并关页面，不反问。</summary>
+        /// <summary>Bottom "Cancel" (and the cancel key): discards all changes unconditionally and closes the page, without asking.</summary>
         static void CancelAll()
         {
             cui.ViewModel.Reset();
@@ -117,7 +117,7 @@ namespace CradleLoader.Loader
 
         static void Close()
         {
-            // 还没确认的 zip 分析结果，连同它的临时文件一起丢掉。
+            // Discard the unconfirmed zip analysis together with its temporary files.
             if (pendingInstall != null)
             {
                 ModZipInstaller.Discard(pendingInstall);
@@ -127,7 +127,7 @@ namespace CradleLoader.Loader
             prompt?.Close();
             prompt = null;
 
-            // 搜索留到下次打开会让玩家对着半过滤的列表发懵。
+            // Keeping the search until next open would leave the player puzzled by a half-filtered list.
             cui.ViewModel.Query = "";
             if (runtime.State == CUIState.Shown)
             {
@@ -136,10 +136,10 @@ namespace CradleLoader.Loader
 
             isOpen = false;
 
-            // 不必通知主菜单：它每帧探测 IsOpen，isOpen 变 false 后自动归位（按钮条也随之恢复）。
+            // No need to notify the main menu: it polls IsOpen every frame and returns to normal once isOpen is false (the button bar is restored with it).
         }
 
-        /// <summary>弹出确认框前收起主列表（确认框只拦住自己，下面的按钮仍能点），并把底部按钮条收起，只留确认框自己的两个按钮。</summary>
+        /// <summary>Before showing a confirm dialog, hides the main list (the dialog only blocks itself; buttons below would still be clickable) and the bottom button bar, leaving only the dialog's own two buttons.</summary>
         static void ShowRestartPrompt()
         {
             ModManagerViewModel vm = cui.ViewModel;
@@ -160,12 +160,12 @@ namespace CradleLoader.Loader
                 ModManagerStrings.PromptCancel);
         }
 
-        /// <summary>确认框"确定"：把缓存的改动落到磁盘，成功就关页面并退出游戏。</summary>
+        /// <summary>Confirm dialog "OK": writes cached changes to disk; on success closes the page and quits the game.</summary>
         static void ConfirmRestartPrompt()
         {
             if (!cui.ViewModel.ApplyPending())
             {
-                // 有改名失败的：不能吞掉错误退出游戏，退回列表把失败原因展示出来，让玩家能重试。
+                // Some renames failed: do not swallow the error and quit; go back to the list and show the reasons so the player can retry.
                 BackToList();
                 return;
             }
@@ -174,14 +174,14 @@ namespace CradleLoader.Loader
             CLAPI.MainMenu.QuitGame();
         }
 
-        /// <summary>收起确认框之后把主列表和底部按钮条放回来（确认框"取消"也走这里，缓存的改动原样留着）。</summary>
+        /// <summary>After the confirm dialog closes, brings back the main list and the bottom button bar (the dialog's "Cancel" also comes here; cached changes stay as they are).</summary>
         static void BackToList()
         {
             CLAPI.MainMenu.RestoreCommandBar();
             runtime.Show();
         }
 
-        /// <summary>"从 zip 安装…"按钮（视图模型的 InstallZip 命令调它）：选文件、分析；有能装的弹确认框，一个都装不了就用提示框说明原因，都不动 Mods。</summary>
+        /// <summary>"Install from zip..." button (called by the view model's InstallZip command): picks a file and analyzes it; shows the confirm dialog if something can be installed, or a message dialog with the reasons if nothing can; Mods is not touched either way.</summary>
         internal static void StartZipInstall()
         {
             ModManagerViewModel vm = cui.ViewModel;
@@ -199,7 +199,7 @@ namespace CradleLoader.Loader
                 out string error);
             if (path == null)
             {
-                // 玩家取消时 error 为 null，什么都不做。
+                // error is null when the player canceled; do nothing.
                 if (error != null)
                 {
                     vm.SetInstallStatus(string.Format(CLAPI.Localization.Text(ModManagerStrings.StatusDialogFailed), error));
@@ -210,8 +210,8 @@ namespace CradleLoader.Loader
 
             lastZipDirectory = Path.GetDirectoryName(path);
 
-            // 这次已加载的全部插件 GUID 和版本（查缺依赖、依赖的版本范围用；GUID 重复时保留第一个），
-            // 以及下次启动还启用的普通插件 GUID（查 Id 撞车用）。
+            // GUIDs and versions of all plugins loaded this run (for missing dependencies and dependency version ranges; the first is kept on duplicate GUIDs),
+            // and GUIDs of plain plugins still enabled at next launch (for Id collisions).
             var loadedVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var plugin in CLAPI.Modules.Plugins)
             {
@@ -238,7 +238,7 @@ namespace CradleLoader.Loader
             ShowInstallPrompt(analysis);
         }
 
-        /// <summary>弹出安装确认框：和重启确认框一样先收起主列表与底部按钮条。</summary>
+        /// <summary>Shows the install confirm dialog: like the restart confirm dialog, hides the main list and the bottom button bar first.</summary>
         static void ShowInstallPrompt(ZipAnalysis analysis)
         {
             pendingInstall = analysis;
@@ -253,7 +253,7 @@ namespace CradleLoader.Loader
                 ModManagerStrings.InstallCancel);
         }
 
-        /// <summary>安装确认框"安装"：确认框已经关掉，把分析好的包写进 Mods，再按结果写状态行；有出错的弹提示框说明。</summary>
+        /// <summary>Install confirm dialog "Install": the dialog is already closed; writes the analyzed packages into Mods, then sets the status line from the result; shows a message dialog if anything failed.</summary>
         static void ConfirmInstall()
         {
             ZipAnalysis analysis = pendingInstall;
@@ -297,7 +297,7 @@ namespace CradleLoader.Loader
             ShowNotice(BuildResultMessage(result));
         }
 
-        /// <summary>安装确认框"取消"（以及取消键）：丢掉分析结果和临时文件，什么都不装，退回列表。</summary>
+        /// <summary>Install confirm dialog "Cancel" (and the cancel key): discards the analysis and temporary files, installs nothing, and returns to the list.</summary>
         static void CancelInstall()
         {
             if (pendingInstall != null)
@@ -309,7 +309,7 @@ namespace CradleLoader.Loader
             BackToList();
         }
 
-        /// <summary>只有一个按钮的提示框（zip 装不了、装完有出错），按钮关掉后退回列表。</summary>
+        /// <summary>Message dialog with a single button (zip cannot be installed, or errors after installing); the button closes it and returns to the list.</summary>
         static void ShowNotice(string message)
         {
             runtime.Hide();
@@ -317,20 +317,20 @@ namespace CradleLoader.Loader
             prompt = CuiDialog.Notice(message, BackToList);
         }
 
-        /// <summary>列表行与详情浮窗共用的标题：展示名，有版本号时后缀 <c>  v版本</c>。</summary>
+        /// <summary>Title shared by list rows and the detail popup: display name, suffixed with <c>  v&lt;version&gt;</c> when there is a version.</summary>
         internal static string Headline(ModPackage package)
         {
             return package.Version == null ? package.Name : $"{package.Name}  v{package.Version}";
         }
 
-        /// <summary>本次启动没加载上、需要向玩家说明原因的状态；单纯禁用不算，那是玩家自己关的。</summary>
+        /// <summary>Not loaded this launch with a reason to explain to the player; plain disabling does not count, since the player turned it off.</summary>
         internal static bool HasProblem(ModPackage package)
         {
             return package.State is ModPackageState.Invalid
                 or ModPackageState.Failed or ModPackageState.NotLoaded;
         }
 
-        /// <summary>zip 里没装的一项的说明：按原因套对应的文案；英文的长句（Detail）截到 100 字。</summary>
+        /// <summary>Description of an item in the zip that is not installed: uses the text for its reason; long English sentences (Detail) are cut to 100 characters.</summary>
         internal static string Describe(ZipNote note, string zipFileName)
         {
             string subject = string.IsNullOrEmpty(note.Subject) ? zipFileName : note.Subject;
@@ -357,8 +357,8 @@ namespace CradleLoader.Loader
         }
 
         /// <summary>
-        /// 安装确认框正文：第一行是包数，之后每个包一行（版本、动作、警告）、没装的项一行一条，最后一行说明写入后要重启。
-        /// 警告行超过行数上限被截断时，截断行之后补几行按整个 zip 计数的摘要（含代码、会删旧文件、缺依赖、和插件 Id 相同），免得这些提示被截掉看不见。
+        /// Body of the install confirm dialog: the first line is the package count, then one line per package (version, action, warnings) and one per item not installed; the last line says a restart is needed after writing.
+        /// When warning lines are cut at the line limit, a few summary lines counted over the whole zip (contains code, deletes old files, missing dependencies, same Id as a plugin) follow the cut line, so these warnings are not lost.
         /// </summary>
         static string BuildInstallMessage(ZipAnalysis analysis)
         {
@@ -402,7 +402,7 @@ namespace CradleLoader.Loader
             lines.AddRange(Limit(body, 7));
             if (body.Count > 7)
             {
-                // 截断后前面包的警告看不见了，按整个 zip 的计数补摘要；计数为 0 的不写，免得空话占行。
+                // After cutting, warnings of earlier packages are no longer visible, so add a summary counted over the whole zip; zero counts are omitted to save lines.
                 int codeCount = analysis.Packages.Count(package => package.HasCode);
                 int replaceCount = analysis.Packages.Sum(package => package.Replaces.Count);
                 int missingCount = analysis.Packages.Count(package => package.MissingDependencies.Count != 0 || package.OutdatedDependencies.Count != 0);
@@ -432,7 +432,7 @@ namespace CradleLoader.Loader
             return string.Join("\n", lines);
         }
 
-        /// <summary>整个 zip 一个包都装不了时的提示框正文：第一行说明文件名，之后是每个没装的原因。</summary>
+        /// <summary>Message dialog body when no package in the zip can be installed: the first line names the file, then each reason something was not installed.</summary>
         static string BuildNothingMessage(ZipAnalysis analysis)
         {
             string zipName = Path.GetFileName(analysis.ZipPath);
@@ -441,7 +441,7 @@ namespace CradleLoader.Loader
             return string.Join("\n", lines);
         }
 
-        /// <summary>装完有出错时的提示框正文：第一行说明，之后每个没装上的包、删不掉的旧文件各一行（英文的原因截到 100 字，行数和别的提示框一样有上限）。</summary>
+        /// <summary>Message dialog body when installing had errors: a first line, then one line per package not installed and per old file not deleted (English reasons cut to 100 characters; the line limit is the same as other dialogs).</summary>
         static string BuildResultMessage(ZipInstallResult result)
         {
             var body = new List<string>();
@@ -460,7 +460,7 @@ namespace CradleLoader.Loader
             return string.Join("\n", lines);
         }
 
-        /// <summary>包的动作说明：新装，或者同 Id 的旧包在时的更新、重装、降级（后两者带旧版本号）。</summary>
+        /// <summary>Action text of a package: new install, or update, reinstall or downgrade when an old package with the same Id exists (the last two include the old version).</summary>
         static string InstallActionText(ZipPackage package)
         {
             return package.Action switch
@@ -473,7 +473,7 @@ namespace CradleLoader.Loader
             };
         }
 
-        /// <summary>提示框正文超过 <paramref name="max"/> 行时只留前 <c>max - 1</c> 行，最后一行写还剩几行（<c>InstallMore</c>）。</summary>
+        /// <summary>When the dialog body exceeds <paramref name="max"/> lines, keeps the first <c>max - 1</c> lines and writes how many remain in the last line (<c>InstallMore</c>).</summary>
         static List<string> Limit(List<string> lines, int max)
         {
             if (lines.Count <= max)

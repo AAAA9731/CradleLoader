@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace CradleLoader.DevConsole
 {
-    /// <summary>控制台本身和通用的命令：帮助、清屏、脚本、日志、模组、错误，以及读写任意成员。</summary>
+    /// <summary>Console and general commands: help, clear, scripts, log, mods, errors, and reading/writing any member.</summary>
     internal static class BuiltinCommands
     {
         [CLCommand("help", Description = "List the commands, or show how to use one.")]
@@ -28,7 +28,7 @@ namespace CradleLoader.DevConsole
             var text = new StringBuilder();
             foreach (IGrouping<string, ConsoleCommand> group in CommandRegistry.All.GroupBy(c => c.Source).OrderBy(g => g.Key == "CradleLoader" ? 0 : 1).ThenBy(g => g.Key))
             {
-                text.Append("── ").Append(group.Key).Append(" ──\n");
+                text.Append("-- ").Append(group.Key).Append(" --\n");
                 foreach (ConsoleCommand c in group)
                 {
                     text.Append("  ").Append(c.Name);
@@ -71,7 +71,7 @@ namespace CradleLoader.DevConsole
                 throw new ConsoleUsageException("No file " + path + ".");
             }
 
-            // 找不到文件在这里就报错（不是迭代器，命令执行时立刻抛出）。
+            // Report a missing file here (this is not an iterator, so it throws as soon as the command runs).
             return RunLines(path, File.ReadAllLines(path));
         }
 
@@ -117,7 +117,7 @@ namespace CradleLoader.DevConsole
                     continue;
                 }
 
-                // 命令返回的协程（嵌套的 run 等）跑完再读下一行。
+                // Wait for coroutines returned by commands (nested run etc.) to finish before reading the next line.
                 var deferred = new List<IEnumerator>();
                 if (!CommandRegistry.Execute(line, echo: true, deferred))
                 {
@@ -196,7 +196,7 @@ namespace CradleLoader.DevConsole
         }
     }
 
-    /// <summary>游戏里的命令：物品、回复、金钱、旗标、地图、Addons 内容。要先进游戏（读档或新游戏）。</summary>
+    /// <summary>In-game commands: items, healing, money, flags, maps, Addons content. Requires being in game (load a save or new game).</summary>
     internal static class GameCommands
     {
         private static PR Player => GameBinding.Player ?? throw new ConsoleUsageException("Load a save or start a new game first.");

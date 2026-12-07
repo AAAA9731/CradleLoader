@@ -10,8 +10,8 @@ using CradleLoader.Magic.Runtime;
 namespace CradleLoader.Magic.Game
 {
     /// <summary>
-    /// 自定义魔法的注册表，由 <see cref="Discover"/> 在启动时填充一次。
-    /// 映射文件无法读取时整批不注册；单个提供器的定义有误时只跳过它。
+    /// Registry of custom magic, filled once at startup by <see cref="Discover"/>.
+    /// When the mapping file cannot be read nothing is registered; a provider with a bad definition is skipped on its own.
     /// </summary>
     internal static class MagicRegistry
     {
@@ -22,15 +22,15 @@ namespace CradleLoader.Magic.Game
             new Dictionary<string, MagicRegistration>(StringComparer.Ordinal);
 
         /// <summary>
-        /// <c>MGKIND</c> 的扩展值。存档按 <c>ushort</c> 写 MGKIND（<c>MagicSelector.writeBinaryTo</c>），数字一旦分配就不能改。
-        /// 分配参数：起点 30000，上限 65535，持久化到 <c>BepInEx/CradleLoader/enums/nel.MGKIND.txt</c>。
-        /// 30000 在原版 MGKIND 的空档内（0.29、0.30 均无 2 万到 4 万之间的值）；另外避开已放进 <c>MKind</c> 表的值。
+        /// Extended values of <c>MGKIND</c>. Saves write MGKIND as <c>ushort</c> (<c>MagicSelector.writeBinaryTo</c>), so a number cannot change once assigned.
+        /// Allocation: start 30000, limit 65535, persisted to <c>BepInEx/CradleLoader/enums/nel.MGKIND.txt</c>.
+        /// 30000 lies in a gap of vanilla MGKIND (neither 0.29 nor 0.30 has values between 20000 and 40000); values already in the <c>MKind</c> table are also avoided.
         /// </summary>
         private static readonly EnumAllocation KindRange = EnumAllocation.Persistent(30000, max: ushort.MaxValue, isTaken: IsTakenByGame);
 
         private static EnumExtender<MGKIND> Kinds => CLAPI.Enums.For<MGKIND>(KindRange);
 
-        /// <summary>用返回值的 <c>MKind.Get</c> 重载：out 重载在 MKind 表未加载时会对 null 字典取值。</summary>
+        /// <summary>Uses the <c>MKind.Get</c> overload with a return value: the out overload indexes a null dictionary when the MKind table is not loaded.</summary>
         private static bool IsTakenByGame(long value) => MKind.Get((MGKIND)value) != null;
 
         internal static bool IsReady { get; private set; }
@@ -46,8 +46,8 @@ namespace CradleLoader.Magic.Game
         internal static bool IsCustom(MGKIND kind) => ByKind.ContainsKey(kind);
 
         /// <summary>
-        /// 扫描已加载程序集里带 <see cref="MagicDefinitionProviderAttribute"/> 的提供器，建立定义、分配数字 Id 并登记名称。
-        /// 单个提供器出错只丢掉它自己；映射文件无法读取时整批放弃。
+        /// Scans loaded assemblies for providers with <see cref="MagicDefinitionProviderAttribute"/>, builds definitions, assigns numeric Ids and registers names.
+        /// A failing provider is dropped on its own; when the mapping file cannot be read the whole batch is abandoned.
         /// </summary>
         internal static void Discover(IEnumerable<Assembly> assemblies)
         {
@@ -132,7 +132,7 @@ namespace CradleLoader.Magic.Game
                 }
             }
 
-            // 分配数字 Id 并登记名字，让 FEnum<MGKIND> 能按名字双向解析。
+            // Assign the numeric Id and register the name so FEnum<MGKIND> can parse both ways by name.
             MGKIND kind = Kinds.Add(definition.Id, definition, enumName).Value;
             if (ByKind.ContainsKey(kind))
             {
@@ -146,7 +146,7 @@ namespace CradleLoader.Magic.Game
         }
 
         /// <summary>
-        /// <c>mymod.fire_ball</c> → <c>MYMOD_FIRE_BALL</c>：点换成下划线，再全部大写。
+        /// <c>mymod.fire_ball</c> → <c>MYMOD_FIRE_BALL</c>: dots become underscores, then everything is uppercased.
         /// </summary>
         private static string ToEnumName(string magicId) =>
             magicId.Replace('.', '_').ToUpper(CultureInfo.InvariantCulture);
@@ -160,7 +160,7 @@ namespace CradleLoader.Magic.Game
             }
             catch (Exception)
             {
-                // 特性所在程序集缺失时读取特性会抛；这种类型直接跳过。
+                // Reading attributes throws when the attribute's assembly is missing; such types are skipped.
                 return false;
             }
         }

@@ -1,4 +1,4 @@
-// 被 CradleToolkit 链接编译：只能用基础库（BCL），不能引用游戏、Unity 和 CradleLoader 的运行时类型。
+// Link-compiled into CradleToolkit: may only use the base class library (BCL), no runtime types from the game, Unity or CradleLoader.
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -16,7 +16,7 @@ namespace CradleLoader.Particles
         AttackGhost,
     }
 
-    /// <summary>一处分节头 <c>/* ___ KEY ___ */</c> 的解析结果。</summary>
+    /// <summary>Parse result of one section header <c>/* ___ KEY ___ */</c>.</summary>
     internal sealed class CEffectSection
     {
         internal CEffectSection(CEffectSectionKind kind, string key, int line)
@@ -30,7 +30,7 @@ namespace CradleLoader.Particles
         internal string Key { get; }
         internal int Line { get; }
 
-        /// <summary>分节种类的名字：SETTER、AGD，或 Particle（单粒子没有前缀）。用于错误消息和调试页。</summary>
+        /// <summary>Name of the section kind: SETTER, AGD, or Particle (single particles have no prefix). Used in error messages and the debug page.</summary>
         internal string Label => Kind switch
         {
             CEffectSectionKind.Timeline => "SETTER",
@@ -39,7 +39,7 @@ namespace CradleLoader.Particles
         };
     }
 
-    /// <summary>一份 .ceffect 的语法轮廓：它包含哪些文件、又定义了哪些分节。</summary>
+    /// <summary>Syntax outline of one .ceffect: which files it includes and which sections it defines.</summary>
     internal sealed class CEffectOutline
     {
         internal CEffectOutline(IList<string> includes, IList<CEffectSection> sections)
@@ -53,9 +53,9 @@ namespace CradleLoader.Particles
     }
 
     /// <summary>
-    /// 参与运行时合并的一份文件：文本，以及其中能在同一批文件里解析到的 @include。
-    /// <see cref="ResolvedIncludes"/> 是被包含文件在这一批里的键；<see cref="ResolvedNames"/> 是文件里 <c>@名字</c> 写的名字，
-    /// 合并时这些行被删掉。只给键时两者相同（批次的键就是文件名）。
+    /// One file taking part in the runtime merge: its text, and the @include lines in it that resolve within the same batch.
+    /// <see cref="ResolvedIncludes"/> are the batch keys of the included files; <see cref="ResolvedNames"/> are the names written as <c>@name</c> in the file,
+    /// and those lines are removed in the merge. When only keys are given the two are the same (the batch key is the file name).
     /// </summary>
     internal readonly struct CEffectBundleFile
     {
@@ -77,8 +77,8 @@ namespace CradleLoader.Particles
     }
 
     /// <summary>
-    /// .ceffect 的文本语法与批次校验：分节头、@include 图、合并出的运行时文本。
-    /// 内嵌登记（<see cref="Effects.EffectFileRegistry"/>）和 CradleToolkit 的 .ceffect 编辑器、生成器共用这一份实现。
+    /// .ceffect text syntax and batch validation: section headers, the @include graph, and the merged runtime text.
+    /// Embedded registration (<see cref="Effects.EffectFileRegistry"/>) and CradleToolkit's .ceffect editor and generator share this implementation.
     /// </summary>
     internal static class CEffectSyntax
     {
@@ -99,14 +99,14 @@ namespace CradleLoader.Particles
             @"^\w+$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-        /// <summary>虚拟文件名与分节键的通用规则：非空白，且只含字母、数字和下划线。</summary>
+        /// <summary>Common rule for virtual file names and section keys: not blank, and only letters, digits and underscores.</summary>
         internal static bool IsValidName(string name) =>
             !string.IsNullOrWhiteSpace(name) && NamePattern.IsMatch(name);
 
         internal static bool IsReservedName(string name) =>
             string.Equals(name, ReservedName, StringComparison.Ordinal);
 
-        /// <summary>去掉首尾空白与 .ceffect / .particle 扩展名，得到虚拟文件名。</summary>
+        /// <summary>Strips surrounding whitespace and the .ceffect / .particle extension to get the virtual file name.</summary>
         internal static string ToVirtualName(string value)
         {
             string name = (value ?? string.Empty).Trim();
@@ -117,14 +117,14 @@ namespace CradleLoader.Particles
             return name;
         }
 
-        /// <summary>统一换行为 \n，并保证文本以换行结尾。</summary>
+        /// <summary>Normalizes line breaks to \n and makes sure the text ends with a line break.</summary>
         internal static string NormalizeText(string value)
         {
             string text = (value ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
             return text.EndsWith("\n", StringComparison.Ordinal) ? text : text + "\n";
         }
 
-        /// <summary>解析一份 .ceffect 的分节与包含；origin 只出现在错误消息里。</summary>
+        /// <summary>Parses the sections and includes of one .ceffect; origin only appears in error messages.</summary>
         internal static CEffectOutline Parse(string text, string origin)
         {
             var includes = new List<string>();
@@ -147,7 +147,7 @@ namespace CradleLoader.Particles
             return new CEffectOutline(includes, sections);
         }
 
-        /// <summary>同种分节的键在一批文件里必须唯一；origin 用于指出冲突双方。</summary>
+        /// <summary>Keys of the same section kind must be unique within a batch; origin is used to name both sides of a clash.</summary>
         internal static void ValidateUniqueSectionKeys(IEnumerable<(CEffectSection Section, string Origin)> sections)
         {
             var owners = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -161,7 +161,7 @@ namespace CradleLoader.Particles
             }
         }
 
-        /// <summary>深度优先检测 @include 环；label 写进报错消息。</summary>
+        /// <summary>Depth-first detection of @include cycles; label goes into the error message.</summary>
         internal static void ValidateNoIncludeCycles(
             IReadOnlyDictionary<string, CEffectBundleFile> bundle,
             string label)
@@ -172,7 +172,7 @@ namespace CradleLoader.Particles
                 VisitIncludes(name, bundle, label, visiting, visited);
         }
 
-        /// <summary>是否存在没有被其他文件包含的根文件；空批次视为成立。</summary>
+        /// <summary>Whether there is a root file not included by any other file; an empty batch counts as true.</summary>
         internal static bool HasRootFile(IReadOnlyDictionary<string, CEffectBundleFile> bundle)
         {
             if (bundle.Count == 0)
@@ -187,8 +187,8 @@ namespace CradleLoader.Particles
         }
 
         /// <summary>
-        /// 把整批文件合并成一份交给原版加载器的文本：被包含的文件先出现，
-        /// 已解析的 @include 行随之删除，未解析的按原样保留给原版处理。
+        /// Merges the whole batch into one text for the vanilla loader: included files come first,
+        /// resolved @include lines are removed, and unresolved ones are kept as is for the vanilla loader to handle.
         /// </summary>
         internal static string BuildRuntimeText(string header, IReadOnlyDictionary<string, CEffectBundleFile> bundle)
         {

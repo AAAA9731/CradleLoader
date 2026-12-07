@@ -12,8 +12,8 @@ using UnityEngine;
 namespace CLTest
 {
     /// <summary>
-    /// 游戏内测试模组的入口，打包成 .cmod（cltest.main）。标题画面跑 Startup 阶段；
-    /// 有 World 阶段的测试时，等玩家进入游戏世界再跑；跑完写报告。
+    /// Entry point of the in-game test mod, packed as a .cmod (cltest.main). Runs the Startup stage on the title screen;
+    /// when there are World stage tests, waits for the player to enter the game world and runs them; writes a report at the end.
     /// </summary>
     public class TestMod : CLMod
     {
@@ -23,7 +23,7 @@ namespace CLTest
         internal static string Hint;
 
         TestRunner runner;
-        string phase = "等待数据加载";
+        string phase = "Waiting for data to load";
         bool finished;
         string reportPath;
         GUIStyle boxStyle;
@@ -43,9 +43,9 @@ namespace CLTest
 
         IEnumerator RunAll()
         {
-            // 等游戏资源加载完：OnDataLoaded 时材质、字体还没好，这时建界面会 NullReferenceException。
-            // 再等几帧，让 CradleLoader 自己的就绪回调跑完。
-            phase = "等待游戏资源加载";
+            // Wait for game assets: at OnDataLoaded, materials and fonts are not ready yet, and building UI then throws NullReferenceException.
+            // Then wait a few more frames so CradleLoader's own ready callbacks finish.
+            phase = "Waiting for game assets to load";
             while (!CLAPI.Game.Assets.IsReady)
             {
                 yield return null;
@@ -53,37 +53,37 @@ namespace CLTest
 
             yield return Wait.Frames(5);
 
-            phase = "Startup 阶段（标题画面）";
+            phase = "Startup stage (title screen)";
             Logger.LogMessage($"[CLTest] ===== Startup: {runner.CountOf(Stage.Startup)} tests =====");
             yield return StartCoroutine(runner.Run(Stage.Startup, Record));
 
-            // 没有 World 阶段的测试就不用进游戏世界。
+            // Without World stage tests there is no need to enter the game world.
             if (runner.CountOf(Stage.World) > 0)
             {
                 WriteReport();
 
-                phase = "等待进入游戏世界";
-                Hint = "请读取一个存档或开始新游戏（建议用不要紧的存档，测试会临时改动再还原少量数据）。";
+                phase = "Waiting to enter the game world";
+                Hint = "Load a save or start a new game (preferably a save you don't care about; the tests temporarily change a little data and then restore it).";
                 while (!WorldReady())
                 {
                     yield return null;
                 }
 
-                // 进世界后让游戏先稳定几秒。
-                Hint = "已进入游戏世界，稍等片刻后开始测试……";
+                // Let the game settle for a few seconds after entering the world.
+                Hint = "Entered the game world; tests start in a moment...";
                 for (int i = 0; i < 180; i++)
                 {
                     yield return null;
                 }
 
                 Hint = null;
-                phase = "World 阶段（游戏世界）";
+                phase = "World stage (game world)";
                 Logger.LogMessage($"[CLTest] ===== World: {runner.CountOf(Stage.World)} tests =====");
                 yield return StartCoroutine(runner.Run(Stage.World, Record));
             }
 
             Hint = null;
-            phase = "全部完成";
+            phase = "All done";
             finished = true;
             WriteReport();
         }
@@ -127,10 +127,10 @@ namespace CLTest
             try
             {
                 var text = new StringBuilder();
-                text.AppendLine("CradleLoader 自动测试报告");
-                text.AppendLine($"时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-                text.AppendLine($"游戏版本: {Application.version}");
-                text.AppendLine($"进度: {phase}");
+                text.AppendLine("CradleLoader automated test report");
+                text.AppendLine($"Time: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                text.AppendLine($"Game version: {Application.version}");
+                text.AppendLine($"Progress: {phase}");
                 text.AppendLine(Summary());
                 text.AppendLine();
                 foreach (TestResult result in Results)
@@ -157,7 +157,7 @@ namespace CLTest
             int pass = Results.Count(r => r.Outcome == Outcome.Pass);
             int fail = Results.Count(r => r.Outcome == Outcome.Fail);
             int skip = Results.Count(r => r.Outcome == Outcome.Skip);
-            return $"通过 {pass}，失败 {fail}，跳过 {skip}";
+            return $"Passed {pass}, failed {fail}, skipped {skip}";
         }
 
         protected void OnGUI()
@@ -171,11 +171,11 @@ namespace CLTest
             };
 
             var text = new StringBuilder();
-            text.AppendLine("<b>CradleLoader 自动测试</b>  " + phase);
+            text.AppendLine("<b>CradleLoader automated tests</b>  " + phase);
             text.AppendLine(Summary());
             if (runner?.Current != null)
             {
-                text.AppendLine("正在跑：" + runner.Current);
+                text.AppendLine("Running: " + runner.Current);
             }
 
             if (Hint != null)
@@ -192,12 +192,12 @@ namespace CLTest
                     message = message.Substring(0, newline);
                 }
 
-                text.AppendLine($"<color=#ff7070>失败：{failed.Name} — {message}</color>");
+                text.AppendLine($"<color=#ff7070>Failed: {failed.Name} — {message}</color>");
             }
 
             if (finished && reportPath != null)
             {
-                text.AppendLine("报告：" + reportPath);
+                text.AppendLine("Report: " + reportPath);
             }
 
             string content = text.ToString().TrimEnd();

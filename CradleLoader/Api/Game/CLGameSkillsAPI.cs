@@ -10,22 +10,22 @@ namespace CradleLoader
         public static partial class Game
         {
             /// <summary>
-            /// 技能（原版 <c>PrSkill</c>）：目录查找，以及获得/移除/启用/操作方式这几个要维护原版不变量的写操作。
-            /// 技能定义在资源加载时建一次，新游戏/读档不重建；状态变化（不论谁改的）发 <see cref="Callbacks.SkillChanged"/>。
+            /// Skills (the game's <c>PrSkill</c>): catalog lookup, and the obtain/remove/enable/control-mode writes that must maintain vanilla invariants.
+            /// Skill definitions are built once at asset load and not rebuilt on new game/load; state changes (by anyone) publish <see cref="Callbacks.SkillChanged"/>.
             /// </summary>
             public static class Skills
             {
                 /// <summary>
-                /// 原版存档把 <c>manip_bits</c> 左移一位写进一个字节（<c>SkillManager.writeBinaryTo</c>：<c>(new_icon?1:0) | (manip_bits &lt;&lt; 1)</c>），
-                /// 所以只认能存下来的操作选项 0..5。
+                /// The vanilla save shifts <c>manip_bits</c> left by one into a single byte (<c>SkillManager.writeBinaryTo</c>: <c>(new_icon?1:0) | (manip_bits &lt;&lt; 1)</c>),
+                /// so only control options 0..5, which fit, are accepted.
                 /// </summary>
                 const int LastPersistedManipulationOption = 5;
 
-                /// <summary>按稳定键名取得技能定义；当前游戏版本没有该技能、或目录还没读进来时返回 <c>null</c>。</summary>
+                /// <summary>Gets a skill definition by stable key name; <c>null</c> when the current game version lacks the skill or the catalog is not loaded yet.</summary>
                 public static PrSkill Find(string skillKey)
                     => string.IsNullOrEmpty(skillKey) || SkillManager.getSkillDictionary() == null ? null : SkillManager.Get(skillKey);
 
-                /// <summary>取得当前游戏版本定义的全部技能，保持原版目录的枚举顺序；目录还没初始化时返回空列表。</summary>
+                /// <summary>Gets all skills defined by the current game version, in the vanilla catalog's enumeration order; an empty list before the catalog is initialized.</summary>
                 public static IReadOnlyList<PrSkill> GetAll()
                 {
                     var definitions = SkillManager.getSkillDictionary();
@@ -47,18 +47,18 @@ namespace CradleLoader
                 }
 
                 /// <summary>
-                /// 当前存档是否已经获得该技能：定义层的 <c>visible</c>/<c>first_visible</c>。
-                /// 不用 <c>M2PrSkill.isObtained(SKILL_TYPE)</c>——那个回答的是"能不能用这类动作"，不是"这条定义有没有拿到"。
+                /// Whether the current save has obtained the skill: the definition-level <c>visible</c>/<c>first_visible</c>.
+                /// Not <c>M2PrSkill.isObtained(SKILL_TYPE)</c>, which answers "can this kind of action be used", not "has this definition been obtained".
                 /// </summary>
-                /// <exception cref="ArgumentNullException"><paramref name="skill"/> 为 <c>null</c>。</exception>
+                /// <exception cref="ArgumentNullException"><paramref name="skill"/> is <c>null</c>.</exception>
                 public static bool IsObtained(PrSkill skill)
                 {
                     Require(skill);
                     return skill.visible || skill.first_visible;
                 }
 
-                /// <summary>该技能可配置（且能存进存档）的操作方式数量；没有可配置项时为 0。</summary>
-                /// <exception cref="ArgumentNullException"><paramref name="skill"/> 为 <c>null</c>。</exception>
+                /// <summary>Number of configurable control modes for the skill (that fit in the save); 0 when there are none.</summary>
+                /// <exception cref="ArgumentNullException"><paramref name="skill"/> is <c>null</c>.</exception>
                 public static int GetManipulationCount(PrSkill skill)
                 {
                     Require(skill);
@@ -66,10 +66,10 @@ namespace CradleLoader
                 }
 
                 /// <summary>
-                /// 获得该技能：首次获得走原版 <c>PrSkill.Obtain(!enable)</c>（原版自己设默认操作方式并重算连接）；
-                /// 已获得时不重复获得，但 <paramref name="enable"/> 为 <c>true</c> 时仍确保它处于启用状态。返回状态是否实际发生了变化。
+                /// Obtains the skill: the first time goes through the game's <c>PrSkill.Obtain(!enable)</c> (the game sets the default control mode and recalculates connections itself);
+                /// when already obtained it is not obtained again, but with <paramref name="enable"/> <c>true</c> it is still made sure to be enabled. Returns whether state actually changed.
                 /// </summary>
-                /// <exception cref="ArgumentNullException"><paramref name="skill"/> 为 <c>null</c>。</exception>
+                /// <exception cref="ArgumentNullException"><paramref name="skill"/> is <c>null</c>.</exception>
                 public static bool Obtain(PrSkill skill, bool enable = true)
                 {
                     bool wasObtained = IsObtained(skill);
@@ -84,7 +84,7 @@ namespace CradleLoader
                     {
                         if (!wasObtained)
                         {
-                            // do_not_enable 与 enable 语义相反。
+                            // do_not_enable means the opposite of enable.
                             skill.Obtain(!enable);
                         }
                         else
@@ -102,8 +102,8 @@ namespace CradleLoader
                     return IsObtained(skill) != wasObtained || skill.enabled != wasEnabled;
                 }
 
-                /// <summary>移除该技能并清除启用状态（原版 <c>ReleaseObtain</c>）。没有获得、或 <c>first_visible</c> 的技能（原版不许移除）返回 <c>false</c>。</summary>
-                /// <exception cref="ArgumentNullException"><paramref name="skill"/> 为 <c>null</c>。</exception>
+                /// <summary>Removes the skill and clears its enabled state (the game's <c>ReleaseObtain</c>). Returns <c>false</c> when not obtained or for <c>first_visible</c> skills (the game does not allow removing them).</summary>
+                /// <exception cref="ArgumentNullException"><paramref name="skill"/> is <c>null</c>.</exception>
                 public static bool Revoke(PrSkill skill)
                 {
                     if (!IsObtained(skill) || skill.first_visible)
@@ -126,10 +126,10 @@ namespace CradleLoader
                 }
 
                 /// <summary>
-                /// 启用或禁用该技能并重算技能连接。未获得、已经是目标状态、<c>always_enable</c> 的技能要求禁用、
-                /// 或原版事件/菜单当前禁止改动技能时返回 <c>false</c>。启用时若一个操作方式都没点亮，补上默认位（与原版读档的修补一致）。
+                /// Enables or disables the skill and recalculates skill connections. Returns <c>false</c> when not obtained, already in the target state, asked to disable an <c>always_enable</c> skill,
+                /// or when a vanilla event/menu currently forbids changing skills. When enabling with no control mode lit, the default bit is set (matching the game's fix-up on load).
                 /// </summary>
-                /// <exception cref="ArgumentNullException"><paramref name="skill"/> 为 <c>null</c>。</exception>
+                /// <exception cref="ArgumentNullException"><paramref name="skill"/> is <c>null</c>.</exception>
                 public static bool SetEnabled(PrSkill skill, bool enabled)
                 {
                     if (!IsObtained(skill) || skill.enabled == enabled || (!enabled && skill.always_enable) || IsEditingBlocked())
@@ -152,11 +152,11 @@ namespace CradleLoader
                 }
 
                 /// <summary>
-                /// 修改指定操作方式并重算技能连接；未获得、技能未启用、已经是目标状态或原版当前禁止改动时返回 <c>false</c>。
-                /// <c>manip_multi</c> 为 <c>false</c> 的技能启用一个选项会同时关闭其它选项；已启用技能的最后一个选项不允许关闭。
+                /// Changes the given control mode and recalculates skill connections; returns <c>false</c> when not obtained, the skill is not enabled, already in the target state, or the game currently forbids changes.
+                /// For skills with <c>manip_multi</c> <c>false</c>, enabling one option turns off the others; the last option of an enabled skill cannot be turned off.
                 /// </summary>
-                /// <exception cref="ArgumentNullException"><paramref name="skill"/> 为 <c>null</c>。</exception>
-                /// <exception cref="ArgumentOutOfRangeException"><paramref name="option"/> 超出 <see cref="GetManipulationCount"/>。</exception>
+                /// <exception cref="ArgumentNullException"><paramref name="skill"/> is <c>null</c>.</exception>
+                /// <exception cref="ArgumentOutOfRangeException"><paramref name="option"/> exceeds <see cref="GetManipulationCount"/>.</exception>
                 public static bool SetManipulationEnabled(PrSkill skill, int option, bool enabled)
                 {
                     int count = GetManipulationCount(skill);
@@ -176,12 +176,12 @@ namespace CradleLoader
                     byte next;
                     if (enabled)
                     {
-                        // 单选技能：先清掉全部选项位（保留 bit 0 的 enabled），再点亮这一个。
+                        // Single-choice skill: clear all option bits first (keeping bit 0, enabled), then light this one.
                         next = (byte)((skill.manip_multi ? before : before & 1) | mask);
                     }
                     else
                     {
-                        // 启用中的技能不能落到零个操作方式。
+                        // An enabled skill must not end up with zero control modes.
                         if ((before & mask) == 0 || (before & 0xFE & ~mask) == 0)
                         {
                             return false;
@@ -217,7 +217,7 @@ namespace CradleLoader
                     }
                 }
 
-                /// <summary>写 <c>enabled</c> 位；启用时若一个操作方式都没点亮，补上默认位。</summary>
+                /// <summary>Writes the <c>enabled</c> bit; when enabling with no control mode lit, sets the default bit.</summary>
                 static void ApplyEnabled(PrSkill skill, bool enabled)
                 {
                     skill.enabled = enabled;
@@ -228,7 +228,7 @@ namespace CradleLoader
                     }
                 }
 
-                /// <summary>原版菜单/事件当前是否禁止改动技能，与 <c>UiSkillManageBox.fnClickCheckboxEnable</c> 的第一道闸同源。</summary>
+                /// <summary>Whether a vanilla menu/event currently forbids changing skills; same source as the first gate in <c>UiSkillManageBox.fnClickCheckboxEnable</c>.</summary>
                 static bool IsEditingBlocked() => evt.EV.isStoppingGameHandle();
             }
         }

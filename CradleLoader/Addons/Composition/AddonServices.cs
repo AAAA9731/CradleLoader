@@ -11,24 +11,24 @@ namespace CradleLoader.Addons.Composition
         Transient,
     }
 
-    /// <summary>标在实现 <see cref="IAddonModule"/> 的类上，让 Addons 找到它。</summary>
+    /// <summary>Put on a class implementing <see cref="IAddonModule"/> so Addons can find it.</summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class AddonModuleAttribute : Attribute { }
 
-    /// <summary>模组的服务登记入口，实现它并标上 <see cref="AddonModuleAttribute"/>。</summary>
+    /// <summary>A mod's service registration entry point; implement it and mark it with <see cref="AddonModuleAttribute"/>.</summary>
     public interface IAddonModule
     {
-        /// <summary>在这里登记服务。</summary>
+        /// <summary>Register services here.</summary>
         void Configure(AddonServiceCollection services);
     }
 
-    /// <summary>服务登记表，登记的服务注入给回调所在的类。</summary>
+    /// <summary>Service registry; registered services are injected into the classes holding callbacks.</summary>
     public sealed class AddonServiceCollection
     {
         private readonly Dictionary<Type, AddonServiceDescriptor> descriptors =
             new Dictionary<Type, AddonServiceDescriptor>();
 
-        /// <summary>登记一个已经建好的单例。</summary>
+        /// <summary>Registers a singleton that has already been created.</summary>
         public void AddSingleton<TService>(TService instance) where TService : class
         {
             if (instance == null)
@@ -39,19 +39,19 @@ namespace CradleLoader.Addons.Composition
             Add(new AddonServiceDescriptor(typeof(TService), instance.GetType(), AddonServiceLifetime.Singleton, instance));
         }
 
-        /// <summary>登记一个单例服务，第一次取时新建 <typeparamref name="TImplementation"/>，之后都给同一个实例。只有按 TService 取服务才拿到同一个实例；构造参数写的是 TImplementation 时会另建一个新实例。</summary>
+        /// <summary>Registers a singleton service: <typeparamref name="TImplementation"/> is created the first time it is requested, and the same instance is returned after that. Only requests by TService get that same instance; a constructor parameter typed as TImplementation gets a new instance.</summary>
         public void AddSingleton<TService, TImplementation>()
             where TImplementation : class, TService =>
             Add(new AddonServiceDescriptor(
                 typeof(TService), typeof(TImplementation), AddonServiceLifetime.Singleton, null));
 
-        /// <summary>登记一个瞬态服务，每次取服务都新建一个 <typeparamref name="TImplementation"/>。</summary>
+        /// <summary>Registers a transient service: a new <typeparamref name="TImplementation"/> is created for every request.</summary>
         public void AddTransient<TService, TImplementation>()
             where TImplementation : class, TService =>
             Add(new AddonServiceDescriptor(
                 typeof(TService), typeof(TImplementation), AddonServiceLifetime.Transient, null));
 
-        /// <summary>整份并入另一份登记；有一个服务已登记过就整份不并入并抛出。</summary>
+        /// <summary>Merges in another whole registry; if any service is already registered, nothing is merged and it throws.</summary>
         internal void AddRange(AddonServiceCollection other)
         {
             if (other == null)
@@ -131,7 +131,7 @@ namespace CradleLoader.Addons.Composition
             return Resolve(implementationType, new Stack<Type>(), true);
         }
 
-        /// <summary>按 Create 的规则走一遍依赖但不构造对象，构造不出来时抛出和 Create 相同的异常。</summary>
+        /// <summary>Walks the dependencies by Create's rules without constructing objects; throws the same exception as Create when construction would fail.</summary>
         internal void Validate(Type implementationType)
         {
             if (implementationType == null)

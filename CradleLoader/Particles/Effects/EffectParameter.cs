@@ -2,7 +2,7 @@ using System;
 
 namespace CradleLoader.Particles.Effects
 {
-    /// <summary>一份待写入 SETTER 播放请求的每次调用变量（数值或字符串）。</summary>
+    /// <summary>One per-call variable (number or string) to be written into a SETTER play request.</summary>
     internal readonly struct EffectParameter
     {
         private EffectParameter(string key, double numberValue, string stringValue, bool isNumeric)

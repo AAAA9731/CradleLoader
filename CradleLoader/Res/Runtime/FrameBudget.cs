@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace CradleLoader.Res.Runtime
 {
-    /// <summary>每帧时间预算，<see cref="ResPump"/> 用它节流每帧执行的工作量。</summary>
+    /// <summary>Per-frame time budget; <see cref="ResPump"/> uses it to throttle work per frame.</summary>
     internal sealed class FrameBudget
     {
         private readonly Stopwatch stopwatch = new Stopwatch();

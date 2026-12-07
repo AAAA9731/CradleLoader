@@ -3,24 +3,24 @@ using PixelLiner;
 
 namespace CradleLoader.Res.Pxls
 {
-    /// <summary>帧名注册策略。<c>XX.MTRX.OMeshImages</c> 是全局扁平表，同名帧会被后写者静默覆盖。</summary>
+    /// <summary>Frame name registration policy. <c>XX.MTRX.OMeshImages</c> is a global flat table; a same-named frame is silently overwritten by the later writer.</summary>
     public enum FrameNamePolicy
     {
-        /// <summary>默认：每个帧名前加前缀，避免撞名。前缀缺省是 <c>"&lt;modId&gt;/&lt;path&gt;/"</c>，可用 <see cref="Import.PxlsImportSettings.FrameNamePrefix"/> 改。</summary>
+        /// <summary>Default: prefix every frame name to avoid collisions. The default prefix is <c>"&lt;modId&gt;/&lt;path&gt;/"</c>; change it with <see cref="Import.PxlsImportSettings.FrameNamePrefix"/>.</summary>
         Prefixed,
 
         /// <summary>
-        /// 不加前缀，直接用原版帧名，用于替换原版帧。写入前记下原来的帧，释放时还回去；撞车只警告不阻止。
+        /// No prefix; uses the game's frame names directly, for replacing the game's frames. The previous frame is recorded before writing and restored on release; collisions only warn, they do not block.
         /// </summary>
         Raw,
 
-        /// <summary>不注册帧名；角色仍可通过 <see cref="PxlsCharacterHandle.GetPose"/>/<c>GetFrame</c> 使用。</summary>
+        /// <summary>Registers no frame names; the character is still usable through <see cref="PxlsCharacterHandle.GetPose"/>/<c>GetFrame</c>.</summary>
         None,
     }
 
     /// <summary>
-    /// 一次帧名写入的记录。<see cref="Previous"/> 是写入前 <c>OMeshImages</c> 里的帧（没有则为 <c>null</c>）；
-    /// 压在它下面的写入先撤销时，会把自己的 <see cref="Previous"/> 交给它（见 <see cref="PxlsRegistration.Unregister"/>），所以可变。
+    /// Record of one frame name write. <see cref="Previous"/> is the frame in <c>OMeshImages</c> before the write (<c>null</c> if none);
+    /// when a write beneath it is undone first, that write hands over its own <see cref="Previous"/> (see <see cref="PxlsRegistration.Unregister"/>), so it is mutable.
     /// </summary>
     internal sealed class FrameWrite
     {
@@ -36,17 +36,17 @@ namespace CradleLoader.Res.Pxls
         internal PxlFrame Previous { get; set; }
     }
 
-    /// <summary>包装 <c>XX.MTRX.assignPxlImages</c> 的注册/撤销。必须在 <c>MTRX.assignMI</c> 之后调用。</summary>
+    /// <summary>Wraps registration/undo of <c>XX.MTRX.assignPxlImages</c>. Must be called after <c>MTRX.assignMI</c>.</summary>
     internal static class PxlsRegistration
     {
         /// <summary>
-        /// 每个键上还没撤销的写入，按写入先后排（最后一个在最上面）。撤销顺序和写入顺序不一定相反：
-        /// 同一资源里重名的帧、两个模组先后用 Raw 覆盖同一个键，先写的都可能先撤销，要靠这张表把"下面那层"接好，
-        /// 不然撤销时会把已经销毁的帧写回去。
+        /// Writes not yet undone on each key, in write order (the last is on top). Undo order is not necessarily the reverse of write order:
+        /// same-named frames within one resource, or two mods overwriting the same key with Raw one after the other, can be undone earlier-first, and this table links up the layer underneath;
+        /// otherwise undoing would write back an already destroyed frame.
         /// </summary>
         private static readonly Dictionary<string, List<FrameWrite>> liveWrites = new Dictionary<string, List<FrameWrite>>();
 
-        /// <summary>按策略注册帧名，返回实际写入的记录（<see cref="FrameNamePolicy.None"/> 返回 <c>null</c>）。</summary>
+        /// <summary>Registers frame names per policy and returns the writes actually made (<c>null</c> for <see cref="FrameNamePolicy.None"/>).</summary>
         internal static List<FrameWrite> Register(PxlCharacter pc, FrameNamePolicy policy, string prefix)
         {
             switch (policy)
@@ -55,7 +55,7 @@ namespace CradleLoader.Res.Pxls
                     return null;
 
                 case FrameNamePolicy.Raw:
-                    // 与 Prefixed 共用同一套键规则（pose.title + "." + 序号 或 帧名），只是不加前缀，结果和原版 assignPxlImages(pc) 一致。
+                    // Same key rule as Prefixed (pose.title + "." + index, or the frame name), just without a prefix; the result matches the game's assignPxlImages(pc).
                     return RegisterFrames(pc, "");
 
                 case FrameNamePolicy.Prefixed:
@@ -65,9 +65,9 @@ namespace CradleLoader.Res.Pxls
         }
 
         /// <summary>
-        /// 撤销注册，顺序不限。上面还压着后来的写入时，不碰 <c>OMeshImages</c>，只把自己的旧值交给紧挨着的上一层，
-        /// 等它撤销时直接还到更早的帧；自己在最上面、键上也仍是自己写的帧时，才写回旧值（旧值为 <c>null</c> 时写 <c>null</c>，等效于删除）。
-        /// 键已经被不经过这里的代码（原版自己）改掉的，也不动。
+        /// Undoes registration in any order. While later writes are stacked on top, leaves <c>OMeshImages</c> alone and only hands its old value to the layer directly above,
+        /// which restores the earlier frame when it is undone; only when on top and the key still holds its own frame does it write back the old value (writing <c>null</c> for a <c>null</c> old value, which equals deleting).
+        /// A key already changed by code outside this path (the game itself) is also left alone.
         /// </summary>
         internal static void Unregister(List<FrameWrite> writes)
         {
@@ -107,8 +107,8 @@ namespace CradleLoader.Res.Pxls
         }
 
         /// <summary>
-        /// Raw 策略覆盖了原版（或其它模组）的帧时打一条汇总警告，只列前几个键，不逐帧刷屏。
-        /// 覆盖是 Raw 的本意，所以只提醒，不阻止加载。
+        /// Logs one summary warning when the Raw policy overwrites frames of the game (or other mods), listing only the first few keys instead of one line per frame.
+        /// Overwriting is the point of Raw, so it only warns and does not block loading.
         /// </summary>
         internal static void WarnIfOverwritten(List<FrameWrite> writes, ResourceId id)
         {
@@ -117,7 +117,7 @@ namespace CradleLoader.Res.Pxls
                 return;
             }
 
-            // 同一个文件里重名的帧，后一个的旧值是前一个：那不算覆盖别人。
+            // For same-named frames in one file, the later one's old value is the earlier one: that is not overwriting someone else.
             var own = new HashSet<PxlFrame>();
             foreach (FrameWrite write in writes)
             {
@@ -161,7 +161,7 @@ namespace CradleLoader.Res.Pxls
             {
                 PxlPose pose = pc.getPose(p);
 
-                // 8 个朝向槽位与 XX.MTRX.assignPxlImages(PxlPose, bool) 的遍历上限一致。
+                // 8 direction slots, matching the loop bound of XX.MTRX.assignPxlImages(PxlPose, bool).
                 for (int aim = 0; aim < 8; aim++)
                 {
                     if (!pose.isValidAim(aim) || pose.isFlipped(aim))

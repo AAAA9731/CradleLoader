@@ -5,8 +5,8 @@ using XX;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 设置界面的一行搜索栏：标签 + 输入框 + 右侧状态文字，输入走 <c>fnChangedDelay</c> 防抖。外观同 CUI 的 <see cref="UI.CuiSearchBar"/>。
-    /// 过滤回调里不要重建所在 designer，会把正在输入的控件销毁；只就地改动（设置界面把条目划去：标签变灰、控件锁定）。
+    /// A search bar row in the settings UI: label + input field + status text on the right; input is debounced through <c>fnChangedDelay</c>. Looks the same as CUI's <see cref="UI.CuiSearchBar"/>.
+    /// Do not rebuild the containing designer in the filter callback, as that destroys the control being typed in; only change things in place (the settings UI strikes entries out: grey label, locked control).
     /// </summary>
     internal sealed class CLSearchRow
     {
@@ -17,21 +17,21 @@ namespace CradleLoader.Infra
         const float StatusSize = 12f;
 
         /// <summary>
-        /// 原版输入框（LabeledInputField）实际占的宽度比给它的 w 多这么多（游戏里实测：标签为空时多 10 像素）。
-        /// 搜索栏按"标签 + 间隔 + 输入框 + 间隔 + 状态文字 = 一整行"算输入框宽度时要扣掉它，不然状态文字会被挤到下一行。
+        /// How much wider than its given w a vanilla input field (LabeledInputField) actually is (measured in game: 10 pixels with an empty label).
+        /// The search bar subtracts it when computing the input width from "label + gap + input + gap + status text = one full row"; otherwise the status text wraps to the next line.
         /// </summary>
         internal const float InputExtraWidth = 10f;
 
-        /// <summary>输入框再挤也不小于这个宽度；框窄到放不下时宁可让状态文字被挤出去。</summary>
+        /// <summary>Minimum input field width however tight; when the box is too narrow, the status text gets pushed out instead.</summary>
         const float MinFieldWidth = 120f;
 
-        /// <summary>停手多少帧之后才真正过滤。8 帧 ≈ 0.13 秒，连打时不会每个字都重排一遍。</summary>
+        /// <summary>Frames to wait after typing stops before actually filtering. 8 frames ≈ 0.13 seconds, so fast typing does not relayout on every character.</summary>
         const int ChangedDelay = 8;
 
-        /// <summary>与界面其余文字同色（原版 <c>UiCFG.P</c> 用的也是这个值）。</summary>
+        /// <summary>Same color as the rest of the UI text (the value the game's <c>UiCFG.P</c> uses).</summary>
         const uint TextColor = 4283780170u;
 
-        /// <summary>状态文字用浅一档的灰，和标签拉开层次；取值是原版置灰标签的那个色。</summary>
+        /// <summary>Status text uses a lighter grey to separate it from the label; the value is the game's greyed-out label color.</summary>
         const uint MutedColor = 4288057994u;
 
         readonly string name;
@@ -42,9 +42,9 @@ namespace CradleLoader.Infra
         FillBlock status;
         int matchCount;
 
-        /// <param name="name">控件在 designer 里的注册名，带 <c>plrs:</c> 前缀免得撞上原版的检索名。</param>
-        /// <param name="hintKey">框空着时右侧显示的提示语，用 <see cref="SearchStrings"/> 上的常量。</param>
-        /// <param name="onQuery">查询变化时调用，返回命中条数（用于状态文字）；真正的过滤由它负责。</param>
+        /// <param name="name">Registration name of the control in the designer, with a <c>plrs:</c> prefix to avoid clashing with vanilla lookup names.</param>
+        /// <param name="hintKey">Hint shown on the right while the box is empty; use a constant from <see cref="SearchStrings"/>.</param>
+        /// <param name="onQuery">Called when the query changes; returns the number of matches (for the status text) and does the actual filtering.</param>
         internal CLSearchRow(string name, string hintKey, Func<string, int> onQuery)
         {
             this.name = name;
@@ -52,19 +52,19 @@ namespace CradleLoader.Infra
             this.onQuery = onQuery;
         }
 
-        /// <summary>当前查询串（原始输入，未切词）。空串表示没有过滤。</summary>
+        /// <summary>Current query (raw input, not tokenized). An empty string means no filter.</summary>
         internal string Query { get; private set; } = "";
 
-        /// <summary>把搜索栏画进 <paramref name="box"/>（须已 <c>init()</c> 过）；重建界面时重画即可，<see cref="Query"/> 会带入新输入框。</summary>
+        /// <summary>Draws the search bar into <paramref name="box"/> (must already be <c>init()</c>-ed); when the UI is rebuilt just draw again, and <see cref="Query"/> carries over into the new input field.</summary>
         internal void Build(Designer box)
         {
-            // 上一次的控件已跟着旧 designer 没了，先松手再画，避免中途异常留下悬空引用。
+            // The previous controls went away with the old designer; release them before drawing so an exception midway leaves no dangling references.
             field = null;
             status = null;
 
             box.alignx = ALIGN.LEFT;
 
-            // 须在放下第一个块之前取：一旦当前行有内容，use_w 返回的是剩余宽度而非框内总宽。
+            // Must be read before placing the first block: once the current row has content, use_w returns the remaining width, not the box's full inner width.
             float inner = box.use_w;
 
             box.addP(new DsnDataP(CLAPI.Localization.Text(SearchStrings.Label), false)
@@ -79,7 +79,7 @@ namespace CradleLoader.Infra
                 sheight = FieldHeight,
             });
 
-            // 块之间的间隔用这个面板实际的间隔（原版窗口默认 14），再扣掉输入框多出来的宽度，留 1 像素防浮点误差。
+            // The gap between blocks uses this panel's actual gap (14 by default in vanilla windows), minus the input field's extra width, leaving 1 pixel against float error.
             float gap = UI.CuiCanvas.ItemGap(box);
             float width = Math.Max(MinFieldWidth, inner - LabelWidth - StatusWidth - gap * 2f - InputExtraWidth - 1f);
 
@@ -114,7 +114,7 @@ namespace CradleLoader.Infra
             box.Br();
         }
 
-        /// <summary>按 <paramref name="query"/> 过滤并刷新状态文字。</summary>
+        /// <summary>Filters by <paramref name="query"/> and refreshes the status text.</summary>
         internal void Apply(string query)
         {
             Query = query ?? "";
@@ -122,7 +122,7 @@ namespace CradleLoader.Infra
             FineStatus();
         }
 
-        /// <summary>清空搜索并撤销过滤；界面收起时调用，避免下次打开对着半过滤的列表发懵。</summary>
+        /// <summary>Clears the search and undoes the filter; called when the UI closes, so the next open does not face a half-filtered list.</summary>
         internal void Reset()
         {
             if (Query.Length == 0)
@@ -130,17 +130,17 @@ namespace CradleLoader.Infra
                 return;
             }
 
-            // Unity 的假 null：控件可能已随 designer 销毁，须用 != null 走重载判断。
+            // Unity's fake null: the control may have been destroyed with the designer, so use != null to go through the overload.
             if (field != null)
             {
-                // call_changed_delay: false——程序改的值不必再绕一圈回调，Apply 会直接撤销过滤。
+                // call_changed_delay: false: a value set by code need not loop back through the callback; Apply undoes the filter directly.
                 field.setValue("", call_changed_delay: false);
             }
 
             Apply("");
         }
 
-        /// <summary>界面整个没了：松开对控件的引用，别让字段拖着已销毁的对象。</summary>
+        /// <summary>The whole UI is gone: release control references so fields do not hold destroyed objects.</summary>
         internal void Forget()
         {
             field = null;
@@ -155,7 +155,7 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>输入框右边那句话：没输入时是提示，有输入时是命中条数。</summary>
+        /// <summary>The text right of the input field: a hint when empty, the match count when there is input.</summary>
         string StatusText()
         {
             if (Query.Length == 0)

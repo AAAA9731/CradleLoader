@@ -6,46 +6,46 @@ using XX;
 namespace CradleLoader.Title
 {
     /// <summary>
-    /// 标题画面顶部按钮行的布局：原版写死 4 个按钮单行铺满，<see cref="Patch.Patch_SceneTitleTemp_initButtons"/> 的转译改为按实际按钮数
-    /// 调这里算列数、行数和容器位置，超过 <see cref="MaxButtonsPerRow"/> 自动换行。
+    /// Layout of the title screen's top button row: vanilla hardcodes 4 buttons filling one row; the transpiler in <see cref="Patch.Patch_SceneTitleTemp_initButtons"/> calls here
+    /// to compute columns, rows and container position from the actual button count, wrapping beyond <see cref="MaxButtonsPerRow"/>.
     /// </summary>
     internal static class TitleMenuLayout
     {
-        // 原版顶部按钮硬编码固定 4 个单行铺满；transpiler 改为读这里算出的列数，超限自动换行。
+        // Vanilla hardcodes 4 top buttons in one row; the transpiler reads the column count computed here instead and wraps when over the limit.
 
-        /// <summary>顶部按钮单行最多显示的数量，超过后自动换行。</summary>
+        /// <summary>Maximum number of top buttons per row; more wrap to the next row.</summary>
         internal const int MaxButtonsPerRow = 6;
 
-        // 原版容器高度 54px = 按钮高度 30px + 上下边距各 12px；行间无额外间距，每多一行加一个按钮高度。
+        // Vanilla container height 54px = button height 30px + 12px margin above and below; no extra row spacing, each extra row adds one button height.
         const float TopRowHeightBase = 54f;
         const float TopRowHeightStep = 30f;
 
-        /// <summary>按钮总数算出实际使用的列数：不超过 <see cref="MaxButtonsPerRow"/>，也不超过总数本身。</summary>
+        /// <summary>Columns actually used for a button count: at most <see cref="MaxButtonsPerRow"/> and at most the count itself.</summary>
         internal static int ButtonColumns(int totalCount)
         {
             return Math.Min(Math.Max(totalCount, 1), MaxButtonsPerRow);
         }
 
-        /// <summary>按钮换行后的实际行数。</summary>
+        /// <summary>Number of rows after wrapping.</summary>
         internal static int ButtonRows(int totalCount)
         {
             int columns = ButtonColumns(totalCount);
             return (int)Math.Ceiling(Math.Max(totalCount, 1) / (double)columns);
         }
 
-        /// <summary>顶部按钮容器的实际高度（原版固定 54px，现按行数增长）。</summary>
+        /// <summary>Actual height of the top button container (vanilla fixed 54px, now grows with rows).</summary>
         internal static float TopRowHeight(int totalCount)
         {
             return TopRowHeightBase + (ButtonRows(totalCount) - 1) * TopRowHeightStep;
         }
 
-        /// <summary>顶部按钮容器的纵向定位；中心上移半个增高量，使底边位置不变、只向上变高。</summary>
+        /// <summary>Vertical position of the top button container; the center moves up by half the added height, so the bottom edge stays put and it grows upward.</summary>
         internal static float TopRowY(int totalCount)
         {
             return 134f + (ButtonRows(totalCount) - 1) * (TopRowHeightStep / 2f);
         }
 
-        /// <summary>修正末行按钮数量不足整行时贴左对齐的问题，重算横坐标使其居中；幂等，可重复调用。</summary>
+        /// <summary>Fixes the left alignment of a last row that is not full by recomputing x so it is centered; idempotent.</summary>
         internal static void CenterTopRow(SceneTitleTemp instance)
         {
             BtnContainerRadio<aBtn> con = instance != null ? instance.BConTop : null;

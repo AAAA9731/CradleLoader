@@ -9,7 +9,7 @@ using m2d;
 
 namespace CradleLoader.Particles.Debugging
 {
-    /// <summary>Debug 窗口的 Particles 页：列出已加载模组登记的 .ceffect，在隔离的离屏画面里预览其中的分节，查看源码。</summary>
+    /// <summary>Particles tab of the debug window: lists the .ceffect files registered by loaded mods, previews their sections in an isolated offscreen view, and shows the source.</summary>
     internal static class CEffectDebugPage
     {
         private const float ReplayDelaySeconds = 0.6f;
@@ -18,7 +18,7 @@ namespace CradleLoader.Particles.Debugging
 
         private static GameObject _host;
         private static bool _stylesReady;
-        private static bool _open; // Particles 页是否可见（控制台开着且切到此页）
+        private static bool _open; // whether the Particles tab is visible (console open and this tab selected)
         private static Vector2 _fileScroll;
         private static Vector2 _definitionScroll;
         private static Vector2 _sourceScroll;
@@ -36,10 +36,10 @@ namespace CradleLoader.Particles.Debugging
         private static bool _loopObservedActive;
         private static float _replayAt = -1f;
 
-        /// <summary>文件列表与右侧面板的高度：窗口高度减 86，不低于 120。</summary>
+        /// <summary>Height of the file list and right panel: window height minus 86, at least 120.</summary>
         private static float PanelHeight => Mathf.Max(120f, DebugWindow.Height - 86f);
 
-        /// <summary>Particles 页变为可见时调用：显示隔离预览。</summary>
+        /// <summary>Called when the Particles tab becomes visible: shows the isolated preview.</summary>
         private static void OnTabShown()
         {
             if (_open)
@@ -49,7 +49,7 @@ namespace CradleLoader.Particles.Debugging
             CEffectPreviewRenderer.Instance?.SetVisible(true);
         }
 
-        /// <summary>Particles 页隐藏时调用（切到别页或控制台关闭）：停止预览并隐藏预览渲染。</summary>
+        /// <summary>Called when the Particles tab is hidden (another tab selected or the console closed): stops the preview and hides its rendering.</summary>
         private static void OnTabHidden()
         {
             if (!_open)
@@ -69,7 +69,7 @@ namespace CradleLoader.Particles.Debugging
                 "stopping .ceffect debug preview");
         }
 
-        /// <summary>开启 Loop 时，效果自然结束后延迟 0.6 秒（ReplayDelaySeconds）再重播一次。</summary>
+        /// <summary>With Loop on, replays the effect 0.6 seconds (ReplayDelaySeconds) after it ends naturally.</summary>
         internal static void Tick()
         {
             if (!_open || !_loopPreview || !_loopArmed)
@@ -438,7 +438,7 @@ namespace CradleLoader.Particles.Debugging
             if (font == null)
                 return;
 
-            // PreviewCanvas 只画底色，不带文字，所以不必换字体。
+            // PreviewCanvas only draws the background without text, so the font need not change.
             foreach (GUIStyle style in new[]
                      {
                          Styles.Panel, Styles.Button, Styles.SelectedButton, Styles.PrimaryButton,
@@ -448,7 +448,7 @@ namespace CradleLoader.Particles.Debugging
                 style.font = font;
         }
 
-        /// <summary>调试页会显示中文说明，优先挑一款带中日字形的系统字体。</summary>
+        /// <summary>Text on the debug page (such as .ceffect sources) may contain Chinese, so prefer a system font with CJK glyphs.</summary>
         private static Font CreateUiFont()
         {
             try
@@ -471,7 +471,7 @@ namespace CradleLoader.Particles.Debugging
             return style;
         }
 
-        /// <summary>Particles 页。预览只在它可见时运行：Shown 显示预览画面，Hidden 停止预览并隐藏画面。</summary>
+        /// <summary>Particles tab. The preview only runs while it is visible: Shown displays the preview, Hidden stops it and hides the view.</summary>
         internal sealed class Tab : IDebugTab
         {
             public string Title => "Particles";

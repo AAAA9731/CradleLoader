@@ -5,8 +5,8 @@ using UnityEngine;
 namespace CradleLoader.Res.Loaders
 {
     /// <summary>
-    /// 从 PNG/JPG 字节构造 <see cref="Texture2D"/>，导入设置由 <see cref="TextureImportSettings"/> 驱动（见 <see cref="ImportMetaResolver.ResolveTexture"/>）。
-    /// 构造方式与原版 <c>PixelLiner.PxlImage.createFromPngRawData</c> 相同，差别是 <c>wrapMode</c> 默认 <c>Clamp</c>（原版是 <c>Repeat</c>），避免图集边缘渗色；<see cref="TextureImportSettings.Format"/> 不生效，<c>Texture2D.LoadImage</c> 按图像内容决定像素格式。
+    /// Builds a <see cref="Texture2D"/> from PNG/JPG bytes, driven by <see cref="TextureImportSettings"/> (see <see cref="ImportMetaResolver.ResolveTexture"/>).
+    /// Built the same way as the game's <c>PixelLiner.PxlImage.createFromPngRawData</c>, except <c>wrapMode</c> defaults to <c>Clamp</c> (the game uses <c>Repeat</c>) to avoid bleeding at atlas edges; <see cref="TextureImportSettings.Format"/> has no effect because <c>Texture2D.LoadImage</c> picks the pixel format from the image content.
     /// </summary>
     internal static class TextureLoader
     {
@@ -38,14 +38,14 @@ namespace CradleLoader.Res.Loaders
 
             if (settings.Compress != TextureCompression.None)
             {
-                // Compress 要求纹理仍可读；必须在下面 Apply(makeNoLongerReadable) 之前做。
+                // Compress needs the texture still readable; must run before Apply(makeNoLongerReadable) below.
                 try
                 {
                     texture.Compress(highQuality: settings.Compress == TextureCompression.HighQuality);
                 }
                 catch (Exception ex)
                 {
-                    // 压缩失败（如尺寸非 4 的倍数）不应让整张纹理加载失败，跳过即可。
+                    // A compression failure (for example a size not a multiple of 4) must not fail the whole texture load; just skip it.
                     Plugin.Logger.LogWarning($"[CradleLoader.Res] {id} failed to compress; skipped: {ex.Message}");
                 }
             }

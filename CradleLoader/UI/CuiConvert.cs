@@ -5,12 +5,12 @@ using UnityEngine;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 生成代码里绑定用的类型转换：视图模型的属性是什么类型都行，按控件需要的类型读出来，写回时再换回属性自己的类型。
-    /// 数字一律按 <see cref="CultureInfo.InvariantCulture"/> 转换。
+    /// Type conversion for bindings in generated code: view model properties can be of any type; values are read as the type the control needs and converted back to the property's own type on write.
+    /// Numbers are always converted with <see cref="CultureInfo.InvariantCulture"/>.
     /// </summary>
     public static class CuiConvert
     {
-        /// <summary>显示用的文字：null 为空串，数字按不变区域格式。</summary>
+        /// <summary>Display text: null becomes an empty string; numbers use the invariant culture format.</summary>
         public static string ToText<T>(T value)
         {
             if (value == null)
@@ -23,7 +23,7 @@ namespace CradleLoader.UI
                 : value.ToString();
         }
 
-        /// <summary>颜色：Color32、Color 原样；字符串按 RRGGBBAA（可带 #，6 位时不透明）；null、空串或解析不了为 null（用控件默认色）。</summary>
+        /// <summary>Color: Color32 and Color as is; strings as RRGGBBAA (optional #, opaque with 6 digits); null, empty or unparseable gives null (the control's default color).</summary>
         public static Color32? ToColor<T>(T value)
         {
             switch (value)
@@ -41,7 +41,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>null 为 false；数字非 0 为 true；字符串按 <see cref="bool.TryParse"/>，解析不了为 false。</summary>
+        /// <summary>null is false; a nonzero number is true; strings use <see cref="bool.TryParse"/>, unparseable gives false.</summary>
         public static bool ToBool<T>(T value)
         {
             switch (value)
@@ -64,7 +64,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>null 或转换不了为 0。</summary>
+        /// <summary>null or unconvertible gives 0.</summary>
         public static float ToFloat<T>(T value)
         {
             try
@@ -77,7 +77,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>null 或转换不了为 0；小数四舍五入。</summary>
+        /// <summary>null or unconvertible gives 0; fractions are rounded.</summary>
         public static int ToInt<T>(T value)
         {
             try
@@ -96,7 +96,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>把控件给的值换成属性的类型（<typeparamref name="T"/> 从 <paramref name="current"/> 推断）；换不了时返回 <paramref name="current"/>，属性保持原值。</summary>
+        /// <summary>Converts the control's value to the property type (<typeparamref name="T"/> inferred from <paramref name="current"/>); returns <paramref name="current"/> if it cannot convert, keeping the property's value.</summary>
         public static T To<T>(T current, object value)
         {
             if (value is T same)
@@ -112,7 +112,7 @@ namespace CradleLoader.UI
                     return (T)Enum.ToObject(target, Convert.ToInt32(value, CultureInfo.InvariantCulture));
                 }
 
-                // 文字写回小数属性：Convert.ChangeType 解析时带 AllowThousands，"0,5" 会被读成 5，所以自己按不带千位分隔符的规则解析，读不了保留原值。
+                // Text written back to a fractional property: Convert.ChangeType parses with AllowThousands, reading "0,5" as 5, so parse without thousands separators here and keep the old value if it fails.
                 if (value is string text && IsFraction(target))
                 {
                     if (target == typeof(decimal))
@@ -135,7 +135,7 @@ namespace CradleLoader.UI
                     }
                 }
 
-                // 小数写回整数属性时四舍五入，不截断。
+                // A fraction written back to an integer property is rounded, not truncated.
                 if (value is float single && IsInteger(target))
                 {
                     value = Math.Round(single, MidpointRounding.AwayFromZero);
@@ -149,10 +149,10 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>输入框的文字换成属性的类型；字符串属性原样返回，解析不了时返回 <paramref name="current"/>。</summary>
+        /// <summary>Converts input field text to the property type; a string property gets the text as is; returns <paramref name="current"/> if it cannot parse.</summary>
         public static T FromText<T>(T current, string text) => typeof(T) == typeof(string) ? (T)(object)(text ?? "") : To(current, text);
 
-        // 只认十六进制：AllowHexSpecifier 不吃空白和正负号，写错的串直接当成没给颜色。
+        // Hex only: AllowHexSpecifier accepts no whitespace or sign, so a malformed string is treated as no color.
         static Color32? ParseColor(string text)
         {
             if (string.IsNullOrEmpty(text))

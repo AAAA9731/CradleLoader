@@ -4,19 +4,19 @@ namespace CradleLoader.Save.Format
 {
     internal enum SaveContainerStatus
     {
-        /// <summary>存档末尾没有容器：原版存档，或没装 CradleLoader 时存的档。</summary>
+        /// <summary>No container at the end of the save: a vanilla save, or one saved without CradleLoader installed.</summary>
         Absent,
 
-        /// <summary>framing 与全部 CRC 都通过。</summary>
+        /// <summary>Framing and all CRCs pass.</summary>
         Ok,
 
-        /// <summary>framing 完好，个别分区 payload 的 CRC 不符；其余分区可用。</summary>
+        /// <summary>Framing is intact but some partition payload CRCs do not match; the other partitions are usable.</summary>
         PartiallyCorrupt,
 
-        /// <summary>framing 或元数据本身坏了，整个容器不可解释。</summary>
+        /// <summary>The framing or metadata itself is broken; the whole container cannot be interpreted.</summary>
         Corrupt,
 
-        /// <summary>容器由更高版本的 CradleLoader 写出，本版本不认识它的 framing。</summary>
+        /// <summary>The container was written by a newer CradleLoader whose framing this version does not know.</summary>
         UnsupportedFormat,
     }
 

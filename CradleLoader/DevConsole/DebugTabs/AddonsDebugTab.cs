@@ -10,8 +10,8 @@ using UnityEngine;
 namespace CradleLoader.DevConsole
 {
     /// <summary>
-    /// Addons 页：本模组登记的物品、插件、技能（AddonCatalog 的 Items/Plugins/Skills，不含原版镜像）。
-    /// 物品的 Give、插件和技能的按钮执行对应的控制台命令；杖的 Equip 直接调用 CLAddonsAPI.EquipStaff(id, 0)。没有玩家时按钮不可用。
+    /// Addons tab: items, plugins and skills registered by mods (Items/Plugins/Skills of AddonCatalog, excluding vanilla mirrors).
+    /// Give on items and the buttons on plugins and skills run the matching console commands; Equip on staffs calls CLAddonsAPI.EquipStaff(id, 0) directly. Buttons are disabled when there is no player.
     /// </summary>
     internal sealed class AddonsDebugTab : IDebugTab
     {
@@ -25,7 +25,7 @@ namespace CradleLoader.DevConsole
         private int rows;
         private bool truncated;
 
-        // 过滤后的行只在 Layout 时重算；其它事件照这份列表画，控件数才和 Layout 一致。
+        // Filtered rows are only recomputed on Layout; other events draw from this list, so the control count matches Layout.
         private readonly List<Row> itemRows = new List<Row>();
         private readonly List<Row> pluginRows = new List<Row>();
         private readonly List<Row> skillRows = new List<Row>();
@@ -158,12 +158,12 @@ namespace CradleLoader.DevConsole
 
             GUI.enabled = wasEnabled;
 
-            // 两行每帧都画（没内容时是空行），让控件数量不随点击变化。
+            // Both lines are drawn every frame (empty when there is nothing), so the control count does not change with clicks.
             GUILayout.Label(truncated ? "More rows match; narrow the filter to see them (limit " + MaxRows + ")." : string.Empty);
             GUILayout.Label(notice);
         }
 
-        /// <summary>一行要画的内容，Layout 时算好。State 为 null 时不画状态列（物品）；IsStaff 决定多一个 Equip 按钮。</summary>
+        /// <summary>Content of one row, computed on Layout. State null means no state column (items); IsStaff adds an Equip button.</summary>
         private sealed class Row
         {
             public string Id;
@@ -172,7 +172,7 @@ namespace CradleLoader.DevConsole
             public bool IsStaff;
         }
 
-        /// <summary>按过滤条件重算三组行并计行数；只在 Layout 里调用。</summary>
+        /// <summary>Recomputes the three row groups and counts rows per the filter; only called in Layout.</summary>
         private void BuildRows(AddonCatalog catalog)
         {
             rows = 0;
@@ -232,7 +232,7 @@ namespace CradleLoader.DevConsole
             return query.Length == 0 || id.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        /// <summary>过滤并计行数，三组共用 MaxRows 上限；超过上限的只标记为截断，不画。</summary>
+        /// <summary>Filters and counts rows; the three groups share the MaxRows limit, and rows over it are only marked truncated, not drawn.</summary>
         private bool Accept(string id)
         {
             if (!Matches(id))

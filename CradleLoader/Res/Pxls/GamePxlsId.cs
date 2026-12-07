@@ -3,17 +3,17 @@ using System;
 namespace CradleLoader.Res.Pxls
 {
     /// <summary>
-    /// 一个原版 PXLS 的逻辑标识：Bundle 逻辑路径 + PXLS 名，例如 <c>EvImg/__ev_n.pxls</c>。
-    /// 只接受逻辑路径，不接受磁盘绝对路径：借用原版资源不是读任意文件的入口。
+    /// Logical identity of a game PXLS: bundle logical path + PXLS name, for example <c>EvImg/__ev_n.pxls</c>.
+    /// Only logical paths are accepted, not absolute disk paths: borrowing game resources is not a way to read arbitrary files.
     /// </summary>
     public readonly struct GamePxlsId : IEquatable<GamePxlsId>
     {
-        /// <summary>归一化后的逻辑路径，分隔符统一为 <c>/</c>，不含扩展名。</summary>
+        /// <summary>Normalized logical path, with <c>/</c> separators and no extension.</summary>
         public string LogicalPath { get; }
 
         private GamePxlsId(string logicalPath) => LogicalPath = logicalPath;
 
-        /// <summary>Bundle 目录部分；没有目录时为空串。</summary>
+        /// <summary>The bundle folder part; empty string when there is no folder.</summary>
         public string Bundle
         {
             get
@@ -25,7 +25,7 @@ namespace CradleLoader.Res.Pxls
             }
         }
 
-        /// <summary>PXLS 名（最后一段，不含扩展名）。</summary>
+        /// <summary>The PXLS name (last segment, without extension).</summary>
         public string Name
         {
             get
@@ -37,11 +37,11 @@ namespace CradleLoader.Res.Pxls
             }
         }
 
-        /// <summary>是否是空标识（<c>default</c>），即没有 <see cref="LogicalPath"/>。</summary>
+        /// <summary>Whether this is an empty identity (<c>default</c>), i.e. has no <see cref="LogicalPath"/>.</summary>
         public bool IsEmpty => string.IsNullOrEmpty(LogicalPath);
 
         /// <summary>
-        /// 解析一个逻辑路径。拒绝绝对路径、盘符、空段和 <c>..</c>；末尾的 <c>.pxls</c> 会被去掉。
+        /// Parses a logical path. Rejects absolute paths, drive letters, empty segments and <c>..</c>; a trailing <c>.pxls</c> is removed.
         /// </summary>
         public static bool TryParse(string value, out GamePxlsId id)
         {
@@ -71,7 +71,7 @@ namespace CradleLoader.Res.Pxls
             return true;
         }
 
-        /// <summary>同 <see cref="TryParse"/>，但不合法时抛 <see cref="ArgumentException"/>。</summary>
+        /// <summary>Same as <see cref="TryParse"/>, but throws <see cref="ArgumentException"/> when invalid.</summary>
         public static GamePxlsId Parse(string value) =>
             TryParse(value, out GamePxlsId id) ? id : throw new ArgumentException($"`{value}` is not a valid game PXLS logical path.", nameof(value));
 

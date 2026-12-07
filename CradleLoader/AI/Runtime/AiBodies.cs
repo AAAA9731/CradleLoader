@@ -9,7 +9,7 @@ using XX;
 
 namespace CradleLoader.AI;
 
-/// <summary>M2Mover 通用部分。位置、速度、朝向、姿势走 M2Mover 的公开成员，子类只补生命与状态。</summary>
+/// <summary>Common M2Mover part. Position, velocity, facing and pose go through M2Mover's public members; subclasses only add life and state.</summary>
 internal abstract class MoverBody : IAiBody
 {
     readonly Map2d? map;
@@ -40,9 +40,9 @@ internal abstract class MoverBody : IAiBody
     public float Y => Mover.y;
     public float VelocityX => Mover.vx;
     public float VelocityY => Mover.vy;
-    // 原版碰撞箱是以 (x, y) 为中心的半宽 sizex、半高 sizey（mleft = x - sizex 等），单位格；
-    // getSpWidth/getSpHeight 在原版里没有类覆写，总是 0，不能用。
-    // Size() 在躯体进地图前调用时先存像素，appear 时才除以 CLENM（divide_clen_size），这里一并换算。
+    // The vanilla hitbox is centered on (x, y) with half-width sizex and half-height sizey (mleft = x - sizex etc.), in tiles;
+    // getSpWidth/getSpHeight have no overrides in the game and are always 0, so they cannot be used.
+    // When Size() is called before the body enters a map it holds pixels, divided by CLENM only at appear (divide_clen_size); both cases are converted here.
     public float Width => HalfToCells(Mover.sizex) * 2f;
     public float Height => HalfToCells(Mover.sizey) * 2f;
 
@@ -51,7 +51,7 @@ internal abstract class MoverBody : IAiBody
     public float StepTS => Mover.TS;
 
     public virtual bool IsInPassiveReaction => false;
-    /// <summary>有脚本事件在执行（<c>EV.isActive</c>），或本躯体的移动脚本生效中。</summary>
+    /// <summary>A script event is running (<c>EV.isActive</c>), or this body's move script is active.</summary>
     public virtual bool IsInEvent => EV.isActive() || Mover.isMoveScriptActive();
 
     public void SetPosition(float x, float y) => Mover.setTo(x, y);
@@ -74,8 +74,8 @@ internal abstract class MoverBody : IAiBody
     }
 
     /// <summary>
-    /// 有物理（M2Phys）的躯体每帧由物理重算横向速度，直接写 vx/vy 会被盖掉，所以改走 <c>setWalkXSpeed</c>。
-    /// 纵向交给物理（重力、跳跃），<paramref name="vy"/> 不生效；没有物理的躯体直接写速度。
+    /// Bodies with physics (M2Phys) recompute horizontal velocity every frame, overwriting direct writes to vx/vy, so this goes through <c>setWalkXSpeed</c>.
+    /// Vertical motion is left to physics (gravity, jumps) and <paramref name="vy"/> is ignored; bodies without physics get the velocity written directly.
     /// </summary>
     public void SetVelocity(float vx, float vy)
     {
@@ -88,7 +88,7 @@ internal abstract class MoverBody : IAiBody
         phy.setWalkXSpeed(vx);
     }
 
-    /// <summary>走原版 setAim 而非直接写朝向，避免图像朝向与逻辑朝向脱节。</summary>
+    /// <summary>Goes through the game's setAim instead of writing the facing directly, so the sprite facing and logical facing stay in sync.</summary>
     public void SetFacing(bool right, bool forceSprite) => Mover.setAim(right ? XX.AIM.R : XX.AIM.L, forceSprite);
 
     public bool PoseIs(string pose) => Mover.SpPoseIs(pose);
@@ -97,7 +97,7 @@ internal abstract class MoverBody : IAiBody
     public virtual void SetMovementControlled(bool on) { }
 }
 
-/// <summary>M2Attackable 宿主（敌人、城市施法者、自定义 NPC 躯体）。</summary>
+/// <summary>M2Attackable hosts (enemies, city casters, custom NPC bodies).</summary>
 internal sealed class AttackableBody : MoverBody
 {
     readonly M2Attackable character;
@@ -109,7 +109,7 @@ internal sealed class AttackableBody : MoverBody
 
     public override M2Attackable? Attackable => character;
 
-    /// <summary>躯体是否为原版敌人（<see cref="NelEnemy"/>）。</summary>
+    /// <summary>Whether the body is a vanilla enemy (<see cref="NelEnemy"/>).</summary>
     internal bool IsEnemy => character is NelEnemy;
     public override bool IsAlive => character.is_alive;
     public override int Hp => (int)character.get_hp();
@@ -121,12 +121,12 @@ internal sealed class AttackableBody : MoverBody
     public override int ApplyHpDamage(int amount, bool force) => character.applyHpDamage(amount, force, null);
     public override int ApplyMpDamage(int amount, bool force) => character.applyMpDamage(amount, force, null);
 
-    /// <summary>敌人只有 STAND 才是常态；其余状态（受击、眩晕、吸收、死亡、OD 激活、召唤中）都由原版接管。</summary>
+    /// <summary>For enemies only STAND is the normal state; every other state (hit, stun, absorb, death, OD active, summoning) is handled by the game.</summary>
     public override bool IsInPassiveReaction
         => !character.is_alive || (character is NelEnemy enemy && !enemy.isNormalState());
 }
 
-/// <summary>原版 M2EventItem NPC。没有血量；移动由行为树经 <see cref="AiNpcMovePat"/> 接管。</summary>
+/// <summary>Vanilla M2EventItem NPC. Has no HP; movement is taken over by the behavior tree through <see cref="AiNpcMovePat"/>.</summary>
 internal sealed class EventItemBody : MoverBody
 {
     readonly M2EventItem item;
@@ -138,10 +138,10 @@ internal sealed class EventItemBody : MoverBody
         this.item = item;
     }
 
-    // 接管期间被挡下的事件 MovePat 命令（最后一次），停止接管时重放。
+    // The (last) event MovePat command blocked during the takeover, replayed when the takeover stops.
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<M2EventItem, BlockedMovePat> blockedPatterns = new();
 
-    /// <summary>被挡下的 MovePat 命令：模式名，以及命令行的副本（pose_prefix 与参数从它读）。通过 <c>setMovePattern(string)</c> 来的没有命令行。</summary>
+    /// <summary>A blocked MovePat command: pattern name and a copy of the command line (pose_prefix and arguments are read from it). Commands coming through <c>setMovePattern(string)</c> have no command line.</summary>
     sealed class BlockedMovePat
     {
         internal BlockedMovePat(string key, StringHolder? line)
@@ -153,11 +153,11 @@ internal sealed class EventItemBody : MoverBody
         internal StringHolder? Line { get; }
     }
 
-    /// <summary>当前 MovePat 是否为行为树安装的那个。</summary>
+    /// <summary>Whether the current MovePat is the one installed by the behavior tree.</summary>
     internal static bool IsTakenOver(M2EventItem item) => item.MPat is AiNpcMovePat;
 
     /// <summary>
-    /// 记下被挡下的命令。<paramref name="line"/> 是原版的读取器，会被复用，所以存副本（<see cref="StringHolder"/> 的复制构造）。
+    /// Records a blocked command. <paramref name="line"/> is the game's reader and gets reused, so a copy is stored (the copy constructor of <see cref="StringHolder"/>).
     /// </summary>
     internal static void RememberNativePattern(M2EventItem item, string key, StringHolder? line)
     {
@@ -179,8 +179,8 @@ internal sealed class EventItemBody : MoverBody
     public override bool IsInEvent => M2EventCommand.Ev0 == item || base.IsInEvent;
 
     /// <summary>
-    /// 直接写 MPat 字段而不走 setMovePattern：后者可能 destruct 原版模式（destructMovePat），还原时就放不回去了。
-    /// 原版模式保存在 <see cref="nativePattern"/>，停止接管时放回。
+    /// Writes the MPat field directly instead of going through setMovePattern: that may destruct the vanilla pattern (destructMovePat), which then could not be put back.
+    /// The vanilla pattern is kept in <see cref="nativePattern"/> and put back when the takeover stops.
     /// </summary>
     public override void SetMovementControlled(bool on)
     {
@@ -194,7 +194,7 @@ internal sealed class EventItemBody : MoverBody
         }
         if (item.MPat is AiNpcMovePat) item.MPat = nativePattern;
         nativePattern = null;
-        // 接管期间事件要换的模式现在补上；走原版 setMovePattern，它会按需销毁旧模式。
+        // Apply now the pattern an event wanted during the takeover; goes through the game's setMovePattern, which destroys the old pattern as needed.
         if (blockedPatterns.TryGetValue(item, out BlockedMovePat? blocked))
         {
             blockedPatterns.Remove(item);

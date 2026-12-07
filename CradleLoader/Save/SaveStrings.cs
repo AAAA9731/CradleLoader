@@ -2,7 +2,7 @@ using CradleLoader.Localization;
 
 namespace CradleLoader.Save
 {
-    /// <summary>模组存档数据的提示文案。写法见 <see cref="BuiltinTexts"/>；<c>{0}</c> 是模组名列表。</summary>
+    /// <summary>Notice strings for mod save data. See <see cref="BuiltinTexts"/> for the pattern; <c>{0}</c> is the list of mod names.</summary>
     internal static class SaveStrings
     {
         internal const string Reset = "&&cl_save_reset";

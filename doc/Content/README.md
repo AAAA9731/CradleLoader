@@ -1,26 +1,26 @@
 # Content
 
-各模块共用的内容注册工具，命名空间 `CradleLoader.Content`：按特性扫描注册类，按键注册内容并处理重复键。
-本地化（`.clang`）、AI（`.cai`、`.cnpc`）、Addons（物品、插件、技能）都用它。
-这两个类型是加载器内部的（`internal`），模组不能直接调用；这一页写给维护加载器的人看。
+Content registration helpers shared by the modules, namespace `CradleLoader.Content`: scan for registrar classes by attribute, register content by key and handle duplicate keys.
+Localization (`.clang`), AI (`.cai`, `.cnpc`) and Addons (items, plugins, skills) all use them.
+Both types are internal to the loader (`internal`); mods cannot call them directly. This page is for loader maintainers.
 
-## 扫描注册类：`ContentRegistrarScanner`
+## Scanning registrar classes: `ContentRegistrarScanner`
 
 ```csharp
 int count = ContentRegistrarScanner.ScanAndRun<MyAutoRegistrationAttribute, IMyRegistrar>(
-    (registrar, type) => registrar.Register(/* 自己的注册协议 */));
+    (registrar, type) => registrar.Register(/* your own registration protocol */));
 ```
 
-在所有已加载插件的程序集里找标了 `TAttr` 的类。抽象类、接口、没实现 `TRegistrar` 的类跳过，其余逐个实例化（可以是非公开构造函数）后交给回调。
-一个类出错不影响其它类；不传 `onError` 时，错误经 `CLAPI.Errors.Report` 上报。返回成功处理的个数。
+Finds classes marked with `TAttr` in the assemblies of all loaded plugins. Abstract classes, interfaces and classes that do not implement `TRegistrar` are skipped; each of the rest is instantiated (non-public constructors are allowed) and passed to the callback.
+An error in one class does not affect the others; without `onError`, errors are reported through `CLAPI.Errors.Report`. Returns the number of classes processed successfully.
 
-## 按键注册：`ContentCatalog<TKey, TValue>`
+## Registering by key: `ContentCatalog<TKey, TValue>`
 
-`TryRegister(key, value, source)` 注册一条内容，`source` 标明来源（模组、文件等）。
+`TryRegister(key, value, source)` registers one entry; `source` identifies where it comes from (a mod, a file, etc.).
 
-- 同一来源再次注册同一个键：覆盖旧值，返回 `true`；传了 `onSameSourceOverwrite` 会收到一条提示。
-- 不同来源注册同一个键是冲突，按构造时选的 `ContentConflictPolicy` 处理：
-  - `ThrowImmediately`（默认）：抛 `InvalidOperationException`。
-  - `KeepFirst`：返回 `false`，保留先注册的，调用方自己处理冲突。
+- The same source registering the same key again: the old value is overwritten and `true` is returned; if `onSameSourceOverwrite` is given, it receives a notice.
+- A different source registering the same key is a conflict, handled by the `ContentConflictPolicy` chosen at construction:
+  - `ThrowImmediately` (default): throws `InvalidOperationException`.
+  - `KeepFirst`: returns `false` and keeps the first registration; the caller handles the conflict.
 
-其它成员：`TryGet`、`Remove`、`Snapshot`（当前内容的一份拷贝）。
+Other members: `TryGet`, `Remove`, `Snapshot` (a copy of the current content).

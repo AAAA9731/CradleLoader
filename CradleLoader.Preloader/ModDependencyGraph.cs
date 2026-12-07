@@ -5,7 +5,7 @@ using CradleLoader.Loader.Packages;
 
 namespace CradleLoader.Preloader
 {
-    /// <summary>要装的包之间的依赖图：找出循环依赖，给出安装顺序（被依赖的在前）。只看包之间的依赖，依赖普通插件的边不在图里。</summary>
+    /// <summary>Dependency graph between the packages to install: finds dependency cycles and gives the install order (dependencies first). Only package-to-package dependencies are in the graph; dependencies on ordinary plugins are not.</summary>
     internal sealed class ModDependencyGraph
     {
         readonly List<ModPackageRecord> packages;
@@ -21,8 +21,8 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 在环上的包，按环分组（Tarjan 强连通分量里大于一个包的那些；依赖自己在读清单时就拒绝了）。
-        /// 每组按 <see cref="packages"/> 的顺序排列。
+        /// Packages on cycles, grouped by cycle (Tarjan strongly connected components with more than one package; self-dependency is already rejected when the manifest is read).
+        /// Each group is ordered as in <see cref="packages"/>.
         /// </summary>
         internal List<List<ModPackageRecord>> FindCycles()
         {
@@ -84,7 +84,7 @@ namespace CradleLoader.Preloader
             return cycles;
         }
 
-        /// <summary>安装顺序：每个包排在它依赖的包之后，其余保持原顺序。图里不能有环（先用 <see cref="FindCycles"/> 去掉）。</summary>
+        /// <summary>Install order: each package comes after the packages it depends on; the rest keep their original order. The graph must have no cycles (remove them with <see cref="FindCycles"/> first).</summary>
         internal List<ModPackageRecord> InstallOrder()
         {
             var order = new List<ModPackageRecord>();

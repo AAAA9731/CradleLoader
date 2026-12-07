@@ -7,8 +7,8 @@ using Mono.Cecil;
 namespace CradleLoader.Preloader
 {
     /// <summary>
-    /// 用 Cecil 在包的程序集里找入口类（<c>CradleLoader.Loader.CLMod</c> 的子类），顺带检查有没有自带 <c>[BepInPlugin]</c>。
-    /// 只读元数据，不把包里的 dll 加载进进程。
+    /// Uses Cecil to find the entry class (a subclass of <c>CradleLoader.Loader.CLMod</c>) in a package's assemblies, and checks whether the package ships its own <c>[BepInPlugin]</c>.
+    /// Reads metadata only; the package's dlls are not loaded into the process.
     /// </summary>
     internal static class ModEntryFinder
     {
@@ -19,11 +19,11 @@ namespace CradleLoader.Preloader
         const string BepInPluginFullName = "BepInEx.BepInPlugin";
 
         /// <summary>
-        /// 在 <paramref name="assemblies"/> 里找入口类；没有时返回 null（生成的插件直接继承 CLMod）。
-        /// 有 <c>[BepInPlugin]</c>、多于一个入口类、入口类不合规时抛 <see cref="ModPackageException"/>。
-        /// <paramref name="isGameOrBepInEx"/> 判断某个程序集名是不是游戏、BepInEx 或系统库的程序集：基类链走到那里就说明不是 CLMod 的子类，不用去解析；
-        /// 走到别的程序集（本包、别的模组包、普通 BepInEx 插件或库）就用这些程序集所属模块的解析器解析下去，解析不了时记一条警告。
-        /// <paramref name="unresolved"/> 为 true 表示有基类解析不了（多半是依赖的模组包还没装），入口类可能没找全；调用方据此不记哈希，下次启动重新找。
+        /// Finds the entry class in <paramref name="assemblies"/>; returns null when there is none (the generated plugin inherits CLMod directly).
+        /// Throws <see cref="ModPackageException"/> when there is a <c>[BepInPlugin]</c>, more than one entry class, or an invalid entry class.
+        /// <paramref name="isGameOrBepInEx"/> tells whether an assembly name belongs to the game, BepInEx or a system library: reaching one in the base class chain means the type is not a CLMod subclass, so it is not resolved;
+        /// other assemblies (this package, other mod packages, ordinary BepInEx plugins or libraries) are resolved with the resolver of the modules that own them, and a warning is logged when that fails.
+        /// <paramref name="unresolved"/> is true when some base class could not be resolved (usually a mod package dependency not yet installed), so entry classes may be missing; the caller then skips recording the hash so the search runs again next launch.
         /// </summary>
         internal static TypeDefinition Find(IEnumerable<AssemblyDefinition> assemblies, Func<string, bool> isGameOrBepInEx, string packageId, out bool unresolved)
         {
@@ -82,7 +82,7 @@ namespace CradleLoader.Preloader
             return entry;
         }
 
-        /// <summary>包括嵌套类型在内的全部类型。</summary>
+        /// <summary>All types, including nested types.</summary>
         static IEnumerable<TypeDefinition> AllTypes(ModuleDefinition module)
         {
             var pending = new Stack<TypeDefinition>(module.Types);
@@ -98,9 +98,9 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 沿基类链往上找 CradleLoader 的 CLMod。CradleLoader 里别的类型、游戏/BepInEx/系统库的类型不可能是 CLMod 的子类，到那里就停；
-        /// 基类在别的程序集（普通 BepInEx 插件或库、别的模组包）里时解析过去接着找。解析不了的基类当作"不是"，并记一条警告：
-        /// 否则作者只会看到模组"已加载"、入口类却从没运行，查不出原因。解析不了时把 <paramref name="unresolved"/> 置为 true。
+        /// Walks up the base class chain looking for CradleLoader's CLMod. Other CradleLoader types and game/BepInEx/system library types cannot be CLMod subclasses, so the walk stops there;
+        /// base classes in other assemblies (ordinary BepInEx plugins or libraries, other mod packages) are resolved and the walk continues. A base class that cannot be resolved counts as "no" and logs a warning:
+        /// otherwise the author only sees the mod as "loaded" while the entry class never runs, with no way to find out why. Sets <paramref name="unresolved"/> to true when resolution fails.
         /// </summary>
         static bool DerivesFromModBase(TypeDefinition type, Func<string, bool> isGameOrBepInEx, string packageId, ref bool unresolved)
         {
@@ -132,7 +132,7 @@ namespace CradleLoader.Preloader
 
                     if (definition == null)
                     {
-                        // 基类后面可能还有入口类，记下来让安装方不记哈希、下次重找。
+                        // Entry classes may still follow the base class; record this so the installer skips the hash and searches again next time.
                         unresolved = true;
                         ModPreloader.Logger.LogWarning(
                             $"Mod package '{packageId}': cannot find {current.FullName} (assembly {scope}), the base class of {type.FullName}, so {type.FullName} is not used as the entry class. " +
@@ -147,7 +147,7 @@ namespace CradleLoader.Preloader
             return false;
         }
 
-        /// <summary>类型引用所在的程序集名；同一模块里的类型取模块所属程序集。</summary>
+        /// <summary>Name of the assembly a type reference lives in; types in the same module use the module's assembly.</summary>
         static string ScopeName(TypeReference type)
         {
             TypeReference element = type.GetElementType();
@@ -174,10 +174,10 @@ namespace CradleLoader.Preloader
     }
 
     /// <summary>
-    /// 给 Cecil 用的程序集解析器，只认两类：本次正在装的包（内存里），以及 <c>pathOf</c> 给出路径的程序集
-    /// （已装好的其它包、BepInEx/plugins 和 patchers 里的插件或库、BepInEx/core、游戏的 Managed；整块读进内存，不占着文件，也不加载进进程）。
-    /// 找不到时返回 null，Cecil 会把对应的基类当作解析不了。
-    /// 不用 BepInEx 的 <c>TypeLoader.CecilResolver</c>：它按路径读、一直占着文件，还会搜到 <c>plugins/CradleLoader.Mods/</c> 里上次装的、即将被替换的旧文件。
+    /// Assembly resolver for Cecil that only knows two kinds: the packages being installed now (in memory), and assemblies whose path <c>pathOf</c> gives
+    /// (other installed packages, plugins or libraries in BepInEx/plugins and patchers, BepInEx/core, the game's Managed; read whole into memory, so files are not held open or loaded into the process).
+    /// Returns null when not found, and Cecil treats the base class as unresolvable.
+    /// BepInEx's <c>TypeLoader.CecilResolver</c> is not used: it reads by path, keeps files open, and also finds the old files from the last install in <c>plugins/CradleLoader.Mods/</c> that are about to be replaced.
     /// </summary>
     internal sealed class ModAssemblyResolver : IAssemblyResolver
     {
@@ -185,13 +185,13 @@ namespace CradleLoader.Preloader
         readonly Dictionary<string, AssemblyDefinition> cache = new(StringComparer.OrdinalIgnoreCase);
         readonly List<AssemblyDefinition> owned = new();
 
-        /// <param name="pathOf">程序集名 → 对应 dll 的完整路径（别的包或包外已有的程序集）；找不到时返回 null。</param>
+        /// <param name="pathOf">Assembly name → full path of its dll (other packages or existing assemblies outside the package); returns null when not found.</param>
         internal ModAssemblyResolver(Func<string, string> pathOf)
         {
             this.pathOf = pathOf;
         }
 
-        /// <summary>读一个内存里的 dll，登记成可解析；不是托管程序集时抛 <see cref="BadImageFormatException"/>。</summary>
+        /// <summary>Reads an in-memory dll and registers it as resolvable; throws <see cref="BadImageFormatException"/> when it is not a managed assembly.</summary>
         internal AssemblyDefinition Read(byte[] bytes)
         {
             AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(new System.IO.MemoryStream(bytes), Parameters());

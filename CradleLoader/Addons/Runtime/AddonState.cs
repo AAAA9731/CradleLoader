@@ -4,12 +4,12 @@ using CradleLoader.Save;
 
 namespace CradleLoader.Addons.Runtime
 {
-    /// <summary>插件和技能的获得、开关状态。</summary>
+    /// <summary>Obtained and on/off state of plugins and skills.</summary>
     public interface IAddonStateStore
     {
-        /// <summary>插件或技能是否已获得；技能即是否已学会。</summary>
+        /// <summary>Whether a plugin or skill has been obtained; for a skill, whether it has been learned.</summary>
         bool IsObtained(string id);
-        /// <summary>插件或技能是否开着。</summary>
+        /// <summary>Whether a plugin or skill is on.</summary>
         bool IsEnabled(string id);
     }
 
@@ -19,7 +19,7 @@ namespace CradleLoader.Addons.Runtime
         public Dictionary<string, bool> Obtained = new Dictionary<string, bool>(StringComparer.Ordinal);
         public Dictionary<string, bool> Enabled = new Dictionary<string, bool>(StringComparer.Ordinal);
 
-        // 存档里写的是 null 时补回空表。
+        // Restore an empty table when the save holds null.
         public void OnLoaded(int storedVersion)
         {
             Obtained ??= new Dictionary<string, bool>(StringComparer.Ordinal);

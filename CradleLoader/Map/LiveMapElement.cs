@@ -4,7 +4,7 @@ using CradleLoader.Map.Internal;
 
 namespace CradleLoader.Map
 {
-    /// <summary>当前地图中的一个 CP/PIC 句柄；删除或切图后失效。</summary>
+    /// <summary>Handle to one CP/PIC in the current map; invalid after it is deleted or the map changes.</summary>
     public sealed class LiveMapElement
     {
         readonly LiveMap owner;
@@ -17,7 +17,7 @@ namespace CradleLoader.Map
             this.element = element;
         }
 
-        /// <summary>判断这个元素是否仍在当前地图上。</summary>
+        /// <summary>Whether this element is still on the current map.</summary>
         public bool IsValid
         {
             get
@@ -27,24 +27,24 @@ namespace CradleLoader.Map
             }
         }
 
-        /// <summary>元素的种类，即图块或装饰图。</summary>
+        /// <summary>Element kind: chip or picture.</summary>
         public MapElementKind Kind => element is M2Picture ? MapElementKind.Picture : MapElementKind.Chip;
-        /// <summary>元素所在图层的名字。</summary>
+        /// <summary>Name of the layer the element is on.</summary>
         public string LayerName => Read(static e => e.Lay?.name, null);
-        /// <summary>元素的图像来源，即原版 <c>M2Puts.src</c>。</summary>
+        /// <summary>Image source of the element, i.e. vanilla <c>M2Puts.src</c>.</summary>
         public string ImageSource => Read(static e => e.src, null);
-        /// <summary>元素的 X 坐标，单位格。</summary>
+        /// <summary>Element X, in tiles.</summary>
         public float X => Read(e => e is M2Picture ? e.mapcx : e.mapx, 0f);
-        /// <summary>元素的 Y 坐标，单位格。</summary>
+        /// <summary>Element Y, in tiles.</summary>
         public float Y => Read(e => e is M2Picture ? e.mapcy : e.mapy, 0f);
-        /// <summary>元素的旋转量。</summary>
+        /// <summary>Element rotation.</summary>
         public int Rotation => Read(static e => e.rotation, 0);
-        /// <summary>元素是否翻转。</summary>
+        /// <summary>Whether the element is flipped.</summary>
         public bool Flip => Read(static e => e.flip, false);
-        /// <summary>元素的不透明度，百分比，0 到 100。</summary>
+        /// <summary>Element opacity, as a percentage from 0 to 100.</summary>
         public int OpacityPercent => Read(static e => (int)e.opacity, 0);
 
-        /// <summary>移动图元；Chip 使用格坐标，Picture 使用中心坐标。</summary>
+        /// <summary>Moves the element; Chip uses tile coordinates, Picture uses center coordinates.</summary>
         public void MoveTo(float x, float y)
         {
             EnsureUsable();
@@ -69,7 +69,7 @@ namespace CradleLoader.Map
             owner.RefreshLayer(layer);
         }
 
-        /// <summary>即时修改不透明度、旋转和翻转，并同步空间索引、cfg 与网格。</summary>
+        /// <summary>Changes opacity, rotation and flip immediately, and updates the spatial index, cfg and mesh to match.</summary>
         public void SetAppearance(int opacityPercent, int rotation, bool flip)
         {
             EnsureUsable();
@@ -98,7 +98,7 @@ namespace CradleLoader.Map
             });
         }
 
-        /// <summary>从当前地图即时删除该图元。可重复调用，第二次起返回 <c>false</c>。</summary>
+        /// <summary>Removes the element from the current map immediately. Safe to call more than once; returns <c>false</c> from the second call on.</summary>
         public bool Remove()
         {
             if (removed)

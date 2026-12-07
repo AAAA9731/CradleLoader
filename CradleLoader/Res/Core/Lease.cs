@@ -4,11 +4,11 @@ using CradleLoader.Res.Runtime;
 
 namespace CradleLoader.Res.Core
 {
-    /// <summary><see cref="IResourceLease{T}"/> 的实现。加载是同步的，失败在取用时就抛出、不进缓存，所以拿到的租约一定有值。</summary>
+    /// <summary>Implementation of <see cref="IResourceLease{T}"/>. Loading is synchronous and failures throw on acquire without entering the cache, so a lease always has a value.</summary>
     internal sealed class Lease<T> : IResourceLease<T>
     {
         private readonly ResourceCacheEntry entry;
-        private int disposedFlag; // 0 = 活跃, 1 = 已释放
+        private int disposedFlag; // 0 = active, 1 = disposed
 
         internal Lease(ResourceCacheEntry entry)
         {
@@ -34,7 +34,7 @@ namespace CradleLoader.Res.Core
 
         public void Dispose()
         {
-            // 只有第一次能把 0 换成 1，重复 Dispose（using、手动、终结器）无害。
+            // Only the first call swaps 0 for 1; repeated Dispose (using, manual, finalizer) is harmless.
             if (Interlocked.Exchange(ref disposedFlag, 1) != 0)
             {
                 return;
@@ -51,14 +51,14 @@ namespace CradleLoader.Res.Core
                 return;
             }
 
-            // 终结器线程不能直接触碰非线程安全的 ResourceCache；把减引用计数动作排到主线程（ResPump 每帧 Drain）执行。
+            // The finalizer thread must not touch the non-thread-safe ResourceCache; queue the decrement to the main thread (ResPump drains it every frame).
             try
             {
                 Plugin.Logger.LogWarning($"[CradleLoader.Res] Detected an unreleased lease (reclaimed by the finalizer): {entry.Id}");
             }
             catch
             {
-                // 终结器里不能抛异常。
+                // Finalizers must not throw.
             }
 
             MainThreadDispatcher.Enqueue(() => ResourceCache.Release(entry));

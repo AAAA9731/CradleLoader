@@ -1,62 +1,62 @@
-# 事件增强
+# Event extensions
 
-给原版事件脚本（`.cmd`）加命令。不是新的脚本语言：原版的写法、变量、标签和原版命令都照旧，这里只多出三条内置命令，以及模组登记新命令的入口。
+Adds commands to vanilla event scripts (`.cmd`). This is not a new scripting language: vanilla syntax, variables, labels and vanilla commands all stay the same; there are just three extra built-in commands, plus an entry point for mods to register new commands.
 
-## 事件脚本从哪来
+## Where event scripts come from
 
-- 原版事件：`evt/<名字>.cmd`；原版地图脚本：`m2d/<地图key>.cmd`。
-- `.cmap` 里 `<script>` 的内容，CradleLoader 编译地图时写到 `m2d/<地图key>.cmd`，进图时读取。
+- Vanilla events: `evt/<name>.cmd`; vanilla map scripts: `m2d/<mapKey>.cmd`.
+- The content of `<script>` in a `.cmap` is written to `m2d/<mapKey>.cmd` by CradleLoader when compiling the map and read when entering the map.
 
-增强的命令写在这些脚本里，和原版命令一样书写。
+The extra commands are written in these scripts, the same way as vanilla commands.
 
-## 内置命令
+## Built-in commands
 
 ### TX_LOAD
 
-用 tx*.txt 格式的文本覆盖游戏文本。正文由 `<<<` 开始的 heredoc 给出，到单独一行 `EOF;` 为止。
+Overrides game text with text in tx*.txt format. The body is given as a heredoc starting with `<<<`, up to a line containing only `EOF;`.
 
 ```
 TX_LOAD <<<EOF
-&&my_key 单行文本
+&&my_key Single-line text
 /* ___ my_long ___ */
-多行文本第一行
-多行文本第二行
+First line of multi-line text
+Second line of multi-line text
 EOF;
 TX_BOARD my_key
 ```
 
-- 第三个词是语言 key，省略或写 `*` 时写入全部语言：`TX_LOAD <<<EOF zh`。
-- 覆盖在游戏会话内有效。新游戏和读档时清除覆盖，恢复原文。
-- 同一段正文重复执行不会叠加。
+- The third word is the language key; when omitted or `*`, all languages are written: `TX_LOAD <<<EOF zh`.
+- Overrides last for the game session. Starting a new game or loading a save clears them and restores the original text.
+- Running the same body repeatedly does not stack.
 
 ### PIC_LOAD
 
-把模组素材登记成原版图片，之后用 `PIC` 显示。
+Registers a mod resource as a vanilla picture, to be shown with `PIC` afterwards.
 
 ```
-PIC_LOAD <id> <ModId>/<路径> [origin_x origin_y]
+PIC_LOAD <id> <ModId>/<path> [origin_x origin_y]
 PIC &1 <id>
 ```
 
-- `<ModId>/<路径>` 是模组素材的 id，例如 `MyMod/pics/x`。路径可以省略扩展名。
-- 模组要先挂载素材目录：`CLAPI.Res.For("MyMod").MountDefault();`。挂载必须写在模组自己的代码里。
-- `origin_x origin_y` 可选，是这张图的原点偏移，对应原版图层的 x、y。
-- `<id>` 不能与原版图片重名。同一个 `<id>` 再次执行时换成新图。
+- `<ModId>/<path>` is the id of the mod resource, e.g. `MyMod/pics/x`. The extension can be omitted from the path.
+- The mod must mount its resource folder first: `CLAPI.Res.For("MyMod").MountDefault();`. The mount must be written in the mod's own code.
+- `origin_x origin_y` are optional: the origin offset of the image, corresponding to x and y of the vanilla picture layer.
+- `<id>` cannot share a name with a vanilla picture. Running again with the same `<id>` replaces the image.
 
 ### CL_RECIPE_UNLOCK
 
-让玩家学会一条模组配方（放一本配方书进贵重品栏，不弹获得提示）。详见 [自定义合成配方](../Crafting/README.md) 的"事件命令"一节。
+Teaches the player a mod recipe (puts a recipe book into the valuables without an "obtained" popup). See the "Event command" section of [Custom crafting recipes](../Crafting/README.md).
 
 ```
-CL_RECIPE_UNLOCK <配方 key>
+CL_RECIPE_UNLOCK <recipe key>
 ```
 
-- 配方 key 是 `CLAPI.Crafting.KeyOf(modId, recipeId)` 的结果（模组配方形如 `my_mod__apple_pie`），或原版配方的 key。
-- 配方不存在、或世界没开始时写一条警告到事件日志。已经学会的不算错。
+- The recipe key is the result of `CLAPI.Crafting.KeyOf(modId, recipeId)` (mod recipes look like `my_mod__apple_pie`), or the key of a vanilla recipe.
+- If the recipe does not exist or the world has not started, a warning is written to the event log. An already learned recipe is not an error.
 
-## 模组登记命令
+## Registering commands from mods
 
-### 标注方法
+### Annotated methods
 
 ```csharp
 using CradleLoader;
@@ -78,37 +78,37 @@ public static class MyMod
 }
 ```
 
-脚本里写 `MYMOD_SAY 你好 世界`，处理器收到 `args = { "你好", "世界" }`。
+In a script, `MYMOD_SAY hello world` gives the handler `args = { "hello", "world" }`.
 
-### 代码登记
+### Registering in code
 
 ```csharp
 CLAPI.Events.RegisterCommand("MYMOD_SAY", args => EventCommandResult.Done);
 ```
 
-`RegisterCommand` 返回 `bool`，登记失败（与原版或内置命令同名，或已被登记）时返回 `false` 并记错误日志。名字为空或含 A-Z、0-9、下划线以外的字符时抛 `ArgumentException`。
+`RegisterCommand` returns a `bool`; when registration fails (same name as a vanilla or built-in command, or already registered), it returns `false` and logs an error. An empty name or one with characters other than A-Z, 0-9 and underscore throws `ArgumentException`.
 
-### 规则
+### Rules
 
-- 标注方法必须是 `public static EventCommandResult 方法名(string[] args)`。签名不对、非 `public static` 或是泛型方法的，启动时记错误日志（写出方法全名）后跳过。
-- 模组程序集只在 CradleLoader 启动时扫描一次。之后才加载的程序集里的标注方法不会登记，代码登记不受此限。
-- 命令名不分大小写，内部按大写保存。只能用 A-Z、0-9、下划线，不能与原版或内置命令同名，也不能与其它模组的命令重名。
-- 参数是命令名之后的部分，和原版命令拿到的一样：空格、tab、逗号都是分隔符，`$变量` 会先换成值，`//` 之后是注释。
-- 处理器的返回值决定脚本接下来怎么走：
+- Annotated methods must be `public static EventCommandResult MethodName(string[] args)`. Methods with a wrong signature, that are not `public static`, or that are generic are logged as errors (with the full method name) at startup and skipped.
+- Mod assemblies are scanned only once, when CradleLoader starts. Annotated methods in assemblies loaded later are not registered; registering in code has no such limit.
+- Command names are case-insensitive and stored in uppercase. Only A-Z, 0-9 and underscore; they cannot share a name with vanilla or built-in commands, or with other mods' commands.
+- The arguments are the part after the command name, the same as vanilla commands receive: spaces, tabs and commas are all separators, `$variable` is replaced with its value first, and everything after `//` is a comment.
+- The handler's return value decides how the script continues:
 
-| 返回值 | 含义 |
+| Return value | Meaning |
 | --- | --- |
-| `Done` | 已处理，脚本继续下一行。 |
-| `NotHandled` | 不处理，交回原版。原版也不认时按未知命令报错。 |
-| `Wait` | 脚本停在这一行，之后原版事件循环反复再调处理器（大约每帧一次，第一次重试可能和首次执行在同一帧），直到返回其它值，然后脚本继续下一行。要按时间等，自己记时间或帧数。等待中返回 `NotHandled` 也是继续下一行（这时已经不能交回原版）。 |
-| `Error` | 记一条错误日志，写出命令名和参数，脚本继续下一行。 |
+| `Done` | Handled; the script continues to the next line. |
+| `NotHandled` | Not handled; passed back to vanilla. If vanilla does not recognize it either, it is reported as an unknown command. |
+| `Wait` | The script stays on this line, and the vanilla event loop calls the handler again repeatedly (about once per frame; the first retry may be in the same frame as the first run) until it returns another value, then the script continues to the next line. To wait for a time, track the time or frame count yourself. Returning `NotHandled` while waiting also continues to the next line (it can no longer be passed back to vanilla at that point). |
+| `Error` | Logs an error with the command name and arguments; the script continues to the next line. |
 
-- 处理器抛出的异常交给 `CLAPI.Errors` 上报，按 `Error` 处理，脚本不会中断。
+- Exceptions thrown by the handler are reported through `CLAPI.Errors` and treated as `Error`; the script is not interrupted.
 
-## 限制
+## Limitations
 
-- 命令挂在原版地图事件的监听器（`NelM2DEventListener`）上，只在它处理的事件里生效。
-- 处理器只拿到字符串参数，数字要自己解析。
-- 没有预读阶段：模组命令只在脚本运行到该行时执行，不会提前执行。`TX_LOAD` 和 `PIC_LOAD` 例外，它们在预读阶段也会处理。
-- 保留名单来自原版反编译代码中事件命令的 case 标签，取 0.29 和 0.30 的并集。原版新增的命令如果不在名单里，模组可能与之同名。
-- 0.29 和 0.30 使用同一套代码，挂钩的方法签名两版相同。
+- Commands hook into the listener of vanilla map events (`NelM2DEventListener`) and only work in the events it handles.
+- Handlers only get string arguments; parse numbers yourself.
+- There is no prefetch phase: mod commands run only when the script reaches that line, never ahead of time. `TX_LOAD` and `PIC_LOAD` are exceptions; they are also processed during prefetch.
+- The reserved name list comes from the case labels of event commands in the decompiled vanilla code, taking the union of 0.29 and 0.30. If vanilla adds commands not on the list, a mod might use the same name.
+- 0.29 and 0.30 use the same code, and the hooked method signatures are the same in both versions.

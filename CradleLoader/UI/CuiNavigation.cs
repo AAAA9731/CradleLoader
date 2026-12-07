@@ -5,22 +5,22 @@ using XX;
 
 namespace CradleLoader.UI
 {
-    /// <summary>方向键的方向，取值和原版的 AIM 一样（左 0、上 1、右 2、下 3）。</summary>
+    /// <summary>Arrow key direction, with the same values as the game's AIM (left 0, up 1, right 2, down 3).</summary>
     public enum CuiDirection
     {
-        /// <summary>左，原版 AIM 值 0。</summary>
+        /// <summary>Left, the game's AIM value 0.</summary>
         Left = 0,
-        /// <summary>上，原版 AIM 值 1。</summary>
+        /// <summary>Up, the game's AIM value 1.</summary>
         Up = 1,
-        /// <summary>右，原版 AIM 值 2。</summary>
+        /// <summary>Right, the game's AIM value 2.</summary>
         Right = 2,
-        /// <summary>下，原版 AIM 值 3。</summary>
+        /// <summary>Down, the game's AIM value 3.</summary>
         Down = 3,
     }
 
     /// <summary>
-    /// 导航连接的一端：一个按钮（滑条、输入框也是按钮），一组按钮（单选、多选、按钮组的容器），
-    /// 或一块面板（画布、流式面板，取直接放在它里面的按钮）。可以直接传 <see cref="aBtn"/>、<see cref="BtnContainer{T}"/>、<see cref="Designer"/>，会自动转换。
+    /// One end of a navigation link: a button (sliders and input fields are buttons too), a group of buttons (the container of a radio group, checkbox group or button group),
+    /// or a panel (canvas or flow panel; takes the buttons placed directly in it). <see cref="aBtn"/>, <see cref="BtnContainer{T}"/> and <see cref="Designer"/> convert implicitly.
     /// </summary>
     public readonly struct CuiNavTarget
     {
@@ -35,16 +35,16 @@ namespace CradleLoader.UI
             this.panel = panel;
         }
 
-        /// <summary>把单个按钮当作一端（滑条、输入框也是按钮）。</summary>
+        /// <summary>Uses a single button as an end (sliders and input fields are buttons too).</summary>
         public static implicit operator CuiNavTarget(aBtn button) => new CuiNavTarget(button, null, null);
 
-        /// <summary>把一组按钮（单选、多选、按钮组的容器）当作一端，取组里的全部按钮。</summary>
+        /// <summary>Uses a group of buttons (the container of a radio group, checkbox group or button group) as an end, taking all its buttons.</summary>
         public static implicit operator CuiNavTarget(BtnContainer<aBtn> container) => new CuiNavTarget(null, container, null);
 
-        /// <summary>把一块面板（画布、流式面板）当作一端，取直接放在它里面的按钮。</summary>
+        /// <summary>Uses a panel (canvas or flow panel) as an end, taking the buttons placed directly in it.</summary>
         public static implicit operator CuiNavTarget(Designer panel) => new CuiNavTarget(null, null, panel);
 
-        /// <summary>这一端的按钮和它们最终的位置；一组按钮时是组里的全部。</summary>
+        /// <summary>The buttons of this end and their final positions; all buttons of the group for a group.</summary>
         internal List<CuiNavigation.Node> Nodes()
         {
             var nodes = new List<CuiNavigation.Node>();
@@ -65,7 +65,7 @@ namespace CradleLoader.UI
             }
             else if (panel != null && panel.BCon != null)
             {
-                // 面板里直接放的按钮（列表行也在这里）；面板里的单选组等自己的按钮不算，交给原版连。
+                // Buttons placed directly in the panel (list rows too); buttons owned by radio groups and the like in the panel do not count and are left to the game to link.
                 for (int i = 0; i < panel.BCon.Length; i++)
                 {
                     aBtn item = panel.BCon.Get(i);
@@ -81,20 +81,20 @@ namespace CradleLoader.UI
     }
 
     /// <summary>
-    /// 手动指定方向键导航，用于画布这类按坐标放的界面（原版按行自动连，画布里没有"行"）。
-    /// <see cref="Link"/> 双向，<see cref="Set"/> 单向，都标成"优先"：原版按行重算导航时不覆盖。
-    /// 例外：设了循环（NaviLoop）的按钮组，载体动画放完时原版 refineBtnConnection 会重新连组边缘的按钮。
-    /// 目标按钮被藏起来（<see cref="CuiBinder.Visible(IDesignerBlock, object, string, Func{bool})"/>，原版的 hide()）时，原版沿同一方向继续找下一个能选的按钮。
+    /// Manual arrow-key navigation, for UIs placed by coordinates such as canvases (the game links by rows automatically, and a canvas has no "rows").
+    /// <see cref="Link"/> is two-way and <see cref="Set"/> one-way; both are marked "preferred" so the game does not overwrite them when it recomputes navigation by rows.
+    /// Exception: for button groups with looping (NaviLoop), the game's refineBtnConnection relinks the group's edge buttons when the carrier animation ends.
+    /// When the target button is hidden (<see cref="CuiBinder.Visible(IDesignerBlock, object, string, Func{bool})"/>, the game's hide()), the game keeps searching in the same direction for the next selectable button.
     /// </summary>
-    /// <remarks>一组按钮（单选、多选、按钮组）当一个整体：组内的导航交给原版，连接接在组靠这个方向那一边的按钮上。连接要在控件都放好之后做（画布 End 之后）。</remarks>
+    /// <remarks>A group of buttons (radio, checkbox or button group) is treated as a whole: navigation inside the group is left to the game, and links attach to the group's buttons on that side. Link after all controls are placed (after canvas End).</remarks>
     public static class CuiNavigation
     {
-        /// <summary>按位置判断"同一边"时的容差：2 像素（Unity 单位，1 单位 = 64 像素）。</summary>
+        /// <summary>Tolerance when judging "same side" by position: 2 pixels (in Unity units, 1 unit = 64 pixels).</summary>
         const float EdgeTolerance = 2f / 64f;
 
         /// <summary>
-        /// 双向连接：在 <paramref name="from"/> 上按 <paramref name="direction"/> 到 <paramref name="to"/>，在 <paramref name="to"/> 上按反方向回到 <paramref name="from"/>。
-        /// 同一个方向连过别的会被这次顶掉。一端是一组按钮时，用组里靠这一边的按钮，各自连到另一端离它最近的按钮。
+        /// Two-way link: <paramref name="direction"/> on <paramref name="from"/> goes to <paramref name="to"/>, and the opposite direction on <paramref name="to"/> goes back to <paramref name="from"/>.
+        /// A link already set in the same direction is replaced. When an end is a group, its buttons on that side each link to the nearest button of the other end.
         /// </summary>
         public static void Link(CuiNavTarget from, CuiDirection direction, CuiNavTarget to)
         {
@@ -118,8 +118,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 单向连接：只设 <paramref name="from"/> 按 <paramref name="direction"/> 到 <paramref name="to"/>，不动 <paramref name="to"/> 回来的方向。
-        /// 生成代码用它写自动导航（各按各的最近，不一定互相对应）；手动指定一般用 <see cref="Link"/>。
+        /// One-way link: only sets <paramref name="direction"/> on <paramref name="from"/> to <paramref name="to"/>, leaving the way back from <paramref name="to"/> alone.
+        /// Generated code uses it for automatic navigation (each to its own nearest, not necessarily mutual); manual links usually use <see cref="Link"/>.
         /// </summary>
         public static void Set(CuiNavTarget from, CuiDirection direction, CuiNavTarget to)
         {
@@ -136,7 +136,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>在 <paramref name="target"/> 上按 <paramref name="direction"/> 不移动（原版的做法：连到自己）。一组按钮时作用在靠这一边的按钮上。</summary>
+        /// <summary>Pressing <paramref name="direction"/> on <paramref name="target"/> does not move (the game's way: link to itself). For a group, applies to the buttons on that side.</summary>
         public static void Block(CuiNavTarget target, CuiDirection direction)
         {
             foreach (Node node in Edge(target.Nodes(), direction))
@@ -155,13 +155,13 @@ namespace CradleLoader.UI
 
             internal aBtn Button { get; }
 
-            /// <summary>在所在窗口里的位置（Unity 单位，y 向上）。</summary>
+            /// <summary>Position within its window (Unity units, y up).</summary>
             internal Vector3 Position { get; }
         }
 
         /// <summary>
-        /// <paramref name="transform"/> 在它所在窗口里的位置（y 向上）：一路把 localPosition 加到最外层的窗口为止，不含窗口自己的变换。
-        /// 构建时窗口可能还在出现动画里（缩放不是 1），用世界坐标比远近会失真。
+        /// Position of <paramref name="transform"/> within its window (y up): sums localPosition up to the outermost window, excluding the window's own transform.
+        /// During the build the window may still be in its appear animation (scale not 1), so comparing distances in world coordinates would be off.
         /// </summary>
         internal static Vector3 PositionInWindow(Transform transform)
         {
@@ -176,8 +176,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 组里一个按钮放好之后的位置。组里的按钮由原版的排布器（ObjCarrierCon）一个个滑进格子，刚建好时还没到位，
-        /// 所以按排布器的格子算（同 ObjCarrierCon.calcBase），再加上组本身在窗口里的位置。排布器拿不到时用按钮现在的位置。
+        /// Position of a group button once placed. The game's layout (ObjCarrierCon) slides group buttons into their slots one by one, so they are not in place right after creation;
+        /// the slot is computed like the layout does (same as ObjCarrierCon.calcBase), plus the group's own position in the window. When the layout is unavailable, the button's current position is used.
         /// </summary>
         internal static Vector3 SlotPosition(BtnContainer<aBtn> container, aBtn button)
         {
@@ -187,13 +187,13 @@ namespace CradleLoader.UI
                 return PositionInWindow(transform);
             }
 
-            // 格子坐标在组自己的坐标系里，组可能按 DsnDataRadio.scale 等缩放过。
+            // Slot coordinates are in the group's own space, and the group may be scaled (DsnDataRadio.scale etc.).
             Vector2 slot = SlotLocal(carrier, button.carr_index, SlotCount(container, carrier));
             Vector3 scale = transform.parent.localScale;
             return PositionInWindow(transform.parent) + new Vector3(slot.x * scale.x, slot.y * scale.y, 0f);
         }
 
-        /// <summary>排布器的格子数，同原版 ObjCarrierCon.CalcAllBtn 算的 carr_len：算过就用它，没算过时照它的规则算。</summary>
+        /// <summary>Number of layout slots, like carr_len computed by the game's ObjCarrierCon.CalcAllBtn: uses it if computed, otherwise computes it by the same rule.</summary>
         static int SlotCount(BtnContainer<aBtn> container, ObjCarrierCon carrier)
         {
             if (carrier.carr_len >= 0)
@@ -283,7 +283,7 @@ namespace CradleLoader.UI
             _ => CuiDirection.Up,
         };
 
-        /// <summary>组里靠 <paramref name="direction"/> 那一边的按钮；只有一个按钮时就是它。</summary>
+        /// <summary>The group's buttons on the <paramref name="direction"/> side; the only button if there is just one.</summary>
         static List<Node> Edge(List<Node> nodes, CuiDirection direction)
         {
             if (nodes.Count <= 1)
@@ -309,7 +309,7 @@ namespace CradleLoader.UI
             return edge;
         }
 
-        /// <summary>位置在 <paramref name="direction"/> 方向上有多靠前（越大越靠那一边）。</summary>
+        /// <summary>How far the position lies in <paramref name="direction"/> (larger is further toward that side).</summary>
         static float Along(Vector3 position, CuiDirection direction) => direction switch
         {
             CuiDirection.Left => -position.x,
@@ -318,7 +318,7 @@ namespace CradleLoader.UI
             _ => -position.y,
         };
 
-        /// <summary>候选里离 <paramref name="node"/> 最近的：左右连接先比竖直方向的偏差，上下连接先比水平方向的偏差。</summary>
+        /// <summary>The candidate nearest to <paramref name="node"/>: left/right links compare vertical offset first, up/down links compare horizontal offset first.</summary>
         static aBtn Nearest(Node node, List<Node> candidates, CuiDirection direction)
         {
             bool horizontal = direction == CuiDirection.Left || direction == CuiDirection.Right;

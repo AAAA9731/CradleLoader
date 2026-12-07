@@ -4,8 +4,8 @@ using XX;
 namespace CradleLoader.DevConsole
 {
     /// <summary>
-    /// 控制台开着时，原版每帧在 <c>KEY.updatePressing</c> 之后调 <c>clearPress</c>，按键状态清成没按：打字不会让角色走动、攻击、开菜单。
-    /// 关掉后仍清，直到按键全部松开（按住不放最多 120 帧），关窗口的 Esc、回车不会漏给游戏。
+    /// While the console is open, calls <c>clearPress</c> every frame after the game's <c>KEY.updatePressing</c>, so keys read as not pressed: typing does not move the character, attack or open menus.
+    /// After closing it keeps clearing until all keys are released (at most 120 frames when held), so the Esc or Enter that closed the window does not leak to the game.
     /// </summary>
     [HarmonyPatch(typeof(KEY), nameof(KEY.updatePressing))]
     internal static class Patch_KEY_UpdatePressing_DevConsole

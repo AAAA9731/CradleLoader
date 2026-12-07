@@ -9,11 +9,11 @@ using XX;
 namespace CradleLoader.EscMenu.Patch
 {
     /// <summary>
-    /// 原版 UiGameMenu 有十几处 <c>BxCategory.getBtn((int)categ)</c>，拿分类枚举值当按钮位置：选中、勾选、"进不去"时的抖动都走这里。
-    /// 自定义分类的值从 12 起、按钮位置从 10 起，按位置取会拿到 null（进分类时空引用）或别的分类的按钮（勾错）。
-    /// 把这个类（连同编译器生成的嵌套类型，lambda 和迭代器在那里）里所有 <c>Designer.getBtn(int)</c> 调用换成
-    /// <see cref="GameMenuCategories.ButtonAt"/>：栈上同样是盒子和下标两个值，不用分辨 0.29、0.30 各自的 IL 写法；
-    /// 是不是分类列表、要不要改按名字取由 ButtonAt 判断。
+    /// Vanilla UiGameMenu has a dozen or so <c>BxCategory.getBtn((int)categ)</c> calls that use the category enum value as the button position: selection, check marks and the "can't enter" shake all go through them.
+    /// Custom category values start at 12 while button positions start at 10, so lookup by position returns null (null reference on entering the category) or another category's button (wrong check mark).
+    /// Replaces every <c>Designer.getBtn(int)</c> call in this class (including compiler-generated nested types, where lambdas and iterators live) with
+    /// <see cref="GameMenuCategories.ButtonAt"/>: the stack holds the same two values, box and index, so the 0.29 and 0.30 IL patterns need not be told apart;
+    /// ButtonAt decides whether it is the category list and whether to look up by name.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_UiGameMenu_CategoryButtonByValue

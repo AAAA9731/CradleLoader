@@ -11,8 +11,8 @@ using CradleLoader.Addons.Runtime;
 namespace CradleLoader.Addons.Adapters
 {
     /// <summary>
-    /// 插件（原版 Enhancer）的目录与 UI 镜像：只负责把定义投影成原版对象、把原版状态同步回
-    /// <see cref="FacetRuntime"/>。玩法状态与效果本身归 FacetRuntime。
+    /// Catalog and UI mirror of plugins (the game's Enhancers): only projects definitions into vanilla objects and syncs vanilla state back to
+    /// <see cref="FacetRuntime"/>. Gameplay state and effects belong to FacetRuntime.
     /// </summary>
     internal sealed class AlicePluginAdapter
     {
@@ -43,8 +43,8 @@ namespace CradleLoader.Addons.Adapters
 
             DropStaleBindings();
 
-            // 先按当前目录投影原版 Enhancer，再安装自定义插件：这样首次安装新建的 Enhancer
-            // 不会被当成原版内容镜像进目录。
+            // Project vanilla Enhancers from the current catalog first, then install custom plugins, so Enhancers newly built on first install
+            // are not mirrored into the catalog as vanilla content.
             List<NativePluginDescriptor> native = ProjectNativeEnhancers();
             InstallCustomPlugins();
             catalog.ReplaceNativePlugins(native);
@@ -98,7 +98,7 @@ namespace CradleLoader.Addons.Adapters
                 return false;
             }
 
-            // 写入和原版重算包在 EnhancerChanged 的 Enter/Exit 里，派发时重算已经完成（与 EnhancerChangedEventArgs 的约定一致）。
+            // The write and the vanilla recalculation are wrapped in EnhancerChanged's Enter/Exit, so the recalculation is done by dispatch time (as EnhancerChangedEventArgs promises).
             EnhancerStateWatch.Instance.Enter();
             try
             {
@@ -112,7 +112,7 @@ namespace CradleLoader.Addons.Adapters
 
             ObserveEnhancers(preciousStorage, enhancerStorage, true);
 
-            // 原版 fineEnhancerStorage 在插槽不够时把"已装配"位清掉：装不上要如实返回 false。
+            // The game's fineEnhancerStorage clears the "equipped" bit when slots run out: if it does not fit, return false truthfully.
             return !enabled || (info.top_grade & 2) == 2;
         }
 
@@ -134,8 +134,8 @@ namespace CradleLoader.Addons.Adapters
                 }
                 else if (!obtained && count > 0)
                 {
-                    // 删掉的可能是已装配的插件：原版没有这条路径（REMITEM 等只调 ItemStorage.Reduce，不重算），
-                    // 不补的话已用槽位和 enhancer_bits 会留着旧值。
+                    // The removed plugin may have been equipped: the game has no such path (REMITEM etc. only call ItemStorage.Reduce, without recalculating),
+                    // so without this the used slots and enhancer_bits keep stale values.
                     enhancerStorage.Reduce(binding.Item, count, -1, true);
                     RecalculateEnhancers();
                 }
@@ -162,7 +162,7 @@ namespace CradleLoader.Addons.Adapters
                 id);
         }
 
-        /// <summary>原版重跑 initScript 后旧对象作废；重新安装前先丢掉指向它们的绑定。</summary>
+        /// <summary>Old objects are void after the game reruns initScript; drop bindings pointing to them before reinstalling.</summary>
         private void DropStaleBindings()
         {
             string[] stale = plugins
@@ -207,7 +207,7 @@ namespace CradleLoader.Addons.Adapters
             {
                 if (plugins.TryGetValue(definition.Id, out PluginBinding existing))
                 {
-                    // 首次安装时图标图集可能还没好，之后每次都再试（已放好的直接返回）。
+                    // On first install the icon atlas may not be ready, so retry every time (already placed ones return directly).
                     ApplyCustomIcon(definition, existing.Enhancer, existing.Item);
                     continue;
                 }
@@ -271,7 +271,7 @@ namespace CradleLoader.Addons.Adapters
                 }
             }
 
-            // 原版 fineEnhancerStorage 会清掉装不下的插件的装配位，并重新统计 ENHA.using_slot。
+            // The game's fineEnhancerStorage clears the equipped bit of plugins that do not fit and recounts ENHA.using_slot.
             if (preciousStorage != null)
             {
                 ENHA.fineEnhancerStorage(preciousStorage, storage);
@@ -281,9 +281,9 @@ namespace CradleLoader.Addons.Adapters
         }
 
         /// <summary>
-        /// 插件写入后的原版重算（与 <c>CLGameEnhancersAPI</c> 的 Recalculate 一样）：<c>fineEnhancerStorage</c> 重新统计 <c>ENHA.using_slot</c>、
-        /// 重建 <c>enhancer_bits</c> 并清掉装不下的装配位；<c>resetSkillConnectionWhole</c> 把 <c>enhancer_bits</c> 里的效果（anchor、singletask 等）施加到属性上。
-        /// 没有精品存储时无法重算槽位，只做后一步。
+        /// Vanilla recalculation after writing plugins (same as Recalculate in <c>CLGameEnhancersAPI</c>): <c>fineEnhancerStorage</c> recounts <c>ENHA.using_slot</c>,
+        /// rebuilds <c>enhancer_bits</c> and clears equipped bits that do not fit; <c>resetSkillConnectionWhole</c> applies the effects in <c>enhancer_bits</c> (anchor, singletask, etc.) to stats.
+        /// Without the fine storage the slots cannot be recalculated, so only the second step runs.
         /// </summary>
         private void RecalculateEnhancers()
         {
@@ -295,13 +295,13 @@ namespace CradleLoader.Addons.Adapters
             M2PrSkill.resetSkillConnectionWhole();
         }
 
-        /// <summary>原版用 top_grade 的第 2 位（<c>&amp; 2</c>）表示已装配。</summary>
+        /// <summary>The game marks equipped with bit 2 of top_grade (<c>&amp; 2</c>).</summary>
         private static int WithActiveBit(int grade, bool active) => active ? grade | 2 : grade & ~2;
 
         private static ItemStorage.ObtainInfo FindInfo(ItemStorage storage, NelItem item) =>
             storage.getWholeInfoDictionary().TryGetValue(item, out ItemStorage.ObtainInfo info) ? info : null;
 
-        /// <summary>Res 里的图：插件列表里用追加到 enhancer_icon 的帧，背包里的插件物品用追加到物品图标的编号。</summary>
+        /// <summary>Res images: the plugin list uses a frame appended to enhancer_icon, and plugin items in the inventory use an index appended to the item icons.</summary>
         private static void ApplyCustomIcon(PluginDefinition definition, ENHA.Enhancer enhancer, NelItem item)
         {
             if (definition.IconImage == null)

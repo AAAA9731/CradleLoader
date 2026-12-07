@@ -4,8 +4,8 @@ using nel;
 namespace CradleLoader.Magic.Game.Patch
 {
     /// <summary>
-    /// 原版 <c>MagicItem.kill</c> 的 Postfix，把中间层实例交给取消泵。不挂在 <c>releasePooledObject</c> 上：
-    /// 它在多处以不同参数调用，不能当作"魔法结束"的信号。<c>kill</c> 可能被多次调用，所以 <c>OnKilled</c> 必须幂等。
+    /// Postfix of vanilla <c>MagicItem.kill</c>; hands the middle-layer instance to the cancellation pump. Not hooked on <c>releasePooledObject</c>:
+    /// it is called in several places with different arguments and cannot serve as a "magic ended" signal. <c>kill</c> may be called more than once, so <c>OnKilled</c> must be idempotent.
     /// </summary>
     [HarmonyPatch(typeof(MagicItem), nameof(MagicItem.kill))]
     internal static class Patch_MagicItem_kill

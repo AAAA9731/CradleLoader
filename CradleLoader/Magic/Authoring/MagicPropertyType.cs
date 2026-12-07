@@ -3,26 +3,26 @@ using System.Globalization;
 
 namespace CradleLoader.Magic.Authoring
 {
-    /// <summary>自定义静态属性支持的类型。生成器按此决定 C# 属性类型与字面量写法。</summary>
+    /// <summary>Types supported by custom static properties. The generator uses this to choose the C# property type and literal form.</summary>
     public enum MagicPropertyType
     {
-        /// <summary>32 位整数，C# 类型 <c>int</c>。</summary>
+        /// <summary>32-bit integer, C# type <c>int</c>.</summary>
         Int,
-        /// <summary>单精度浮点，C# 类型 <c>float</c>；不能是 NaN 或无穷。</summary>
+        /// <summary>Single-precision float, C# type <c>float</c>; cannot be NaN or infinity.</summary>
         Float,
-        /// <summary>布尔，C# 类型 <c>bool</c>；文本只认小写 <c>true</c>、<c>false</c>。</summary>
+        /// <summary>Boolean, C# type <c>bool</c>; text accepts only lowercase <c>true</c> and <c>false</c>.</summary>
         Bool,
-        /// <summary>字符串，C# 类型 <c>string</c>；空串合法。</summary>
+        /// <summary>String, C# type <c>string</c>; an empty string is valid.</summary>
         String,
     }
 
     /// <summary>
-    /// 自定义静态属性的文本值 ↔ 类型化值的转换规则。
-    /// 全部使用 invariant culture：编辑器所在机器的区域设置不能影响文件内容。
+    /// Conversion rules between text values and typed values of custom static properties.
+    /// All use the invariant culture: the editor machine's regional settings must not affect file contents.
     /// </summary>
     public static class MagicPropertyValue
     {
-        /// <summary>该类型的零值文本，改型时用它重置 Value。</summary>
+        /// <summary>Zero-value text of the type, used to reset Value when the type changes.</summary>
         public static string DefaultText(MagicPropertyType type)
         {
             switch (type)
@@ -35,7 +35,7 @@ namespace CradleLoader.Magic.Authoring
             }
         }
 
-        /// <summary>按 <c>.cmagic</c> 里的文本（Int、Float、Bool、String）解析类型。</summary>
+        /// <summary>Parses the type from its text in <c>.cmagic</c> (Int, Float, Bool, String).</summary>
         public static bool TryParseType(string text, out MagicPropertyType type)
         {
             switch (text)
@@ -50,7 +50,7 @@ namespace CradleLoader.Magic.Authoring
 
         public static string TypeToText(MagicPropertyType type) => type.ToString();
 
-        /// <summary>该文本对该类型是否合法。String 只拒绝 null，空串合法。</summary>
+        /// <summary>Whether the text is valid for the type. String rejects only null; an empty string is valid.</summary>
         public static bool IsValid(MagicPropertyType type, string text)
         {
             switch (type)
@@ -78,7 +78,7 @@ namespace CradleLoader.Magic.Authoring
                 CultureInfo.InvariantCulture,
                 out value);
 
-        /// <summary>只认小写 <c>true</c> 和 <c>false</c>。</summary>
+        /// <summary>Accepts only lowercase <c>true</c> and <c>false</c>.</summary>
         public static bool TryParseBool(string text, out bool value)
         {
             if (string.Equals(text, "true", StringComparison.Ordinal))
@@ -99,7 +99,7 @@ namespace CradleLoader.Magic.Authoring
 
         public static string FormatInt(int value) => value.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>R 格式，写出的文本读回来是同一个 float。</summary>
+        /// <summary>R format, so the written text reads back as the same float.</summary>
         public static string FormatFloat(float value) => value.ToString("R", CultureInfo.InvariantCulture);
 
         public static string FormatBool(bool value) => value ? "true" : "false";

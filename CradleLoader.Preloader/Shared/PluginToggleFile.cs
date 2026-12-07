@@ -9,15 +9,15 @@ using System.Xml.Linq;
 namespace CradleLoader.Loader.Packages
 {
     /// <summary>
-    /// 插件启停请求文件（<see cref="ModLayout.PluginTogglesFile"/>）：玩家在模组管理页确定后由 CradleLoader 本体写，
-    /// 预加载器下次启动时（BepInEx 加载插件之前）照着改名、然后删掉。游戏运行时插件 dll 已经加载，不能当场改名。
-    /// 预加载器与 CradleLoader 本体共用这一份源文件。
+    /// Plugin enable/disable request file (<see cref="ModLayout.PluginTogglesFile"/>): written by CradleLoader after the player confirms in the mod manager;
+    /// on next launch (before BepInEx loads plugins) the preloader renames files accordingly and deletes it. Plugin dlls are already loaded while the game runs, so they cannot be renamed on the spot.
+    /// Shared source file between the preloader and CradleLoader.
     /// </summary>
     internal static class PluginToggleFile
     {
         /// <summary>
-        /// 读请求：相对 <c>BepInEx/plugins/</c> 的路径（<c>/</c> 分隔，以 <c>.dll</c> 结尾，不带 <c>.disabled</c>）→ 要不要启用。
-        /// 文件不存在时返回空表；读不出来时抛异常。
+        /// Reads requests: path relative to <c>BepInEx/plugins/</c> (<c>/</c>-separated, ending with <c>.dll</c>, without <c>.disabled</c>) → whether to enable.
+        /// Returns an empty list when the file does not exist; throws when it cannot be read.
         /// </summary>
         internal static Dictionary<string, bool> Read(string path)
         {
@@ -51,7 +51,7 @@ namespace CradleLoader.Loader.Packages
             return requests;
         }
 
-        /// <summary>写请求（先写临时文件再替换，写到一半出错不会留下半个文件）；没有请求时删掉文件。</summary>
+        /// <summary>Writes requests (temp file then replace, so an error halfway never leaves half a file); deletes the file when there are no requests.</summary>
         internal static void Write(string path, IReadOnlyDictionary<string, bool> requests)
         {
             if (requests.Count == 0)
@@ -75,7 +75,7 @@ namespace CradleLoader.Loader.Packages
                 new XDocument(root).Save(writer);
             }
 
-            // 旧文件在时用 File.Replace，同一卷上一步换过去，失败时旧文件还完整（先删再移，中间出错就没有请求文件了）。
+            // When the old file exists, File.Replace swaps it in one step on the same volume and keeps the old file intact on failure (delete-then-move would leave no request file if it failed in between).
             if (File.Exists(path))
             {
                 File.Replace(temp, path, null);

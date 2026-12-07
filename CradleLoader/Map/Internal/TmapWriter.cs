@@ -8,7 +8,7 @@ using XX;
 
 namespace CradleLoader.Map.Internal
 {
-    /// <summary>把已验证的公开草稿编译为游戏可读的 TMAP v4。</summary>
+    /// <summary>Compiles a validated public draft into a TMAP v4 the game can read.</summary>
     internal static class TmapWriter
     {
         internal static byte[] Build(MapDraft draft, M2DBase m2d)
@@ -124,7 +124,7 @@ namespace CradleLoader.Map.Internal
             writer.Tag(Map2d.BIN_CTG.LAYER_REVERSE);
             writer.Int(draft.Layers.Count);
 
-            // LAYER_REVERSE 会把每个新层插到数组头部，所以磁盘顺序与公开的底→顶顺序相反。
+            // LAYER_REVERSE inserts each new layer at the head of the array, so the order on disk is the reverse of the public bottom→top order.
             for (int i = draft.Layers.Count - 1; i >= 0; i--)
             {
                 MapLayerDraft layer = draft.Layers[i];
@@ -365,7 +365,7 @@ namespace CradleLoader.Map.Internal
 
         static uint PackLayerColor(MapColor color)
         {
-            // M2MapLayer 把 uint 直接交给 C32；原版默认值是 0xFF7F7F7F（A,R,G,B）。
+            // M2MapLayer passes the uint straight to C32; the vanilla default is 0xFF7F7F7F (A,R,G,B).
             return ((uint)color.Alpha << 24)
                 | ((uint)color.Red << 16)
                 | ((uint)color.Green << 8)

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// Windows 的系统"打开"对话框和资源管理器。对话框是模态的，开着的时候游戏画面停住（在标题画面用）。别的平台上 <see cref="IsSupported"/> 为 false。
+    /// The Windows system "Open" dialog and File Explorer. The dialog is modal and freezes the game while open (used on the title screen). <see cref="IsSupported"/> is false on other platforms.
     /// </summary>
     internal static class FileDialog
     {
@@ -17,7 +17,7 @@ namespace CradleLoader.Infra
         const int OFN_NOCHANGEDIR = 0x00000008;
         const int OFN_HIDEREADONLY = 0x00000004;
 
-        /// <summary>文件名缓冲区的字符数（UTF-16）。</summary>
+        /// <summary>Size of the file name buffer in characters (UTF-16).</summary>
         const int MaxChars = 4096;
 
         [DllImport("comdlg32.dll", EntryPoint = "GetOpenFileNameW", SetLastError = true)]
@@ -29,10 +29,10 @@ namespace CradleLoader.Infra
         [DllImport("user32.dll")]
         static extern IntPtr GetActiveWindow();
 
-        /// <summary>是不是 Windows（只有 Windows 能用这里的方法）。</summary>
+        /// <summary>Whether this is Windows (the methods here only work on Windows).</summary>
         internal static bool IsSupported => Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor;
 
-        /// <summary>"下载"文件夹（用户目录下的 Downloads）；不存在时为 null。</summary>
+        /// <summary>The "Downloads" folder (Downloads under the user folder); null when it does not exist.</summary>
         internal static string DownloadsFolder
         {
             get
@@ -50,13 +50,13 @@ namespace CradleLoader.Infra
         }
 
         /// <summary>
-        /// 弹出"打开"对话框选一个文件。选好返回完整路径；玩家取消时返回 null、<paramref name="error"/> 为 null；出错时返回 null、<paramref name="error"/> 是原因（英文）。
+        /// Shows the "Open" dialog to pick a file. Returns the full path when picked; when the player cancels, returns null with <paramref name="error"/> null; on error, returns null with the reason (English) in <paramref name="error"/>.
         /// </summary>
-        /// <param name="title">对话框标题。</param>
-        /// <param name="filterName">过滤器的说明（如"模组包 (*.zip;*.cmod)"）。</param>
-        /// <param name="filterPattern">过滤器的通配（如 <c>*.zip;*.cmod</c>）。另外总会加一项"*.*"。</param>
-        /// <param name="initialDirectory">开始的目录；为 null 或不存在时用 <see cref="DownloadsFolder"/>，再不行由系统决定。</param>
-        /// <param name="error">出错原因（英文）；成功或玩家取消时为 null。</param>
+        /// <param name="title">Dialog title.</param>
+        /// <param name="filterName">Filter description (e.g. "Mod packages (*.zip;*.cmod)").</param>
+        /// <param name="filterPattern">Filter pattern (e.g. <c>*.zip;*.cmod</c>). A "*.*" entry is always added too.</param>
+        /// <param name="initialDirectory">Starting folder; when null or missing, <see cref="DownloadsFolder"/> is used, and failing that the system decides.</param>
+        /// <param name="error">Error reason (English); null on success or when the player cancels.</param>
         internal static string OpenFile(string title, string filterName, string filterPattern, string initialDirectory, out string error)
         {
             error = null;
@@ -102,7 +102,7 @@ namespace CradleLoader.Infra
                     return Marshal.PtrToStringUni(buffer);
                 }
 
-                // 错误码为 0 是玩家取消，不算错误。
+                // Error code 0 means the player cancelled, which is not an error.
                 int code = CommDlgExtendedError();
                 if (code != 0)
                 {
@@ -125,7 +125,7 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>在资源管理器里打开文件夹（不存在时先建好）。失败时返回 false，<paramref name="error"/> 是原因（英文）。</summary>
+        /// <summary>Opens a folder in File Explorer (creating it first if missing). Returns false on failure with the reason (English) in <paramref name="error"/>.</summary>
         internal static bool OpenFolder(string path, out string error)
         {
             try
@@ -159,7 +159,7 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>对应 Win32 的 OPENFILENAMEW；字段顺序和类型不能改，字符串都是非托管内存指针。</summary>
+        /// <summary>Win32 OPENFILENAMEW; field order and types must not change, and strings are unmanaged memory pointers.</summary>
         [StructLayout(LayoutKind.Sequential)]
         struct OpenFileName
         {

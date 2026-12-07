@@ -1,10 +1,10 @@
-# 自定义地图原件
+# Custom map elements
 
-模组可以定义自己的地图原件：地图里的标记点 key 以模组登记的前缀开头，进图时就由模组的类运行。原件的外观用 `.pxl` 动画（`PxlsCharacterHandle`），可以有调查、进出和逐帧逻辑，运行态通过剧情标记保存。
+Mods can define their own map elements: markers on a map whose key starts with a prefix registered by a mod are run by the mod's class when the map is entered. An element's appearance uses a `.pxl` animation (`PxlsCharacterHandle`); it can have inspection, enter/exit and per-frame logic, and its runtime state is kept in story flags.
 
-## 定义一个原件
+## Defining an element
 
-继承 `MapElement`，标 `[CLMapElement]`。类需要 `public` 无参构造。
+Inherit `MapElement` and mark it with `[CLMapElement]`. The class needs a `public` parameterless constructor.
 
 ```csharp
 using CradleLoader.Map.Elements;
@@ -18,7 +18,7 @@ internal static class ElementPics
     public static PxlsCharacterHandle Lever;
 }
 
-[CLMapElement("Lever", DisplayName = "拉杆", Category = "机关")]
+[CLMapElement("Lever", DisplayName = "Lever", Category = "Mechanisms")]
 public sealed class Lever : MapElement
 {
     private bool on;
@@ -40,33 +40,33 @@ public sealed class Lever : MapElement
 }
 ```
 
-地图里 key 为 `Lever`、`Lever_east` 之类的标记点建成这个原件。`Leverage` 不匹配（前缀后面必须是 `_` 或结束）。
+Markers on a map with keys such as `Lever` or `Lever_east` are built as this element. `Leverage` does not match (the prefix must be followed by `_` or the end).
 
-## 前缀
+## Prefixes
 
-- 只含字母、数字、下划线，不以 `Exit` 开头。
-- 不能与原版前缀冲突（如 `Breakable`、`Treasure`、`Decline`、`Focus`、`start`、`Ev_`）。判定偏保守：完全相同、一方是另一方加 `_` 后的前缀，或对 `SmnC_`、`FishPond` 这类原版按字符串前缀判定的前缀，只要字符串前缀相互包含就冲突。
-- 两个模组的前缀不能互相覆盖（`Foo` 与 `Foo_Bar` 不能同时登记）。
-- 前缀对所有地图生效，包括原版地图：原版地图里恰好以这个前缀开头的普通标记点也会建成这个原件。前缀里带上模组名（如 `MyModLever`）就不会撞上。
-- 不合格的类记一条错误日志并跳过，日志里有类名和模组名。
+- Only letters, digits and underscores, not starting with `Exit`.
+- Cannot conflict with vanilla prefixes (such as `Breakable`, `Treasure`, `Decline`, `Focus`, `start`, `Ev_`). The check is conservative: identical, one being the other plus `_` as a prefix, or, for prefixes such as `SmnC_` and `FishPond` that vanilla matches as plain string prefixes, any string-prefix containment in either direction is a conflict.
+- Prefixes of two mods cannot cover each other (`Foo` and `Foo_Bar` cannot both be registered).
+- A prefix applies to all maps, including vanilla maps: ordinary markers on vanilla maps that happen to start with this prefix are built as this element too. Including the mod name in the prefix (e.g. `MyModLever`) avoids collisions.
+- A class that does not qualify is logged as an error and skipped; the log entry has the class name and mod name.
 
-## 生命周期
+## Lifecycle
 
-| 回调 | 时机 |
+| Callback | When |
 |---|---|
-| 参数填入 | 进图前。标记点说明里的同名键按类型转换后写入 `[CLElementParam]` 属性 |
-| `OnEnter` | 进图。之后建调查事件，并开始逐帧 |
-| `OnUpdate(ts)` | 地图活动时每帧。`ts` 单位与 `Map2d.TS` 相同，1 为 1/60 秒的一帧 |
-| `OnPlayerEnter` / `OnPlayerExit` | 玩家碰撞框与原件矩形开始相交 / 不再相交。进图时已在矩形里，下一帧触发 `OnPlayerEnter` |
-| `OnCheck` | 玩家在原件上按调查键。在原版事件里执行 |
-| `OnActivate` / `OnDeactivate` | 脚本或谜题调用标记点的 `activate()` / `deactivate()` |
-| `OnLeave` | 离图。离图时不调用 `OnPlayerExit` |
+| Parameters filled in | Before entering the map. Same-named keys in the marker description are converted by type and written to `[CLElementParam]` properties |
+| `OnEnter` | Entering the map. Afterwards the inspection event is built and per-frame updates start |
+| `OnUpdate(ts)` | Every frame while the map is active. `ts` has the same unit as `Map2d.TS`; 1 is one frame of 1/60 second |
+| `OnPlayerEnter` / `OnPlayerExit` | The player's collision box starts / stops intersecting the element's rectangle. If already inside the rectangle when entering the map, `OnPlayerEnter` fires on the next frame |
+| `OnCheck` | The player presses the inspect key on the element. Runs inside a vanilla event |
+| `OnActivate` / `OnDeactivate` | A script or puzzle calls the marker's `activate()` / `deactivate()` |
+| `OnLeave` | Leaving the map. `OnPlayerExit` is not called when leaving the map |
 
-`OnEnter` 之后才取 `CheckDescription`，所以可以在 `OnEnter` 里决定提示文字。`CheckDescription` 按原版 `check_desc_name` 解析：TX 键优先，找不到时按原文显示。
+`CheckDescription` is read only after `OnEnter`, so the hint text can be decided in `OnEnter`. `CheckDescription` is resolved like vanilla `check_desc_name`: a TX key first, and the raw text if not found.
 
-一个回调抛出的异常只记录，不影响其它原件，也不影响同一个原件的其它回调。
+An exception thrown by one callback is only logged; it affects neither other elements nor other callbacks of the same element.
 
-## 参数
+## Parameters
 
 ```csharp
 [CLMapElement("Platform")]
@@ -80,35 +80,35 @@ public sealed class Platform : MapElement
 }
 ```
 
-标记点说明写 `speed 2.5 dir 1`。支持 `string`、`int`、`float`、`bool`（`1`/`0`/`true`/`false`）和枚举。转换失败时记警告，保留属性的原值。同一个键取第一个值。
+Write `speed 2.5 dir 1` in the marker description. Supports `string`, `int`, `float`, `bool` (`1`/`0`/`true`/`false`) and enums. When conversion fails, a warning is logged and the property keeps its original value. For a repeated key, the first value is used.
 
-## 外观
+## Appearance
 
-- `SetAppearance(handle, pose, loop)`：显示姿势动画。资源未就绪时等就绪后再显示。
-- `PlayPose(pose, loop)`：切换到同一资源里的另一个姿势。
-- `IsPoseFinished`：非循环姿势播完。
-- `ClearAppearance()`：停止显示。
-- `AppearanceOffset`（像素）、`Flip`（左右镜像）。
+- `SetAppearance(handle, pose, loop)`: shows a pose animation. If the resource is not ready, it is shown once ready.
+- `PlayPose(pose, loop)`: switches to another pose in the same resource.
+- `IsPoseFinished`: a non-looping pose has finished playing.
+- `ClearAppearance()`: stops showing.
+- `AppearanceOffset` (pixels), `Flip` (horizontal mirror).
 
-帧时长取 `.pxl` 里每帧的时长（1/60 秒为单位），播放规则与原版 `BasicAnimator` 相同：循环姿势从 `loop_to` 帧回绕。外观取姿势里第一个非空的序列（通常是朝左的序列），朝向用 `Flip` 镜像。
+Frame durations come from each frame's duration in the `.pxl` (in units of 1/60 second), and playback follows the same rules as vanilla `BasicAnimator`: looping poses wrap around from frame `loop_to`. The appearance takes the first non-empty sequence in the pose (usually the left-facing one), and facing is mirrored with `Flip`.
 
-## 剧情标记
+## Story flags
 
-`GetStoryFlag(name)` / `SetStoryFlag(name, value)` 读写剧情标记（原版 SF，和 `CLAPI.Game.Progress.GetStoryFlag` 是同一张表），值为 0..255；`SetStoryFlag` 的值超出时抛 `ArgumentOutOfRangeException`，不写入。键自动加前缀：
+`GetStoryFlag(name)` / `SetStoryFlag(name, value)` read and write story flags (vanilla SF, the same table as `CLAPI.Game.Progress.GetStoryFlag`), with values 0..255; `SetStoryFlag` throws `ArgumentOutOfRangeException` for values out of range and writes nothing. Keys get a prefix automatically:
 
 ```
-CLE_<Prefix>_<地图key>_<标记点key>_<name>
+CLE_<Prefix>_<mapKey>_<markerKey>_<name>
 ```
 
-例如 `Lever` 在 `forest_a` 的 `Lever_east` 上写 `SetStoryFlag("on", 1)`，存档键为 `CLE_Lever_forest_a_Lever_east_on`。原件的状态应写在剧情标记里，对象本身不保存。进图时从剧情标记恢复（如上面的 `OnEnter`）。
+For example, `Lever` on `Lever_east` of `forest_a` writing `SetStoryFlag("on", 1)` gets the save key `CLE_Lever_forest_a_Lever_east_on`. An element's state should be written to story flags; the object itself is not saved. Restore it from story flags when entering the map (as in `OnEnter` above).
 
-## 调查事件
+## Inspection event
 
-`Checkable` 为 `true` 时，进图后原件建一个调查事件，范围是标记点的矩形。玩家在范围内按调查键，调用 `OnCheck`。事件在离图时移除。
+When `Checkable` is `true`, the element builds an inspection event after the map is entered, covering the marker's rectangle. When the player presses the inspect key within it, `OnCheck` is called. The event is removed when leaving the map.
 
-## 执行原版脚本
+## Running vanilla scripts
 
-`Run(script)` 在原版事件里执行一段脚本，每行一条命令。脚本作为新事件插到事件队列最前：正在执行的事件（比如调查事件）一结束就执行它，排在其它已排队的事件之前。
+`Run(script)` runs a script inside a vanilla event, one command per line. The script is inserted at the front of the event queue as a new event: it runs as soon as the running event (such as the inspection event) ends, ahead of other queued events.
 
 ```csharp
 protected override void OnCheck()
@@ -117,7 +117,7 @@ protected override void OnCheck()
 }
 ```
 
-## 性能
+## Performance
 
-- `OnUpdate` 每帧调用，只做必要的计算。
-- 外观的帧推进在框架里完成，`OnUpdate` 里不需要推进动画。
+- `OnUpdate` is called every frame; do only the necessary computation.
+- Appearance frames are advanced by the framework; there is no need to advance animations in `OnUpdate`.

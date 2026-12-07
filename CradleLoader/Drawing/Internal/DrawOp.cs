@@ -8,25 +8,25 @@ namespace CradleLoader.Drawing.Internal
     }
 
     /// <summary>
-    /// <see cref="DrawContext"/> 录下的一条绘制命令，节点重建时由 <see cref="RenderNode.Rebuild"/> 回放。
-    /// 字段按 <see cref="Kind"/> 取用，不拆子类型以减少分配。
+    /// One draw command recorded by <see cref="DrawContext"/>, replayed by <see cref="RenderNode.Rebuild"/> when a node is rebuilt.
+    /// Fields are used according to <see cref="Kind"/>; not split into subtypes, to reduce allocations.
     /// </summary>
     internal sealed class DrawOp
     {
         internal DrawOpKind Kind;
 
-        // Path：录制时拷下来的命令；Fill/Stroke 至少有一个。
+        // Path: the command copied at record time; at least one of Fill/Stroke is set.
         internal DrawPathCommand[] PathCommands;
         internal DrawPaint? Fill;
         internal DrawStroke? Stroke;
 
-        // Image：SourceRect 为空表示用整张贴图。
+        // Image: a null SourceRect means the whole texture.
         internal DrawImage Image;
         internal DrawRect Destination;
         internal DrawRect? SourceRect;
         internal uint TintArgb;
 
-        // Text：样式是录制时的副本。
+        // Text: the style is a copy taken at record time.
         internal string Text;
         internal TextStyle TextStyle;
         internal DrawPoint Position;

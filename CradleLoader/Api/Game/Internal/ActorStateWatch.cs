@@ -7,9 +7,9 @@ using nel;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 玩家与敌人的状态机状态和生死，按对象做写入点括号：某个角色最外层的写入方法进入时记下 (状态, 是否存活)，
-    /// 最外层退出时比对，变了就同步发布。同一个角色的写入方法互相嵌套（扣血里切状态）时只在最外层比一次。
-    /// 不给角色留任何长期状态：括号外的角色在这里没有记录，对象池复用也不会留下过期基线。只在 Unity 主线程使用。
+    /// State machine state and alive/dead status of the player and enemies, bracketed per object around writes: when an actor's outermost write method enters, (state, alive) is recorded;
+    /// when the outermost one exits it is compared and published synchronously if changed. When an actor's write methods nest (state change inside HP damage), comparison happens only at the outermost.
+    /// Keeps no long-lived state per actor: actors outside a bracket have no record here, so object pool reuse leaves no stale baseline. Unity main thread only.
     /// </summary>
     internal static class ActorStateWatch
     {
@@ -20,7 +20,7 @@ namespace CradleLoader.API
             internal bool Alive;
         }
 
-        /// <summary>按引用比较：Unity 对象重载了相等，已销毁的对象与 null 相等，不能拿来当字典键的语义。</summary>
+        /// <summary>Compares by reference: Unity objects overload equality, and a destroyed object equals null, which is unusable as dictionary key semantics.</summary>
         sealed class ReferenceComparer : IEqualityComparer<M2Attackable>
         {
             public bool Equals(M2Attackable x, M2Attackable y) => ReferenceEquals(x, y);
@@ -30,7 +30,7 @@ namespace CradleLoader.API
 
         static readonly Dictionary<M2Attackable, Bracket> open = new(new ReferenceComparer());
 
-        /// <summary>写入方法开始。只看玩家与敌人，其它角色没有对外的状态事件。</summary>
+        /// <summary>A write method starts. Only the player and enemies are watched; other actors have no public state events.</summary>
         internal static void Enter(object instance)
         {
             if (instance is not M2Attackable actor || !(actor is PR || actor is NelEnemy))
@@ -44,7 +44,7 @@ namespace CradleLoader.API
                 return;
             }
 
-            // 没人订阅就不开括号：扣血、切状态都是高频路径。
+            // No bracket when nobody subscribes: HP damage and state changes are hot paths.
             if (!HasSubscribers || !TryRead(actor, out int state, out bool alive))
             {
                 return;
@@ -53,7 +53,7 @@ namespace CradleLoader.API
             open.Add(actor, new Bracket { Depth = 1, State = state, Alive = alive });
         }
 
-        /// <summary>写入方法结束（含抛异常退出）。最外层退出时比对并发布。</summary>
+        /// <summary>A write method ends (including exit by exception). Compares and publishes on the outermost exit.</summary>
         internal static void Exit(object instance)
         {
             if (instance is not M2Attackable actor || !open.TryGetValue(actor, out Bracket bracket) || --bracket.Depth > 0)
@@ -63,7 +63,7 @@ namespace CradleLoader.API
 
             open.Remove(actor);
 
-            // 新游戏/读档整体重建世界期间只是装载存档里的状态，不算一次变化。
+            // While a new game/load rebuilds the whole world, states are just loaded from the save; that is not a change.
             if (GameStateWatch.Rebuilding || !TryRead(actor, out int state, out bool alive))
             {
                 return;

@@ -4,7 +4,7 @@ using m2d;
 
 namespace CradleLoader.Map.Internal
 {
-    /// <summary>集中处理 TMAP 图像路径、运行时对象和稳定 image id 的对应关系。</summary>
+    /// <summary>Maps TMAP image paths, runtime objects and stable image ids to each other in one place.</summary>
     internal static class MapImageResolver
     {
         internal readonly struct ResolvedImage
@@ -33,7 +33,7 @@ namespace CradleLoader.Map.Internal
             }
             if (CradleLoader.Map.Authoring.CmapImageSource.IsModImage(source))
             {
-                // .cmap 安装时已换成 cl_img_<id>/ 的写法；走到这里的是直接用 MapDraft 建的图。
+                // .cmap installs already use the cl_img_<id>/ form; what reaches here is a map built directly from a MapDraft.
                 throw new ArgumentException(
                     $"Mod image {source} can only be used in .cmap documents (CLAPI.Map registration, replacement or LoadAndEnter).",
                     parameterName);
@@ -47,7 +47,7 @@ namespace CradleLoader.Map.Internal
             string declaredDirectory = directorySlash < 0 ? null : pathForDirectory.Substring(0, directorySlash + 1);
             if (images != null && declaredDirectory != null)
             {
-                // Get/GetById 只查已经展开的目录；转换来的 CMAP 可能是本局尚未用过的图集。
+                // Get/GetById only search expanded folders; a converted CMAP may use an atlas not yet used this session.
                 images.initializeChipsDirectory(declaredDirectory, -1, no_make_dir: true);
             }
             if (hash > 0 && uint.TryParse(source.Substring(hash + 1), NumberStyles.None,

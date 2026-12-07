@@ -3,16 +3,16 @@ using System.Text;
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// <c>.cmagic.cs</c> 里作者回调的签名契约，以及首次创建时写入的骨架文本。
-    /// CradleToolkit 的代码同步和生成器都引用这里的常量，两边必须一致。只依赖 BCL，
-    /// 因为 CradleToolkit 会把这个文件链接进 VSIX 编译。
+    /// Signature contract of the author callback in <c>.cmagic.cs</c>, and the skeleton text written when the file is first created.
+    /// CradleToolkit's code sync and generator both use the constants here, so both sides must agree. Depends only on the BCL,
+    /// because CradleToolkit links this file into the VSIX build.
     /// </summary>
     public static class MagicCodeBehindContract
     {
-        /// <summary>运行时命名空间；骨架和生成文件都 using 它。</summary>
+        /// <summary>Runtime namespace; both the skeleton and the generated file have a using for it.</summary>
         public const string RuntimeNamespace = "CradleLoader.Magic.Runtime";
 
-        /// <summary>一次施法只调用一次的作者回调。</summary>
+        /// <summary>Author callback called once per cast.</summary>
         public const string RunMethodName = "RunAsync";
 
         public const string ReturnTypeName = "Task";
@@ -25,14 +25,14 @@ namespace CradleLoader.Magic.Authoring
 
         public const string CancellationParameterName = "cancellationToken";
 
-        /// <summary>作者回调的可见性。生成的 partial 另一半在同一个类里，因此 private 就够。</summary>
+        /// <summary>Accessibility of the author callback. The other half of the generated partial is in the same class, so private is enough.</summary>
         public const string Accessibility = "private";
 
-        /// <summary>无命名空间时生成代码落到的兜底命名空间。</summary>
+        /// <summary>Fallback namespace for generated code when there is no namespace.</summary>
         public const string FallbackNamespace = "CradleLoader.Generated";
 
         /// <summary>
-        /// 诊断文本里显示的签名。不含 <c>async</c>：签名检查不看它，作者写上 <c>await</c> 后签名不变。
+        /// Signature shown in diagnostics. Without <c>async</c>: the signature check ignores it, so adding <c>await</c> does not change the signature.
         /// </summary>
         public static string SignatureText =>
             Accessibility + " " + ReturnTypeName + " " + RunMethodName + "(" +
@@ -40,7 +40,7 @@ namespace CradleLoader.Magic.Authoring
             CancellationTypeName + " " + CancellationParameterName + ")";
 
         /// <summary>
-        /// 首次创建 <c>.cmagic.cs</c> 时写入的骨架，文件已存在时不用它覆盖。换行固定 CRLF，与生成器输出一致。
+        /// Skeleton written when <c>.cmagic.cs</c> is first created; it never overwrites an existing file. Line endings are always CRLF, matching the generator output.
         /// </summary>
         public static string BuildSkeleton(string namespaceName, string className)
         {
@@ -60,15 +60,15 @@ namespace CradleLoader.Magic.Authoring
         }
 
         /// <summary>
-        /// 作者回调的骨架：只返回 <c>Task.CompletedTask</c>，不带示例。不写 <c>async</c>（空方法体会报 CS1998），
-        /// 作者写下第一个 <c>await</c> 时再补上。
+        /// Skeleton of the author callback: only returns <c>Task.CompletedTask</c>, no sample. No <c>async</c> (an empty body would raise CS1998);
+        /// the author adds it with the first <c>await</c>.
         /// </summary>
         public static string BuildRunMethod(string indent)
         {
             var text = new StringBuilder();
             text.Append(indent).Append("/// <summary>\r\n");
-            text.Append(indent).Append("/// 一次施法只调用一次。这个 Task 存活期间魔法就在运行；它不管以什么方式退出\r\n");
-            text.Append(indent).Append("/// （正常完成、取消、抛异常）都代表魔法立即结束，收尾由 CradleLoader.Magic 负责。\r\n");
+            text.Append(indent).Append("/// Called once per cast. The magic runs while this Task is alive; however it exits\r\n");
+            text.Append(indent).Append("/// (completion, cancellation, exception), the magic ends immediately and CradleLoader does the cleanup.\r\n");
             text.Append(indent).Append("/// </summary>\r\n");
             text.Append(indent).Append(Accessibility).Append(" ").Append(ReturnTypeName).Append(" ")
                 .Append(RunMethodName).Append("(\r\n");

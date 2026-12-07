@@ -1,10 +1,10 @@
 namespace CradleLoader.Save
 {
-    /// <summary>可选：<see cref="CLSaveDataAttribute"/> 数据类实现它，读档后按存档里的版本迁移数据或补全成员。</summary>
+    /// <summary>Optional: implemented by a <see cref="CLSaveDataAttribute"/> data class to migrate data or fill in members by the saved version after loading.</summary>
     public interface ICLSaveDataLoaded
     {
-        /// <summary>从存档读出数据后调用；新游戏或存档里没有这份数据时不调用。抛异常时这份数据恢复成初始值。</summary>
-        /// <param name="storedVersion">存档里记录的版本，不会大于 <see cref="CLSaveDataAttribute.Version"/>。</param>
+        /// <summary>Called after the data is read from the save; not called for a new game or when the save has no such data. If it throws, this data is reset to its initial value.</summary>
+        /// <param name="storedVersion">Version recorded in the save; never greater than <see cref="CLSaveDataAttribute.Version"/>.</param>
         void OnLoaded(int storedVersion);
     }
 }

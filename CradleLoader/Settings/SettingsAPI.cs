@@ -5,9 +5,9 @@ using System.Linq;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 设置项 API，从 <see cref="CLAPI.Settings"/> 取。设置项用 <see cref="CLSettingAttribute"/> 标在静态字段上声明（类上标 <see cref="CLSettingGroupAttribute"/>），
-    /// <c>Plugin.Start</c> 时扫描注册，显示在原版设置界面里，存到 <c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>。
-    /// 字段就是值：启动时从配置文件读进字段，玩家在设置界面确认（或调 <see cref="Save"/>）时写回文件；玩家点取消时字段回到打开设置界面那一刻的值。
+    /// Settings API, from <see cref="CLAPI.Settings"/>. Settings are declared with <see cref="CLSettingAttribute"/> on static fields (and <see cref="CLSettingGroupAttribute"/> on the class),
+    /// scanned and registered during <c>Plugin.Start</c>, shown in the game's settings screen, and stored in <c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>.
+    /// The field is the value: at startup it is read from the config file; it is written back when the player confirms the settings screen (or <see cref="Save"/> is called); when the player cancels, fields return to their values from when the settings screen opened.
     /// </summary>
     public class SettingsAPI
     {
@@ -16,19 +16,19 @@ namespace CradleLoader.Settings
         readonly List<SettingGroup> groups = [];
         readonly Dictionary<string, SettingGroup> byModId = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>按 <see cref="SettingGroup.Order"/> 排好的 <see cref="groups"/> 快照；为 null 表示需要重排，登记新分组时置空。</summary>
+        /// <summary>Snapshot of <see cref="groups"/> sorted by <see cref="SettingGroup.Order"/>; null means it needs re-sorting and is cleared when a new group is registered.</summary>
         IReadOnlyList<SettingGroup> sortedGroups;
 
         /// <summary>
-        /// 由 <see cref="SettingsAttributeScanner"/> 调用：取得某个模组的设置分组（同一 <paramref name="modId"/> 已有就沿用，否则新建），
-        /// 交给 <paramref name="populate"/> 往里加设置项；加进了设置项时登记分组，并立刻绑定存储、把上次存的值灌进字段。
-        /// 返回 <paramref name="populate"/> 加进的设置项数；为 0 时新建的分组不登记。
+        /// Called by <see cref="SettingsAttributeScanner"/>: gets a mod's settings group (reusing an existing one for the same <paramref name="modId"/>, otherwise creating it)
+        /// and hands it to <paramref name="populate"/> to add settings; if any were added, registers the group, binds storage right away and loads the saved values into the fields.
+        /// Returns the number of settings <paramref name="populate"/> added; with 0, a newly created group is not registered.
         /// </summary>
-        /// <param name="modId">模组标识，直接用作配置文件名，不能含非法文件名字符</param>
-        /// <param name="displayName">分区标题，缺省用 <paramref name="modId"/></param>
-        /// <param name="order">分区排序权重，小的在前</param>
-        /// <param name="owner">声明分区的类所在的程序集，用于区分加载器自己的分区与第三方模组的分区</param>
-        /// <param name="populate">往分组里加设置项的回调，返回加进的设置项数</param>
+        /// <param name="modId">Mod identifier, used directly as the config file name; must not contain invalid file name characters</param>
+        /// <param name="displayName">Section title; defaults to <paramref name="modId"/></param>
+        /// <param name="order">Section sort weight, smaller first</param>
+        /// <param name="owner">Assembly of the class declaring the section, used to tell the loader's own sections from third-party mods'</param>
+        /// <param name="populate">Callback that adds settings to the group; returns how many it added</param>
         internal int Declare(string modId, string displayName, int order, System.Reflection.Assembly owner, Func<SettingGroup, int> populate)
         {
             bool known = byModId.TryGetValue(modId, out SettingGroup group);
@@ -42,7 +42,7 @@ namespace CradleLoader.Settings
             }
             else if (!string.IsNullOrEmpty(displayName))
             {
-                // order 和 owner 不覆盖：避免后来类的默认权重 0 打乱先声明者设定的排序，分区仍归第一个声明它的程序集。
+                // order and owner are not overwritten: a later class's default weight 0 must not upset the order set by the first declarer, and the section stays with the first declaring assembly.
                 group.DisplayName = displayName;
             }
 
@@ -63,7 +63,7 @@ namespace CradleLoader.Settings
             return added;
         }
 
-        /// <summary>按注册顺序 + <see cref="SettingGroup.Order"/> 排好的分区列表；结果缓存，只在登记新分组后重排。</summary>
+        /// <summary>Sections sorted by registration order + <see cref="SettingGroup.Order"/>; cached and re-sorted only after a new group is registered.</summary>
         internal IReadOnlyList<SettingGroup> Groups
             => sortedGroups ??= groups.OrderBy(g => g.Order).ToList();
 
@@ -71,9 +71,9 @@ namespace CradleLoader.Settings
             => groups.SelectMany(g => g.Settings);
 
         /// <summary>
-        /// 把所有模组设置字段的当前值写进配置文件。玩家在设置界面确认时会自动调用；
-        /// 模组在代码里改了设置字段、又想立刻保存（而不是等玩家下次确认设置）时调它。
-        /// 设置界面还开着时调它不影响"取消"：玩家取消仍回到打开界面时的值，配置文件也会改回去。
+        /// Writes the current values of all mod settings fields to the config files. Called automatically when the player confirms the settings screen;
+        /// call it when a mod changed a settings field in code and wants to save right away (rather than waiting for the player to confirm settings next time).
+        /// Calling it while the settings screen is open does not affect "Cancel": cancelling still restores the values from when the screen opened, and the config file is reverted too.
         /// </summary>
         public void Save() => SettingsStore.Commit(retakeSnapshot: false);
     }

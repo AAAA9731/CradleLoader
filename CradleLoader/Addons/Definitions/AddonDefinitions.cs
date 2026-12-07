@@ -6,10 +6,10 @@ using CradleLoader.Addons.Runtime;
 
 namespace CradleLoader.Addons.Definitions
 {
-    /// <summary>定义的基类，构造后只读。</summary>
+    /// <summary>Base class of definitions, read-only after construction.</summary>
     public abstract class AddonDefinition
     {
-        /// <summary>构造定义的公共部分，由子类调用。</summary>
+        /// <summary>Builds the common part of a definition; called by subclasses.</summary>
         protected AddonDefinition(string id, Type behaviorType, Assembly providerAssembly)
         {
             Id = id;
@@ -17,24 +17,24 @@ namespace CradleLoader.Addons.Definitions
             ProviderAssembly = providerAssembly;
         }
 
-        /// <summary>定义的 id，格式见 <see cref="AddonIdentifier"/>。</summary>
+        /// <summary>The definition id; see <see cref="AddonIdentifier"/> for the format.</summary>
         public string Id { get; }
 
-        /// <summary>回调所在的类型（定义文件旁边 <c>X.citem.cs</c> 里的类），没有回调时为 null。</summary>
+        /// <summary>The type holding the callbacks (the class in <c>X.citem.cs</c> next to the definition file); null when there are no callbacks.</summary>
         public Type BehaviorType { get; }
 
-        /// <summary>定义所在的程序集，即模组的 dll。</summary>
+        /// <summary>The assembly that defines it, i.e. the mod's dll.</summary>
         public Assembly ProviderAssembly { get; }
 
         /// <summary>
-        /// 模组 Res 里的图片当图标（生成代码写成 <c>() =&gt; Icons.Potion</c> 这样的 <c>[CLResource]</c> 字段）。
-        /// 装进游戏时才取；取到 null（文件没加载）或放不进图集时，退回 Icon 文本和默认图标的规则（见各 Adapter）。
+        /// An image from the mod's Res used as the icon (generated code writes it as a <c>[CLResource]</c> field like <c>() =&gt; Icons.Potion</c>).
+        /// Fetched only when installed into the game; if it returns null (file not loaded) or does not fit in the atlas, the Icon text and default icon rules apply (see each Adapter).
         /// </summary>
         public Func<XX.MImage> IconImage { get; internal set; }
     }
 
     /// <summary>
-    /// 物品的使用效果（<c>.citem</c> 的 <c>Use</c>），只读。见 <see cref="AddonItemEffects"/>。数值为 null 表示不用这个效果。
+    /// The item's use effects (<c>Use</c> in <c>.citem</c>), read-only. See <see cref="AddonItemEffects"/>. A null value means the effect is not used.
     /// </summary>
     public sealed class ItemUseEffect
     {
@@ -58,32 +58,32 @@ namespace CradleLoader.Addons.Definitions
             GradeMultiplier = gradeMultiplier;
         }
 
-        /// <summary>回复 HP；负数减少 HP。</summary>
+        /// <summary>Restores HP; negative reduces HP.</summary>
         public int? Hp { get; }
 
-        /// <summary>修复 MP 槽的裂痕。</summary>
+        /// <summary>Repairs cracks in the MP gauge.</summary>
         public int? MpCrack { get; }
 
-        /// <summary>回复 MP；负数消耗 MP。</summary>
+        /// <summary>Restores MP; negative consumes MP.</summary>
         public int? Mp { get; }
 
-        /// <summary>提高 EP；负数降低 EP。原版 CURE_EP 取的是它的相反数。</summary>
+        /// <summary>Raises EP; negative lowers EP. The game's CURE_EP takes its negation.</summary>
         public int? Ep { get; }
 
-        /// <summary>解除的状态名，按 <see cref="AddonItemEffects.Statuses"/> 的顺序。</summary>
+        /// <summary>Names of statuses cured, in the order of <see cref="AddonItemEffects.Statuses"/>.</summary>
         public IReadOnlyList<string> Cure { get; }
 
-        /// <summary>施加的状态名，按 <see cref="AddonItemEffects.Statuses"/> 的顺序。</summary>
+        /// <summary>Names of statuses applied, in the order of <see cref="AddonItemEffects.Statuses"/>.</summary>
         public IReadOnlyList<string> Apply { get; }
 
-        /// <summary>施加状态的强度（SER_APPLY 的数值），只在 <see cref="Apply"/> 非空时有意义。</summary>
+        /// <summary>Strength of the applied statuses (the SER_APPLY value); only meaningful when <see cref="Apply"/> is not empty.</summary>
         public int ApplyLevel { get; }
 
-        /// <summary>最高品质（grade 4）时的倍率；品质 0 时每个数值为 ×1。</summary>
+        /// <summary>Multiplier at the highest grade (grade 4); at grade 0 every value is ×1.</summary>
         public float GradeMultiplier { get; }
     }
 
-    /// <summary>烹饪信息，只读：物品作为食材的类型，以及用它做的菜带的效果。</summary>
+    /// <summary>Cooking info, read-only: the item's ingredient type and the effects of dishes made with it.</summary>
     public sealed class ItemCookingInfo
     {
         internal ItemCookingInfo(string type, int fullness, IReadOnlyList<KeyValuePair<string, int>> effects)
@@ -93,17 +93,17 @@ namespace CradleLoader.Addons.Definitions
             Effects = effects;
         }
 
-        /// <summary>食材类型，见 <see cref="AddonItemEffects.CookingTypes"/>。</summary>
+        /// <summary>Ingredient type; see <see cref="AddonItemEffects.CookingTypes"/>.</summary>
         public string Type { get; }
 
-        /// <summary>用它做的菜带来的饱腹度。</summary>
+        /// <summary>Fullness that dishes made with it give.</summary>
         public int Fullness { get; }
 
-        /// <summary>料理效果的名字和数值，按写的顺序。</summary>
+        /// <summary>Names and values of the dish effects, in the order written.</summary>
         public IReadOnlyList<KeyValuePair<string, int>> Effects { get; }
     }
 
-    /// <summary>法杖信息，只读。属性见 <see cref="AddonStaffStats"/>。</summary>
+    /// <summary>Staff info, read-only. See <see cref="AddonStaffStats"/> for the attributes.</summary>
     public sealed class ItemStaffInfo
     {
         internal ItemStaffInfo(
@@ -122,26 +122,26 @@ namespace CradleLoader.Addons.Definitions
             LookImage = lookImage;
         }
 
-        /// <summary>属性名到值（1 或 2 个数，品质 0 和品质 4 各一个；写一个数时各品质相同）。没有的属性是 ×1。</summary>
+        /// <summary>Attribute name to value (1 or 2 numbers: one for grade 0 and one for grade 4; with one number every grade is the same). Missing attributes are ×1.</summary>
         public IReadOnlyDictionary<string, float[]> Stats { get; }
 
-        /// <summary>光效颜色，0xAARRGGBB。</summary>
+        /// <summary>Glow color, 0xAARRGGBB.</summary>
         public uint ColorArgb { get; }
 
-        /// <summary>法杖头沿杖身的位置，像素，越大越靠近杖尖。</summary>
+        /// <summary>Position of the staff head along the shaft, in pixels; larger is closer to the tip.</summary>
         public float HeadX { get; }
 
-        /// <summary>法杖头垂直于杖身的位置，像素。</summary>
+        /// <summary>Position of the staff head perpendicular to the shaft, in pixels.</summary>
         public float HeadY { get; }
 
-        /// <summary>光效形状，见 <see cref="AddonStaffStats.TryParseGlowPath"/>；空串是原版的圆形光效。</summary>
+        /// <summary>Glow shape; see <see cref="AddonStaffStats.TryParseGlowPath"/>. An empty string is the vanilla round glow.</summary>
         public string GlowPath { get; }
 
-        /// <summary>法杖图片；为 null 时用默认法杖的外观。</summary>
+        /// <summary>Staff image; null uses the default staff's look.</summary>
         public Func<XX.MImage> LookImage { get; }
     }
 
-    /// <summary>手雷信息，只读。<see cref="Type"/> 是 <see cref="AddonGrenadeTypes"/> 里的名字；数值的写法见 <see cref="AddonGradeValues"/>。</summary>
+    /// <summary>Grenade info, read-only. <see cref="Type"/> is a name from <see cref="AddonGrenadeTypes"/>; see <see cref="AddonGradeValues"/> for how values are written.</summary>
     public sealed class ItemGrenadeInfo
     {
         internal ItemGrenadeInfo(string type, float[] damage, float[] mpDamage, float[] radius, uint? colorArgb)
@@ -153,23 +153,23 @@ namespace CradleLoader.Addons.Definitions
             ColorArgb = colorArgb;
         }
 
-        /// <summary>手雷类型：<c>Fire</c>、<c>Stun</c> 或 <c>Magic</c>。</summary>
+        /// <summary>Grenade type: <c>Fire</c>, <c>Stun</c> or <c>Magic</c>.</summary>
         public string Type { get; }
 
-        /// <summary>HP 伤害，1 或 2 个数，品质 0 和品质 4 各一个；只有一个数时各品质相同。</summary>
+        /// <summary>HP damage, 1 or 2 numbers: one for grade 0 and one for grade 4; with one number every grade is the same.</summary>
         public float[] Damage { get; }
 
-        /// <summary>MP 伤害，写法同 <see cref="Damage"/>。</summary>
+        /// <summary>MP damage, written like <see cref="Damage"/>.</summary>
         public float[] MpDamage { get; }
 
-        /// <summary>爆炸半径，单位是格，写法同 <see cref="Damage"/>，每个数都大于 0。</summary>
+        /// <summary>Explosion radius in tiles, written like <see cref="Damage"/>; every number is greater than 0.</summary>
         public float[] Radius { get; }
 
-        /// <summary>瞄准弧线和爆炸圈的颜色，0xAARRGGBB；null 时用游戏里该类型的颜色。</summary>
+        /// <summary>Color of the aiming arc and blast circle, 0xAARRGGBB; null uses the game's color for the type.</summary>
         public uint? ColorArgb { get; }
     }
 
-    /// <summary>宝箱信息，只读。奖品表的写法见 <see cref="AddonChestPrizes"/>。</summary>
+    /// <summary>Chest info, read-only. See <see cref="AddonChestPrizes"/> for how the prize table is written.</summary>
     public sealed class ItemChestInfo
     {
         internal ItemChestInfo(bool rare, uint colorArgb, IReadOnlyList<AddonChestPrize> prizes)
@@ -179,17 +179,17 @@ namespace CradleLoader.Addons.Definitions
             Prizes = prizes;
         }
 
-        /// <summary>稀有宝箱（原版 is_rare）。</summary>
+        /// <summary>Rare chest (the game's is_rare).</summary>
         public bool Rare { get; }
 
-        /// <summary>宝箱颜色，0xAARRGGBB。</summary>
+        /// <summary>Chest color, 0xAARRGGBB.</summary>
         public uint ColorArgb { get; }
 
-        /// <summary>奖品表，至少一行；开箱时按 <see cref="AddonChestPrize.Weight"/> 随机选一行。</summary>
+        /// <summary>Prize table, at least one row; opening picks a random row by <see cref="AddonChestPrize.Weight"/>.</summary>
         public IReadOnlyList<AddonChestPrize> Prizes { get; }
     }
 
-    /// <summary>食物信息，只读。效果的写法见 <see cref="AddonFoodEffects"/>。</summary>
+    /// <summary>Food info, read-only. See <see cref="AddonFoodEffects"/> for how effects are written.</summary>
     public sealed class ItemFoodInfo
     {
         internal ItemFoodInfo(
@@ -208,26 +208,26 @@ namespace CradleLoader.Addons.Definitions
             DigestRate = digestRate;
         }
 
-        /// <summary>吃下后填进胃的量，1 到 <see cref="AddonFoodEffects.MaxFullness"/>。</summary>
+        /// <summary>How much it fills the stomach when eaten, 1 to <see cref="AddonFoodEffects.MaxFullness"/>.</summary>
         public int Fullness { get; }
 
-        /// <summary>这道食物的效果名和等级，按写的顺序。</summary>
+        /// <summary>Effect names and levels of this food, in the order written.</summary>
         public IReadOnlyList<KeyValuePair<string, int>> Effects { get; }
 
-        /// <summary>喝下去而不是吃下去。</summary>
+        /// <summary>Drunk rather than eaten.</summary>
         public bool Drink { get; }
 
-        /// <summary>战斗中能吃；饮料总能喝。</summary>
+        /// <summary>Can be eaten in combat; drinks can always be drunk.</summary>
         public bool EdibleInBattle { get; }
 
-        /// <summary>会变质。</summary>
+        /// <summary>Spoils.</summary>
         public bool Rots { get; }
 
-        /// <summary>消化速度的倍数，大于 0。</summary>
+        /// <summary>Digestion speed multiplier, greater than 0.</summary>
         public float DigestRate { get; }
     }
 
-    /// <summary>物品定义，构造后只读。</summary>
+    /// <summary>Item definition, read-only after construction.</summary>
     public sealed class ItemDefinition : AddonDefinition, IItemDescriptor
     {
         internal ItemDefinition(
@@ -266,62 +266,62 @@ namespace CradleLoader.Addons.Definitions
             Food = food;
         }
 
-        /// <summary>物品的名字，可以是文字，也可以是 <c>&amp;&amp;key</c> 形式的文案键。</summary>
+        /// <summary>The item's name: text, or a string key in the form <c>&amp;&amp;key</c>.</summary>
         public string NameKey { get; }
 
-        /// <summary>物品的说明，可以是文字，也可以是文案键。</summary>
+        /// <summary>The item's description: text or a string key.</summary>
         public string DescriptionKey { get; }
 
-        /// <summary>物品的图标，写原版物品图标编号（<c>MTR.AItemIcon</c> 的下标）的数字串。</summary>
+        /// <summary>The item's icon, as a numeric string of a vanilla item icon index (an index into <c>MTR.AItemIcon</c>).</summary>
         public string Icon { get; }
 
-        /// <summary>图标颜色（见 <see cref="AddonColor"/>），空串时用原版按图标给的颜色。</summary>
+        /// <summary>Icon color (see <see cref="AddonColor"/>); an empty string uses the color the game gives by icon.</summary>
         public string Color { get; }
 
-        /// <summary>物品的售价。</summary>
+        /// <summary>The item's selling price.</summary>
         public int Price { get; }
 
-        /// <summary>物品一格最多能叠的个数。</summary>
+        /// <summary>The most items one inventory slot can stack.</summary>
         public int StackLimit { get; }
 
-        /// <summary>物品的分类，即原版 <c>NelItem.CATEG</c> 的标志名。</summary>
+        /// <summary>The item's category: flag names of the game's <c>NelItem.CATEG</c>.</summary>
         public string Category { get; }
 
-        /// <summary>使用效果，没有时为 null。</summary>
+        /// <summary>Use effects; null if there are none.</summary>
         public ItemUseEffect UseEffect { get; }
 
-        /// <summary>烹饪信息，物品不是食材时为 null。</summary>
+        /// <summary>Cooking info; null if the item is not an ingredient.</summary>
         public ItemCookingInfo Cooking { get; }
 
-        /// <summary>物品种类，见 <see cref="AddonItemKind"/>。</summary>
+        /// <summary>Item kind; see <see cref="AddonItemKind"/>.</summary>
         public AddonItemKind Kind { get; }
 
-        /// <summary>法杖信息，<see cref="Kind"/> 不是 <c>Staff</c> 时为 null。</summary>
+        /// <summary>Staff info; null when <see cref="Kind"/> is not <c>Staff</c>.</summary>
         public ItemStaffInfo Staff { get; }
 
-        /// <summary>手雷信息，<see cref="Kind"/> 不是 <c>Grenade</c> 时为 null。</summary>
+        /// <summary>Grenade info; null when <see cref="Kind"/> is not <c>Grenade</c>.</summary>
         public ItemGrenadeInfo Grenade { get; }
 
-        /// <summary>宝箱信息，<see cref="Kind"/> 不是 <c>Chest</c> 时为 null。</summary>
+        /// <summary>Chest info; null when <see cref="Kind"/> is not <c>Chest</c>.</summary>
         public ItemChestInfo Chest { get; }
 
-        /// <summary>食物信息，<see cref="Kind"/> 不是 <c>Food</c> 时为 null。</summary>
+        /// <summary>Food info; null when <see cref="Kind"/> is not <c>Food</c>.</summary>
         public ItemFoodInfo Food { get; }
 
-        /// <summary>物品的来源，自定义物品恒为 <see cref="ContentOrigin.Addon"/>。</summary>
+        /// <summary>Where the item comes from; always <see cref="ContentOrigin.Addon"/> for custom items.</summary>
         public ContentOrigin Origin => ContentOrigin.Addon;
 
-        /// <summary>对应的原版物品 key；自定义物品没有，恒为 null。</summary>
+        /// <summary>The matching vanilla item key; custom items have none, so always null.</summary>
         public string NativeKey => null;
 
-        /// <summary>是否只读（原版镜像为 true）；自定义物品恒为 false。</summary>
+        /// <summary>Whether it is read-only (true for vanilla mirrors); always false for custom items.</summary>
         public bool IsReadOnly => false;
 
-        /// <summary>是否是虚拟物品，即原版没有这件物品，只是为原版技能书补的占位；自定义物品恒为 false。</summary>
+        /// <summary>Whether it is a virtual item, i.e. the game has no such item and it is only a placeholder for a vanilla skill book; always false for custom items.</summary>
         public bool IsVirtual => false;
     }
 
-    /// <summary>插件定义，构造后只读。</summary>
+    /// <summary>Plugin definition, read-only after construction.</summary>
     public sealed class PluginDefinition : AddonDefinition, IPluginDescriptor
     {
         internal PluginDefinition(
@@ -342,30 +342,30 @@ namespace CradleLoader.Addons.Definitions
             Cost = cost;
         }
 
-        /// <summary>所属物品的 id。</summary>
+        /// <summary>Id of the item it belongs to.</summary>
         public string ItemId { get; }
 
-        /// <summary>插件的名字，可以是文字，也可以是文案键。</summary>
+        /// <summary>The plugin's name: text or a string key.</summary>
         public string TitleKey { get; }
 
-        /// <summary>插件的说明，可以是文字，也可以是文案键。</summary>
+        /// <summary>The plugin's description: text or a string key.</summary>
         public string DescriptionKey { get; }
 
-        /// <summary>插件图标，原版插件图标的帧名。</summary>
+        /// <summary>Plugin icon: the frame name of a vanilla plugin icon.</summary>
         public string Icon { get; }
 
-        /// <summary>装上要占的插槽数。</summary>
+        /// <summary>Number of slots it takes when equipped.</summary>
         public int Cost { get; }
 
-        /// <summary>插件的来源，自定义插件恒为 <see cref="ContentOrigin.Addon"/>。</summary>
+        /// <summary>Where the plugin comes from; always <see cref="ContentOrigin.Addon"/> for custom plugins.</summary>
         public ContentOrigin Origin => ContentOrigin.Addon;
-        /// <summary>对应的原版 key；自定义插件没有，恒为 null。</summary>
+        /// <summary>The matching vanilla key; custom plugins have none, so always null.</summary>
         public string NativeKey => null;
-        /// <summary>是否只读（原版镜像为 true）；自定义插件恒为 false。</summary>
+        /// <summary>Whether it is read-only (true for vanilla mirrors); always false for custom plugins.</summary>
         public bool IsReadOnly => false;
     }
 
-    /// <summary>技能定义，构造后只读。</summary>
+    /// <summary>Skill definition, read-only after construction.</summary>
     public sealed class SkillDefinition : AddonDefinition, ISkillDescriptor
     {
         internal SkillDefinition(
@@ -390,36 +390,36 @@ namespace CradleLoader.Addons.Definitions
             TriggerKey = triggerKey;
         }
 
-        /// <summary>触发键组合（格式见 <see cref="AddonSkillKeys"/>），空串表示不能按键触发。</summary>
+        /// <summary>Trigger key combination (see <see cref="AddonSkillKeys"/> for the format); an empty string means it cannot be triggered by keys.</summary>
         public string TriggerKey { get; }
 
-        /// <summary>技能菜单里列在哪个分页。</summary>
+        /// <summary>Which tab of the skill menu it is listed under.</summary>
         public AddonSkillTab Tab { get; }
 
-        /// <summary>所属物品的 id。</summary>
+        /// <summary>Id of the item it belongs to.</summary>
         public string ItemId { get; }
 
-        /// <summary>技能的名字，可以是文字，也可以是文案键。</summary>
+        /// <summary>The skill's name: text or a string key.</summary>
         public string TitleKey { get; }
 
-        /// <summary>技能的说明，可以是文字，也可以是文案键。</summary>
+        /// <summary>The skill's description: text or a string key.</summary>
         public string DescriptionKey { get; }
 
-        /// <summary>技能书的图标，原版物品图标编号的数字串。</summary>
+        /// <summary>Icon of the skill book, as a numeric string of a vanilla item icon index.</summary>
         public string Icon { get; }
 
-        /// <summary>技能的解锁时机，见 <see cref="AddonSkillUnlockPolicy"/>。</summary>
+        /// <summary>When the skill is unlocked; see <see cref="AddonSkillUnlockPolicy"/>.</summary>
         public AddonSkillUnlockPolicy Unlock { get; }
 
-        /// <summary>技能的来源，自定义技能恒为 <see cref="ContentOrigin.Addon"/>。</summary>
+        /// <summary>Where the skill comes from; always <see cref="ContentOrigin.Addon"/> for custom skills.</summary>
         public ContentOrigin Origin => ContentOrigin.Addon;
-        /// <summary>对应的原版 key；自定义技能没有，恒为 null。</summary>
+        /// <summary>The matching vanilla key; custom skills have none, so always null.</summary>
         public string NativeKey => null;
-        /// <summary>是否只读（原版镜像为 true）；自定义技能恒为 false。</summary>
+        /// <summary>Whether it is read-only (true for vanilla mirrors); always false for custom skills.</summary>
         public bool IsReadOnly => false;
     }
 
-    /// <summary>物品定义的构建器。</summary>
+    /// <summary>Builder for item definitions.</summary>
     public sealed class ItemDefinitionBuilder
     {
         private readonly string id;
@@ -457,17 +457,17 @@ namespace CradleLoader.Addons.Definitions
         private Assembly providerAssembly;
         private Func<XX.MImage> iconImage;
 
-        /// <summary>物品的 id。</summary>
+        /// <summary>The item's id.</summary>
         public ItemDefinitionBuilder(string id) => this.id = id;
 
-        /// <summary>设置定义所在的程序集（模组的 dll）。</summary>
+        /// <summary>Sets the assembly that defines it (the mod's dll).</summary>
         public ItemDefinitionBuilder SetProviderAssembly(Assembly assembly)
         {
             providerAssembly = assembly;
             return this;
         }
 
-        /// <summary>设置名字、说明和图标，写法见 <see cref="ItemDefinition.NameKey"/> 和 <see cref="ItemDefinition.Icon"/>。</summary>
+        /// <summary>Sets the name, description and icon; see <see cref="ItemDefinition.NameKey"/> and <see cref="ItemDefinition.Icon"/> for the format.</summary>
         public ItemDefinitionBuilder SetPresentation(string nameKey, string descriptionKey, string icon)
         {
             this.nameKey = nameKey ?? string.Empty;
@@ -476,14 +476,14 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
-        /// <summary>图标颜色，<c>#RRGGBB</c> 或 <c>#AARRGGBB</c>；空串用原版按图标给的颜色。</summary>
+        /// <summary>Icon color, <c>#RRGGBB</c> or <c>#AARRGGBB</c>; an empty string uses the color the game gives by icon.</summary>
         public ItemDefinitionBuilder SetColor(string value)
         {
             color = value ?? string.Empty;
             return this;
         }
 
-        /// <summary>设置售价、叠加上限和分类，对应 <see cref="ItemDefinition.Price"/>、<see cref="ItemDefinition.StackLimit"/>、<see cref="ItemDefinition.Category"/>。</summary>
+        /// <summary>Sets the price, stack limit and category, matching <see cref="ItemDefinition.Price"/>, <see cref="ItemDefinition.StackLimit"/> and <see cref="ItemDefinition.Category"/>.</summary>
         public ItemDefinitionBuilder SetInventory(int price, int stackLimit, string category)
         {
             this.price = price;
@@ -493,8 +493,8 @@ namespace CradleLoader.Addons.Definitions
         }
 
         /// <summary>
-        /// 使用效果，见 <see cref="ItemUseEffect"/>。数值为 null 表示不用这个效果；<paramref name="cure"/>、<paramref name="apply"/> 用 <c>|</c> 连接状态名，
-        /// 写法见 <see cref="AddonItemEffects"/>。全部为空时没有使用效果。
+        /// Use effects; see <see cref="ItemUseEffect"/>. A null value means the effect is unused; <paramref name="cure"/> and <paramref name="apply"/> join status names with <c>|</c>,
+        /// as described in <see cref="AddonItemEffects"/>. With everything empty there is no use effect.
         /// </summary>
         public ItemDefinitionBuilder SetUseEffect(
             int? hp,
@@ -538,8 +538,8 @@ namespace CradleLoader.Addons.Definitions
         }
 
         /// <summary>
-        /// 烹饪信息，见 <see cref="ItemCookingInfo"/>。<paramref name="type"/> 为空时不是食材；
-        /// <paramref name="effects"/> 的写法见 <see cref="AddonItemEffects.TryParseCookingEffects"/>。
+        /// Cooking info; see <see cref="ItemCookingInfo"/>. With <paramref name="type"/> empty it is not an ingredient;
+        /// see <see cref="AddonItemEffects.TryParseCookingEffects"/> for how <paramref name="effects"/> is written.
         /// </summary>
         public ItemDefinitionBuilder SetCooking(string type, int fullness, string effects)
         {
@@ -569,7 +569,7 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
-        /// <summary>物品种类，默认 <see cref="AddonItemKind.Item"/>。Staff 时使用 <see cref="SetStaff"/> 和 <see cref="SetStaffLook"/> 的设置，Grenade 时使用 <see cref="SetGrenade"/> 的设置，Chest 时使用 <see cref="SetChest"/> 的设置，Food 时使用 <see cref="SetFood"/> 的设置。</summary>
+        /// <summary>Item kind; defaults to <see cref="AddonItemKind.Item"/>. Staff uses the settings of <see cref="SetStaff"/> and <see cref="SetStaffLook"/>, Grenade those of <see cref="SetGrenade"/>, Chest those of <see cref="SetChest"/>, and Food those of <see cref="SetFood"/>.</summary>
         public ItemDefinitionBuilder SetKind(AddonItemKind value)
         {
             kind = value;
@@ -577,8 +577,8 @@ namespace CradleLoader.Addons.Definitions
         }
 
         /// <summary>
-        /// 法杖属性，见 <see cref="AddonStaffStats"/>：<paramref name="stats"/> 形如 <c>NearPower=1 1.4;FarPower=1 1.6</c>，
-        /// <paramref name="color"/> 为 <c>#RRGGBB</c> 或 <c>#AARRGGBB</c>。只在 Kind 为 Staff 时使用，Build 时校验。
+        /// Staff attributes; see <see cref="AddonStaffStats"/>: <paramref name="stats"/> looks like <c>NearPower=1 1.4;FarPower=1 1.6</c>,
+        /// and <paramref name="color"/> is <c>#RRGGBB</c> or <c>#AARRGGBB</c>. Used only when Kind is Staff; validated in Build.
         /// </summary>
         public ItemDefinitionBuilder SetStaff(string stats, string color, float headX, float headY, string glowPath)
         {
@@ -590,7 +590,7 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
-        /// <summary>法杖的图片，见 <see cref="ItemStaffInfo.LookImage"/>。只在 Kind 为 Staff 时使用。</summary>
+        /// <summary>The staff's image; see <see cref="ItemStaffInfo.LookImage"/>. Used only when Kind is Staff.</summary>
         public ItemDefinitionBuilder SetStaffLook(Func<XX.MImage> image)
         {
             staffLook = image;
@@ -598,9 +598,9 @@ namespace CradleLoader.Addons.Definitions
         }
 
         /// <summary>
-        /// 手雷信息，见 <see cref="ItemGrenadeInfo"/>。<paramref name="type"/> 为 <c>Fire</c>、<c>Stun</c> 或 <c>Magic</c>，为 null 时是 Fire；
-        /// 数值为 null 时用该类型的默认值（见 <see cref="AddonGrenadeTypes"/>）；<paramref name="color"/> 为空时用游戏里的颜色。
-        /// 只在 Kind 为 Grenade 时使用，Build 时校验。
+        /// Grenade info; see <see cref="ItemGrenadeInfo"/>. <paramref name="type"/> is <c>Fire</c>, <c>Stun</c> or <c>Magic</c>, with null meaning Fire;
+        /// null values use the type's defaults (see <see cref="AddonGrenadeTypes"/>); an empty <paramref name="color"/> uses the game's color.
+        /// Used only when Kind is Grenade; validated in Build.
         /// </summary>
         public ItemDefinitionBuilder SetGrenade(string type, string damage, string mpDamage, string radius, string color)
         {
@@ -613,8 +613,8 @@ namespace CradleLoader.Addons.Definitions
         }
 
         /// <summary>
-        /// 宝箱信息，见 <see cref="ItemChestInfo"/>。<paramref name="prizes"/> 的写法见 <see cref="AddonChestPrizes"/>，至少要有一行。
-        /// 只在 Kind 为 Chest 时使用，Build 时校验。
+        /// Chest info; see <see cref="ItemChestInfo"/>. See <see cref="AddonChestPrizes"/> for how <paramref name="prizes"/> is written; at least one row is required.
+        /// Used only when Kind is Chest; validated in Build.
         /// </summary>
         public ItemDefinitionBuilder SetChest(bool rare, string color, string prizes)
         {
@@ -625,8 +625,8 @@ namespace CradleLoader.Addons.Definitions
         }
 
         /// <summary>
-        /// 食物信息，见 <see cref="ItemFoodInfo"/>。<paramref name="effects"/> 的写法见 <see cref="AddonFoodEffects"/>。
-        /// 只在 Kind 为 Food 时使用，Build 时校验。
+        /// Food info; see <see cref="ItemFoodInfo"/>. See <see cref="AddonFoodEffects"/> for how <paramref name="effects"/> is written.
+        /// Used only when Kind is Food; validated in Build.
         /// </summary>
         public ItemDefinitionBuilder SetFood(int fullness, string effects, bool drink, bool edibleInBattle, bool rots, float digestRate)
         {
@@ -639,21 +639,21 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
-        /// <summary>用模组 Res 里的图片当图标，见 <see cref="AddonDefinition.IconImage"/>。</summary>
+        /// <summary>Uses an image from the mod's Res as the icon; see <see cref="AddonDefinition.IconImage"/>.</summary>
         public ItemDefinitionBuilder SetIconImage(Func<XX.MImage> image)
         {
             iconImage = image;
             return this;
         }
 
-        /// <summary>设置回调类型。</summary>
+        /// <summary>Sets the callback type.</summary>
         public ItemDefinitionBuilder SetBehavior(Type type)
         {
             behaviorType = type;
             return this;
         }
 
-        /// <summary>校验并生成物品定义。</summary>
+        /// <summary>Validates and builds the item definition.</summary>
         public ItemDefinition Build()
         {
             if (kind == AddonItemKind.Chest && behaviorType != null)
@@ -805,7 +805,7 @@ namespace CradleLoader.Addons.Definitions
             return new ItemFoodInfo(foodFullness, effects, foodDrink, foodEdibleInBattle, foodRots, foodDigestRate);
         }
 
-        /// <summary>没调过 SetStaff 时用的属性：每个有默认值的属性取默认值。</summary>
+        /// <summary>Attributes used when SetStaff was never called: every attribute with a default takes it.</summary>
         private static string DefaultStaffStats()
         {
             var defaults = new List<KeyValuePair<string, string>>();
@@ -823,7 +823,7 @@ namespace CradleLoader.Addons.Definitions
             new AddonDefinitionException("Item '" + id + "' has an unknown status '" + value + "'.");
     }
 
-    /// <summary>三种定义 Builder 共用的校验：id、来源程序集，以及 Behavior 是否实现了对应契约。</summary>
+    /// <summary>Validation shared by the three definition builders: id, source assembly, and whether the Behavior implements the matching contract.</summary>
     internal static class AddonDefinitionGuard
     {
         internal static void Validate(
@@ -851,7 +851,7 @@ namespace CradleLoader.Addons.Definitions
         }
     }
 
-    /// <summary>插件定义的构建器。</summary>
+    /// <summary>Builder for plugin definitions.</summary>
     public sealed class PluginDefinitionBuilder
     {
         private readonly string id;
@@ -864,24 +864,24 @@ namespace CradleLoader.Addons.Definitions
         private Assembly providerAssembly;
         private Func<XX.MImage> iconImage;
 
-        /// <summary>插件的 id。</summary>
+        /// <summary>The plugin's id.</summary>
         public PluginDefinitionBuilder(string id) => this.id = id;
 
-        /// <summary>设置定义所在的程序集（模组的 dll）。</summary>
+        /// <summary>Sets the assembly that defines it (the mod's dll).</summary>
         public PluginDefinitionBuilder SetProviderAssembly(Assembly assembly)
         {
             providerAssembly = assembly;
             return this;
         }
 
-        /// <summary>设置所属物品的 id，格式见 <see cref="AddonIdentifier"/>。</summary>
+        /// <summary>Sets the id of the item it belongs to; see <see cref="AddonIdentifier"/> for the format.</summary>
         public PluginDefinitionBuilder SetOwnerItem(string value)
         {
             itemId = value ?? string.Empty;
             return this;
         }
 
-        /// <summary>设置名字、说明和图标，写法同 <see cref="PluginDefinition.TitleKey"/> 和 <see cref="PluginDefinition.Icon"/>。</summary>
+        /// <summary>Sets the name, description and icon, in the same form as <see cref="PluginDefinition.TitleKey"/> and <see cref="PluginDefinition.Icon"/>.</summary>
         public PluginDefinitionBuilder SetPresentation(string title, string description, string iconValue)
         {
             titleKey = title ?? string.Empty;
@@ -890,28 +890,28 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
-        /// <summary>设置装上要占的插槽数，须 ≥ 0，默认 1。</summary>
+        /// <summary>Sets how many slots it takes when equipped; must be ≥ 0, defaults to 1.</summary>
         public PluginDefinitionBuilder SetCost(int value)
         {
             cost = value;
             return this;
         }
 
-        /// <summary>用模组 Res 里的图片当图标，见 <see cref="AddonDefinition.IconImage"/>。</summary>
+        /// <summary>Uses an image from the mod's Res as the icon; see <see cref="AddonDefinition.IconImage"/>.</summary>
         public PluginDefinitionBuilder SetIconImage(Func<XX.MImage> image)
         {
             iconImage = image;
             return this;
         }
 
-        /// <summary>设置回调类型，要实现 <see cref="IPluginBehavior"/>。</summary>
+        /// <summary>Sets the callback type, which must implement <see cref="IPluginBehavior"/>.</summary>
         public PluginDefinitionBuilder SetBehavior(Type type)
         {
             behaviorType = type;
             return this;
         }
 
-        /// <summary>校验并生成插件定义。</summary>
+        /// <summary>Validates and builds the plugin definition.</summary>
         public PluginDefinition Build()
         {
             AddonDefinitionGuard.Validate(id, providerAssembly, behaviorType, typeof(IPluginBehavior));
@@ -932,7 +932,7 @@ namespace CradleLoader.Addons.Definitions
         }
     }
 
-    /// <summary>技能定义的构建器。</summary>
+    /// <summary>Builder for skill definitions.</summary>
     public sealed class SkillDefinitionBuilder
     {
         private readonly string id;
@@ -947,24 +947,24 @@ namespace CradleLoader.Addons.Definitions
         private Assembly providerAssembly;
         private Func<XX.MImage> iconImage;
 
-        /// <summary>技能的 id。</summary>
+        /// <summary>The skill's id.</summary>
         public SkillDefinitionBuilder(string id) => this.id = id;
 
-        /// <summary>设置定义所在的程序集（模组的 dll）。</summary>
+        /// <summary>Sets the assembly that defines it (the mod's dll).</summary>
         public SkillDefinitionBuilder SetProviderAssembly(Assembly assembly)
         {
             providerAssembly = assembly;
             return this;
         }
 
-        /// <summary>设置所属物品的 id，格式见 <see cref="AddonIdentifier"/>。</summary>
+        /// <summary>Sets the id of the item it belongs to; see <see cref="AddonIdentifier"/> for the format.</summary>
         public SkillDefinitionBuilder SetOwnerItem(string value)
         {
             itemId = value ?? string.Empty;
             return this;
         }
 
-        /// <summary>设置名字、说明和图标，写法同 <see cref="SkillDefinition.TitleKey"/> 和 <see cref="SkillDefinition.Icon"/>。</summary>
+        /// <summary>Sets the name, description and icon, in the same form as <see cref="SkillDefinition.TitleKey"/> and <see cref="SkillDefinition.Icon"/>.</summary>
         public SkillDefinitionBuilder SetPresentation(string title, string description, string iconValue)
         {
             titleKey = title ?? string.Empty;
@@ -973,42 +973,42 @@ namespace CradleLoader.Addons.Definitions
             return this;
         }
 
-        /// <summary>设置什么时候学会，默认 <see cref="AddonSkillUnlockPolicy.ConsumeOwnerItem"/>。</summary>
+        /// <summary>Sets when the skill is learned; defaults to <see cref="AddonSkillUnlockPolicy.ConsumeOwnerItem"/>.</summary>
         public SkillDefinitionBuilder SetUnlock(AddonSkillUnlockPolicy value)
         {
             unlock = value;
             return this;
         }
 
-        /// <summary>技能菜单里列在哪个分页，默认 Attack。</summary>
+        /// <summary>Which tab of the skill menu it is listed under; defaults to Attack.</summary>
         public SkillDefinitionBuilder SetTab(AddonSkillTab value)
         {
             tab = value;
             return this;
         }
 
-        /// <summary>按这个键触发（见 <see cref="AddonSkillKeys"/>）；Behavior 要实现 <see cref="ISkillTriggerBehavior"/>。</summary>
+        /// <summary>Triggered by these keys (see <see cref="AddonSkillKeys"/>); the Behavior must implement <see cref="ISkillTriggerBehavior"/>.</summary>
         public SkillDefinitionBuilder SetTriggerKey(string value)
         {
             triggerKey = (value ?? string.Empty).Trim();
             return this;
         }
 
-        /// <summary>用模组 Res 里的图片当图标，见 <see cref="AddonDefinition.IconImage"/>。</summary>
+        /// <summary>Uses an image from the mod's Res as the icon; see <see cref="AddonDefinition.IconImage"/>.</summary>
         public SkillDefinitionBuilder SetIconImage(Func<XX.MImage> image)
         {
             iconImage = image;
             return this;
         }
 
-        /// <summary>设置回调类型。</summary>
+        /// <summary>Sets the callback type.</summary>
         public SkillDefinitionBuilder SetBehavior(Type type)
         {
             behaviorType = type;
             return this;
         }
 
-        /// <summary>校验并生成技能定义。</summary>
+        /// <summary>Validates and builds the skill definition.</summary>
         public SkillDefinition Build()
         {
             AddonDefinitionGuard.Validate(id, providerAssembly, behaviorType,
@@ -1045,10 +1045,10 @@ namespace CradleLoader.Addons.Definitions
         }
     }
 
-    /// <summary>定义校验不通过时抛出的异常。</summary>
+    /// <summary>Exception thrown when a definition fails validation.</summary>
     public sealed class AddonDefinitionException : Exception
     {
-        /// <summary>消息写明是哪个定义、哪一项不对。</summary>
+        /// <summary>The message says which definition and which entry is wrong.</summary>
         public AddonDefinitionException(string message) : base(message) { }
     }
 }

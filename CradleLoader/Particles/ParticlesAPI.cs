@@ -2,10 +2,10 @@ using CradleLoader.Particles.Effects;
 
 namespace CradleLoader.Particles
 {
-    /// <summary>CradleLoader.Particles 对外 API 根入口。</summary>
+    /// <summary>Root entry point of the CradleLoader.Particles public API.</summary>
     public static class ParticlesAPI
     {
-        /// <summary>特效入口：登记 .ceffect 文件，在地图上播放 SETTER 时间线和单粒子。</summary>
+        /// <summary>Effects: register .ceffect files and play SETTER timelines and single particles on the map.</summary>
         public static EffectAPI Effects { get; } = new EffectAPI();
     }
 }

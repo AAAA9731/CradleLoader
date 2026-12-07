@@ -4,12 +4,12 @@ using XX;
 
 namespace CradleLoader.Events
 {
-    /// <summary>取事件行里命令名之后的参数。</summary>
+    /// <summary>Gets the arguments after the command name in an event line.</summary>
     internal static class EventLine
     {
         /// <summary>
-        /// 和原版命令拿到的参数一样：用原版读取器切好的词（空格、tab、逗号都是分隔符，<c>$变量</c> 已经换成值，<c>//</c> 注释已去掉）。
-        /// 不自己按原文切：行里有变量时读取器保存的原文已经是替换后的拼接，自己再切会和原版命令不一致。
+        /// Same arguments vanilla commands get: words split by the game's reader (space, tab and comma are separators, <c>$variables</c> are already replaced by values, <c>//</c> comments are removed).
+        /// The raw text is not split here: when a line has variables, the reader's saved text is already the substituted concatenation, and splitting it again would differ from vanilla commands.
         /// </summary>
         internal static string[] SplitArgs(StringHolder rER)
         {
@@ -29,8 +29,8 @@ namespace CradleLoader.Events
         }
 
         /// <summary>
-        /// 当前命令所在的事件和行号，供报错用，例如 <c>event 'xxx', line 12</c>；事件名或行号取不到时只留能取到的那一项，两者都没有时返回 null。
-        /// 行号和原版 <c>EV</c> 的报错一样：读取器的 <c>get_cur_line()</c> 是当前行的下标，这里 +1。出错时返回 null。
+        /// Event and line number of the current command, for error messages, e.g. <c>event 'xxx', line 12</c>; if the event name or line number is unavailable only the available part is kept, and null is returned when neither is available.
+        /// Line numbers match vanilla <c>EV</c> errors: the reader's <c>get_cur_line()</c> is the current line's index, so +1 here. Returns null on error.
         /// </summary>
         internal static string Where(StringHolder rER)
         {
@@ -53,7 +53,7 @@ namespace CradleLoader.Events
             }
         }
 
-        /// <summary>报错消息尾部接的位置：有位置时为 <c> at {where}</c>，否则为空串。</summary>
+        /// <summary>Location appended to error messages: <c> at {where}</c> when there is a location, otherwise an empty string.</summary>
         internal static string At(string where)
         {
             return (where == null) ? "" : " at " + where;

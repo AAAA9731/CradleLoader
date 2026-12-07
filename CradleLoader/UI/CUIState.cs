@@ -1,18 +1,18 @@
 namespace CradleLoader.UI
 {
-    /// <summary><see cref="CUIRuntime"/> 的生命周期状态。</summary>
+    /// <summary>Lifecycle state of a <see cref="CUIRuntime"/>.</summary>
     public enum CUIState
     {
-        /// <summary>还没构建：没有 GameObject 和 UiBoxDesignerFamily。</summary>
+        /// <summary>Not built yet: no GameObject or UiBoxDesignerFamily.</summary>
         Unbuilt,
 
-        /// <summary>已构建，正在显示。</summary>
+        /// <summary>Built and shown.</summary>
         Shown,
 
-        /// <summary>已构建，隐藏中。</summary>
+        /// <summary>Built and hidden.</summary>
         Hidden,
 
-        /// <summary>已销毁，不能再用。</summary>
+        /// <summary>Destroyed; no longer usable.</summary>
         Destroyed
     }
 }

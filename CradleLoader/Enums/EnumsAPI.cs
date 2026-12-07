@@ -4,16 +4,16 @@ using System.Collections.Generic;
 namespace CradleLoader.Enums
 {
     /// <summary>
-    /// 扩展原版写死的枚举，从 <see cref="CLAPI.Enums"/> 取。用法（ESC 菜单分类就是这样扩的）：
+    /// Extends enums hard-coded in the game, from <see cref="CLAPI.Enums"/>. Usage (this is how ESC menu categories are extended):
     /// <code>
     /// EnumExtender&lt;nel.gm.CATEG&gt; categories = CLAPI.Enums.For&lt;nel.gm.CATEG&gt;();
-    /// nel.gm.CATEG mine = categories.Add("mymod", owner: myCategory).Value;   // 12、13 …… 原版名字解析也认得 "mymod"
+    /// nel.gm.CATEG mine = categories.Add("mymod", owner: myCategory).Value;   // 12, 13 ... the game's name lookup also recognizes "mymod"
     /// </code>
-    /// 值会写进存档的枚举用区间分配并持久化：
+    /// Enums whose values are written to saves use range allocation with persistence:
     /// <code>
     /// CLAPI.Enums.For&lt;MGKIND&gt;(EnumAllocation.Persistent(30000)).Add("mymod.fire_ball", name: "MYMOD_FIRE_BALL");
     /// </code>
-    /// 原版按枚举值开的数组用 <see cref="EnumExtender{TEnum}.EnsureCapacity{T}"/> 撑大。
+    /// Arrays vanilla indexes by enum value are grown with <see cref="EnumExtender{TEnum}.EnsureCapacity{T}"/>.
     /// </summary>
     public sealed class EnumsAPI
     {
@@ -22,8 +22,8 @@ namespace CradleLoader.Enums
         readonly Dictionary<Type, object> extenders = new();
 
         /// <summary>
-        /// 取某个枚举的扩展登记表，第一次取时决定分配方式（缺省 <see cref="EnumAllocation.AfterDefined"/>）。
-        /// 之后再传入不同的分配方式会抛异常：同一个枚举的值只能按一种规则分配，否则不同模组会撞值。
+        /// Gets the extension registry of an enum; the first call decides the allocation mode (default <see cref="EnumAllocation.AfterDefined"/>).
+        /// Passing a different mode later throws: one enum's values can follow only one rule, or different mods would collide.
         /// </summary>
         public EnumExtender<TEnum> For<TEnum>(EnumAllocation allocation = null) where TEnum : struct, Enum
         {

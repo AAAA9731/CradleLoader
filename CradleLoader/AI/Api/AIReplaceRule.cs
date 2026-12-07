@@ -6,8 +6,8 @@ using m2d;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 一条替换规则。对象出现时，命中的敌人或原版 NPC 改由行为树接管。
-/// <see cref="Dispose"/> 撤销规则：接管它的对象解除行为，恢复原版；其它仍有效的规则会重新尝试接管。
+/// A replacement rule. When an object appears, matching enemies or vanilla NPCs are taken over by a behavior tree.
+/// <see cref="Dispose"/> revokes the rule: objects it took over lose the behavior and return to vanilla; other rules still in effect try to take them over again.
 /// </summary>
 public sealed class AIReplaceRule : IDisposable
 {
@@ -24,25 +24,25 @@ public sealed class AIReplaceRule : IDisposable
         Parameters = parameters;
     }
 
-    /// <summary>"Enemy" 或 "Npc"。</summary>
+    /// <summary>"Enemy" or "Npc".</summary>
     public string Kind { get; }
 
-    /// <summary>敌人为 <c>ENEMYID</c> 的名字，NPC 为 "地图key/NPC key"，谓词规则为 "custom"。</summary>
+    /// <summary>The <c>ENEMYID</c> name for enemies, "map key/NPC key" for NPCs, and "custom" for predicate rules.</summary>
     public string Target { get; }
 
-    /// <summary>接管时挂上的行为 id。</summary>
+    /// <summary>Id of the behavior attached on takeover.</summary>
     public string BehaviorId { get; }
 
-    /// <summary>登记者的模组名，取不到时为程序集名。</summary>
+    /// <summary>Name of the registering mod; the assembly name if unavailable.</summary>
     public string Owner { get; }
 
-    /// <summary>登记时的优先级，同一对象命中多条规则时比较它。见 <see cref="AIReplaceOptions.Priority"/>。</summary>
+    /// <summary>Priority at registration, compared when an object matches several rules. See <see cref="AIReplaceOptions.Priority"/>.</summary>
     public int Priority { get; }
 
-    /// <summary>累计接管次数。同一对象被别的规则替换后再次被接管，也计一次。</summary>
+    /// <summary>Total number of takeovers. An object taken over again after being replaced by another rule also counts.</summary>
     public int Matched { get; private set; }
 
-    /// <summary>规则已撤销。撤销后不接管新对象，已接管的对象已恢复原版。</summary>
+    /// <summary>The rule has been revoked. A revoked rule takes over no new objects, and the objects it took over are back to vanilla.</summary>
     public bool IsDisposed { get; private set; }
 
     internal long Sequence { get; }
@@ -53,6 +53,6 @@ public sealed class AIReplaceRule : IDisposable
 
     internal void MarkDisposed() => IsDisposed = true;
 
-    /// <summary>撤销规则。重复调用无效。</summary>
+    /// <summary>Revokes the rule. Calling it again has no effect.</summary>
     public void Dispose() => AIReplaceRegistry.Remove(this);
 }

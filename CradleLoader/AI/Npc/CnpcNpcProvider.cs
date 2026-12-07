@@ -44,7 +44,7 @@ internal sealed class CnpcNpcProvider : INpcBodyProvider
     }
 }
 
-/// <summary>.cnpc 的躯体。放魔法的部分在 <see cref="CLCasterBody"/>。</summary>
+/// <summary>The .cnpc body. The magic-casting part is in <see cref="CLCasterBody"/>.</summary>
 internal sealed class CLCnpcBody : CLCasterBody
 {
     M2PxlAnimatorRT? animator;

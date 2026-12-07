@@ -3,16 +3,16 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Res.Mounts
 {
-    /// <summary>按 <see cref="ResourceKind"/> 探测候选扩展名，探测顺序即优先级。</summary>
+    /// <summary>Candidate extensions to probe per <see cref="ResourceKind"/>; probe order is priority.</summary>
     internal static class ResourceKindExtensions
     {
         private static readonly string[] TextureExtensions = { ".png", ".jpg", ".jpeg" };
         private static readonly string[] PxlsExtensions = { ".pxls", ".pxl" };
-        // 不认 mp3：没有 mp3 解码器。
+        // No mp3: there is no mp3 decoder.
         private static readonly string[] AudioExtensions = { ".ogg", ".wav" };
         private static readonly string[] VideoExtensions = { ".mp4" };
 
-        /// <summary>空数组表示不做扩展名探测（<see cref="ResourceKind.Bytes"/> 专用，路径必须自带扩展名）。</summary>
+        /// <summary>An empty array means no extension probing (only for <see cref="ResourceKind.Bytes"/>; the path must include its extension).</summary>
         internal static IReadOnlyList<string> CandidateExtensions(this ResourceKind kind)
         {
             switch (kind)

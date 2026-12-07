@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Save.Format
 {
-    /// <summary>容器 framing 的大端整数读写。读取前先查边界，越界返回 false，不抛异常。</summary>
+    /// <summary>Big-endian integer reads and writes for the container framing. Bounds are checked before reading; out of bounds returns false without throwing.</summary>
     internal static class BigEndian
     {
         internal static void WriteUInt16(List<byte> buffer, ushort value)
@@ -79,7 +79,7 @@ namespace CradleLoader.Save.Format
             {
                 if (c > 0x7F)
                 {
-                    throw new ArgumentOutOfRangeException(nameof(ascii), ascii, "魔数必须是纯 ASCII。");
+                    throw new ArgumentOutOfRangeException(nameof(ascii), ascii, "Magic number must be pure ASCII.");
                 }
 
                 buffer.Add((byte)c);

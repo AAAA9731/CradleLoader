@@ -7,81 +7,81 @@ using XX;
 
 namespace CradleLoader.UI
 {
-    /// <summary>画布里控件按哪个角或边对齐：X、Y 是离这个锚点的距离（右、下锚点时往里算）。</summary>
+    /// <summary>Which corner or edge of the canvas a control aligns to: X and Y are the distances from that anchor (measured inward for right and bottom anchors).</summary>
     public enum CuiAnchor
     {
-        /// <summary>对齐画布左上角：控件离左边 x、离上边 y。</summary>
+        /// <summary>Align to the canvas's top-left corner: the control is x from the left and y from the top.</summary>
         TopLeft,
-        /// <summary>对齐画布上边中点：控件水平居中后偏移 x、离上边 y。</summary>
+        /// <summary>Align to the canvas's top center: the control is centered horizontally, offset by x, and y from the top.</summary>
         Top,
-        /// <summary>对齐画布右上角：控件离右边 x、离上边 y。</summary>
+        /// <summary>Align to the canvas's top-right corner: the control is x from the right and y from the top.</summary>
         TopRight,
-        /// <summary>对齐画布左边中点：控件离左边 x、竖直居中后偏移 y。</summary>
+        /// <summary>Align to the canvas's left center: the control is x from the left, centered vertically, offset by y.</summary>
         Left,
-        /// <summary>对齐画布中心：控件水平、竖直都居中后偏移 x、y。</summary>
+        /// <summary>Align to the canvas's center: the control is centered horizontally and vertically, offset by x and y.</summary>
         Center,
-        /// <summary>对齐画布右边中点：控件离右边 x、竖直居中后偏移 y。</summary>
+        /// <summary>Align to the canvas's right center: the control is x from the right, centered vertically, offset by y.</summary>
         Right,
-        /// <summary>对齐画布左下角：控件离左边 x、离下边 y。</summary>
+        /// <summary>Align to the canvas's bottom-left corner: the control is x from the left and y from the bottom.</summary>
         BottomLeft,
-        /// <summary>对齐画布下边中点：控件水平居中后偏移 x、离下边 y。</summary>
+        /// <summary>Align to the canvas's bottom center: the control is centered horizontally, offset by x, and y from the bottom.</summary>
         Bottom,
-        /// <summary>对齐画布右下角：控件离右边 x、离下边 y。</summary>
+        /// <summary>Align to the canvas's bottom-right corner: the control is x from the right and y from the bottom.</summary>
         BottomRight,
     }
 
     /// <summary>
-    /// 画布：嵌在流式窗口里的一块固定大小的区域，里面的控件按坐标放，而不是原版的从左往右、一行一行排。
-    /// 用法：<see cref="Begin"/> 开一块画布，每个控件放之前调一次 <see cref="At"/> 登记位置，再照常 <c>designer.addP</c>、<c>addButton</c>……，最后 <see cref="End"/>。
-    /// 控件仍由原版建，名字查找、数值、绑定、显隐都照旧；只有"放在哪"换成了登记的坐标，显隐切换重排后也回到原处。
+    /// Canvas: a fixed-size area embedded in a flow window whose controls are placed by coordinates instead of the game's left-to-right, row-by-row layout.
+    /// Usage: open a canvas with <see cref="Begin"/>, call <see cref="At"/> before each control to record its position, then <c>designer.addP</c>, <c>addButton</c>… as usual, and finally <see cref="End"/>.
+    /// Controls are still built by the game, so name lookup, values, bindings and visibility work as before; only "where it goes" becomes the recorded coordinates, which also hold after a visibility change relays out.
     /// </summary>
     /// <remarks>
-    /// 坐标单位是像素，原点在画布左上角，y 向下。有的原版控件由几个块组成（比如带数值框的滑条 addSliderCT），
-    /// 登记的位置给第一个块，同一个控件后面的块紧接着往右放（上边对齐，间隔 <see cref="ChainGap"/>），和原版在一行里的排法一样；
-    /// 规则是"At 之后、下一个 At 之前放进来的块依次往右接"。画布里一个 At 都还没调过时放进来的块按原版流式从左上角排。
-    /// 画布里不要改行对齐（alignx），原版行尾的对齐调整会挪动同一行的控件。
+    /// Coordinates are pixels, origin at the canvas's top-left, y downward. Some game controls consist of several blocks (for example the slider with value box addSliderCT);
+    /// the recorded position goes to the first block and the control's later blocks follow to the right (top-aligned, <see cref="ChainGap"/> apart), as the game lays them out in a row;
+    /// the rule is "blocks added after an At and before the next At chain to the right". Blocks added before any At in the canvas flow from the top-left like the game's layout.
+    /// Do not change row alignment (alignx) inside a canvas: the game's end-of-row alignment adjustment moves controls in the same row.
     /// <para>
-    /// 叠放：互相重叠的块后放的在前（<see cref="End"/> 时把后放的块挪到和它重叠的先放的块（连同里面嵌套的内容）前面，
-    /// 最多往前 <see cref="MaxLift"/>）；不重叠的块不动。画布里要按行排的一块区域用 <see cref="BeginPanel"/>（流式面板，里面可以放列表）。
+    /// Stacking: among overlapping blocks the later one is in front (at <see cref="End"/>, a later block is moved in front of the earlier blocks it overlaps, including their nested content,
+    /// by at most <see cref="MaxLift"/>); non-overlapping blocks stay put. For an area inside the canvas laid out in rows, use <see cref="BeginPanel"/> (a flow panel that can hold lists).
     /// </para>
     /// </remarks>
     public static class CuiCanvas
     {
         /// <summary>
-        /// 同一个控件的几个块之间、往右接着放时的间隔，像素。和窗口里块之间的间隔一样（原版 Designer.item_margin_x_px 的默认值），
-        /// 带数值框的滑条、搜索栏在画布里和在流式里长得一样，编辑器也按同一个间隔预览。
+        /// Gap in pixels between the blocks of one control chained to the right. Same as the gap between blocks in a window (the default of the game's Designer.item_margin_x_px),
+        /// so a slider with value box or a search bar looks the same in a canvas as in a flow, and the editor previews with the same gap.
         /// </summary>
         internal const float ChainGap = 14f;
 
-        /// <summary>重叠的块之间隔多远：后放的块在先放的块最前面的内容再往前这么多。</summary>
+        /// <summary>Spacing between overlapping blocks: the later block sits this much in front of the frontmost content of the earlier block.</summary>
         internal const float LayerGap = 0.004f;
 
-        /// <summary>画布里的块最多比最底层往前多少：画布再怎么叠也在窗口往前 0.05 以内，盖不过确认框（UiDepth.CuiDialogLift）。</summary>
+        /// <summary>How far in front of the bottom layer a canvas block can go at most: however deep the stacking, it stays within 0.05 in front of the window and never covers the dialog (UiDepth.CuiDialogLift).</summary>
         internal const float MaxLift = 0.04f;
 
-        /// <summary>原版放块时给的 z（Designer.addItem 的默认 shift_z）；最底层就是它。</summary>
+        /// <summary>The z the game gives a placed block (the default shift_z of Designer.addItem); this is the bottom layer.</summary>
         const float BaseDepth = -0.01f;
 
-        /// <summary>流式面板里控件之间的间隔，同窗口（原版 Designer.item_margin_x_px_、item_margin_y_px_ 的默认值）。</summary>
+        /// <summary>Spacing between controls in a flow panel, same as a window (defaults of the game's Designer.item_margin_x_px_ and item_margin_y_px_).</summary>
         internal const float PanelItemMarginX = 14f;
 
         internal const float PanelItemMarginY = 18f;
 
         static readonly ConditionalWeakTable<DesignerRow, State> states = new ConditionalWeakTable<DesignerRow, State>();
 
-        /// <summary>建过画布才需要在每次放置时查表；绝大多数界面一块画布也没有。</summary>
+        /// <summary>Lookups on each placement are only needed once a canvas has been built; most UIs have no canvas.</summary>
         static bool anyCanvas;
 
         /// <summary>
-        /// 在 <paramref name="designer"/> 当前位置开一块 <paramref name="width"/>×<paramref name="height"/> 的画布，之后放进 designer 的控件都进这块画布，直到 <see cref="End"/>。
-        /// 画布本身在流式里占一个块的位置，前后照常换行；在另一块画布里开时，它就是那块画布里的一个块（先 <see cref="At"/> 登记它的位置）。
+        /// Opens a <paramref name="width"/>×<paramref name="height"/> canvas at the current position of <paramref name="designer"/>; controls added to the designer go into this canvas until <see cref="End"/>.
+        /// The canvas itself takes one block's place in the flow, with line breaks around it as usual; opened inside another canvas, it is a block of that canvas (record its position with <see cref="At"/> first).
         /// </summary>
-        /// <param name="designer">要放画布的 Designer。</param>
-        /// <param name="name">画布在窗口里的检索名，同一个窗口里不能重复。</param>
-        /// <param name="width">画布宽，像素，必须大于 0。</param>
-        /// <param name="height">画布高，像素，必须大于 0。</param>
-        /// <param name="scroll">内容超出画布高度时可以滚动；滚动范围取最靠下的控件。</param>
-        /// <returns>画布自己的子面板（原版 Designer）。</returns>
+        /// <param name="designer">The Designer to place the canvas in.</param>
+        /// <param name="name">The canvas's lookup name in the window; must be unique within the window.</param>
+        /// <param name="width">Canvas width in pixels; must be greater than 0.</param>
+        /// <param name="height">Canvas height in pixels; must be greater than 0.</param>
+        /// <param name="scroll">Scrollable when content exceeds the canvas height; the scroll range extends to the lowest control.</param>
+        /// <returns>The canvas's own sub-panel (a game Designer).</returns>
         public static Designer Begin(Designer designer, string name, float width, float height, bool scroll = false)
         {
             if (designer == null)
@@ -94,10 +94,10 @@ namespace CradleLoader.UI
                 throw new ArgumentOutOfRangeException(nameof(width), "A canvas needs a positive width and height.");
             }
 
-            // 开在最里层还开着的面板里：原版 addTab 遇到已经开着的子面板会先把它结束掉，所以要在最里层那个上面开，才能嵌套。
+            // Open inside the innermost panel still open: the game's addTab ends an already-open sub-panel first, so nesting only works by opening on the innermost one.
             Designer tab = Innermost(designer).addTab(name, width, height, width, height, scroll);
 
-            // 原版子面板（Small）四周留 4×2 的边距、控件之间留空隙；画布要坐标原点就是左上角，全部清零。须在 init 之前设，init 时才交给行管理器。
+            // The game's sub-panel (Small) leaves a 4×2 margin around and gaps between controls; a canvas wants its coordinate origin at the top-left, so all are zeroed. Must be set before init, which hands them to the row manager.
             tab.margin_in_lr = 0f;
             tab.margin_in_tb = 0f;
             tab.item_margin_x_px = 0f;
@@ -111,9 +111,9 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 让整个窗口按坐标放：之后直接放进 <paramref name="window"/> 的控件都按 <see cref="At"/> 登记的位置放（原点是窗口内容区左上角），
-        /// 不再从左往右排；画布、面板照样可以开在里面。.cui 里 Window 的 Layout="Canvas" 生成的就是它，放完调 <see cref="EndWindow"/>。
-        /// 可滚动的窗口：锚点按可见区域算，滚动范围取最靠下的控件。
+        /// Lays out the whole window by coordinates: controls added directly to <paramref name="window"/> afterwards go to the positions recorded with <see cref="At"/> (origin at the window content area's top-left)
+        /// instead of left to right; canvases and panels can still be opened inside. This is what Layout="Canvas" on a Window in .cui generates; call <see cref="EndWindow"/> when done.
+        /// In a scrollable window, anchors are computed from the visible area and the scroll range extends to the lowest control.
         /// </summary>
         public static void BeginWindow(Designer window)
         {
@@ -125,15 +125,15 @@ namespace CradleLoader.UI
             window.checkInit();
             window.alignx = ALIGN.LEFT;
 
-            // 同一个窗口重建（Clear 之后再建）时行管理器还是原来那个：换一份新的状态，旧的登记都不要了。
+            // When the same window is rebuilt (built again after Clear) the row manager is the same one: switch to fresh state and drop all old records.
             states.Remove(window.Row);
             states.Add(window.Row, new State(window.inh));
             anyCanvas = true;
         }
 
         /// <summary>
-        /// 去掉 <paramref name="designer"/> 上的画布登记。窗口被别的内容复用时调用（ESC 菜单所有分类共用一个内容区），
-        /// 不然之后原版放进来的块也会按画布规则排。
+        /// Removes the canvas record from <paramref name="designer"/>. Call when the window is reused for other content (all ESC menu categories share one content area),
+        /// otherwise blocks the game adds later would also be laid out by canvas rules.
         /// </summary>
         internal static void Forget(Designer designer)
         {
@@ -143,7 +143,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>整窗按坐标放的窗口放完了：按重叠关系给控件分层（后放的在前），同 <see cref="End"/>。</summary>
+        /// <summary>Finishes a window laid out by coordinates: layers its controls by overlap (later in front), same as <see cref="End"/>.</summary>
         public static void EndWindow(Designer window)
         {
             if (window == null)
@@ -158,15 +158,15 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 在画布里开一块流式面板：它在画布里按 <see cref="At"/> 登记的位置放（先 At 再 BeginPanel），里面的控件照原版从左往右、一行一行排，列表区放在这里面。
-        /// 在流式窗口里直接开也行，就是一块固定大小的子面板。用 <see cref="End"/> 结束。
+        /// Opens a flow panel in a canvas: it goes at the position recorded with <see cref="At"/> (At first, then BeginPanel), and its controls flow left to right, row by row as in the game; put list areas here.
+        /// It can also be opened directly in a flow window, as a fixed-size sub-panel. End it with <see cref="End"/>.
         /// </summary>
-        /// <param name="designer">要放面板的 Designer。</param>
-        /// <param name="name">面板在窗口里的检索名，同一个窗口里不能重复。</param>
-        /// <param name="width">面板宽，像素，必须大于 0。</param>
-        /// <param name="height">面板高，像素，必须大于 0。</param>
-        /// <param name="scroll">内容超出面板高度时可以滚动。</param>
-        /// <returns>面板自己的子面板（原版 Designer）。</returns>
+        /// <param name="designer">The Designer to place the panel in.</param>
+        /// <param name="name">The panel's lookup name in the window; must be unique within the window.</param>
+        /// <param name="width">Panel width in pixels; must be greater than 0.</param>
+        /// <param name="height">Panel height in pixels; must be greater than 0.</param>
+        /// <param name="scroll">Scrollable when content exceeds the panel height.</param>
+        /// <returns>The panel's own sub-panel (a game Designer).</returns>
         public static Designer BeginPanel(Designer designer, string name, float width, float height, bool scroll = false)
         {
             if (designer == null)
@@ -181,8 +181,8 @@ namespace CradleLoader.UI
 
             Designer tab = Innermost(designer).addTab(name, width, height, width, height, scroll);
 
-            // 四周不留边，内容从面板左上角排起，和画布、编辑器里画的框对得上；控件之间的间隔和窗口一样（原版 Designer 的默认值，
-            // 左右 14、上下 18；子面板 Small() 会改成 4、6），编辑器按同一套间隔预览。
+            // No margin around, so content starts at the panel's top-left and matches the boxes drawn in canvases and the editor; spacing between controls matches a window (the game's Designer defaults,
+            // 14 horizontal, 18 vertical; the sub-panel Small() changes them to 4 and 6), and the editor previews with the same spacing.
             tab.margin_in_lr = 0f;
             tab.margin_in_tb = 0f;
             tab.item_margin_x_px = PanelItemMarginX;
@@ -193,10 +193,10 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 结束最里层还开着的画布或流式面板，之后的控件回到它外面那一层。保持 Begin 时的大小，不按内容缩放。
-        /// 结束画布时按重叠关系把里面的块前后叠好（后放的在前）。
+        /// Ends the innermost open canvas or flow panel; later controls go back to the enclosing level. Keeps the size given to Begin, not resized to content.
+        /// Ending a canvas stacks its overlapping blocks front to back (later in front).
         /// </summary>
-        /// <exception cref="InvalidOperationException">没有开着的画布或面板。</exception>
+        /// <exception cref="InvalidOperationException">No canvas or panel is open.</exception>
         public static void End(Designer designer)
         {
             if (designer == null)
@@ -216,14 +216,14 @@ namespace CradleLoader.UI
                 ApplyLayers(state);
             }
 
-            // 作为一个块放进外面那一层；不按内容裁剪大小。
+            // Placed as one block in the enclosing level; its size is not trimmed to content.
             parent.endTab(extend_by_using_size: false);
         }
 
         /// <summary>
-        /// 按放的先后把重叠的块叠好：一个块放在和它重叠的、先放的块最前面的内容再往前 <see cref="LayerGap"/>，不和谁重叠就在最底层。
-        /// 原版所有块的 z 都一样（谁画在前面不确定）；嵌套面板里的控件比面板本身还往前（原版每套一层往前 0.01），所以按实际最前面的内容算。
-        /// 重排（显隐切换）只改 x、y，不动 z，所以只在结束画布时做一次。
+        /// Stacks overlapping blocks in placement order: a block goes <see cref="LayerGap"/> in front of the frontmost content of the earlier blocks it overlaps; a block overlapping nothing stays on the bottom layer.
+        /// The game gives every block the same z (which draws in front is undefined); controls in nested panels sit further forward than the panel (the game moves 0.01 forward per level), so the actual frontmost content is used.
+        /// Relayout (visibility changes) only changes x and y, not z, so this is done once when the canvas ends.
         /// </summary>
         static void ApplyLayers(State state)
         {
@@ -252,7 +252,7 @@ namespace CradleLoader.UI
             }
         }
 
-        // 块里的内容（嵌套面板里的控件、按钮的各个部分）最前面比块本身往前多少（≤ 0）。
+        // How far in front of the block itself its content (controls in nested panels, parts of a button) reaches at most (≤ 0).
         static float InnerDepth(Transform transform)
         {
             float own = transform.position.z;
@@ -265,12 +265,12 @@ namespace CradleLoader.UI
             return front - own;
         }
 
-        /// <summary>登记下一个放进当前画布的控件的位置。</summary>
-        /// <param name="designer">画布所在的 Designer，即 <see cref="Begin"/> 传入或返回的那个。</param>
-        /// <param name="x">离锚点的水平距离，像素。左、中锚点往右为正，右锚点往左为正。</param>
-        /// <param name="y">离锚点的竖直距离，像素。上、中锚点往下为正，下锚点往上为正。</param>
-        /// <param name="anchor">控件按画布的哪个角或边对齐，缺省左上角。</param>
-        /// <exception cref="InvalidOperationException">不在 <see cref="Begin"/> 和 <see cref="End"/> 之间。</exception>
+        /// <summary>Records the position of the next control placed in the current canvas.</summary>
+        /// <param name="designer">The Designer holding the canvas, i.e. the one passed to or returned by <see cref="Begin"/>.</param>
+        /// <param name="x">Horizontal distance from the anchor in pixels. Positive is rightward for left and center anchors, leftward for right anchors.</param>
+        /// <param name="y">Vertical distance from the anchor in pixels. Positive is downward for top and center anchors, upward for bottom anchors.</param>
+        /// <param name="anchor">Which corner or edge of the canvas the control aligns to; top-left by default.</param>
+        /// <exception cref="InvalidOperationException">Not between <see cref="Begin"/> and <see cref="End"/>.</exception>
         public static void At(Designer designer, float x, float y, CuiAnchor anchor = CuiAnchor.TopLeft)
         {
             if (designer == null)
@@ -284,8 +284,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 接下来放进 <paramref name="designer"/> 的块之间的横向间隔：在画布里是 <see cref="ChainGap"/>，
-        /// 在流式里是最里层面板的 item_margin_x_px。搜索栏这种几个块凑成一行的控件按它算宽度，才不会被挤到下一行。
+        /// Horizontal gap between the next blocks placed in <paramref name="designer"/>: <see cref="ChainGap"/> in a canvas,
+        /// the innermost panel's item_margin_x_px in a flow. Controls made of several blocks in a row, such as the search bar, compute their width from it so they are not pushed to the next row.
         /// </summary>
         internal static float ItemGap(Designer designer)
         {
@@ -293,7 +293,7 @@ namespace CradleLoader.UI
             return innermost.Row != null && states.TryGetValue(innermost.Row, out _) ? ChainGap : innermost.item_margin_x_px;
         }
 
-        /// <summary>原版往 designer 里放控件时，实际进的是最里层还开着的子面板。</summary>
+        /// <summary>When the game adds a control to a designer, it actually goes into the innermost open sub-panel.</summary>
         static Designer Innermost(Designer designer)
         {
             while (designer.CurTab != null)
@@ -311,8 +311,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 由 <see cref="Patch_DesignerRow_Add_Canvas"/> 在原版"把块放进当前行"时调用：画布里登记过位置的块按坐标放，返回 true 表示已经放好。
-        /// 第一次放时取 <see cref="At"/> 登记的位置并记在块上；之后重排（显隐切换）时按记下的位置放回。
+        /// Called by <see cref="Patch_DesignerRow_Add_Canvas"/> when the game puts a block into the current row: a block with a recorded position in a canvas is placed by coordinates; returns true when placed.
+        /// On first placement the position recorded with <see cref="At"/> is taken and stored on the block; later relayouts (visibility changes) put it back there.
         /// </summary>
         internal static bool TryPlace(DesignerRow row, IDesignerBlock block, float width, float height)
         {
@@ -331,7 +331,7 @@ namespace CradleLoader.UI
             bool isNew = false;
             if (state.Placements.TryGetValue(block, out placement))
             {
-                // 重排：按第一次放时记下的位置放回，不动接续位置。
+                // Relayout: put back at the position stored on first placement; the chain position is not touched.
             }
             else if (state.Pending is Placement pending)
             {
@@ -341,7 +341,7 @@ namespace CradleLoader.UI
             }
             else if (state.Chain is Placement chain)
             {
-                // 同一个控件后面的块：接在上一个块右边，上边对齐（换算成左上角锚点的绝对位置，画布大小不变）。
+                // A later block of the same control: chained to the right of the previous block, top-aligned (converted to an absolute top-left position; the canvas size is unchanged).
                 placement = chain;
                 isNew = true;
             }
@@ -361,7 +361,7 @@ namespace CradleLoader.UI
             transform.SetParent(row.Trs, worldPositionStays: false);
             IN.PosP2(transform, left + width / 2f, -(top + height / 2f));
 
-            // 内容尺寸（滚动范围、子面板用量）取最靠右、最靠下的控件。原版把藏起来的块也放一遍再整体回退行状态，所以藏起来的块不会撑大范围。
+            // Content size (scroll range, sub-panel usage) extends to the rightmost and lowest control. The game places hidden blocks too and then rolls back the row state, so hidden blocks do not enlarge it.
             row.putted_w = Mathf.Max(row.putted_w, left + width);
             row.putted_h = Mathf.Max(row.putted_h, top + height);
             return true;
@@ -374,18 +374,18 @@ namespace CradleLoader.UI
                 Height = height;
             }
 
-            /// <summary>画布内容区的高度（下、中锚点用）；宽度取行管理器的宽度。</summary>
+            /// <summary>Height of the canvas content area (for bottom and center anchors); the width is the row manager's width.</summary>
             internal float Height { get; }
 
             internal Placement? Pending { get; set; }
 
-            /// <summary>下一个没登记位置的块接在哪（上一个块的右边）；还没放过登记的块时为 null。</summary>
+            /// <summary>Where the next block without a recorded position goes (right of the previous block); null before any recorded block has been placed.</summary>
             internal Placement? Chain { get; set; }
 
-            /// <summary>每个块登记的位置；重排时按它放回。</summary>
+            /// <summary>The recorded position of each block; relayout puts blocks back there.</summary>
             internal Dictionary<IDesignerBlock, Placement> Placements { get; } = new Dictionary<IDesignerBlock, Placement>();
 
-            /// <summary>按放的先后记下每个块和它第一次放时占的区域（分层用；Overlaps 不算只碰到边）。</summary>
+            /// <summary>Each block and the area it took on first placement, in placement order (for layering; Overlaps does not count merely touching edges).</summary>
             internal List<Placed> Order { get; } = new List<Placed>();
         }
 
@@ -417,7 +417,7 @@ namespace CradleLoader.UI
 
             internal CuiAnchor Anchor { get; }
 
-            /// <summary>按锚点换算出块左上角离画布左上角的距离。</summary>
+            /// <summary>Converts by anchor to the distance from the canvas's top-left to the block's top-left.</summary>
             internal (float Left, float Top) TopLeft(float canvasWidth, float canvasHeight, float width, float height)
             {
                 float left = Anchor switch
@@ -437,7 +437,7 @@ namespace CradleLoader.UI
         }
     }
 
-    /// <summary>原版"把块放进当前行"：画布里登记过位置的块改为按坐标放。</summary>
+    /// <summary>The game putting a block into the current row: blocks with a recorded position in a canvas are placed by coordinates instead.</summary>
     [HarmonyPatch(typeof(DesignerRow), nameof(DesignerRow.Add), new[] { typeof(IDesignerBlock), typeof(float), typeof(float) })]
     internal static class Patch_DesignerRow_Add_Canvas
     {

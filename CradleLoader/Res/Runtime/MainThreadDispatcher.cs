@@ -3,12 +3,12 @@ using System.Collections.Concurrent;
 
 namespace CradleLoader.Res.Runtime
 {
-    /// <summary>把终结器线程上的动作排到主线程执行（租约没释放就被回收时用）。只在主线程出队，所以用 <see cref="ConcurrentQueue{T}"/> 就够了。</summary>
+    /// <summary>Queues actions from the finalizer thread to run on the main thread (for leases collected without being released). Only the main thread dequeues, so a <see cref="ConcurrentQueue{T}"/> is enough.</summary>
     internal static class MainThreadDispatcher
     {
         private static readonly ConcurrentQueue<Action> queue = new ConcurrentQueue<Action>();
 
-        /// <summary>从任意线程调用，把一个动作排队到下一次主线程 Drain。</summary>
+        /// <summary>Callable from any thread; queues an action for the next main-thread Drain.</summary>
         internal static void Enqueue(Action action)
         {
             if (action == null)
@@ -19,10 +19,10 @@ namespace CradleLoader.Res.Runtime
             queue.Enqueue(action);
         }
 
-        /// <summary>只应由 <see cref="ResPump"/> 在主线程 <c>Update()</c> 里调用。</summary>
+        /// <summary>Only <see cref="ResPump"/> calls this, from main-thread <c>Update()</c>.</summary>
         internal static void Drain()
         {
-            // 每帧最多执行 4096 个，排队的动作又排新动作时不会死循环。
+            // At most 4096 per frame, so actions that queue new actions cannot loop forever.
             int budget = 4096;
             while (budget-- > 0 && queue.TryDequeue(out Action action))
             {

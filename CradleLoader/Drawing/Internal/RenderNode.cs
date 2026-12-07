@@ -5,13 +5,13 @@ using XX;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// 一个 <see cref="DrawNode"/> 在后端里的内容：路径烘焙出的源几何、每段文本一个 <see cref="TextSlot"/>、每张图片一个 <see cref="ImageSlot"/>。
-    /// 这里管按命令流重建与槽位增减、释放；"怎么画上去"由子类决定：<see cref="ScreenNode"/> 提交到 GUI 上的 MeshDrawer，
-    /// <see cref="MapNode"/> 在地图的绘制回调里每帧复制。
+    /// A <see cref="DrawNode"/>'s content in the backend: source geometry baked from paths, one <see cref="TextSlot"/> per text run, one <see cref="ImageSlot"/> per image.
+    /// This class handles rebuilding from the command stream, adding/removing slots and releasing; "how it gets drawn" is up to subclasses: <see cref="ScreenNode"/> submits to MeshDrawers on the GUI,
+    /// <see cref="MapNode"/> copies every frame in the map's draw callback.
     /// </summary>
     /// <remarks>
-    /// 命令里的坐标、尺寸、线宽一律是像素，由 MeshDrawer 按 ppu 换算；源几何是裸的（不挂 GameObject、不需要材质）
-    /// <see cref="MeshDrawer"/>，从不直接提交给渲染管线，所以顶点计数始终完整，各后端提交时用 <c>RotaTempMeshDrawer</c> 整体复制。
+    /// Coordinates, sizes and line widths in commands are always pixels, converted by MeshDrawer using ppu; the source geometry is a bare <see cref="MeshDrawer"/> (no GameObject, no material)
+    /// that is never submitted to the render pipeline directly, so vertex counts stay complete; each backend copies it whole through <c>RotaTempMeshDrawer</c> when submitting.
     /// </remarks>
     internal abstract class RenderNode
     {
@@ -22,7 +22,7 @@ namespace CradleLoader.Drawing.Internal
 
         internal DrawNode Owner { get; }
 
-        /// <summary>全部路径烘焙进这一份源几何；还没落地过一次构建时为 <c>null</c>。</summary>
+        /// <summary>All paths are baked into this one source geometry; <c>null</c> until a build has been applied once.</summary>
         internal MeshDrawer SourceShape { get; private set; }
 
         internal List<TextSlot> Texts { get; } = new();
@@ -31,12 +31,12 @@ namespace CradleLoader.Drawing.Internal
 
         internal static MeshDrawer CreateSourceBuffer() => new MeshDrawer { draw_gl_only = true };
 
-        /// <summary>把源几何复制进管线侧 MeshDrawer 时用的着色：白色、alpha 取节点不透明度，与每个顶点的颜色相乘。</summary>
+        /// <summary>Tint used when copying source geometry into pipeline-side MeshDrawers: white with alpha from the node's opacity, multiplied with each vertex color.</summary>
         internal static Color32 TintWhite(float opacity) => new Color32(255, 255, 255, (byte)(Mathf.Clamp01(opacity) * 255f));
 
         /// <summary>
-        /// 回放新录制的命令，重建源几何、文本与图片槽位（按出现顺序复用已有槽位，多余的释放）。
-        /// 子类在 <see cref="AfterRebuild"/> 里按节点当前的运行状态重新应用一遍，重建前后的显示才是连续的。
+        /// Replays newly recorded commands, rebuilding source geometry, text and image slots (existing slots are reused in order of appearance, extras released).
+        /// Subclasses reapply the node's current runtime state in <see cref="AfterRebuild"/>, so the display is continuous across the rebuild.
         /// </summary>
         internal void Rebuild(IReadOnlyList<DrawOp> ops)
         {
@@ -90,7 +90,7 @@ namespace CradleLoader.Drawing.Internal
             AfterRebuild();
         }
 
-        /// <summary>只改第 <paramref name="index"/> 张图片的源矩形（UV），不重跑构建回调。没有这张图片（含还没落地）时返回 false。</summary>
+        /// <summary>Changes only the source rectangle (UV) of image <paramref name="index"/> without rerunning the build callback. Returns false if there is no such image (including not yet applied).</summary>
         internal bool SetImageSource(int index, DrawRect sourcePixelRect)
         {
             if ((uint)index >= (uint)Images.Count)
@@ -105,7 +105,7 @@ namespace CradleLoader.Drawing.Internal
             return true;
         }
 
-        /// <summary>释放全部内容（节点移除或 Surface 释放时）。之后不会再被使用。</summary>
+        /// <summary>Releases all content (when the node is removed or the Surface released). Never used afterwards.</summary>
         internal void Release()
         {
             DestroyShapeObjects();
@@ -125,7 +125,7 @@ namespace CradleLoader.Drawing.Internal
             Images.Clear();
         }
 
-        /// <summary>累加调试统计。管线侧的 MeshDrawer 提交后写入计数已清零，只能读从不提交的源几何。</summary>
+        /// <summary>Adds to debug statistics. Pipeline-side MeshDrawers have their write counts cleared after submission, so only the never-submitted source geometry can be read.</summary>
         internal void AddStats(ref int vertices, ref int triangles, ref int texts)
         {
             if (SourceShape != null)
@@ -149,31 +149,31 @@ namespace CradleLoader.Drawing.Internal
 
         internal virtual void OnVisibleChanged() { }
 
-        /// <summary>重建前：准备好第一次重建才需要的宿主、形状的管线对象。</summary>
+        /// <summary>Before rebuild: prepares the host and shape pipeline objects needed only on the first rebuild.</summary>
         protected virtual void BeforeRebuild() { }
 
-        /// <summary>重建后：把新几何提交出去，并按节点运行状态重新应用一遍。</summary>
+        /// <summary>After rebuild: submits the new geometry and reapplies the node's runtime state.</summary>
         protected virtual void AfterRebuild() { }
 
-        /// <summary>为第 <paramref name="index"/> 段文本建一个新槽位（含它的 <see cref="TextMeshCacheEntry"/>）。</summary>
+        /// <summary>Creates a new slot for text run <paramref name="index"/> (including its <see cref="TextMeshCacheEntry"/>).</summary>
         protected abstract TextSlot NewTextSlot(int index);
 
-        /// <summary>新建一个空的图片槽位对象，基类随后填好源几何与材质，再调 <see cref="OnImageSlotCreated"/>。</summary>
+        /// <summary>Creates an empty image slot object; the base class then fills in source geometry and material and calls <see cref="OnImageSlotCreated"/>.</summary>
         protected abstract ImageSlot NewImageSlot();
 
-        /// <summary>新的图片槽位已建好源几何与材质，补上后端自己的东西。</summary>
+        /// <summary>A new image slot has its source geometry and material; adds the backend's own parts.</summary>
         protected virtual void OnImageSlotCreated(ImageSlot slot, int index) { }
 
-        /// <summary>图片换了贴图，材质已换成新的。</summary>
+        /// <summary>The image changed texture and its material has been swapped.</summary>
         protected virtual void OnImageMaterialChanged(ImageSlot slot) { }
 
-        /// <summary>图片的源几何被单独重烘过（<see cref="SetImageSource"/>）。</summary>
+        /// <summary>The image's source geometry was rebaked on its own (<see cref="SetImageSource"/>).</summary>
         protected virtual void OnImageRebaked(ImageSlot slot) { }
 
-        /// <summary>拆掉形状在管线侧的对象（源几何由基类销毁）。</summary>
+        /// <summary>Tears down the shape's pipeline-side objects (source geometry is destroyed by the base class).</summary>
         protected virtual void DestroyShapeObjects() { }
 
-        /// <summary>拆掉图片在管线侧的对象（源几何与材质由基类归还）。</summary>
+        /// <summary>Tears down the image's pipeline-side objects (source geometry and material are returned by the base class).</summary>
         protected virtual void DestroyImageObjects(ImageSlot slot) { }
 
         void SetText(int index, DrawOp op)
@@ -231,20 +231,20 @@ namespace CradleLoader.Drawing.Internal
         }
     }
 
-    /// <summary>节点里的一段文本：一个缓存的 <c>TextRenderer</c> 加上它在节点里的位置（像素）。</summary>
+    /// <summary>One text run in a node: a cached <c>TextRenderer</c> plus its position in the node (pixels).</summary>
     internal class TextSlot
     {
         internal TextMeshCacheEntry Entry;
         internal DrawPoint Position;
     }
 
-    /// <summary>节点里的一张图片：每张图片要自己的贴图材质，不能并进路径的源几何。</summary>
+    /// <summary>One image in a node: each image needs its own texture material, so it cannot be merged into the path source geometry.</summary>
     internal class ImageSlot
     {
-        /// <summary>这张图片自己的源几何：一个四边形。</summary>
+        /// <summary>This image's own source geometry: one quad.</summary>
         internal MeshDrawer SourceQuad;
 
-        /// <summary>同一张贴图共用的材质，见 <see cref="SharedImageMaterials"/>。</summary>
+        /// <summary>Material shared by images of the same texture; see <see cref="SharedImageMaterials"/>.</summary>
         internal Material Material;
         internal Texture2D Texture;
 
@@ -253,15 +253,15 @@ namespace CradleLoader.Drawing.Internal
         internal uint TintArgb;
 
         /// <summary>
-        /// 按当前的目标矩形、源矩形与着色重烘 <see cref="SourceQuad"/>。着色烤进顶点颜色；
-        /// 节点运行期的不透明度是另一层，由各后端把源几何复制进管线时再乘一次。
+        /// Rebakes <see cref="SourceQuad"/> from the current destination rectangle, source rectangle and tint. The tint is baked into vertex colors;
+        /// the node's runtime opacity is a separate layer, multiplied in again when each backend copies source geometry into the pipeline.
         /// </summary>
         internal void Bake()
         {
             SourceQuad.clear();
             SourceQuad.Col = C32.d2c(TintArgb);
 
-            // 目标矩形是像素，顶点数组是 Unity 单位：先换算，PosUv 原样写入。
+            // The destination rectangle is in pixels and the vertex array in Unity units: convert first, PosUv is written as is.
             Vector3 p0 = DrawNodeGeometry.ToUnits(new DrawPoint(Destination.Left, Destination.Bottom));
             Vector3 p1 = DrawNodeGeometry.ToUnits(new DrawPoint(Destination.Left, Destination.Top));
             Vector3 p2 = DrawNodeGeometry.ToUnits(new DrawPoint(Destination.Right, Destination.Top));

@@ -6,9 +6,9 @@ using Newtonsoft.Json.Linq;
 namespace CradleLoader.Res.Import
 {
     /// <summary>
-    /// 旁路 JSON 导入元数据的继承解析：内置默认值 → 挂载根到文件目录逐层的 <c>_import.json</c> → 文件自己的 <c>.import.json</c>，就近覆盖。
-    /// 两级缓存（按目录、按文件路径）只增不减，键都带上命中它的挂载根：目录链从挂载根起算，同一文件经父根和子根解析的结果可能不同，
-    /// 不分根的话结果就取决于先加载哪个。运行期元数据文件不会变化，因此没有失效机制。
+    /// Inheritance resolution for sidecar JSON import metadata: built-in defaults → each folder's <c>_import.json</c> from the mount root down to the file's folder → the file's own <c>.import.json</c>; the nearest wins.
+    /// Two caches (per folder, per file path) only grow, and their keys include the mount root that matched: the folder chain starts at the mount root, so the same file resolved through a parent root and a child root can differ,
+    /// and without the root in the key the result would depend on which loaded first. Metadata files do not change at runtime, so there is no invalidation.
     /// </summary>
     internal static class ImportMetaResolver
     {
@@ -23,15 +23,15 @@ namespace CradleLoader.Res.Import
         private static readonly Dictionary<string, PxlsImportSettings> pxlsResults =
             new Dictionary<string, PxlsImportSettings>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>解析某个纹理文件最终生效的导入设置；<paramref name="mountRoot"/> 必须是命中该文件的挂载根目录，目录链不会越界到根以外查找。</summary>
+        /// <summary>Resolves the effective import settings of a texture file; <paramref name="mountRoot"/> must be the mount root that matched the file; the folder chain never looks above the root.</summary>
         internal static TextureImportSettings ResolveTexture(string mountRoot, string absoluteFilePath) =>
             ResolveSection(textureResults, "texture", mountRoot, absoluteFilePath);
 
-        /// <summary>解析某个 PXLS 文件最终生效的导入设置；<paramref name="over"/> 非空时整体替换 JSON 结果（不做字段级合并），且不参与缓存。</summary>
+        /// <summary>Resolves the effective import settings of a PXLS file; a non-null <paramref name="over"/> replaces the JSON result entirely (no per-field merge) and is not cached.</summary>
         internal static PxlsImportSettings ResolvePxls(string mountRoot, string absoluteFilePath, PxlsImportSettings over) =>
             over ?? ResolveSection(pxlsResults, "pxls", mountRoot, absoluteFilePath);
 
-        /// <summary>各资源种类共用的解析流程：查缓存，未命中则合并目录链与文件级覆盖，再反序列化出 <paramref name="sectionName"/> 节。</summary>
+        /// <summary>Resolution shared by all resource kinds: check the cache; on a miss, merge the folder chain and file-level override, then deserialize the <paramref name="sectionName"/> section.</summary>
         private static T ResolveSection<T>(
             Dictionary<string, T> cache, string sectionName, string mountRoot, string absoluteFilePath)
             where T : new()
@@ -58,7 +58,7 @@ namespace CradleLoader.Res.Import
             }
             catch (Exception ex)
             {
-                // 拼错键/类型不匹配：报错但回退到内置默认值，不拖垮整次加载。
+                // Misspelled key/type mismatch: report, but fall back to built-in defaults rather than failing the whole load.
                 Errors.ErrorLog.ReportContent(null,
                     $"[CradleLoader.Res] Section \"{sectionName}\" in the import metadata is malformed (used for {absoluteFilePath}): {ex.Message}. Falling back to built-in defaults.");
                 settings = new T();
@@ -68,7 +68,7 @@ namespace CradleLoader.Res.Import
             return settings;
         }
 
-        /// <summary>递归构造挂载根到 <paramref name="directory"/> 逐层应用 <c>_import.json</c> 的合并文档，祖先目录先算，实现就近覆盖。</summary>
+        /// <summary>Recursively builds the merged document applying <c>_import.json</c> at each level from the mount root to <paramref name="directory"/>; ancestors first, so the nearest wins.</summary>
         private static JObject BuildDirectoryChain(string mountRoot, string directory)
         {
             string normalizedDirectory = NormalizeDirectory(directory);
@@ -80,12 +80,12 @@ namespace CradleLoader.Res.Import
 
             JObject parentChain;
 
-            // 长度比较同时覆盖"正好是挂载根"和"意外跑到根以外"两种情况：根的子目录一定更长。
+            // The length check covers both "exactly the mount root" and "unexpectedly outside the root": a subfolder of the root is always longer.
             bool atOrAboveRoot = normalizedDirectory == null || normalizedDirectory.Length <= normalizedRoot.Length;
 
             if (atOrAboveRoot)
             {
-                // 到达挂载根（或目录意外在根之外，防御性当作根处理）：从内置默认值开始。
+                // Reached the mount root (or the folder is unexpectedly outside it; treated as the root defensively): start from built-in defaults.
                 parentChain = (JObject)ImportMetaJson.BuiltInDefaults.DeepClone();
                 normalizedDirectory = normalizedRoot;
             }

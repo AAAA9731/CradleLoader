@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    CradleLoader：基于 BepInEx 6 的 AliceInCradle 模组加载器。加载器本体就是这一个程序集；
-    模组包由预加载器 CradleLoader.Preloader（BepInEx/patchers/CradleLoader/）在 BepInEx 扫描插件之前整理好。
+    CradleLoader: a BepInEx 6 based mod loader for AliceInCradle. The loader itself is this single assembly;
+    mod packages are sorted out by the preloader CradleLoader.Preloader (BepInEx/patchers/CradleLoader/) before BepInEx scans plugins.
 
-    版本号、游戏目录、游戏版本（编译符号 AIC_0xx、程序集元数据 AicGameVersion、按版本分开的输出目录）见仓库根目录的 CradleLoader.props，与预加载器共用。
+    Version, game folder and game version (compile symbols AIC_0xx, assembly metadata AicGameVersion, per-version output folders) are in CradleLoader.props at the repository root, shared with the preloader.
   -->
 
   <Import Project="..\CradleLoader.props" />
@@ -17,18 +17,18 @@
     <BepInExPluginGuid>CradleLoader</BepInExPluginGuid>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- 第三方运行时依赖（NVorbis 及其依赖）一起拷进输出目录，deploy.ps1 从这里取。 -->
+    <!-- Third-party runtime dependencies (NVorbis and its dependencies) are copied into the output folder too; deploy.ps1 takes them from there. -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
-    <!-- 依赖包附带的其它语言资源程序集用不到。 -->
+    <!-- Resource assemblies for other languages shipped with dependency packages are not needed. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
-  <!-- 与预加载器共用的源文件（目录约定、状态文件），只此一份，两边各编一次。 -->
+  <!-- Source files shared with the preloader (folder conventions, state files): one copy, compiled once on each side. -->
   <ItemGroup>
     <Compile Include="..\CradleLoader.Preloader\Shared\*.cs" Link="Loader\Packages\Shared\%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- 包：版本写死，升级时手动改这里。 -->
+  <!-- Packages: versions are pinned; change them here by hand when upgrading. -->
   <ItemGroup>
     <PackageReference Include="BepInEx.Unity.Mono" Version="6.0.0-be.793" IncludeAssets="compile" />
     <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" />
@@ -37,7 +37,7 @@
     <PackageReference Include="NVorbis" Version="0.10.5" />
   </ItemGroup>
 
-  <!-- 游戏程序集：只编译期引用，不拷贝。 -->
+  <!-- Game assemblies: compile-time references only, not copied. -->
   <ItemGroup>
     <Reference Include="Assembly-CSharp" HintPath="$(AicManagedDir)\Assembly-CSharp.dll" Private="false" />
     <Reference Include="unsafeAssem" HintPath="$(AicManagedDir)\unsafeAssem.dll" Private="false" />
@@ -50,20 +50,20 @@
     <Publicize Include="Assembly-CSharp" />
     <Publicize Include="unsafeAssem" />
   </ItemGroup>
-  <!-- Publicizer 会生成 IgnoresAccessChecksToAttribute，与依赖里自带的那份重复时去掉生成的。 -->
+  <!-- Publicizer generates IgnoresAccessChecksToAttribute; remove the generated one when a dependency already ships its own. -->
   <Target Name="DropDuplicateIgnoresAccessChecksTo" BeforeTargets="CoreCompile">
     <ItemGroup>
       <Compile Remove="@(Compile)" Condition="'%(Filename)' == 'IgnoresAccessChecksToAttribute'" />
     </ItemGroup>
   </Target>
 
-  <!-- 嵌入资源：名字沿用合并前的写法（代码按这些名字查找）。 -->
+  <!-- Embedded resources: names keep their pre-merge form (code looks them up by these names). -->
   <ItemGroup>
     <EmbeddedResource Include="AI\Defaults\*.cai" />
     <EmbeddedResource Include="Map\Resources\clmap_shaders.bundle" LogicalName="CradleLoader.Map.Resources.clmap_shaders.bundle" />
   </ItemGroup>
 
-  <!-- 模组管理页（CUI）：ModManager.cui 由 Toolkit 的 CradleCuiGenerator 生成 ModManager.cui.g.cs（不手改），code-behind 与视图模型手写。 -->
+  <!-- Mod manager (CUI): ModManager.cui is generated into ModManager.cui.g.cs by the Toolkit's CradleCuiGenerator (do not edit by hand); the code-behind and view model are handwritten. -->
   <ItemGroup>
     <None Update="Loader\ModManager\ModManager.cui" Generator="CradleCuiGenerator" LastGenOutput="ModManager.cui.g.cs" />
     <Compile Update="Loader\ModManager\ModManager.cui.g.cs" AutoGen="True" DesignTime="True" DependentUpon="ModManager.cui" />

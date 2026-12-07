@@ -8,9 +8,9 @@ using nel;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 替换规则的挂接点。敌人在 <c>NelEnemy.appear(Map2d, NOD.BasicData)</c> 之后（此时 NAI 已创建），
-/// 原版 NPC 在 <c>M2EventItem.appear(Map2d)</c> 之后。
-/// 补丁挂在基类方法上，子类重写时须经 base 调用才会进入补丁。
+/// Hook points for replacement rules. Enemies after <c>NelEnemy.appear(Map2d, NOD.BasicData)</c> (NAI exists by then),
+/// vanilla NPCs after <c>M2EventItem.appear(Map2d)</c>.
+/// The patches are on base class methods, so subclass overrides must call base to reach them.
 /// </summary>
 internal static class AIReplacePatches
 {

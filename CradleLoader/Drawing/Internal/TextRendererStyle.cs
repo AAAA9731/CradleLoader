@@ -3,17 +3,17 @@ using XX;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// 把一个 <see cref="TextStyle"/> 铺到 ver029 的 <see cref="TextRenderer"/> 上。
-    /// 字形缓存（<see cref="TextMeshCacheEntry"/>）与量文本（<see cref="TextMeasurementService"/>）共用同一套
-    /// 映射，只在对齐方式上分叉：前者用样式自己的对齐，后者固定左上角以便直接读排版出的像素宽高。
+    /// Applies a <see cref="TextStyle"/> to ver029's <see cref="TextRenderer"/>.
+    /// The glyph cache (<see cref="TextMeshCacheEntry"/>) and text measurement (<see cref="TextMeasurementService"/>) share the same
+    /// mapping and differ only in alignment: the former uses the style's own alignment, the latter is fixed to top-left so the laid-out pixel size can be read directly.
     /// </summary>
     internal static class TextRendererStyle
     {
-        /// <summary>按样式自己的对齐方式应用。</summary>
+        /// <summary>Applies with the style's own alignment.</summary>
         internal static void Apply(TextRenderer renderer, TextStyle style)
             => Apply(renderer, style, ToAlign(style.HorizontalAlign), ToAlignY(style.VerticalAlign));
 
-        /// <summary>固定按左上角对齐应用，用于量文本：对齐方式不影响宽高，锚点固定更省事。</summary>
+        /// <summary>Applies with fixed top-left alignment, for measuring text: alignment does not affect size, and a fixed anchor is simpler.</summary>
         internal static void ApplyForMeasurement(TextRenderer renderer, TextStyle style)
             => Apply(renderer, style, ALIGN.LEFT, ALIGNY.TOP);
 
@@ -35,7 +35,7 @@ namespace CradleLoader.Drawing.Internal
             }
             else
             {
-                // 文字槽是复用的：没有边框时显式清成全透明（游戏用 alpha >= 1 判断有没有边框），否则会残留上一次的边框色。
+                // Text slots are reused: with no outline, explicitly clear it to fully transparent (the game checks alpha >= 1 for an outline), or the previous outline color remains.
                 renderer.BorderCol(0u);
             }
         }

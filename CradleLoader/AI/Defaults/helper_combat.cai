@@ -5,30 +5,30 @@
   "mainTree": "main",
   "imports": [],
   "behaviorAttributes": {
-    "speed": { "type": "number", "default": 0.08, "description": "水平移动速度。" },
-    "attackRange": { "type": "number", "default": 1.2, "description": "最大攻击距离。" },
-    "damage": { "type": "integer", "default": 10, "description": "每次命中的伤害。" },
-    "attackCooldown": { "type": "number", "default": 0.6, "description": "两次攻击之间的秒数。" }
+    "speed": { "type": "number", "default": 0.08, "description": "Horizontal movement speed." },
+    "attackRange": { "type": "number", "default": 1.2, "description": "Maximum attack distance." },
+    "damage": { "type": "integer", "default": 10, "description": "Damage per hit." },
+    "attackCooldown": { "type": "number", "default": 0.6, "description": "Seconds between two attacks." }
   },
   "trees": [
     {
       "id": "main",
       "root": "root",
       "nodes": [
-        { "id": "root", "type": "ReactiveSequence", "name": "协助战斗", "ports": {}, "children": ["find", "face", "combat"] },
-        { "id": "find", "type": "Fallback", "name": "已有或寻找目标", "ports": {}, "children": ["has_target", "native_find"] },
-        { "id": "has_target", "type": "HasTarget", "name": "有目标", "ports": {}, "children": [] },
-        { "id": "native_find", "type": "NativeFindTarget", "name": "寻找敌对目标（敌人宿主）", "ports": {}, "children": [] },
-        { "id": "face", "type": "FaceTarget", "name": "面向目标", "ports": {}, "children": [] },
-        { "id": "combat", "type": "Fallback", "name": "攻击或靠近", "ports": {}, "children": ["attack_sequence", "approach"] },
-        { "id": "attack_sequence", "type": "Sequence", "name": "攻击", "ports": {}, "children": ["in_range", "hit"] },
-        { "id": "in_range", "type": "TargetInRange", "name": "在攻击范围内", "ports": { "range": "{behavior.attackRange}" }, "children": [] },
-        { "id": "hit", "type": "Fallback", "name": "打击目标", "ports": {}, "children": ["native_hit", "direct_hit"] },
-        { "id": "native_hit", "type": "NativeAction", "name": "原版攻击（敌人宿主）", "ports": { "action": "PUNCH", "priority": 10, "waitRecovery": true }, "children": [] },
-        { "id": "direct_hit", "type": "AttackTarget", "name": "直接命中（其他宿主）", "ports": { "range": "{behavior.attackRange}", "damage": "{behavior.damage}", "cooldown": "{behavior.attackCooldown}" }, "children": [] },
-        { "id": "approach", "type": "Fallback", "name": "靠近", "ports": {}, "children": ["native_move", "move"] },
-        { "id": "native_move", "type": "NativeMoveTo", "name": "原版行走和跳跃（敌人宿主）", "ports": { "stopDistance": "{behavior.attackRange}" }, "children": [] },
-        { "id": "move", "type": "MoveToTarget", "name": "行走（其他宿主）", "ports": { "speed": "{behavior.speed}", "stopDistance": "{behavior.attackRange}" }, "children": [] }
+        { "id": "root", "type": "ReactiveSequence", "name": "Assist in combat", "ports": {}, "children": ["find", "face", "combat"] },
+        { "id": "find", "type": "Fallback", "name": "Keep or find target", "ports": {}, "children": ["has_target", "native_find"] },
+        { "id": "has_target", "type": "HasTarget", "name": "Has target", "ports": {}, "children": [] },
+        { "id": "native_find", "type": "NativeFindTarget", "name": "Find hostile target (enemy host)", "ports": {}, "children": [] },
+        { "id": "face", "type": "FaceTarget", "name": "Face target", "ports": {}, "children": [] },
+        { "id": "combat", "type": "Fallback", "name": "Attack or approach", "ports": {}, "children": ["attack_sequence", "approach"] },
+        { "id": "attack_sequence", "type": "Sequence", "name": "Attack", "ports": {}, "children": ["in_range", "hit"] },
+        { "id": "in_range", "type": "TargetInRange", "name": "In attack range", "ports": { "range": "{behavior.attackRange}" }, "children": [] },
+        { "id": "hit", "type": "Fallback", "name": "Hit target", "ports": {}, "children": ["native_hit", "direct_hit"] },
+        { "id": "native_hit", "type": "NativeAction", "name": "Vanilla attack (enemy host)", "ports": { "action": "PUNCH", "priority": 10, "waitRecovery": true }, "children": [] },
+        { "id": "direct_hit", "type": "AttackTarget", "name": "Direct hit (other hosts)", "ports": { "range": "{behavior.attackRange}", "damage": "{behavior.damage}", "cooldown": "{behavior.attackCooldown}" }, "children": [] },
+        { "id": "approach", "type": "Fallback", "name": "Approach", "ports": {}, "children": ["native_move", "move"] },
+        { "id": "native_move", "type": "NativeMoveTo", "name": "Vanilla walk and jump (enemy host)", "ports": { "stopDistance": "{behavior.attackRange}" }, "children": [] },
+        { "id": "move", "type": "MoveToTarget", "name": "Walk (other hosts)", "ports": { "speed": "{behavior.speed}", "stopDistance": "{behavior.attackRange}" }, "children": [] }
       ]
     }
   ],

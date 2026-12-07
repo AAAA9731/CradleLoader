@@ -2,7 +2,7 @@ using System;
 
 namespace CradleLoader.Enums
 {
-    /// <summary>分配出来的一个扩展枚举值。</summary>
+    /// <summary>One allocated extended enum value.</summary>
     public sealed class EnumExtension<TEnum> where TEnum : struct, Enum
     {
         internal EnumExtension(string key, string name, TEnum value, long number, object owner)
@@ -14,19 +14,19 @@ namespace CradleLoader.Enums
             Owner = owner;
         }
 
-        /// <summary>唯一键；持久化的分配以它为准（例如魔法的字符串 Id）。</summary>
+        /// <summary>Unique key; persistent allocation is keyed by it (e.g. a magic's string Id).</summary>
         public string Key { get; }
 
-        /// <summary>写进原版名字解析（<c>FEnum&lt;TEnum&gt;</c>）的名字，原版按名字查这个枚举时用它；缺省等于 <see cref="Key"/>。</summary>
+        /// <summary>Name written into the game's name lookup (<c>FEnum&lt;TEnum&gt;</c>), used when vanilla looks up this enum by name; defaults to <see cref="Key"/>.</summary>
         public string Name { get; }
 
-        /// <summary>分配到的枚举值。</summary>
+        /// <summary>The allocated enum value.</summary>
         public TEnum Value { get; }
 
-        /// <summary><see cref="Value"/> 的数值形式。</summary>
+        /// <summary><see cref="Value"/> as a number.</summary>
         internal long Number { get; }
 
-        /// <summary>登记时附带的对象（例如菜单分类的注册信息），供按值反查。</summary>
+        /// <summary>Object attached at registration (e.g. a menu category's registration info), for reverse lookup by value.</summary>
         public object Owner { get; }
 
         public override string ToString() => $"{typeof(TEnum).Name}.{Name} = {Number}";

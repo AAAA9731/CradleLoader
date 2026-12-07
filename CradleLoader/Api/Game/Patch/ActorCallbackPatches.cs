@@ -6,7 +6,7 @@ using CradleLoader.API;
 
 namespace CradleLoader.API.Patch
 {
-    /// <summary>PR 和 NelEnemy 共用的底层 HP 伤害入口，打一处即可覆盖双方；<c>__result</c> 是实际扣血量。</summary>
+    /// <summary>Low-level HP damage entry shared by PR and NelEnemy, so one patch covers both; <c>__result</c> is the HP actually lost.</summary>
     [HarmonyPatch(typeof(M2Attackable), nameof(M2Attackable.applyHpDamage), new[] { typeof(int), typeof(bool), typeof(AttackInfo) })]
     internal static class Patch_M2Attackable_applyHpDamage_Callbacks
     {
@@ -23,8 +23,8 @@ namespace CradleLoader.API.Patch
     }
 
     /// <summary>
-    /// 底层 MP 伤害入口，<c>__result</c> 是实际扣掉的魔力。PR、NelEnemy 及其子类的覆写最终都调回这里，
-    /// 所以只打基类这一处；再给覆写方法加补丁会让同一次伤害发两遍。
+    /// Low-level MP damage entry; <c>__result</c> is the MP actually removed. Overrides in PR, NelEnemy and their subclasses all end up calling back here,
+    /// so only the base class is patched; patching the overrides as well would publish the same damage twice.
     /// </summary>
     [HarmonyPatch(typeof(M2Attackable), nameof(M2Attackable.applyMpDamage), new[] { typeof(int), typeof(bool), typeof(AttackInfo) })]
     internal static class Patch_M2Attackable_applyMpDamage_Callbacks
@@ -42,7 +42,7 @@ namespace CradleLoader.API.Patch
     }
 
 
-    /// <summary>唯一真正改 <c>hp</c> 字段的地方，打这一处即可覆盖 PR 和 NelEnemy 两边。</summary>
+    /// <summary>The only place that actually changes the <c>hp</c> field; one patch covers both PR and NelEnemy.</summary>
     [HarmonyPatch(typeof(M2Attackable), nameof(M2Attackable.cureHp), new[] { typeof(int) })]
     internal static class Patch_M2Attackable_cureHp_Callbacks
     {
@@ -60,7 +60,7 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary>镜像 <see cref="Patch_M2Attackable_cureHp_Callbacks"/>，MP 版本。</summary>
+    /// <summary>Mirror of <see cref="Patch_M2Attackable_cureHp_Callbacks"/> for MP.</summary>
     [HarmonyPatch(typeof(M2Attackable), nameof(M2Attackable.cureMp), new[] { typeof(int) })]
     internal static class Patch_M2Attackable_cureMp_Callbacks
     {
@@ -79,8 +79,8 @@ namespace CradleLoader.API.Patch
     }
 
     /// <summary>
-    /// <c>M2Ser.Add</c> 同时处理新增和刷新状态异常两种情况。Prefix 按位判断是否已经有这个状态，Postfix 据此判断发哪种事件。
-    /// 不用 <c>Find</c>：淡出中的项还在列表里，但在原版的 <c>has</c> 看来已经没有了，再施加应当是新增。
+    /// <c>M2Ser.Add</c> handles both adding and refreshing a status ailment. The prefix checks by bit whether the status is already present, and the postfix picks the event from that.
+    /// Not <c>Find</c>: an entry fading out is still in the list but already gone as far as vanilla <c>has</c> is concerned, so applying it again should count as adding.
     /// </summary>
     [HarmonyPatch(typeof(M2Ser), nameof(M2Ser.Add))]
     internal static class Patch_M2Ser_Add_Callbacks
@@ -91,7 +91,7 @@ namespace CradleLoader.API.Patch
         [HarmonyPostfix]
         static void Postfix(M2Ser __instance, SER ser, bool __state, M2SerItem __result)
         {
-            // 读档重建时状态是从存档里逐条读回来的，不是有人施加的；Add 没加上（列表未建好）时也没有状态可发。
+            // During a load rebuild statuses are read back one by one from the save, not applied by anyone; when Add did not add (list not built) there is no status to publish either.
             if (GameStateWatch.Rebuilding || __result == null || __instance.Mv is not M2Attackable target)
             {
                 return;
@@ -108,7 +108,7 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary><c>M2Ser.removeBit</c> 无条件清位，只在真正发生"从有到无"翻转时才算一次状态移除。</summary>
+    /// <summary><c>M2Ser.removeBit</c> clears bits unconditionally; only a real flip from present to absent counts as a status removal.</summary>
     [HarmonyPatch(typeof(M2Ser), nameof(M2Ser.removeBit))]
     internal static class Patch_M2Ser_removeBit_Callbacks
     {
@@ -119,7 +119,7 @@ namespace CradleLoader.API.Patch
         [HarmonyPostfix]
         static void Postfix(M2Ser __instance, SER ser, bool __state)
         {
-            // 读档重建时，失效的存档项会被 Cure 一次，那不是玩家身上的状态真的被移除，不发。
+            // During a load rebuild, expired save entries get Cured once; that is not a status actually being removed from the player, so nothing is published.
             if (!__state || GameStateWatch.Rebuilding || __instance.Mv is not M2Attackable target)
             {
                 return;
@@ -129,7 +129,7 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary>敌人侧的击退入口。</summary>
+    /// <summary>Knockback entry on the enemy side.</summary>
     [HarmonyPatch(typeof(NelEnemy), nameof(NelEnemy.addKnockbackVelocity),
         new[] { typeof(float), typeof(AttackInfo), typeof(M2Attackable), typeof(FOCTYPE) })]
     internal static class Patch_NelEnemy_addKnockbackVelocity_Callbacks
@@ -139,7 +139,7 @@ namespace CradleLoader.API.Patch
             => GameCallbackChannels.KnockbackApplied.Publish(() => new KnockbackAppliedEventArgs(__instance, v0));
     }
 
-    /// <summary>玩家侧的击退入口。</summary>
+    /// <summary>Knockback entry on the player side.</summary>
     [HarmonyPatch(typeof(PR), nameof(PR.addKnockbackVelocity),
         new[] { typeof(float), typeof(AttackInfo), typeof(M2Attackable), typeof(FOCTYPE) })]
     internal static class Patch_PR_addKnockbackVelocity_Callbacks
@@ -149,7 +149,7 @@ namespace CradleLoader.API.Patch
             => GameCallbackChannels.KnockbackApplied.Publish(() => new KnockbackAppliedEventArgs(__instance, v0));
     }
 
-    /// <summary>玩家攻击的顶层入口；用 hp/mp 前后差算实际伤害而非信任 <c>__result</c>。目标方法带 <c>ref</c> 参数，用 <c>TargetMethod</c> 在运行时解析。</summary>
+    /// <summary>Top-level entry of player attacks; actual damage is computed from hp/mp before and after rather than trusting <c>__result</c>. The target method has <c>ref</c> parameters, so it is resolved at run time with <c>TargetMethod</c>.</summary>
     [HarmonyPatch]
     internal static class Patch_PR_applyDamage_Callbacks
     {
@@ -172,7 +172,7 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary>敌人一侧的顶层伤害入口，镜像 <see cref="Patch_PR_applyDamage_Callbacks"/> 的做法。</summary>
+    /// <summary>Top-level damage entry on the enemy side, mirroring <see cref="Patch_PR_applyDamage_Callbacks"/>.</summary>
     [HarmonyPatch]
     internal static class Patch_NelEnemy_applyDamage_Callbacks
     {

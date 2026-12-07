@@ -5,7 +5,7 @@ using System.Text;
 
 namespace CradleLoader.DevConsole
 {
-    /// <summary>命令行文本 ↔ 值：参数转换，结果显示。</summary>
+    /// <summary>Command-line text ↔ values: argument conversion and result display.</summary>
     internal static class ConsoleValues
     {
         private const int MaxItems = 30;
@@ -95,7 +95,7 @@ namespace CradleLoader.DevConsole
                     return System.Convert.ChangeType(ulong.Parse(number.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture), type, CultureInfo.InvariantCulture);
                 }
 
-                // 小数自己解析：ChangeType 带 AllowThousands，"0,5" 会被静默读成 5。
+                // Parse decimals manually: ChangeType allows thousands separators, so "0,5" would silently read as 5.
                 if (type == typeof(float) || type == typeof(double))
                 {
                     return System.Convert.ChangeType(double.Parse(number, NumberStyles.Float, CultureInfo.InvariantCulture), type, CultureInfo.InvariantCulture);
@@ -128,7 +128,7 @@ namespace CradleLoader.DevConsole
             return type.Name;
         }
 
-        /// <summary>结果显示：集合列前 30 项（<see cref="MaxItems"/>），Unity 对象带名字，其余用 ToString 并附类型名。</summary>
+        /// <summary>Result display: collections list their first 30 items (<see cref="MaxItems"/>), Unity objects include their name, everything else uses ToString plus the type name.</summary>
         internal static string Format(object value)
         {
             if (value == null)
@@ -163,7 +163,7 @@ namespace CradleLoader.DevConsole
 
             if (value is IEnumerable sequence && !(value is IFormattable))
             {
-                // 集合直接用 Count；其他序列最多看 MaxItems + 1 个，无限序列也能结束
+                // Collections use Count directly; other sequences look at most MaxItems + 1 items, so infinite sequences also end
                 var collection = value as ICollection;
                 int limit = collection != null ? MaxItems : MaxItems + 1;
                 var builder = new StringBuilder();

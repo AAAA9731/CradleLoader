@@ -27,22 +27,22 @@ namespace CradleLoader.DevConsole
         internal ConsoleLineKind Kind { get; }
     }
 
-    /// <summary>设置里"控制台显示日志"的档位。</summary>
+    /// <summary>Levels of the "console shows log" setting.</summary>
     public enum ConsoleLogLevel
     {
-        /// <summary>不转发 BepInEx 日志。</summary>
+        /// <summary>Does not forward BepInEx logs.</summary>
         Off,
-        /// <summary>只转发错误日志（Error 和 Fatal）。</summary>
+        /// <summary>Forwards errors only (Error and Fatal).</summary>
         Errors,
-        /// <summary>转发错误和警告，默认是这一档。</summary>
+        /// <summary>Forwards errors and warnings; the default.</summary>
         Warnings,
-        /// <summary>转发全部日志，包括普通信息。</summary>
+        /// <summary>Forwards all logs, including info.</summary>
         All,
     }
 
     /// <summary>
-    /// 控制台的输出：命令结果，加上按设置转过来的 BepInEx 日志。日志可能来自别的线程，Add 和 Clear 在 <c>gate</c> 锁里做。
-    /// 只保留最近 2000 行（<see cref="Capacity"/>）。
+    /// Console output: command results plus BepInEx logs forwarded per the setting. Logs may come from other threads, so Add and Clear run under the <c>gate</c> lock.
+    /// Keeps only the latest 2000 lines (<see cref="Capacity"/>).
     /// </summary>
     internal static class ConsoleLog
     {
@@ -51,21 +51,21 @@ namespace CradleLoader.DevConsole
 
         private static readonly object gate = new object();
         private static readonly List<ConsoleLine> lines = new List<ConsoleLine>();
-        // 从启动起被裁掉的行数（裁前面、Clear 时加上），绝对序号 = removed + 下标。
+        // Lines trimmed since startup (trimmed from the front, added on Clear); absolute index = removed + list index.
         private static long removed;
         private static LogListener listener;
 
-        // 启动缓冲：控制台还没开时，最近的 Warning、Error、Fatal 日志存在这里（只存不显示），控制台第一次开时灌进去。
+        // Startup buffer: before the console is first opened, recent Warning, Error and Fatal logs are stored here (stored, not shown) and poured in when it first opens.
         private const int StartupCapacity = 300;
         private const LogLevel StartupLevels = LogLevel.Warning | LogLevel.Error | LogLevel.Fatal;
         private static readonly object startupGate = new object();
         private static readonly Queue<StartupEntry> startupEntries = new Queue<StartupEntry>();
         private static StartupListener startupListener;
 
-        /// <summary>每次 Add、Clear 都加一，界面据此判断有没有新行要排版。</summary>
+        /// <summary>Incremented on every Add and Clear; the UI uses it to tell whether there are new lines to lay out.</summary>
         internal static int Version { get; private set; }
 
-        /// <summary>当前生效的日志档位，默认 Off。</summary>
+        /// <summary>Current log level; Off by default.</summary>
         internal static ConsoleLogLevel Level { get; private set; }
 
         internal static void Add(string text, ConsoleLineKind kind)
@@ -74,7 +74,7 @@ namespace CradleLoader.DevConsole
             {
                 foreach (string line in (text ?? "null").Replace("\r\n", "\n").Split('\n'))
                 {
-                    // 超长的行会让 IMGUI 排版失败，截断
+                    // Very long lines break IMGUI layout, so truncate
                     string shown = line.Length > MaxLineLength
                         ? line.Substring(0, MaxLineLength) + " … (" + (line.Length - MaxLineLength) + " more characters)"
                         : line;
@@ -102,7 +102,7 @@ namespace CradleLoader.DevConsole
             }
         }
 
-        /// <summary>下一行的绝对序号（从启动算，被裁掉的行也占号）。</summary>
+        /// <summary>Absolute index of the next line (counted from startup; trimmed lines keep their numbers).</summary>
         internal static long NextIndex
         {
             get
@@ -114,7 +114,7 @@ namespace CradleLoader.DevConsole
             }
         }
 
-        /// <summary>绝对序号不小于 from 的行；first 是现存第一行的序号，version 是读的时候的 Version。</summary>
+        /// <summary>Lines with absolute index at least from; first is the index of the first remaining line, version is Version at read time.</summary>
         internal static ConsoleLine[] ReadFrom(long from, out long first, out int version)
         {
             lock (gate)
@@ -135,7 +135,7 @@ namespace CradleLoader.DevConsole
             }
         }
 
-        /// <summary>按档位挂上或摘下 BepInEx 日志监听。</summary>
+        /// <summary>Attaches or detaches the BepInEx log listener according to the level.</summary>
         internal static void SetLogLevel(ConsoleLogLevel level)
         {
             Level = level;
@@ -152,7 +152,7 @@ namespace CradleLoader.DevConsole
 
             if (listener == null)
             {
-                // 控制台第一次开：先把启动缓冲灌进来，再挂正式监听，之后的日志直接进控制台。
+                // Console opened for the first time: pour in the startup buffer first, then attach the real listener; later logs go straight to the console.
                 ShowStartupEntries(level);
                 listener = new LogListener();
                 BepInEx.Logging.Logger.Listeners.Add(listener);
@@ -162,7 +162,7 @@ namespace CradleLoader.DevConsole
         }
 
         /// <summary>
-        /// 启动时尽早调一次（Plugin.Awake 里 Logger 可用之后）：控制台没开之前，最近的 Warning、Error、Fatal 存进缓冲，控制台第一次开时补进去。
+        /// Call once as early as possible at startup (in Plugin.Awake once Logger is available): until the console is opened, recent Warning, Error and Fatal logs go into a buffer that is added when the console first opens.
         /// </summary>
         internal static void StartBuffering()
         {
@@ -182,8 +182,8 @@ namespace CradleLoader.DevConsole
         }
 
         /// <summary>
-        /// 控制台第一次开时调用（SetLogLevel 从 Off 变成别的档位）：把缓冲里档位够得着的日志灌进控制台，前面加一行分隔；然后摘掉缓冲监听、清空缓冲。
-        /// 缓冲已经摘过（之前开过）就什么都不做。
+        /// Called when the console first opens (SetLogLevel changes from Off to another level): pours buffered logs the level covers into the console, preceded by a separator line, then detaches the buffer listener and clears the buffer.
+        /// Does nothing when the buffer was already detached (opened before).
         /// </summary>
         private static void ShowStartupEntries(ConsoleLogLevel level)
         {
@@ -197,13 +197,13 @@ namespace CradleLoader.DevConsole
                     return;
                 }
 
-                // 先置空，之后到来的日志不再存进缓冲
+                // Null it first so later logs are no longer buffered
                 startupListener = null;
                 entries = new List<StartupEntry>(startupEntries);
                 startupEntries.Clear();
             }
 
-            // 监听的增删不放在 startupGate 里做，免得和 BepInEx 分发日志时的内部锁互相等待。
+            // Listeners are not added or removed inside startupGate, to avoid waiting on BepInEx's internal lock while it dispatches logs.
             BepInEx.Logging.Logger.Listeners.Remove(buffer);
 
             bool headerShown = false;
@@ -224,7 +224,7 @@ namespace CradleLoader.DevConsole
             }
         }
 
-        /// <summary>按日志级别和档位决定控制台行的类别；档位不显示这一级时返回 false。</summary>
+        /// <summary>Decides the console line kind from the log level and setting; returns false when the setting hides this level.</summary>
         private static bool TryClassify(LogLevel logLevel, ConsoleLogLevel current, out ConsoleLineKind kind)
         {
             if ((logLevel & (LogLevel.Error | LogLevel.Fatal)) != 0)
@@ -243,7 +243,7 @@ namespace CradleLoader.DevConsole
             return current >= ConsoleLogLevel.All;
         }
 
-        /// <summary>启动缓冲里的一条日志：级别、来源名、文字。</summary>
+        /// <summary>One log in the startup buffer: level, source name, text.</summary>
         private readonly struct StartupEntry
         {
             internal StartupEntry(LogLevel level, string source, string text)
@@ -260,7 +260,7 @@ namespace CradleLoader.DevConsole
             internal string Text { get; }
         }
 
-        /// <summary>控制台没开时的监听：只把 Warning、Error、Fatal 存进缓冲，不显示，也不写日志（写日志会回到这里）。</summary>
+        /// <summary>Listener while the console is not open: only stores Warning, Error and Fatal in the buffer, without showing or logging them (logging would come back here).</summary>
         private sealed class StartupListener : ILogListener
         {
             public LogLevel LogLevelFilter => StartupLevels;
@@ -276,7 +276,7 @@ namespace CradleLoader.DevConsole
                 string text = Convert.ToString(args.Data);
                 lock (startupGate)
                 {
-                    // 缓冲已经摘掉（控制台开过）的，不再存
+                    // Buffer already detached (console was opened): store nothing more
                     if (startupListener != this)
                     {
                         return;

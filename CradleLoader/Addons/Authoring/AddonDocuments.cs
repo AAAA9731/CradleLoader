@@ -14,12 +14,12 @@ namespace CradleLoader.Addons.Authoring
         public string Id { get; set; } = string.Empty;
 
         /// <summary>
-        /// 开着时生成代码让同名 partial 类实现对应的 Behavior 接口并登记，转调作者在
-        /// <c>X.citem.cs</c> 这类文件里写的 <see cref="CallbackName"/> 方法。
+        /// When on, generated code makes the same-named partial class implement the matching Behavior interface and registers it, forwarding to the <see cref="CallbackName"/> method
+        /// the author writes in a file such as <c>X.citem.cs</c>.
         /// </summary>
         public bool HasCallback { get; set; }
 
-        /// <summary>回调方法名，也是文件里记开关的属性名：OnUse、OnExplode、OnEat、OnEquip、OnEnable。</summary>
+        /// <summary>Callback method name, which is also the attribute name storing the switch in the file: OnUse, OnExplode, OnEat, OnEquip, OnEnable.</summary>
         public abstract string CallbackName { get; }
 
         public abstract AddonDocumentKind Kind { get; }
@@ -136,7 +136,7 @@ namespace CradleLoader.Addons.Authoring
                     continue;
                 }
 
-                // XML 1.0 不允许的字符（\v、\f、\x01、落单的代理项……）写进去下次就读不出来，丢掉。
+                // Characters XML 1.0 does not allow (\v, \f, \x01, lone surrogates…) could not be read back next time, so they are dropped.
                 if (!System.Xml.XmlConvert.IsXmlChar(c))
                 {
                     continue;
@@ -163,8 +163,8 @@ namespace CradleLoader.Addons.Authoring
         protected static string Bool(bool value) => value ? "true" : "false";
 
         /// <summary>
-        /// 单元素文档：按给定顺序写出属性。三种定义文档的差别只有根元素名和属性表，
-        /// 所以拼接规则只在这里实现一次。
+        /// Single-element document: writes attributes in the given order. The three definition documents differ only in root element name and attribute table,
+        /// so the joining rules are implemented once here.
         /// </summary>
         protected static string SingleElementDocument(
             string rootElementName,
@@ -172,7 +172,7 @@ namespace CradleLoader.Addons.Authoring
             SingleElementDocument(rootElementName, attributes, Array.Empty<string>());
 
         /// <summary>
-        /// 有子元素时根元素写成开始和结束标签，每个子元素（用 <see cref="Element"/> 生成）一行、缩进两格。
+        /// With child elements the root is written as start and end tags, each child element (built with <see cref="Element"/>) on its own line, indented two spaces.
         /// </summary>
         protected static string SingleElementDocument(
             string rootElementName,
@@ -196,7 +196,7 @@ namespace CradleLoader.Addons.Authoring
             return text.Append("</").Append(rootElementName).Append(">\r\n").ToString();
         }
 
-        /// <summary>自结束的子元素，如 <c>&lt;Use HP="18" /&gt;</c>。</summary>
+        /// <summary>Self-closing child element, such as <c>&lt;Use HP="18" /&gt;</c>.</summary>
         protected static string Element(string name, IEnumerable<KeyValuePair<string, string>> attributes) =>
             "<" + name + AttributeText(attributes) + " />";
 
@@ -216,79 +216,79 @@ namespace CradleLoader.Addons.Authoring
     }
 
     /// <summary>
-    /// 物品的使用效果（<c>Use</c> 子元素），见 <see cref="AddonItemEffects"/>。数值为 null 表示不用这个效果；全部为空时不写入文件。
+    /// Use effects of an item (the <c>Use</c> child element); see <see cref="AddonItemEffects"/>. A null value means the effect is unused; when all are empty nothing is written to the file.
     /// </summary>
     public sealed class ItemUseDocument
     {
-        /// <summary>回复 HP；负数减少 HP。</summary>
+        /// <summary>Restores HP; negative reduces HP.</summary>
         public int? Hp { get; set; }
 
-        /// <summary>修复 MP 槽的裂痕。</summary>
+        /// <summary>Repairs cracks in the MP gauge.</summary>
         public int? MpCrack { get; set; }
 
-        /// <summary>回复 MP；负数消耗 MP。</summary>
+        /// <summary>Restores MP; negative consumes MP.</summary>
         public int? Mp { get; set; }
 
-        /// <summary>提高 EP；负数降低 EP。运行时取反后交给原版的 CURE_EP。</summary>
+        /// <summary>Raises EP; negative lowers EP. Negated at runtime and handed to the game's CURE_EP.</summary>
         public int? Ep { get; set; }
 
-        /// <summary>解除的状态名，用 <c>|</c> 连。</summary>
+        /// <summary>Names of the states cured, joined with <c>|</c>.</summary>
         public string Cure { get; set; } = string.Empty;
 
-        /// <summary>施加的状态名，用 <c>|</c> 连。</summary>
+        /// <summary>Names of the states applied, joined with <c>|</c>.</summary>
         public string Apply { get; set; } = string.Empty;
 
-        /// <summary>施加状态的强度，只在 <see cref="Apply"/> 非空时写入。</summary>
+        /// <summary>Strength of the applied states, written only when <see cref="Apply"/> is not empty.</summary>
         public int ApplyLevel { get; set; } = 1;
 
-        /// <summary>最高品质（grade 4）时的倍率；品质 0 时每个数值为 ×1。</summary>
+        /// <summary>Multiplier at the highest grade (grade 4); at grade 0 every value is ×1.</summary>
         public float GradeMultiplier { get; set; } = AddonItemEffects.DefaultGradeMultiplier;
 
         public bool IsEmpty =>
             Hp == null && MpCrack == null && Mp == null && Ep == null && Cure.Length == 0 && Apply.Length == 0;
     }
 
-    /// <summary>烹饪信息（<c>Cooking</c> 子元素）：食材类型和用它做的菜带的效果。<see cref="Type"/> 为空时不是食材，不写入文件。</summary>
+    /// <summary>Cooking info (the <c>Cooking</c> child element): the ingredient type and the effects of dishes made with it. Not an ingredient and not written when <see cref="Type"/> is empty.</summary>
     public sealed class ItemCookingDocument
     {
-        /// <summary>食材类型，见 <see cref="AddonItemEffects.CookingTypes"/>；空串表示不是食材。</summary>
+        /// <summary>Ingredient type; see <see cref="AddonItemEffects.CookingTypes"/>. An empty string means not an ingredient.</summary>
         public string Type { get; set; } = string.Empty;
 
-        /// <summary>用它做的菜带来的饱腹度。</summary>
+        /// <summary>Fullness that dishes made with it give.</summary>
         public int Fullness { get; set; } = 1;
 
-        /// <summary>料理效果，<c>EFFECT:power</c> 用 <c>|</c> 连，如 <c>MAXHP:45|ATK_MAGIC:40</c>。</summary>
+        /// <summary>Dish effects: <c>EFFECT:power</c> joined with <c>|</c>, such as <c>MAXHP:45|ATK_MAGIC:40</c>.</summary>
         public string Effects { get; set; } = string.Empty;
 
         public bool IsEmpty => Type.Length == 0;
     }
 
     /// <summary>
-    /// 法杖信息（<c>Staff</c> 子元素）。
-    /// 数值属性以 <see cref="AddonStaffStat.Name"/> 为键存在 <see cref="Stats"/> 里，写文件时跳过空值。
+    /// Staff info (the <c>Staff</c> child element).
+    /// Numeric attributes are stored in <see cref="Stats"/> keyed by <see cref="AddonStaffStat.Name"/>; empty values are skipped when writing the file.
     /// </summary>
     public sealed class ItemStaffDocument
     {
-        /// <summary>属性名到数值文字，如 <c>1 1.4</c>；没有的属性是 ×1。</summary>
+        /// <summary>Attribute name to value text, such as <c>1 1.4</c>; missing attributes are ×1.</summary>
         public Dictionary<string, string> Stats { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        /// <summary>光效颜色，见 <see cref="AddonColor"/>。</summary>
+        /// <summary>Glow color; see <see cref="AddonColor"/>.</summary>
         public string Color { get; set; } = AddonStaffStats.DefaultColor;
 
-        /// <summary>法杖头沿杖身的位置，像素，越大越靠近杖尖。</summary>
+        /// <summary>Position of the staff head along the shaft, in pixels; larger is closer to the tip.</summary>
         public float HeadX { get; set; }
 
-        /// <summary>法杖头垂直于杖身的位置，像素。</summary>
+        /// <summary>Position of the staff head perpendicular to the shaft, in pixels.</summary>
         public float HeadY { get; set; }
 
-        /// <summary>光效形状，见 <see cref="AddonStaffStats.TryParseGlowPath"/>；空串是原版的圆形光效。</summary>
+        /// <summary>Glow shape; see <see cref="AddonStaffStats.TryParseGlowPath"/>. An empty string is the vanilla round glow.</summary>
         public string GlowPath { get; set; } = string.Empty;
 
-        /// <summary>法杖图片的 Res 图片 id；空串是默认法杖的外观。</summary>
+        /// <summary>Res image id of the staff image; an empty string is the default staff's look.</summary>
         public string Look { get; set; } = string.Empty;
 
         /// <summary>
-        /// 数值属性填上各自的默认值，其余字段保持属性的初值。
+        /// Numeric attributes get their own defaults; other fields keep the attributes' initial values.
         /// </summary>
         public static ItemStaffDocument CreateDefault()
         {
@@ -306,27 +306,27 @@ namespace CradleLoader.Addons.Authoring
     }
 
     /// <summary>
-    /// 手雷信息（<c>Grenade</c> 子元素）。
-    /// 数值的写法见 <see cref="AddonGradeValues"/>。
+    /// Grenade info (the <c>Grenade</c> child element).
+    /// See <see cref="AddonGradeValues"/> for how values are written.
     /// </summary>
     public sealed class ItemGrenadeDocument
     {
-        /// <summary>手雷类型，见 <see cref="AddonGrenadeTypes"/>。</summary>
+        /// <summary>Grenade type; see <see cref="AddonGrenadeTypes"/>.</summary>
         public string Type { get; set; } = AddonGrenadeTypes.DefaultType;
 
-        /// <summary>HP 伤害，品质 0 和品质 4 的值。</summary>
+        /// <summary>HP damage: the values at grade 0 and grade 4.</summary>
         public string Damage { get; set; } = "220 350";
 
-        /// <summary>MP 伤害，写法同 <see cref="Damage"/>。</summary>
+        /// <summary>MP damage, written like <see cref="Damage"/>.</summary>
         public string MpDamage { get; set; } = "0";
 
-        /// <summary>爆炸半径，单位是格，写法同 <see cref="Damage"/>。</summary>
+        /// <summary>Explosion radius in tiles, written like <see cref="Damage"/>.</summary>
         public string Radius { get; set; } = "2.9 3.3";
 
-        /// <summary>瞄准弧线和爆炸圈的颜色，见 <see cref="AddonColor"/>；空串是游戏里该类型的颜色。</summary>
+        /// <summary>Color of the aiming arc and blast circle; see <see cref="AddonColor"/>. An empty string is the game's color for that type.</summary>
         public string Color { get; set; } = string.Empty;
 
-        /// <summary>取 <paramref name="type"/> 的默认数值；不认识的类型按 <see cref="AddonGrenadeTypes.DefaultType"/> 处理。</summary>
+        /// <summary>Gets the default values of <paramref name="type"/>; unknown types are treated as <see cref="AddonGrenadeTypes.DefaultType"/>.</summary>
         public static ItemGrenadeDocument CreateDefault(string type)
         {
             AddonGrenadeType grenade = AddonGrenadeTypes.Find(type) ?? AddonGrenadeTypes.Find(AddonGrenadeTypes.DefaultType);
@@ -341,43 +341,43 @@ namespace CradleLoader.Addons.Authoring
     }
 
     /// <summary>
-    /// 宝箱信息（<c>Chest</c> 子元素）。
-    /// 奖品表的写法见 <see cref="AddonChestPrizes"/>。
+    /// Chest info (the <c>Chest</c> child element).
+    /// See <see cref="AddonChestPrizes"/> for how the prize table is written.
     /// </summary>
     public sealed class ItemChestDocument
     {
-        /// <summary>稀有宝箱：原版 rarelity 记为 100（is_rare）。</summary>
+        /// <summary>Rare chest: the game's rarelity is set to 100 (is_rare).</summary>
         public bool Rare { get; set; }
 
-        /// <summary>宝箱的颜色，见 <see cref="AddonColor"/>。</summary>
+        /// <summary>Chest color; see <see cref="AddonColor"/>.</summary>
         public string Color { get; set; } = AddonChestPrizes.DefaultColor;
 
-        /// <summary>奖品表，见 <see cref="AddonChestPrizes"/>。</summary>
+        /// <summary>Prize table; see <see cref="AddonChestPrizes"/>.</summary>
         public string Prizes { get; set; } = string.Empty;
     }
 
     /// <summary>
-    /// 食物信息（<c>Food</c> 子元素）。
-    /// 效果的写法见 <see cref="AddonFoodEffects"/>。
+    /// Food info (the <c>Food</c> child element).
+    /// See <see cref="AddonFoodEffects"/> for how effects are written.
     /// </summary>
     public sealed class ItemFoodDocument
     {
-        /// <summary>吃下后填进胃的量，1 到 <see cref="AddonFoodEffects.MaxFullness"/>。</summary>
+        /// <summary>How much it fills the stomach when eaten, 1 to <see cref="AddonFoodEffects.MaxFullness"/>.</summary>
         public int Fullness { get; set; } = 4;
 
-        /// <summary>这道食物的效果，见 <see cref="AddonFoodEffects"/>。</summary>
+        /// <summary>Effects of this food; see <see cref="AddonFoodEffects"/>.</summary>
         public string Effects { get; set; } = string.Empty;
 
-        /// <summary>喝下去而不是吃下去；需要物品栏里有空瓶子。</summary>
+        /// <summary>Drunk instead of eaten; needs an empty bottle in the inventory.</summary>
         public bool Drink { get; set; }
 
-        /// <summary>战斗中能吃；饮料总能喝。</summary>
+        /// <summary>Can be eaten in combat; drinks can always be drunk.</summary>
         public bool EdibleInBattle { get; set; }
 
-        /// <summary>会变质。</summary>
+        /// <summary>Spoils.</summary>
         public bool Rots { get; set; }
 
-        /// <summary>消化速度的倍数，大于 0。</summary>
+        /// <summary>Digestion speed multiplier, greater than 0.</summary>
         public float DigestRate { get; set; } = 1f;
     }
 
@@ -389,30 +389,30 @@ namespace CradleLoader.Addons.Authoring
 
         public override string CallbackName => ItemKind == AddonItemKind.Grenade ? "OnExplode" : ItemKind == AddonItemKind.Food ? "OnEat" : "OnUse";
 
-        /// <summary>物品的种类：普通物品、魔法杖（<c>Staff</c>）、手雷（<c>Grenade</c>）、宝箱（<c>Chest</c>）或食物（<c>Food</c>）。</summary>
+        /// <summary>Kind of item: plain item, staff (<c>Staff</c>), grenade (<c>Grenade</c>), chest (<c>Chest</c>) or food (<c>Food</c>).</summary>
         public AddonItemKind ItemKind { get; set; } = AddonItemKind.Item;
 
-        /// <summary>法杖信息，只在 <see cref="ItemKind"/> 为 <c>Staff</c> 时写入。</summary>
+        /// <summary>Staff info, written only when <see cref="ItemKind"/> is <c>Staff</c>.</summary>
         public ItemStaffDocument Staff { get; set; } = new ItemStaffDocument();
 
-        /// <summary>手雷信息，只在 <see cref="ItemKind"/> 为 <c>Grenade</c> 时写入。</summary>
+        /// <summary>Grenade info, written only when <see cref="ItemKind"/> is <c>Grenade</c>.</summary>
         public ItemGrenadeDocument Grenade { get; set; } = ItemGrenadeDocument.CreateDefault(AddonGrenadeTypes.DefaultType);
 
-        /// <summary>宝箱信息，只在 <see cref="ItemKind"/> 为 <c>Chest</c> 时写入。</summary>
+        /// <summary>Chest info, written only when <see cref="ItemKind"/> is <c>Chest</c>.</summary>
         public ItemChestDocument Chest { get; set; } = new ItemChestDocument();
 
-        /// <summary>食物信息，只在 <see cref="ItemKind"/> 为 <c>Food</c> 时写入。</summary>
+        /// <summary>Food info, written only when <see cref="ItemKind"/> is <c>Food</c>.</summary>
         public ItemFoodDocument Food { get; set; } = new ItemFoodDocument();
 
-        /// <summary>显示的名字：直接写文字，或写 <c>&amp;&amp;key</c> 查文案表。</summary>
+        /// <summary>Display name: plain text, or <c>&amp;&amp;key</c> to look up the string table.</summary>
         public string NameKey { get; set; } = string.Empty;
 
         public string DescriptionKey { get; set; } = string.Empty;
 
-        /// <summary>原版物品图标编号（<c>MTR.AItemIcon</c> 的下标）；空串时原版按分类选。</summary>
+        /// <summary>Vanilla item icon index (an index into <c>MTR.AItemIcon</c>); an empty string lets the game choose by category.</summary>
         public string Icon { get; set; } = string.Empty;
 
-        /// <summary>见 <see cref="AddonColor"/>。</summary>
+        /// <summary>See <see cref="AddonColor"/>.</summary>
         public string Color { get; set; } = string.Empty;
 
         public int Price { get; set; }
@@ -421,10 +421,10 @@ namespace CradleLoader.Addons.Authoring
 
         public string Category { get; set; } = "Other";
 
-        /// <summary>使用效果，空时或魔法杖不写。</summary>
+        /// <summary>Use effects; not written when empty or for staves.</summary>
         public ItemUseDocument Use { get; set; } = new ItemUseDocument();
 
-        /// <summary>烹饪信息，空时或魔法杖不写。</summary>
+        /// <summary>Cooking info; not written when empty or for staves.</summary>
         public ItemCookingDocument Cooking { get; set; } = new ItemCookingDocument();
 
         public static ItemDefinitionDocument CreateTemplate() => new ItemDefinitionDocument
@@ -606,7 +606,7 @@ namespace CradleLoader.Addons.Authoring
             };
         }
 
-        /// <summary>回调开关：按 OnExplode、OnEat、OnUse 的顺序，取文件里第一个出现的属性。</summary>
+        /// <summary>Callback switch: takes the first attribute present in the file, in the order OnExplode, OnEat, OnUse.</summary>
         private static bool CallbackAttribute(XElement root)
         {
             if (root.Attribute("OnExplode") != null)
@@ -735,7 +735,7 @@ namespace CradleLoader.Addons.Authoring
             };
         }
 
-        /// <summary>数值属性缺省时用该类型的默认值；写了但不是一个或两个非负数时抛出。</summary>
+        /// <summary>Missing numeric attributes use the type's defaults; throws when one is written but is not one or two non-negative numbers.</summary>
         private static string GrenadeNumbers(XElement element, string name, string fallback)
         {
             string text = Attribute(element, name, fallback);
@@ -947,13 +947,13 @@ namespace CradleLoader.Addons.Authoring
 
         public AddonSkillUnlockPolicy Unlock { get; set; } = AddonSkillUnlockPolicy.ConsumeOwnerItem;
 
-        /// <summary>技能菜单里的分页。</summary>
+        /// <summary>Tab in the skill menu.</summary>
         public AddonSkillTab Tab { get; set; } = AddonSkillTab.Attack;
 
-        /// <summary>触发键（见 <see cref="AddonSkillKeys"/>）；不为空时生成代码转调作者写的 OnTrigger。</summary>
+        /// <summary>Trigger keys (see <see cref="AddonSkillKeys"/>); when not empty, generated code forwards to the author's OnTrigger.</summary>
         public string TriggerKey { get; set; } = string.Empty;
 
-        /// <summary>按键触发的回调名，有触发键时必须有这个方法。</summary>
+        /// <summary>Name of the key-triggered callback; the method is required when there are trigger keys.</summary>
         public const string TriggerCallbackName = "OnTrigger";
 
         public bool HasTrigger => !string.IsNullOrWhiteSpace(TriggerKey);

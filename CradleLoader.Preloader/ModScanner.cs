@@ -6,13 +6,13 @@ using CradleLoader.Loader.Packages;
 
 namespace CradleLoader.Preloader
 {
-    /// <summary>扫描 <c>Mods/</c> 目录并读取各包的 About.xml；只读清单，不解包。</summary>
+    /// <summary>Scans the <c>Mods/</c> folder and reads each package's About.xml; reads manifests only, without unpacking.</summary>
     internal static class ModScanner
     {
         /// <summary>
-        /// 扫描 <c>Mods/</c> 顶层，返回要管的包（含禁用和清单有误的），按文件名排序。
-        /// 声明的游戏版本不是 <paramref name="gameVersion"/> 的包直接当作不存在（不报、不列）；同 Id 的包只留版本最新的一个，其余当作不存在并记一条警告。
-        /// 可以装的包 <see cref="ModPackageRecord.State"/> 为 <see cref="ModRecordState.Installed"/>（之后可能再被判失败）。
+        /// Scans the top level of <c>Mods/</c> and returns the packages to manage (including disabled ones and ones with bad manifests), sorted by file name.
+        /// Packages declaring a game version other than <paramref name="gameVersion"/> are treated as absent (not reported or listed); among packages with the same Id only the newest version is kept, the rest are treated as absent with a warning.
+        /// Installable packages have <see cref="ModPackageRecord.State"/> = <see cref="ModRecordState.Installed"/> (they may still be failed later).
         /// </summary>
         internal static List<ModPackageRecord> Scan(string gameVersion)
         {
@@ -22,8 +22,8 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 同 Id（不区分大小写）的包只留版本号最大的一个，禁用的包也一起比；版本相同时留文件名排在前面的。
-        /// 留下的那个是启用还是禁用，就是这个模组的状态。被比下去的从列表里去掉，记一条警告。
+        /// Among packages with the same Id (case-insensitive) only the highest version is kept, disabled packages included in the comparison; on equal versions the one whose file name sorts first is kept.
+        /// Whether the kept one is enabled or disabled decides the mod's state. The others are removed from the list with a warning.
         /// </summary>
         static List<ModPackageRecord> KeepNewestPerId(List<ModPackageRecord> packages)
         {

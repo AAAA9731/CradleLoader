@@ -6,33 +6,33 @@ using m2d;
 
 namespace CradleLoader.AI;
 
-/// <summary>行为树节点一次 Tick 的结果。</summary>
+/// <summary>Result of one Tick of a behavior tree node.</summary>
 public enum NodeStatus
 {
-    /// <summary>成功结束。</summary>
+    /// <summary>Finished successfully.</summary>
     Success,
-    /// <summary>失败结束。</summary>
+    /// <summary>Finished with failure.</summary>
     Failure,
-    /// <summary>还没结束，下一次 Tick 接着运行。</summary>
+    /// <summary>Not finished yet; continues on the next Tick.</summary>
     Running,
 }
 
-/// <summary>行为（或正在运行的节点）被中止的原因。</summary>
+/// <summary>Why a behavior (or a running node) was aborted.</summary>
 public enum AbortReason
 {
-    /// <summary>挂了新行为，旧行为被替换。</summary>
+    /// <summary>A new behavior was attached, replacing the old one.</summary>
     Replaced,
-    /// <summary>行为被卸下，或 actor 被解除。</summary>
+    /// <summary>The behavior was detached, or the actor was detached.</summary>
     Detached,
-    /// <summary>NPC 被撤除。</summary>
+    /// <summary>The NPC was despawned.</summary>
     Despawned,
-    /// <summary>躯体所在的地图关闭，actor 被释放。</summary>
+    /// <summary>The map the body is on was closed and the actor was released.</summary>
     CharacterDestroyed,
-    /// <summary><c>.cai</c> 热重载，用新版本重建行为。</summary>
+    /// <summary><c>.cai</c> hot reload: the behavior is rebuilt from the new version.</summary>
     ConfigReload,
-    /// <summary>行为被停用（含抛异常后自动停用），或组合节点切换分支时中止没跑完的子节点。</summary>
+    /// <summary>The behavior was disabled (including automatically after throwing), or a composite node switched branches and aborted an unfinished child.</summary>
     NativeStateChanged,
-    /// <summary>预留：目前没有代码以这个原因中止。</summary>
+    /// <summary>Reserved: no code aborts for this reason yet.</summary>
     Shutdown,
 }
 
@@ -49,11 +49,11 @@ internal sealed class BehaviorContext
     internal Dictionary<string, object?> Parameters { get; }
     internal Random Random { get; }
     internal double Time { get; set; }
-    /// <summary>由 <see cref="BehaviorRuntime"/> 在每次 Tick 前自增，首次 Tick 时为 1。</summary>
+    /// <summary>Incremented by <see cref="BehaviorRuntime"/> before each Tick; 1 on the first Tick.</summary>
     internal long TickIndex { get; set; }
 }
 
-/// <summary>行为节点共用的距离判定。用平方比较，免去开方；<c>range</c> 由调用方按各自语义夹取。</summary>
+/// <summary>Distance check shared by behavior nodes. Compares squares to skip the square root; callers clamp <c>range</c> according to their own meaning.</summary>
 internal static class BehaviorGeometry
 {
     internal static bool WithinRange(AIActor actor, M2Attackable target, double range)
@@ -68,16 +68,16 @@ internal abstract class BehaviorNode
 {
     protected BehaviorNode(string id) { Id = id; }
     internal string Id { get; }
-    /// <summary>对应 CaiNode.Type，编译器创建节点后设置。</summary>
+    /// <summary>Matches CaiNode.Type; set by the compiler after creating the node.</summary>
     internal string TypeName { get; set; } = string.Empty;
-    /// <summary>最近一次 Tick 的结果，从未 Tick 时为 null。</summary>
+    /// <summary>Result of the latest Tick; null if never ticked.</summary>
     internal NodeStatus? LastStatus { get; private set; }
-    /// <summary>最近一次 Tick 时的 <see cref="BehaviorContext.TickIndex"/>，从未 Tick 时为 -1。</summary>
+    /// <summary><see cref="BehaviorContext.TickIndex"/> at the latest Tick; -1 if never ticked.</summary>
     internal long LastTickIndex { get; private set; } = -1;
-    /// <summary>调试面板遍历的子节点：叶子为空，组合节点返回全部子节点，装饰节点返回唯一的子节点。</summary>
+    /// <summary>Children walked by the debug panel: empty for leaves, all children for composites, the single child for decorators.</summary>
     internal virtual IReadOnlyList<BehaviorNode> DebugChildren => Array.Empty<BehaviorNode>();
 
-    /// <summary>父节点经此调用子节点，结果记入 LastStatus 供调试面板显示。</summary>
+    /// <summary>Parents call children through this; the result goes into LastStatus for the debug panel.</summary>
     internal NodeStatus Tick(BehaviorContext context)
     {
         NodeStatus status = OnTick(context);
@@ -142,7 +142,7 @@ internal sealed class FallbackNode : CompositeNode
 internal sealed class ReactiveNode : CompositeNode
 {
     readonly bool sequence;
-    // 上一次返回 Running 的子节点下标，没有则为 -1。同一时刻最多只有一个子节点处于 Running。
+    // Index of the child that last returned Running, or -1. At most one child is Running at a time.
     int running = -1;
     internal ReactiveNode(string id, IReadOnlyList<BehaviorNode> children, bool sequence) : base(id, children) { this.sequence = sequence; }
     internal override NodeStatus OnTick(BehaviorContext context)
@@ -152,7 +152,7 @@ internal sealed class ReactiveNode : CompositeNode
             NodeStatus status = Children[i].Tick(context);
             bool passes = sequence ? status == NodeStatus.Success : status == NodeStatus.Failure;
             if (passes) continue;
-            // 本轮在 i 处结束，排在 i 之后的旧运行子节点不会再被 Tick，需要中止。
+            // This round ended at i; old running children after i will not be ticked again and must be aborted.
             if (running > i) Children[running].Abort(context, AbortReason.NativeStateChanged);
             running = status == NodeStatus.Running ? i : -1;
             return status;
@@ -167,7 +167,7 @@ internal sealed class ReactiveNode : CompositeNode
     }
 }
 
-/// <summary>Parallel 的一条策略：One 表示任一子节点满足即可，All 表示全部子节点满足。</summary>
+/// <summary>One Parallel policy: One means any child is enough, All means every child must meet it.</summary>
 internal enum ParallelThreshold
 {
     All,
@@ -178,7 +178,7 @@ internal sealed class ParallelNode : CompositeNode
 {
     readonly ParallelThreshold success;
     readonly ParallelThreshold failure;
-    // 子节点本次运行中已结束的结果，null 表示尚未结束。结束后不再 Tick，直到 Parallel 结束或被中止。
+    // Results of children that finished in this run; null means not finished. A finished child is not ticked again until the Parallel ends or is aborted.
     readonly NodeStatus?[] results;
 
     internal ParallelNode(string id, IReadOnlyList<BehaviorNode> children, ParallelThreshold success, ParallelThreshold failure) : base(id, children)
@@ -217,7 +217,7 @@ internal sealed class ParallelNode : CompositeNode
         Array.Clear(results, 0, results.Length);
     }
 
-    /// <summary>按策略判定；失败条件先于成功条件检查。返回 null 表示尚未满足任何条件。</summary>
+    /// <summary>Decides by policy; the failure condition is checked before the success condition. Returns null if neither is met yet.</summary>
     NodeStatus? Decide()
     {
         int succeeded = 0;
@@ -232,7 +232,7 @@ internal sealed class ParallelNode : CompositeNode
         return null;
     }
 
-    /// <summary>结束时中止仍在运行的子节点，并清空本次结果。</summary>
+    /// <summary>On finishing, aborts children still running and clears this run's results.</summary>
     NodeStatus Finish(BehaviorContext context, NodeStatus status)
     {
         for (int i = 0; i < Children.Count; i++)
@@ -341,7 +341,7 @@ internal sealed class ChanceNode : BehaviorNode
 
 internal sealed class WeightedSelectorNode : CompositeNode
 {
-    // 权重的前缀和。权重为 0 的子节点与前一项相同，因此不会被抽中。weights 为 null 时每项权重为 1。
+    // Prefix sums of the weights. A child with weight 0 equals the previous entry, so it is never picked. With null weights every weight is 1.
     readonly double[] cumulative;
     readonly double total;
     int selected = -1;
@@ -370,7 +370,7 @@ internal sealed class WeightedSelectorNode : CompositeNode
 
     internal override void Abort(BehaviorContext context, AbortReason reason) { base.Abort(context, reason); selected = -1; }
 
-    /// <summary>按权重抽取一个下标；全部权重为 0 时返回 -1。</summary>
+    /// <summary>Picks an index by weight; returns -1 if all weights are 0.</summary>
     int Pick(BehaviorContext context)
     {
         if (total <= 0) return -1;
@@ -451,7 +451,7 @@ internal sealed class AttackTargetNode : BehaviorNode
         if (context.Time < readyAt) return NodeStatus.Running;
         int amount = Math.Max(0, damage(context));
         if (amount == 0) return NodeStatus.Failure;
-        // 经宿主打出带击退和受击反应的攻击；击退朝目标方向。
+        // Attacks through the host with knockback and hit reaction; knockback points toward the target.
         float burstVx = target.x >= context.Actor.X ? KnockbackX : -KnockbackX;
         context.Actor.HitTarget(target, amount, burstVx, KnockbackY);
         readyAt = context.Time + Math.Max(0, cooldown(context));

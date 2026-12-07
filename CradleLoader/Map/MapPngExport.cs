@@ -3,66 +3,66 @@ using System.Linq;
 
 namespace CradleLoader.Map
 {
-    /// <summary>整图 PNG 导出的状态。</summary>
+    /// <summary>Status of a whole-map PNG export.</summary>
     public enum MapPngExportStatus
     {
-        /// <summary>已排队，还没有开始。</summary>
+        /// <summary>Queued, not started yet.</summary>
         Queued,
-        /// <summary>正在通过游戏的换图流程加载目标地图。</summary>
+        /// <summary>Loading the target map through the game's map change flow.</summary>
         LoadingMap,
-        /// <summary>目标地图已打开，正在准备场景。</summary>
+        /// <summary>The target map is open; preparing the scene.</summary>
         PreparingScene,
-        /// <summary>正在捕获并写出 PNG。</summary>
+        /// <summary>Capturing and writing the PNG.</summary>
         Rendering,
-        /// <summary>导出完成，PNG 已写入 <see cref="MapPngExport.OutputPath"/>。</summary>
+        /// <summary>Export finished; the PNG has been written to <see cref="MapPngExport.OutputPath"/>.</summary>
         Completed,
-        /// <summary>导出失败。</summary>
+        /// <summary>Export failed.</summary>
         Failed,
     }
 
-    /// <summary>整图 PNG 导出参数。捕获只在 Unity 主线程执行，并使用游戏当前的完整地图合成管线。</summary>
+    /// <summary>Whole-map PNG export options. Capture runs only on the Unity main thread and uses the game's current full map compositing pipeline.</summary>
     public sealed class MapPngExportOptions
     {
-        /// <summary>地图 ID 不是当前地图时，是否允许通过游戏原生异步转场进入目标地图。</summary>
+        /// <summary>Whether entering the target map through the game's own async transition is allowed when the map ID is not the current map.</summary>
         public bool EnterMapIfNeeded { get; set; } = true;
 
-        /// <summary>是否绘制玩家、NPC 与敌人等 mover。地图图块、子地图、光照与场景特效始终绘制。</summary>
+        /// <summary>Whether to draw movers such as the player, NPCs and enemies. Map chips, sub-maps, lighting and scene effects are always drawn.</summary>
         public bool IncludeEntities { get; set; } = true;
 
         /// <summary>
-        /// 要参与本次捕获的当前地图图层索引。<c>null</c> 表示保持游戏当前可见性；
-        /// 空数组表示隐藏当前地图的全部图层。
+        /// Indices of the current map's layers to include in this capture. <c>null</c> keeps the game's current visibility;
+        /// an empty array hides all layers of the current map.
         /// </summary>
         public int[] EnabledMapLayerIndices { get; set; }
 
         /// <summary>
-        /// 是否绘制相机产生的 <c>M2DarkRenderer</c> 暗区效果。关闭时仅在捕获期间
-        /// 移除该 binder，随后按原顺序恢复；不会改写地图图层或光照缓冲。
+        /// Whether to draw the <c>M2DarkRenderer</c> darkness effect produced by the camera. When off, the binder is removed only during capture
+        /// and then restored in its original order; map layers and lighting buffers are not changed.
         /// </summary>
         public bool IncludeDarkOverlay { get; set; } = false;
 
         /// <summary>
-        /// 捕获期间从所有地图摄像机中排除的 Unity 层名。适合精确开关由独立渲染层承载的特效；
-        /// 不认识的层名会令导出失败，而不是静默忽略。例：<c>new[] { "ChipsUCol" }</c>。
+        /// Unity layer names excluded from all map cameras during capture. Useful for precisely toggling effects rendered on their own layers;
+        /// unknown layer names fail the export instead of being silently ignored. Example: <c>new[] { "ChipsUCol" }</c>.
         /// </summary>
         public string[] ExcludedEffectLayers { get; set; } = Array.Empty<string>();
 
         /// <summary>
-        /// 捕获期间排除的 camera render binder 名称。可填写 binder 的 <c>ToString()</c>、类型名或完整类型名；
-        /// 例：<c>new[] { "DarkRenderer" }</c>。只影响本次捕获，随后按原顺序恢复。
+        /// Names of camera render binders excluded during capture. Accepts the binder's <c>ToString()</c>, type name or full type name;
+        /// example: <c>new[] { "DarkRenderer" }</c>. Affects only this capture; they are restored in their original order afterwards.
         /// </summary>
         public string[] ExcludedRenderPasses { get; set; } = Array.Empty<string>();
 
-        /// <summary>输出文件已存在时是否覆盖。</summary>
+        /// <summary>Whether to overwrite the output file if it exists.</summary>
         public bool Overwrite { get; set; } = true;
 
         /// <summary>
-        /// 在地图原始宽高之外增加的总比例。<c>0.2</c> 表示输出宽高为地图的约 120%，
-        /// 多出的范围平均分配到四周。
+        /// Total ratio added beyond the map's original width and height. <c>0.2</c> makes the output about 120% of the map's size,
+        /// with the extra area split evenly on all four sides.
         /// </summary>
         public float BoundsExpansion { get; set; } = 0.2f;
 
-        /// <summary>目标地图打开后等待多少帧再捕获，让子地图与动态绘制器完成初始化。</summary>
+        /// <summary>Frames to wait after the target map opens before capturing, so sub-maps and dynamic drawers finish initializing.</summary>
         public int WarmupFrames { get; set; } = 2;
 
         internal MapPngExportOptions CopyValidated()
@@ -103,7 +103,7 @@ namespace CradleLoader.Map
         }
     }
 
-    /// <summary>按地图 ID 导出完整场景 PNG 的可观察句柄。</summary>
+    /// <summary>Observable handle for exporting a full scene PNG by map ID.</summary>
     public sealed class MapPngExport
     {
         internal MapPngExport(string mapId, string outputPath)
@@ -113,22 +113,22 @@ namespace CradleLoader.Map
             Status = MapPngExportStatus.Queued;
         }
 
-        /// <summary>要导出的游戏地图 ID，即地图 key。</summary>
+        /// <summary>ID of the game map to export, i.e. the map key.</summary>
         public string MapId { get; }
-        /// <summary>输出 PNG 的完整路径。</summary>
+        /// <summary>Full path of the output PNG.</summary>
         public string OutputPath { get; }
-        /// <summary>导出的当前状态。</summary>
+        /// <summary>Current status of the export.</summary>
         public MapPngExportStatus Status { get; private set; }
-        /// <summary>导出图片的宽度，单位像素。</summary>
+        /// <summary>Width of the exported image, in pixels.</summary>
         public int Width { get; private set; }
-        /// <summary>导出图片的高度，单位像素。</summary>
+        /// <summary>Height of the exported image, in pixels.</summary>
         public int Height { get; private set; }
-        /// <summary>导出失败时的异常。</summary>
+        /// <summary>The exception if the export failed.</summary>
         public Exception Error { get; private set; }
-        /// <summary>导出是否已经结束（成功或失败）。</summary>
+        /// <summary>Whether the export has finished (succeeded or failed).</summary>
         public bool IsFinished => Status == MapPngExportStatus.Completed || Status == MapPngExportStatus.Failed;
 
-        /// <summary>成功或失败时触发一次；回调在 Unity 主线程执行。</summary>
+        /// <summary>Raised once on success or failure; the callback runs on the Unity main thread.</summary>
         public event Action<MapPngExport> Finished;
 
         internal void SetStatus(MapPngExportStatus status)

@@ -5,8 +5,8 @@ using UnityEngine;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// <see cref="MagicObject"/> 挂载件（图片、精灵表动画）的公共基类。句柄归当前施法所有，Task 结束时统一释放，也可以提前 <see cref="Dispose"/>。
-    /// <see cref="Dispose"/> 幂等，取消后仍可调用，方便 <c>finally</c> 里清理。
+    /// Common base class of <see cref="MagicObject"/> attachments (images, sprite sheet animations). Handles are owned by the current cast and released together when the Task ends; <see cref="Dispose"/> can also release them early.
+    /// <see cref="Dispose"/> is idempotent and can still be called after cancellation, convenient for cleanup in <c>finally</c>.
     /// </summary>
     public abstract class MagicVisualHandle : IDisposable
     {
@@ -22,10 +22,10 @@ namespace CradleLoader.Magic.Runtime
             this.owner = owner;
         }
 
-        /// <summary>已释放后为 true。</summary>
+        /// <summary>true once released.</summary>
         public bool IsDisposed => owner == null;
 
-        /// <summary>相对所属对象原点的偏移（像素，Y 向上）。</summary>
+        /// <summary>Offset from the owning object's origin (pixels, Y up).</summary>
         public Vector2 Offset
         {
             get => offset;
@@ -36,7 +36,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>不透明度。</summary>
+        /// <summary>Opacity.</summary>
         public float Opacity
         {
             get => opacity;
@@ -51,7 +51,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>是否可见。</summary>
+        /// <summary>Whether it is visible.</summary>
         public bool Visible
         {
             get => visible;
@@ -66,7 +66,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>同一对象内的绘制顺序，数值大的画在上面。</summary>
+        /// <summary>Draw order within the same object; higher values draw on top.</summary>
         public int Order
         {
             get => order;
@@ -81,10 +81,10 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>还能用的节点。换图时 Drawing 会连同 Surface 一起释放节点，之后按没有节点处理，避免抛 ObjectDisposedException。</summary>
+        /// <summary>The node if still usable. On a map change Drawing releases the node together with the Surface; afterwards it is treated as absent, avoiding ObjectDisposedException.</summary>
         internal DrawNode Node => node != null && !node.IsDisposed ? node : null;
 
-        /// <summary>本件自己在 X 方向的缩放因子，与所属对象的缩放相乘。图片用它做水平翻转。</summary>
+        /// <summary>This attachment's own X scale factor, multiplied with the owning object's scale. Images use it for horizontal flipping.</summary>
         internal virtual float LocalScaleX => 1f;
 
         internal void Bind(DrawNode created)
@@ -96,7 +96,7 @@ namespace CradleLoader.Magic.Runtime
             ApplyTransform();
         }
 
-        /// <summary>把所属对象的旋转和缩放，连同本件自己的偏移，一起写进节点变换。</summary>
+        /// <summary>Writes the owning object's rotation and scale, plus this attachment's own offset, into the node transform.</summary>
         internal void ApplyTransform()
         {
             DrawNode live = Node;
@@ -112,13 +112,13 @@ namespace CradleLoader.Magic.Runtime
                 owner.Scale);
         }
 
-        /// <summary>每 Tick 推进一次；静态图片什么都不做，动画在这里走帧。</summary>
+        /// <summary>Advances once per Tick; static images do nothing, animations advance frames here.</summary>
         internal virtual void Tick(MagicClock clock) { }
 
-        /// <summary>释放非绘制资源（纹理租约等）。</summary>
+        /// <summary>Releases non-drawing resources (texture leases and the like).</summary>
         internal virtual void ReleaseResources() { }
 
-        /// <summary>释放这个挂载件，从所属对象的列表中移除。可重复调用。</summary>
+        /// <summary>Releases this attachment and removes it from its object's list. Safe to call more than once.</summary>
         public void Dispose()
         {
             if (owner == null)

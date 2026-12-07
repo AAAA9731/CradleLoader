@@ -5,37 +5,37 @@ using System.Runtime.CompilerServices;
 namespace CradleLoader.DevConsole
 {
     /// <summary>
-    /// 游戏内的模组开发控制台，从 <see cref="CLAPI.DevConsole"/> 取。玩家在设置里打开"模组控制台"后按热键（默认 <c>`</c>）呼出，
-    /// 输入命令测试内容：给物品、开关插件和技能、读写任意静态成员等，<c>help</c> 列出全部命令。
+    /// In-game mod development console, from <see cref="CLAPI.DevConsole"/>. Once the player turns on "Mod console" in settings, the hotkey (<c>`</c> by default) opens it
+    /// to test content with commands: give items, toggle plugins and skills, read/write any static member, etc.; <c>help</c> lists all commands.
     /// <para>
-    /// 模组加命令：在静态方法上标 <see cref="CLCommandAttribute"/>，参数按类型从命令行转换；或者调 <see cref="Register"/>。
+    /// Adding commands from a mod: mark a static method with <see cref="CLCommandAttribute"/>, with arguments converted from the command line by type; or call <see cref="Register"/>.
     /// </para>
     /// </summary>
     public sealed class DevConsoleAPI
     {
         internal DevConsoleAPI() { }
 
-        /// <summary>设置里开了控制台。</summary>
+        /// <summary>The console is enabled in settings.</summary>
         public bool IsEnabled => ConsoleRuntime.IsEnabled;
 
-        /// <summary>控制台窗口开着。</summary>
+        /// <summary>The console window is open.</summary>
         public bool IsOpen => ConsoleView.IsOpen;
 
-        /// <summary>往控制台输出一行（控制台没开也会记下，打开时能看到）。</summary>
+        /// <summary>Writes a line to the console (recorded even when the console is closed, visible on open).</summary>
         public void Print(string text) => ConsoleLog.Add(text, ConsoleLineKind.Normal);
 
-        /// <summary>往控制台输出一行警告（黄色）。</summary>
+        /// <summary>Writes a warning line (yellow) to the console.</summary>
         public void Warn(string text) => ConsoleLog.Add(text, ConsoleLineKind.Warning);
 
-        /// <summary>往控制台输出一行错误（红色）。</summary>
+        /// <summary>Writes an error line (red) to the console.</summary>
         public void Error(string text) => ConsoleLog.Add(text, ConsoleLineKind.Error);
 
-        /// <summary>执行一行命令（可以用 <c>;</c> 分隔多条），和在控制台里输入一样；全部成功时返回 true。控制台没开启也能用。</summary>
+        /// <summary>Runs a command line (several can be separated by <c>;</c>), same as typing it in the console; returns true when all succeed. Works even when the console is not enabled.</summary>
         public bool Execute(string line) => CommandRegistry.Execute(line, echo: false);
 
         /// <summary>
-        /// 用代码登记命令。<paramref name="handler"/> 拿到命令名后面的参数（已按空格和引号拆好），返回值不为 null 时打印出来。
-        /// 同名命令后登记的覆盖先登记的。
+        /// Registers a command from code. <paramref name="handler"/> gets the arguments after the command name (already split by spaces and quotes); a non-null return value is printed.
+        /// A command registered later overrides one with the same name registered earlier.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public void Register(string name, string description, Func<string[], object> handler, string usage = null)
@@ -50,7 +50,7 @@ namespace CradleLoader.DevConsole
                 throw new ArgumentNullException(nameof(handler));
             }
 
-            // NoInlining 让 Register 保留自己的栈帧，GetCallingAssembly 才取到调用它的模组。
+            // NoInlining keeps Register's own stack frame so GetCallingAssembly returns the calling mod.
             Assembly caller = Assembly.GetCallingAssembly();
             string source = Loader.ModulesAPI.ModNameOf(caller) ?? caller.GetName().Name;
             CommandRegistry.Add(new ConsoleCommand(name.Trim(), description ?? string.Empty, usage ?? string.Empty, source, args => handler(args)) { FromCode = true });
@@ -58,10 +58,10 @@ namespace CradleLoader.DevConsole
     }
 
     /// <summary>
-    /// 标在静态方法上，变成一条控制台命令（模组程序集在用到命令时扫描）。
-    /// 参数从命令行转换：<c>string</c>、整数、浮点、<c>bool</c>（true/false、on/off、yes/no、1/0）、枚举（名字，不分大小写）、
-    /// <c>nel.NelItem</c>（物品 key、Addons id 或名字）；带默认值的参数可以不写；最后一个参数是 <c>params</c> 数组时收下剩余的全部（各自按元素类型转换）。
-    /// 返回值不为 null 时打印；抛出的异常显示成红字。
+    /// Put on a static method to make it a console command (mod assemblies are scanned when commands are first used).
+    /// Arguments are converted from the command line: <c>string</c>, integers, floats, <c>bool</c> (true/false, on/off, yes/no, 1/0), enums (name, case-insensitive),
+    /// <c>nel.NelItem</c> (item key, Addons id or name); parameters with default values can be omitted; a final <c>params</c> array takes all the rest (each converted by element type).
+    /// A non-null return value is printed; thrown exceptions show in red.
     /// </summary>
     /// <example>
     /// <code>
@@ -72,16 +72,16 @@ namespace CradleLoader.DevConsole
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
     public sealed class CLCommandAttribute : Attribute
     {
-        /// <summary>把方法登记为名为 <paramref name="name"/> 的控制台命令。</summary>
+        /// <summary>Registers the method as a console command named <paramref name="name"/>.</summary>
         public CLCommandAttribute(string name) => Name = name;
 
-        /// <summary>命令名，输入时不分大小写。模组的命令建议带模组名前缀，如 <c>mymod.spawn</c>。</summary>
+        /// <summary>Command name, case-insensitive when typed. Mod commands should carry a mod name prefix, e.g. <c>mymod.spawn</c>.</summary>
         public string Name { get; }
 
-        /// <summary><c>help</c> 里的一句说明。</summary>
+        /// <summary>One-line description shown in <c>help</c>.</summary>
         public string Description { get; set; }
 
-        /// <summary>参数写法，不填时按方法参数生成，如 <c>&lt;item&gt; [count=1]</c>。</summary>
+        /// <summary>Argument syntax; generated from the method parameters when empty, e.g. <c>&lt;item&gt; [count=1]</c>.</summary>
         public string Usage { get; set; }
     }
 }

@@ -13,7 +13,7 @@ namespace CradleLoader.Addons.Runtime
         private readonly AddonStateStore state;
         private readonly Dictionary<string, PluginSession> plugins = new Dictionary<string, PluginSession>(StringComparer.Ordinal);
         private readonly Dictionary<string, SkillSession> skills = new Dictionary<string, SkillSession>(StringComparer.Ordinal);
-        /// <summary>激活失败的插件/技能 id；卸下或换存档前不重试，避免每次同步都重复上报。</summary>
+        /// <summary>Plugin/skill ids that failed to activate; not retried until unequipped or the save changes, so each sync does not report them again.</summary>
         private readonly HashSet<string> failed = new HashSet<string>(StringComparer.Ordinal);
 
         internal FacetRuntime(AddonCatalog catalog, AddonStateStore state)
@@ -22,7 +22,7 @@ namespace CradleLoader.Addons.Runtime
             this.state = state ?? throw new ArgumentNullException(nameof(state));
         }
 
-        /// <summary>获得与启用状态按 Facet id 存放，插件与技能共用同一份状态表。</summary>
+        /// <summary>Obtained and enabled state keyed by Facet id; plugins and skills share one state table.</summary>
         internal bool IsObtained(string id) => state.IsObtained(id);
 
         internal bool IsEnabled(string id) => state.IsEnabled(id);
@@ -89,7 +89,7 @@ namespace CradleLoader.Addons.Runtime
             }
         }
 
-        /// <summary>技能开着且 Behavior 实现了 <c>ISkillTriggerBehavior</c> 时调用其 Trigger，调用成功返回 true；Trigger 抛异常时报错并返回 false。</summary>
+        /// <summary>Calls Trigger when the skill is on and its Behavior implements <c>ISkillTriggerBehavior</c>; returns true on success. If Trigger throws, reports it and returns false.</summary>
         internal bool TriggerSkill(string id)
         {
             if (!skills.TryGetValue(id, out SkillSession session) || !(session.Behavior is ISkillTriggerBehavior trigger))
@@ -121,7 +121,7 @@ namespace CradleLoader.Addons.Runtime
                 (x.Unlock == AddonSkillUnlockPolicy.OwnItem ||
                  (consumed && x.Unlock == AddonSkillUnlockPolicy.ConsumeOwnerItem))))
             {
-                // 只在第一次解锁时开启；之后再拿到物品不能把玩家关掉的技能重新打开。
+                // Turn on only at the first unlock; picking up the item again must not re-enable a skill the player turned off.
                 if (!state.IsObtained(skill.Id))
                 {
                     state.SetObtained(skill.Id, true);
@@ -130,7 +130,7 @@ namespace CradleLoader.Addons.Runtime
             }
         }
 
-        /// <summary>结束所有插件和技能会话；换存档时调用，之后按新存档状态重新创建 Behavior。</summary>
+        /// <summary>Ends all plugin and skill sessions; called when the save changes, after which Behaviors are recreated from the new save's state.</summary>
         internal void EndSessions()
         {
             foreach (PluginSession session in plugins.Values.Reverse())

@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    CradleLoader.Preloader：BepInEx 6 预加载器补丁（patcher），部署到 BepInEx/patchers/CradleLoader/。
-    在 BepInEx 扫描插件之前整理 Mods/ 里的模组包：为每个包生成插件、分发素材与数据、删掉已移除的包的产物，写状态文件给 CradleLoader 本体读。
-    只做文件层面的事，不碰任何游戏类型，也不把模组包的 dll 加载进进程（入口类用 Cecil 读）。
+    CradleLoader.Preloader: BepInEx 6 preloader patcher, deployed to BepInEx/patchers/CradleLoader/.
+    Before BepInEx scans plugins, it sorts out the mod packages in Mods/: generates a plugin for each package, distributes resources and data, deletes the output of removed packages, and writes a state file for CradleLoader to read.
+    It only works at the file level: it touches no game types and does not load package dlls into the process (entry classes are read with Cecil).
 
-    和 CradleLoader 本体一样按游戏版本各编一份（共用仓库根目录的 CradleLoader.props），程序集元数据 AicGameVersion 就是它认定的当前游戏版本。
-    BepInEx 的程序集直接引用游戏目录 BepInEx/core 里的那一份：预加载器用到的 API 在当前支持的各个 BepInEx 版本里都要存在。
-    Shared/ 下的源文件（目录约定、状态文件）同时编进 CradleLoader 本体。
+    Like CradleLoader itself, it is built once per game version (sharing CradleLoader.props at the repository root); the AicGameVersion assembly metadata is the game version it treats as current.
+    BepInEx assemblies are referenced directly from BepInEx/core in the game folder: the APIs the preloader uses must exist in every supported BepInEx version.
+    The source files under Shared/ (folder conventions, state files) are also compiled into CradleLoader itself.
   -->
 
   <Import Project="..\CradleLoader.props" />
@@ -23,12 +23,12 @@
     <AicBepInExCoreDir Condition="'$(AicGameDir)' != ''">$(AicGameDir)\BepInEx\core</AicBepInExCoreDir>
   </PropertyGroup>
 
-  <!-- 生成 MyPluginInfo（GUID、名字、版本），给 [PatcherPluginInfo] 用。 -->
+  <!-- Generates MyPluginInfo (GUID, name, version) for [PatcherPluginInfo]. -->
   <ItemGroup>
     <PackageReference Include="BepInEx.PluginInfoProps" Version="2.1.0" />
   </ItemGroup>
 
-  <!-- BepInEx 自带的程序集：只编译期引用，不拷贝。 -->
+  <!-- Assemblies shipped with BepInEx: compile-time references only, not copied. -->
   <ItemGroup>
     <Reference Include="BepInEx.Core" HintPath="$(AicBepInExCoreDir)\BepInEx.Core.dll" Private="false" />
     <Reference Include="BepInEx.Preloader.Core" HintPath="$(AicBepInExCoreDir)\BepInEx.Preloader.Core.dll" Private="false" />

@@ -59,7 +59,7 @@ internal sealed class BinaryReaderBE
     }
 
     internal float Float()
-        => BitConverter.ToSingle(BitConverter.GetBytes(Int32()), 0); // 也要在 net472（CradleToolkit 链接本文件）下编译
+        => BitConverter.ToSingle(BitConverter.GetBytes(Int32()), 0); // must also compile under net472 (CradleToolkit links this file)
 
     internal string Pascal()
         => Utf8(Byte());

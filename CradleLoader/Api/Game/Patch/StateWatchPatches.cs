@@ -11,8 +11,8 @@ using CradleLoader.API;
 namespace CradleLoader.API.Patch
 {
     /// <summary>
-    /// 按方法名取某个类型自己声明的、有方法体的全部重载。两个游戏版本之间参数表有出入的写入方法（多了一个可选参数之类）
-    /// 按名字取就不用分版本写签名。
+    /// Gets all overloads with bodies that a type itself declares under a method name. Write methods whose parameter lists differ between the two game versions (an extra optional parameter and the like)
+    /// can then be taken by name without per-version signatures.
     /// </summary>
     internal static class WriteTargets
     {
@@ -47,9 +47,9 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    // ── 世界重建 ─────────────────────────────────────────────────────────────
+    // -- World rebuild -------------------------------------------------------------
 
-    /// <summary>新游戏与读档整体重建世界：期间各项状态只记录不发布，结束时把当前值记成新基线。</summary>
+    /// <summary>New game and load rebuild the whole world: states are recorded but not published meanwhile, and at the end the current values become the new baseline.</summary>
     [HarmonyPatch]
     internal static class Patch_COOK_Rebuild_StateWatch
     {
@@ -62,9 +62,9 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => GameStateWatch.EndRebuild();
     }
 
-    // ── 资源就绪 ─────────────────────────────────────────────────────────────
+    // -- Asset readiness -------------------------------------------------------------
 
-    /// <summary><c>MTRX.loaded</c> 只在这个 getter 里一步步推进，推到最后一步时返回 <c>true</c>。</summary>
+    /// <summary><c>MTRX.loaded</c> advances step by step only in this getter, which returns <c>true</c> at the last step.</summary>
     [HarmonyPatch(typeof(MTRX), nameof(MTRX.prepared), MethodType.Getter)]
     internal static class Patch_MTRX_prepared_Ready
     {
@@ -78,11 +78,11 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    // ── 世界状态 ─────────────────────────────────────────────────────────────
+    // -- World state -------------------------------------------------------------
 
     /// <summary>
-    /// <c>NightController</c> 里所有改昼夜/危险度/天气的方法。夜晚程度渐变时 <c>run</c> 每帧改 <c>night_level</c>，
-    /// 改完都紧跟一次 <c>fineLevel</c>，所以打 <c>fineLevel</c> 就接住了渐变的每一步。
+    /// All methods in <c>NightController</c> that change day/night, danger level or weather. While night level fades, <c>run</c> changes <c>night_level</c> every frame,
+    /// always followed by one <c>fineLevel</c>, so patching <c>fineLevel</c> catches every step of the fade.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_NightController_Writes_StateWatch
@@ -99,9 +99,9 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => WorldStateWatch.Instance.Exit();
     }
 
-    // ── 语言 ────────────────────────────────────────────────────────────────
+    // -- Language ----------------------------------------------------------------
 
-    /// <summary>切语言的入口 <c>TX.changeFamily</c>、重读文本的 <c>TX.reloadTx</c>，以及启动时读配置顺带套用语言的 <c>CFG.readBinary</c>。</summary>
+    /// <summary>The language-switch entry <c>TX.changeFamily</c>, text reload <c>TX.reloadTx</c>, and <c>CFG.readBinary</c>, which applies the language while reading config at startup.</summary>
     [HarmonyPatch]
     internal static class Patch_TX_Locale_StateWatch
     {
@@ -125,11 +125,11 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => LocaleWatch.Instance.Exit();
     }
 
-    // ── 货币 ────────────────────────────────────────────────────────────────
+    // -- Currency ----------------------------------------------------------------
 
     /// <summary>
-    /// 每种货币一个 <c>CoinEntry</c>，余额只在它自己这几个方法里改。临时条目（<c>_TEMPORARY</c>）也走这里，
-    /// 但比对读的是三种正式货币的余额，临时条目变了不会有回调。
+    /// One <c>CoinEntry</c> per currency; balances change only in these few methods of its own. Temporary entries (<c>_TEMPORARY</c>) go through here too,
+    /// but comparison reads the balances of the three real currencies, so changes to temporary entries fire no callback.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_CoinEntry_Writes_StateWatch
@@ -144,10 +144,10 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => MoneyWatch.Instance.Exit();
     }
 
-    // ── 音量 ────────────────────────────────────────────────────────────────
+    // -- Volume ----------------------------------------------------------------
 
     /// <summary>
-    /// 四个音量 setter，加上原版仅有的两处调用方（选项菜单的滑条、启动读配置）：setter 很短，万一被内联，外层这两处照样接得住。
+    /// The four volume setters, plus their only two vanilla callers (options menu sliders, config reading at startup): the setters are tiny, so if they get inlined the two outer callers still catch it.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_SND_Volume_StateWatch
@@ -177,11 +177,11 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => VolumeWatch.Instance.Exit();
     }
 
-    // ── BGM ─────────────────────────────────────────────────────────────────
+    // -- BGM -----------------------------------------------------------------
 
     /// <summary>
-    /// 换曲 <c>BGM.replace</c>、初始化 <c>initBgm</c>、前台播放器卸掉曲目 <c>BgmPlayer.releaseSheets</c>，
-    /// 以及原版每帧的 <c>BGM.runBGM</c>：CRI 播放器自己播完/开播没有托管层写入点，只能在原版的 BGM 帧更新里跟着读。
+    /// Track change <c>BGM.replace</c>, initialization <c>initBgm</c>, foreground player unloading its track <c>BgmPlayer.releaseSheets</c>,
+    /// and the game's per-frame <c>BGM.runBGM</c>: the CRI player finishing/starting on its own has no managed write point, so it can only be read along in the game's BGM frame update.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_BGM_Writes_StateWatch
@@ -206,11 +206,11 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => MusicWatch.Instance.Exit();
     }
 
-    // ── 追踪任务 ────────────────────────────────────────────────────────────
+    // -- Tracked quest ------------------------------------------------------------
 
     /// <summary>
-    /// 原版改任务列表、改追踪标记的方法都会把"顶上那条任务"标脏：<c>QuestTracker</c> 自己的这几个，
-    /// 加上任务卡片上点"追踪"的 <c>UiQuestCard.fnClickTrackingStart</c>（它直接改 <c>tracking</c> 再标脏）。
+    /// Vanilla methods that change the quest list or tracking flags all mark "the top quest" dirty: these few in <c>QuestTracker</c> itself,
+    /// plus <c>UiQuestCard.fnClickTrackingStart</c> for clicking "Track" on a quest card (it changes <c>tracking</c> directly and then marks dirty).
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_QuestTracker_Focus_StateWatch
@@ -236,12 +236,12 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => FocusedQuestWatch.Instance.Exit();
     }
 
-    // ── 插件 ────────────────────────────────────────────────────────────────
+    // -- Plugins ----------------------------------------------------------------
 
     /// <summary>
-    /// "获得"取决于强化品存储里有没有这件物品，"启用"取决于它的 grade：
-    /// 存储增删物品的方法、<c>ObtainInfo.changeGradeForPrecious</c>（<c>ENHA</c> 开关插件、超槽位时关掉都走它），
-    /// 以及 <c>ENHA</c> 自己的入口。所有存储都走这些方法；没人订阅 <c>EnhancerChanged</c> 时比对直接跳过。
+    /// "Obtained" depends on whether the item is in enhancer storage, "enabled" on its grade:
+    /// the storage's add/remove methods, <c>ObtainInfo.changeGradeForPrecious</c> (used by <c>ENHA</c> to toggle plugins and to turn them off when over the slot limit),
+    /// and <c>ENHA</c>'s own entries. All storages go through these methods; comparison is skipped outright when nobody subscribes to <c>EnhancerChanged</c>.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_Enhancer_Writes_StateWatch
@@ -272,12 +272,12 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => EnhancerStateWatch.Instance.Exit();
     }
 
-    // ── 技能 ────────────────────────────────────────────────────────────────
+    // -- Skills ----------------------------------------------------------------
 
     /// <summary>
-    /// <c>visible</c>/<c>manip_bits</c> 是字段没法直接打，打改它们的方法：<c>PrSkill</c> 的获得/移除/启用 setter，
-    /// <c>SkillManager</c> 的新游戏与读档，技能菜单里改启用和操作方式的几个方法（其中 <c>deactivateManip</c> 绕过 setter 直接清启用位），
-    /// 以及道场学技能。
+    /// <c>visible</c>/<c>manip_bits</c> are fields and cannot be patched directly, so the methods that change them are patched: <c>PrSkill</c>'s obtain/remove/enable setters,
+    /// <c>SkillManager</c>'s new game and load, the skill menu methods that change enabled state and control mode (of which <c>deactivateManip</c> clears the enabled bit directly, bypassing the setter),
+    /// and learning skills at the dojo.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_Skill_Writes_StateWatch
@@ -318,11 +318,11 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => SkillStateWatch.Instance.Exit();
     }
 
-    // ── 输入 ────────────────────────────────────────────────────────────────
+    // -- Input ----------------------------------------------------------------
 
     /// <summary>
-    /// 按键槽 <c>KEY.mv*</c> 只在原版每帧的 <c>KEY.updatePressing</c> 里随实际按键更新，
-    /// 另有一组清按键的方法（失焦、切菜单、强制清除）会让按住变成松开，<c>IN.clearKeyState</c> 直接改槽位。
+    /// Key slots <c>KEY.mv*</c> are updated from actual key presses only in the game's per-frame <c>KEY.updatePressing</c>;
+    /// a separate group of key-clearing methods (focus loss, menu switch, forced clear) turns holds into releases, and <c>IN.clearKeyState</c> changes slots directly.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_KEY_Writes_StateWatch
@@ -349,18 +349,18 @@ namespace CradleLoader.API.Patch
         static void Finalizer() => InputWatch.Instance.Exit();
     }
 
-    // ── 角色状态与生死 ───────────────────────────────────────────────────────
+    // -- Actor state and life/death -------------------------------------------------------
 
     /// <summary>
-    /// 玩家与敌人的状态、生死在这些方法里改：
+    /// The player's and enemies' state and life/death change in these methods:
     /// <list type="bullet">
-    /// <item>玩家状态只在 <c>PR.changeState(STATE, STATE)</c> 里写；敌人状态在 <c>NelEnemy.changeState</c>/<c>changeStateToDie</c>/<c>prepareVanish</c>。</item>
-    /// <item>扣血 <c>M2Attackable.applyHpDamage</c>（双方共用，死亡判定也在里面）。</item>
-    /// <item>玩家回血/复活：<c>PR.cureHp</c>、<c>recoverFromGameOver</c>、<c>executeScapecatRespawn</c>、带死亡状态重新出现的 <c>appear</c>、
-    /// 调试改血，以及 <c>PRNoel</c> 的新游戏与读档。</item>
-    /// <item>敌人：回血、吸收、解除狂暴、死亡演出（<c>initDeathEffect</c> 把血清零）。</item>
+    /// <item>Player state is written only in <c>PR.changeState(STATE, STATE)</c>; enemy state in <c>NelEnemy.changeState</c>/<c>changeStateToDie</c>/<c>prepareVanish</c>.</item>
+    /// <item>HP damage <c>M2Attackable.applyHpDamage</c> (shared by both, death check included).</item>
+    /// <item>Player healing/revival: <c>PR.cureHp</c>, <c>recoverFromGameOver</c>, <c>executeScapecatRespawn</c>, <c>appear</c> when reappearing with a death state,
+    /// debug HP changes, and <c>PRNoel</c>'s new game and load.</item>
+    /// <item>Enemies: healing, absorption, ending berserk, death animation (<c>initDeathEffect</c> zeroes HP).</item>
     /// </list>
-    /// 括号按角色对象各开各的（见 <see cref="ActorStateWatch"/>），没人订阅相关事件时不开。
+    /// Brackets are opened per actor object (see <see cref="ActorStateWatch"/>) and not at all when nobody subscribes to the related events.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_Actor_Writes_StateWatch

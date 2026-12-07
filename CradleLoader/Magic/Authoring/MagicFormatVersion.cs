@@ -1,17 +1,17 @@
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// <c>.cmagic</c> 作者文件的格式版本。CradleToolkit 与游戏侧链接同一份文件，版本号只在这里定义一次。
+    /// Format version of <c>.cmagic</c> author files. CradleToolkit and the game side link the same file, so the version is defined only here.
     /// </summary>
     public static class MagicFormatVersion
     {
-        /// <summary>当前写出的版本号。</summary>
+        /// <summary>Version currently written.</summary>
         public const int Current = 1;
 
-        /// <summary>能够读取的最低版本号。</summary>
+        /// <summary>Lowest readable version.</summary>
         public const int Minimum = 1;
 
-        /// <summary>版本号是否在 <see cref="Minimum"/> 到 <see cref="Current"/> 之间。</summary>
+        /// <summary>Whether the version is between <see cref="Minimum"/> and <see cref="Current"/>.</summary>
         public static bool IsReadable(int version) => version >= Minimum && version <= Current;
     }
 }

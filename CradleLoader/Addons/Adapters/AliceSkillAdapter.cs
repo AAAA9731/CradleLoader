@@ -12,8 +12,8 @@ using CradleLoader.Addons.Runtime;
 namespace CradleLoader.Addons.Adapters
 {
     /// <summary>
-    /// 技能（原版 PrSkill 与技能书物品）的目录与 UI 镜像：只负责把定义投影成原版对象、把原版状态
-    /// 同步回 <see cref="FacetRuntime"/>。玩法状态与效果本身归 FacetRuntime。
+    /// Catalog and UI mirror of skills (the game's PrSkill and skill book items): only projects definitions into vanilla objects and syncs vanilla state
+    /// back to <see cref="FacetRuntime"/>. Gameplay state and effects belong to FacetRuntime.
     /// </summary>
     internal sealed class AliceSkillAdapter
     {
@@ -25,7 +25,7 @@ namespace CradleLoader.Addons.Adapters
         private readonly Dictionary<string, SkillBinding> skills =
             new Dictionary<string, SkillBinding>(StringComparer.Ordinal);
 
-        /// <summary>正在收回调的绑定数；降到 0 时退订 <c>SkillChanged</c>。</summary>
+        /// <summary>Number of bindings receiving callbacks; unsubscribes from <c>SkillChanged</c> when it drops to 0.</summary>
         private int watchedCount;
 
         private readonly Dictionary<string, string> skillIdsByBookKey =
@@ -48,8 +48,8 @@ namespace CradleLoader.Addons.Adapters
 
             DropStaleBindings(dictionary);
 
-            // 先按当前目录投影原版技能，再安装自定义技能：这样首次安装新建的 PrSkill
-            // 不会被当成原版内容镜像进目录。
+            // Project vanilla skills from the current catalog first, then install custom skills, so PrSkills newly built on first install
+            // are not mirrored into the catalog as vanilla content.
             NativeSkillProjection projection = ProjectNativeSkills(dictionary);
             InstallCustomSkills(dictionary);
 
@@ -78,7 +78,7 @@ namespace CradleLoader.Addons.Adapters
 
         internal bool SetSkillEnabled(string id, bool enabled)
         {
-            // 原版 PrSkill 的启用/获得要取玩家对象，标题画面没有，这时不能动。
+            // Enabling/obtaining a vanilla PrSkill needs the player object, which the title screen lacks, so nothing can be done then.
             if (API.GameBinding.Player == null)
             {
                 return false;
@@ -89,9 +89,9 @@ namespace CradleLoader.Addons.Adapters
                 return false;
             }
 
-            // 原版改启用后要重算技能连接：事件 ENABLESKILL 写完立即 resetSkillConnection（NelM2DEventListener.cs:454–455），
-            // 菜单则在退出编辑时 resetSkillConnectionWhole（UiSkillManageBox.cs:176–186）。这里和 CLGameSkillsAPI.SetEnabled 一样当场重算。
-            // 写入和重算包在 SkillStateWatch 里：否则 enabled 的 setter 退出时就派发 SkillChanged，早于重算，与 SkillChangedEventArgs 的约定不符。
+            // After the game changes enabled it must recalculate skill connections: the ENABLESKILL event calls resetSkillConnection right after writing (NelM2DEventListener.cs:454–455),
+            // and the menu calls resetSkillConnectionWhole when leaving edit mode (UiSkillManageBox.cs:176–186). Here it recalculates on the spot, like CLGameSkillsAPI.SetEnabled.
+            // The write and recalculation are wrapped in SkillStateWatch: otherwise the enabled setter dispatches SkillChanged on exit, before the recalculation, breaking the SkillChangedEventArgs promise.
             SkillStateWatch.Instance.Enter();
             try
             {
@@ -109,7 +109,7 @@ namespace CradleLoader.Addons.Adapters
 
         internal bool SetSkillObtained(string id, bool obtained)
         {
-            // 原版 PrSkill.Obtain/ReleaseObtain 要取玩家对象，标题画面没有，这时不能动。
+            // The game's PrSkill.Obtain/ReleaseObtain need the player object, which the title screen lacks, so nothing can be done then.
             if (API.GameBinding.Player == null)
             {
                 return false;
@@ -134,8 +134,8 @@ namespace CradleLoader.Addons.Adapters
         }
 
         /// <summary>
-        /// 使用自定义技能书：解锁对应技能，原版返回码为 1（已消费）；已经学过的书不消费，返回 0。
-        /// 探测（菜单查能不能用）只报告结果、不改状态：没学过返回 1，学过返回 0。
+        /// Uses a custom skill book: unlocks its skill, vanilla return code 1 (consumed); a book already learned is not consumed and returns 0.
+        /// A probe (the menu asking whether it can be used) only reports and changes nothing: 1 if not learned, 0 if learned.
         /// </summary>
         internal bool TryUseSkillBook(string nativeKey, bool probe, out int result)
         {
@@ -182,7 +182,7 @@ namespace CradleLoader.Addons.Adapters
         }
 
         /// <summary>
-        /// <c>SkillManager.writeBinaryTo</c> 只写 visible 或 first_visible 的技能 id，自定义技能不在原版技能表里，写盘期间先隐藏，写完由 <see cref="RestoreCustomSkills"/> 恢复。
+        /// <c>SkillManager.writeBinaryTo</c> writes only ids of visible or first_visible skills; custom skills are not in the vanilla skill table, so they are hidden while writing and restored by <see cref="RestoreCustomSkills"/> afterwards.
         /// </summary>
         internal List<SkillSerializationState> SuppressCustomSkills()
         {
@@ -211,8 +211,8 @@ namespace CradleLoader.Addons.Adapters
         }
 
         /// <summary>
-        /// 原版菜单、事件指令、技能书改变自定义技能的获得、移除或开关后，把状态记进 Addons 存档。
-        /// 新游戏或读档时不会收到这个回调，那时由 <see cref="ApplySavedState"/> 同步。
+        /// After vanilla menus, event commands or skill books change a custom skill's obtained, removed or enabled state, records the state in Addons save data.
+        /// This callback does not fire on new game or load; <see cref="ApplySavedState"/> syncs then.
         /// </summary>
         private void Watch(SkillBinding binding)
         {
@@ -243,8 +243,8 @@ namespace CradleLoader.Addons.Adapters
         }
 
         /// <summary>
-        /// <c>SkillChanged</c> 是全部技能共用的静态事件：只认自己绑定的技能的获得/启用变化（操作方式变化不算）。
-        /// 事件在原版写技能的调用栈里同步发，记存档的活排到 CradleLoader 的下一次每帧派发再做。
+        /// <c>SkillChanged</c> is a static event shared by all skills: only obtain/enable changes of skills bound here count (changes of control style do not).
+        /// The event fires synchronously in the game's skill-writing call stack; saving is deferred to CradleLoader's next per-frame dispatch.
         /// </summary>
         private void OnSkillChanged(object sender, SkillChangedEventArgs data)
         {
@@ -263,7 +263,7 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>原版重跑 initScript 后旧对象作废；重新安装前先丢掉指向它们的绑定。</summary>
+        /// <summary>Old objects are void after the game reruns initScript; drop bindings pointing to them before reinstalling.</summary>
         private void DropStaleBindings(IReadOnlyDictionary<string, PrSkill> dictionary)
         {
             string[] stale = skills
@@ -280,7 +280,7 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>没有实体技能书的原版技能仍要有物品身份，因此一并投影出虚拟技能书。</summary>
+        /// <summary>Vanilla skills without a real skill book still need an item identity, so virtual skill books are projected too.</summary>
         private NativeSkillProjection ProjectNativeSkills(Dictionary<string, PrSkill> dictionary)
         {
             var native = new List<NativeSkillDescriptor>();
@@ -321,7 +321,7 @@ namespace CradleLoader.Addons.Adapters
             {
                 if (skills.TryGetValue(definition.Id, out SkillBinding existing))
                 {
-                    // 首次安装时图标图集可能还没好，之后每次都再试（已放好的直接返回）。
+                    // On first install the icon atlas may not be ready, so retry every time (already placed ones return directly).
                     ApplyCustomIcon(definition, existing.Book);
                     ApplyMenuEntry(definition, existing.Skill, existing.Book);
                     continue;
@@ -358,7 +358,7 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>Res 里有图时，技能书用它的物品图标编号，颜色取白色（不染色）。</summary>
+        /// <summary>With a Res image, the skill book uses its item icon index and color white (no tint).</summary>
         private static void ApplyCustomIcon(SkillDefinition definition, NelItem book)
         {
             if (AliceIconAtlas.TryItemIcon("skill:" + definition.Id, definition.IconImage, out int customIcon))
@@ -374,9 +374,9 @@ namespace CradleLoader.Addons.Adapters
         };
 
         /// <summary>
-        /// 技能菜单按分类位分页（攻击、魔法、防御、HP、MP），只有带其中一位的技能才列得出来。
-        /// 操作说明那一栏写触发键；被动技能写空串，避免原版去查不存在的 Skill_manipulate_ 文案。
-        /// 技能菜单的大图按 desc_key 找帧（<c>UiSkillManageBox</c> 交给 <c>FillImageBlock</c>），帧为 null 时 FillImageBlock 把整张 <c>_icons_l</c> 画出来，所以每个技能都补一帧。
+        /// The skill menu pages by category bits (attack, magic, defense, HP, MP); only skills with one of these bits are listed.
+        /// The controls column shows the trigger keys; passive skills get an empty string so the game does not look up a nonexistent Skill_manipulate_ text.
+        /// The skill menu finds its large image by desc_key (<c>UiSkillManageBox</c> passes it to <c>FillImageBlock</c>); with a null frame FillImageBlock draws the whole <c>_icons_l</c>, so every skill gets a frame.
         /// </summary>
         private static void ApplyMenuEntry(SkillDefinition definition, PrSkill skill, NelItem book)
         {
@@ -424,7 +424,7 @@ namespace CradleLoader.Addons.Adapters
         private static int ParseIcon(string value, int fallback) =>
             int.TryParse(value, out int result) ? result : fallback;
 
-        /// <summary>一次原版技能投影的结果：技能镜像，以及需要补齐的虚拟技能书物品。</summary>
+        /// <summary>Result of one vanilla skill projection: the skill mirror plus virtual skill book items to fill in.</summary>
         private sealed class NativeSkillProjection
         {
             internal NativeSkillProjection(
@@ -455,12 +455,12 @@ namespace CradleLoader.Addons.Adapters
 
             internal NelItem Book { get; }
 
-            /// <summary>是否在收这个技能的 <c>SkillChanged</c> 回调。</summary>
+            /// <summary>Whether <c>SkillChanged</c> callbacks for this skill are being received.</summary>
             internal bool Watched { get; set; }
         }
     }
 
-    /// <summary>写盘期间被隐藏的自定义技能的原始可见性，用于写盘后原样恢复。</summary>
+    /// <summary>Original visibility of custom skills hidden while writing, restored as is afterwards.</summary>
     internal sealed class SkillSerializationState
     {
         private readonly PrSkill skill;
@@ -482,8 +482,8 @@ namespace CradleLoader.Addons.Adapters
     }
 
     /// <summary>
-    /// 技能菜单按分类记下最后选中的技能（<c>UiSkillManageBox.ASelected</c>），存盘时写每格的 id。
-    /// 自定义技能的 id 是 <c>ushort.MaxValue</c>，不在原版技能表里，写盘时先当作空位，写完再放回去。
+    /// The skill menu remembers the last selected skill per category (<c>UiSkillManageBox.ASelected</c>) and saves each slot's id.
+    /// Custom skill ids are <c>ushort.MaxValue</c> and not in the vanilla skill table, so they are written as empty slots and put back afterwards.
     /// </summary>
     [HarmonyPatch(typeof(UiSkillManageBox), nameof(UiSkillManageBox.writeBinaryTo))]
     internal static class Patch_UiSkillManageBox_WriteBinaryTo_Addons

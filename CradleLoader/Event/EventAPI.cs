@@ -5,17 +5,17 @@ using System.Runtime.CompilerServices;
 namespace CradleLoader.Events
 {
     /// <summary>
-    /// 事件命令的登记入口，从 <see cref="CLAPI.Events"/> 取。脚本里写 <c>MYMOD_CMD a b c</c> 时，处理器收到 <c>{ "a", "b", "c" }</c>。
-    /// 命令在地图事件（原版 <c>NelM2DEventListener</c> 处理的事件）里生效。
-    /// 标 <see cref="CLEventCommandAttribute"/> 的静态方法与这里的代码登记等效。
+    /// Entry point for registering event commands, from <see cref="CLAPI.Events"/>. When a script has <c>MYMOD_CMD a b c</c>, the handler receives <c>{ "a", "b", "c" }</c>.
+    /// Commands work in map events (events handled by the game's <c>NelM2DEventListener</c>).
+    /// Static methods marked with <see cref="CLEventCommandAttribute"/> are equivalent to registering here in code.
     /// </summary>
     public sealed class EventAPI
     {
         internal EventAPI() { }
 
         /// <summary>
-        /// 用代码登记事件命令，返回是否登记成功。名字不分大小写，内部按大写保存。与原版或内置命令（<c>TX_LOAD</c>、<c>PIC_LOAD</c>）同名、
-        /// 或已被登记过的，返回 false 并记错误日志。名字为空、以数字开头或含 A-Z、0-9、下划线以外的字符时抛 <see cref="ArgumentException"/>。
+        /// Registers an event command in code and returns whether it succeeded. Names are case-insensitive and stored in upper case. A name that matches a vanilla or built-in command (<c>TX_LOAD</c>, <c>PIC_LOAD</c>)
+        /// or is already registered returns false and logs an error. Throws <see cref="ArgumentException"/> if the name is empty, starts with a digit, or contains characters other than A-Z, 0-9 and underscore.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public bool RegisterCommand(string name, Func<string[], EventCommandResult> handler)
@@ -30,7 +30,7 @@ namespace CradleLoader.Events
                 throw new ArgumentNullException(nameof(handler));
             }
 
-            // NoInlining 让 GetCallingAssembly 取到调用它的模组。
+            // NoInlining lets GetCallingAssembly return the calling mod.
             Assembly caller = Assembly.GetCallingAssembly();
             string source = Loader.ModulesAPI.ModNameOf(caller) ?? caller.GetName().Name;
             return EventCommandRegistry.Add(key, handler, source, source);

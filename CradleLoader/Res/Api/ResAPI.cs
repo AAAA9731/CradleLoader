@@ -3,14 +3,14 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Res
 {
-    /// <summary>模组素材（图片、音频、视频、PXLS 等）的入口，从 <see cref="CLAPI.Res"/> 取。游戏自己的资源是否就绪看 <see cref="CLAPI.Game.Assets"/>。</summary>
+    /// <summary>Entry point for mod resources (images, audio, video, PXLS, etc.), from <see cref="CLAPI.Res"/>. Whether the game's own assets are ready is on <see cref="CLAPI.Game.Assets"/>.</summary>
     public sealed class ResAPI
     {
         internal ResAPI() { }
 
         private readonly Dictionary<string, ModResources> registry = new Dictionary<string, ModResources>();
 
-        /// <summary>取得（或创建）某模组的资源句柄；同一个 <paramref name="modId"/> 永远返回同一实例，PXLS 的全局 title 命名空间依赖这个单例性质避免撞车。</summary>
+        /// <summary>Gets (or creates) a mod's resource handle; the same <paramref name="modId"/> always returns the same instance, which the global PXLS title namespace relies on to avoid collisions.</summary>
         public ModResources For(string modId)
         {
             if (string.IsNullOrEmpty(modId))
@@ -27,7 +27,7 @@ namespace CradleLoader.Res
             return resources;
         }
 
-        /// <summary>已注册的其它模组句柄，用于跨模组借用资源；未注册返回 false。</summary>
+        /// <summary>Another mod's registered handle, for borrowing resources across mods; returns false if not registered.</summary>
         public bool TryGet(string modId, out ModResources resources) => registry.TryGetValue(modId, out resources);
     }
 }

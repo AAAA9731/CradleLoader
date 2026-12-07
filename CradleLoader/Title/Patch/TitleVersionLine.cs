@@ -4,15 +4,15 @@ using XX;
 namespace CradleLoader.Title.Patch
 {
     /// <summary>
-    /// 标题画面右下角版本号下面那行 <c>CradleLoader vX.Y.Z</c> 的唯一出处，供 <c>initTitleLogo</c> 和
-    /// <c>fineTexts</c> 两处在游戏重置 <c>TxVer.text_content</c> 后调用补回。调用点紧跟在原版整块
-    /// 赋值之后，文本总是刚重置的干净版本号，直接 <c>+=</c> 不会叠加多行。
+    /// The single source of the <c>CradleLoader vX.Y.Z</c> line under the version text at the bottom right of the title screen; called by <c>initTitleLogo</c> and
+    /// <c>fineTexts</c> to append it after the game resets <c>TxVer.text_content</c>. Both call sites come right after the vanilla
+    /// assignment, so the text is always a freshly reset version string and a plain <c>+=</c> does not stack lines.
     /// </summary>
     internal static class TitleVersionLine
     {
         internal static void Append(SceneTitleTemp instance)
         {
-            // 玩家关闭该功能时直接不追加，无需擦除已有文本。
+            // When the player turns the feature off, simply do not append; no existing text needs erasing.
             if (!Settings.CLSettings.ShowTitleVersionLine)
             {
                 return;

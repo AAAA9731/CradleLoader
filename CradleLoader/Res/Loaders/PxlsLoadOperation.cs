@@ -9,8 +9,8 @@ using UnityEngine;
 namespace CradleLoader.Res.Loaders
 {
     /// <summary>
-    /// PXLS 复合加载的状态驱动器，一个实例对应一次 <c>ModResources.Pxls(...)</c> 调用，由 <see cref="Runtime.PxlsPump"/> 每帧调用 <see cref="Tick"/>。
-    /// 只有等待 <c>PxlCharacter</c> 解析完成这一段跨帧；解析完成后剩余步骤（建纹理、绑定、注册帧名）都同步跑完。
+    /// State driver for a composite PXLS load; one instance per <c>ModResources.Pxls(...)</c> call, and <see cref="Runtime.PxlsPump"/> calls <see cref="Tick"/> every frame.
+    /// Only waiting for <c>PxlCharacter</c> parsing spans frames; once parsing is done the remaining steps (build textures, bind, register frame names) run synchronously.
     /// </summary>
     internal sealed class PxlsLoadOperation
     {
@@ -31,8 +31,8 @@ namespace CradleLoader.Res.Loaders
         internal bool IsDone { get; private set; }
 
         /// <summary>
-        /// 这个操作是否正占着 <paramref name="candidateTitle"/>：已请求释放、但解析还没完成所以还没拆。
-        /// 这段时间里 title 仍在 <c>PxlsLoader</c> 的全局字典里，同路径重新加载会因此失败，需要换 title。
+        /// Whether this operation currently holds <paramref name="candidateTitle"/>: release was requested but parsing has not finished, so it is not torn down yet.
+        /// Meanwhile the title is still in <c>PxlsLoader</c>'s global dictionary, so reloading the same path fails and needs a different title.
         /// </summary>
         internal bool IsPendingTeardownOf(string candidateTitle) => teardownRequested && !IsDone && title == candidateTitle;
 
@@ -74,7 +74,7 @@ namespace CradleLoader.Res.Loaders
 
             if (teardownRequested)
             {
-                // 租约在解析完成前就被释放了；协程无法干净取消，只能让它跑完，此时还未绑定任何外部状态，直接释放 title 槽位即可。
+                // The lease was released before parsing finished; the coroutine cannot be cancelled cleanly, so let it finish. No external state is bound yet, so just free the title slot.
                 PxlsLoader.disposeCharacter(title, dispose_image: true);
                 IsDone = true;
                 return;
@@ -83,7 +83,7 @@ namespace CradleLoader.Res.Loaders
             Finish();
         }
 
-        /// <summary>由 <c>ResourceCache</c> 引用计数归零时调用。解析未完成时只打标记留给下次 <see cref="Tick"/>；已 Ready 则立刻按顺序清理，避免脏数据污染共享的游戏全局状态。</summary>
+        /// <summary>Called by <c>ResourceCache</c> when the reference count reaches zero. If parsing is not finished, only marks it for the next <see cref="Tick"/>; if already Ready, cleans up in order right away so stale data does not pollute the game's shared global state.</summary>
         internal void RequestDispose()
         {
             if (!IsDone)
@@ -96,7 +96,7 @@ namespace CradleLoader.Res.Loaders
             {
                 TeardownReady();
             }
-            // 失败的在 Fail() 里已经 disposeCharacter 过。
+            // Failed loads were already disposeCharacter'd in Fail().
         }
 
         private void Finish()
@@ -109,7 +109,7 @@ namespace CradleLoader.Res.Loaders
                 {
                     LoadExternalTextures(externalCount);
 
-                    // 必须用 ReplaceExternalPng，不能用 AddExternalPng：Add 是追加，会把占位槽翻倍，图集渲染全透明。
+                    // Must use ReplaceExternalPng, not AddExternalPng: Add appends, doubling the placeholder slots and rendering the atlas fully transparent.
                     character.ReplaceExternalPng(ownedTextures, _do_not_destruct: true);
                     image = new XX.MImage(ownedTextures[0]) { dispose_texture = false };
                 }
@@ -125,7 +125,7 @@ namespace CradleLoader.Res.Loaders
                     image = new XX.MImage(embedded) { dispose_texture = false };
                 }
 
-                // assignMI 必须晚于 ReplaceExternalPng；帧名注册必须晚于 assignMI，否则会撞上 MTRX.getMI 的空纹理陷阱。
+                // assignMI must come after ReplaceExternalPng; frame name registration must come after assignMI, otherwise it hits the empty-texture trap in MTRX.getMI.
                 XX.MTRX.assignMI(character, image);
                 registeredFrameKeys = PxlsRegistration.Register(character, framePolicy, framePrefix);
                 if (framePolicy == FrameNamePolicy.Raw)
@@ -147,13 +147,13 @@ namespace CradleLoader.Res.Loaders
             }
             catch (Exception ex)
             {
-                // Finish 执行到一半失败时可能已建了部分纹理/绑定，必须清理干净，避免残留或泄漏。
+                // A failure partway through Finish may have built some textures/bindings already; clean them up fully to avoid leftovers or leaks.
                 CleanupPartialFinish();
                 Fail(ex as ResourceLoadException ?? new ResourceLoadException(handle.Id, $"{title} failed during the finish stage: {ex.Message}", ex));
             }
         }
 
-        /// <summary>逐个解析并解码外置贴图填进 <see cref="ownedTextures"/>；中途抛异常时已建好的那部分由 <see cref="CleanupPartialFinish"/> 销毁。</summary>
+        /// <summary>Resolves and decodes each external texture into <see cref="ownedTextures"/>; if it throws partway, the ones already built are destroyed by <see cref="CleanupPartialFinish"/>.</summary>
         private void LoadExternalTextures(int count)
         {
             ownedTextures = new Texture2D[count];
@@ -177,7 +177,7 @@ namespace CradleLoader.Res.Loaders
                     throw new ResourceLoadException(handle.Id, $"Failed to read external texture #{i} of {title}: {path}", ex);
                 }
 
-                // 外置贴图同样按 _import.json 导入。
+                // External textures are imported with _import.json too.
                 ResourceId textureId = new ResourceId(handle.Id.ModId, ResourceKind.Texture, handle.Id.Path + ".texture" + i);
                 TextureImportSettings textureSettings = ImportMetaResolver.ResolveTexture(mountRoot, path);
                 ownedTextures[i] = TextureLoader.FromBytes(bytes, textureId, textureSettings);
@@ -229,11 +229,11 @@ namespace CradleLoader.Res.Loaders
         private void TeardownReady()
         {
             PxlsRegistration.Unregister(registeredFrameKeys);
-            // disposing:false 避免销毁消费者仍持有引用的缓存 Material；MImage 由我们自己紧接着释放。dispose_mti 恒为 false，因为它什么也不释放。
+            // disposing:false avoids destroying the cached Material that consumers still reference; the MImage is released by this code right after. dispose_mti is always false because it releases nothing.
             XX.MTRX.releaseMI(character, disposing: false, dispose_mti: false);
             image.DisposeMaterial();
             image.Dispose();
-            // dispose_image:true 是安全的：外置槽 do_not_destruct==true，PxlCharacter.Destroy 只清空槽位，纹理本体归我们自己销毁。
+            // dispose_image:true is safe: external slots have do_not_destruct==true, so PxlCharacter.Destroy only clears the slots and this code destroys the textures itself.
             PxlsLoader.disposeCharacter(title, dispose_image: true);
             DestroyOwnedTextures();
         }

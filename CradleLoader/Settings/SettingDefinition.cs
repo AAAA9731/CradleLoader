@@ -5,32 +5,32 @@ using CradleLoader.Localization;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 一个设置项的 UI 无关描述，渲染层和存储层都只认这个模型。模组不直接接触它：设置项由静态字段加特性声明，值就在字段里。
-    /// <see cref="Label"/>/<see cref="Description"/> 存的是原始串，遵守 <see cref="LocalizedString"/> 的 <c>&amp;&amp;key</c> 约定；求值推迟到 <c>Display*</c> 属性，因注册发生在 <c>Plugin.Start</c>，此时语言表未必已建好。
-    /// 值的真身是模组的静态字段：读值现读字段，改值直接写字段。配置文件只在两个时刻和字段同步：
-    /// 启动时把文件里的值灌进字段（<see cref="LoadFromConfig"/>），提交时把字段写回文件（<see cref="SaveToConfig"/>）。
+    /// UI-independent description of a setting; both the rendering and storage layers work only with this model. Mods never touch it directly: settings are declared by static fields with attributes, and the value lives in the field.
+    /// <see cref="Label"/>/<see cref="Description"/> hold the raw strings following the <c>&amp;&amp;key</c> convention of <see cref="LocalizedString"/>; evaluation is deferred to the <c>Display*</c> properties because registration happens in <c>Plugin.Start</c>, when the language table may not be built yet.
+    /// The real value is the mod's static field: reading reads the field and writing writes it. The config file syncs with the field only at two moments:
+    /// at startup the file's value is loaded into the field (<see cref="LoadFromConfig"/>), and on submit the field is written back to the file (<see cref="SaveToConfig"/>).
     /// </summary>
     internal abstract class SettingDefinition
     {
-        /// <summary>组内唯一，直接作为配置文件里的键。一旦发布就别再改：改了等于把用户的设置重置。</summary>
+        /// <summary>Unique within the group and used directly as the config file key. Do not change it after release: changing it resets the user's setting.</summary>
         public string Id { get; }
 
-        /// <summary>界面上的行标签（原始串，可能是 <c>&amp;&amp;</c> 开头的本地化键）。</summary>
+        /// <summary>Row label in the UI (raw string, possibly a localization key starting with <c>&amp;&amp;</c>).</summary>
         public string Label { get; }
 
-        /// <summary>悬停说明框文字（原始串，可能是本地化键）；为 null/空串则说明框收起。</summary>
+        /// <summary>Hover description text (raw string, possibly a localization key); null/empty hides the description box.</summary>
         public string Description { get; internal set; }
 
-        /// <summary>配置文件里这一项的注释，来自特性的 <see cref="CLSettingAttribute.Comment"/>，原样写入；null 表示没有注释。</summary>
+        /// <summary>Comment for this entry in the config file, from the attribute's <see cref="CLSettingAttribute.Comment"/>, written as is; null means no comment.</summary>
         public string Comment { get; internal set; }
 
-        /// <summary>按当前语言求值之后的行标签。</summary>
+        /// <summary>The row label evaluated for the current language.</summary>
         public string DisplayLabel => CLAPI.Localization.Text(Label);
 
-        /// <summary>按当前语言求值之后的说明文字；<see cref="Description"/> 为 null 时同样是 null。</summary>
+        /// <summary>The description evaluated for the current language; null when <see cref="Description"/> is null.</summary>
         public string DisplayDescription => CLAPI.Localization.Text(Description);
 
-        /// <summary>由 <see cref="SettingGroup.Add"/> 回填。</summary>
+        /// <summary>Set by <see cref="SettingGroup.Add"/>.</summary>
         internal SettingGroup Group { get; set; }
 
         private protected SettingDefinition(string id, string label, object defaultValue)
@@ -45,31 +45,31 @@ namespace CradleLoader.Settings
             DefaultValue = defaultValue;
         }
 
-        /// <summary>控件注册名/<c>DsnData.title</c>；须带前缀以免撞上原版按 <c>aBtn.title</c> 做 switch 的分支。</summary>
+        /// <summary>Control registration name/<c>DsnData.title</c>; prefixed so it never matches the game's switch branches on <c>aBtn.title</c>.</summary>
         internal string RowKey => "plrs:" + Group?.ModId + ":" + Id;
 
         public object DefaultValue { get; }
 
-        /// <summary>读模组的静态字段，由 <see cref="SettingsAttributeScanner"/> 挂上；值按本设置项的存储类型给出（<c>double</c> 字段给 <c>float</c>）。</summary>
+        /// <summary>Reads the mod's static field; attached by <see cref="SettingsAttributeScanner"/>. The value comes in this setting's storage type (a <c>double</c> field gives <c>float</c>).</summary>
         internal Func<object> ReadField;
 
-        /// <summary>写模组的静态字段，由 <see cref="SettingsAttributeScanner"/> 挂上。</summary>
+        /// <summary>Writes the mod's static field; attached by <see cref="SettingsAttributeScanner"/>.</summary>
         internal Action<object> WriteField;
 
-        /// <summary>该项在配置文件里的条目，由 <see cref="SettingsStore"/> 绑定；绑定失败时为 null，该项不落盘。</summary>
+        /// <summary>This setting's entry in the config file, bound by <see cref="SettingsStore"/>; null if binding failed, in which case it is not saved.</summary>
         internal ConfigEntryBase Entry;
 
-        /// <summary>值变化时触发（拖动滑块的每一步都会触发，与原版"改动即时生效"一致）。</summary>
+        /// <summary>Raised when the value changes (on every step of dragging a slider, matching the game's "changes apply immediately").</summary>
         public event Action<object> Changed;
 
-        /// <summary>当前值：现读字段，并夹进合法范围（只影响读出的值，不回写字段）。写入等同玩家改值。</summary>
+        /// <summary>Current value: reads the field and clamps it to the valid range (only the returned value; the field is not written back). Setting it is the same as the player changing the value.</summary>
         public object BoxedValue
         {
             get => Coerce(ReadField());
             set => Apply(value, notify: true);
         }
 
-        /// <summary>启动时调用：配置文件里的值灌进字段，不触发 <see cref="Changed"/>（加载不是玩家改值）。</summary>
+        /// <summary>Called at startup: loads the config file's value into the field without raising <see cref="Changed"/> (loading is not a player change).</summary>
         internal void LoadFromConfig()
         {
             if (Entry != null)
@@ -78,7 +78,7 @@ namespace CradleLoader.Settings
             }
         }
 
-        /// <summary>提交时调用：字段的当前值写回配置条目，落盘由 <see cref="SettingsStore.Commit"/> 统一做。</summary>
+        /// <summary>Called on submit: writes the field's current value back to the config entry; <see cref="SettingsStore.Commit"/> does the saving.</summary>
         internal void SaveToConfig()
         {
             if (Entry != null)
@@ -88,8 +88,8 @@ namespace CradleLoader.Settings
         }
 
         /// <summary>
-        /// 写字段：先经 <see cref="Coerce"/> 夹到合法范围（手改 .cfg 可能写进越界值）。
-        /// <paramref name="notify"/> 为 false 时不触发 <see cref="Changed"/>（加载时用）。
+        /// Writes the field: first clamps to the valid range through <see cref="Coerce"/> (a hand-edited .cfg may contain out-of-range values).
+        /// When <paramref name="notify"/> is false, <see cref="Changed"/> is not raised (used when loading).
         /// </summary>
         internal void Apply(object value, bool notify)
         {
@@ -120,14 +120,14 @@ namespace CradleLoader.Settings
             }
         }
 
-        /// <summary>写入前把值夹进合法范围；默认原样返回。非法配置（如 Min &gt; Max）或类型不对的值也原样返回，不抛。</summary>
+        /// <summary>Clamps the value to the valid range before writing; returns it unchanged by default. Invalid configuration (such as Min &gt; Max) or a value of the wrong type is also returned unchanged, without throwing.</summary>
         private protected virtual object Coerce(object value) => value;
 
-        /// <summary>由 <see cref="SettingsStore"/> 调用；子类用自己的具体类型走 <c>ConfigFile.Bind&lt;T&gt;</c>。</summary>
+        /// <summary>Called by <see cref="SettingsStore"/>; subclasses go through <c>ConfigFile.Bind&lt;T&gt;</c> with their concrete type.</summary>
         internal abstract ConfigEntryBase BindTo(ConfigFile file, string section);
     }
 
-    /// <summary>设置项的强类型层：按值类型绑定配置条目。</summary>
+    /// <summary>Strongly typed layer of a setting: binds the config entry by value type.</summary>
     internal abstract class SettingDefinition<T> : SettingDefinition
     {
         private protected SettingDefinition(string id, string label, T defaultValue)
@@ -143,26 +143,26 @@ namespace CradleLoader.Settings
             => file.Bind(section, Id, (T)DefaultValue, ConfigComment);
 
         /// <summary>
-        /// 写进 .cfg 的注释，就是 <see cref="SettingDefinition.Comment"/> 原文；多行保留。BepInEx 6 写配置时会对说明里的每个换行补一个 <c>## </c>，逐行都成为注释。
-        /// 这里只把换行统一成 <c>\n</c>：BepInEx 只认 <c>\n</c>，而读取端 <c>File.ReadAllLines</c> 也把单独的 <c>\r</c> 当换行，
-        /// 不统一的话续行会丢掉 <c>## </c> 前缀，变成不合法的配置行。
+        /// The comment written to the .cfg is the <see cref="SettingDefinition.Comment"/> text, multiline preserved. When writing config, BepInEx 6 adds a <c>## </c> after every newline in the description, so every line becomes a comment.
+        /// Here newlines are only normalized to <c>\n</c>: BepInEx only recognizes <c>\n</c>, while the reader <c>File.ReadAllLines</c> also treats a lone <c>\r</c> as a newline,
+        /// so without normalizing, continuation lines lose the <c>## </c> prefix and become invalid config lines.
         /// </summary>
         string ConfigComment => (Comment ?? "").Replace("\r\n", "\n").Replace('\r', '\n');
     }
 
-    /// <summary>开关。渲染成原版的 checkbox 型 meter（<c>checkbox_mode = 1</c> + 两个 desc key）。</summary>
+    /// <summary>Toggle. Rendered as the game's checkbox-style meter (<c>checkbox_mode = 1</c> + two desc keys).</summary>
     internal sealed class ToggleSetting : SettingDefinition<bool>
     {
         internal ToggleSetting(string id, string label, bool def) : base(id, label, def) { }
 
-        /// <summary>关/开两态的显示文案（原始串），缺省 "OFF"/"ON"。</summary>
+        /// <summary>Display texts for the off/on states (raw strings); default "OFF"/"ON".</summary>
         public string[] StateLabels { get; internal set; } = ["OFF", "ON"];
 
-        /// <summary>按当前语言求值之后的两态文案。</summary>
+        /// <summary>The two state texts evaluated for the current language.</summary>
         public string[] DisplayStateLabels => CLAPI.Localization.TextAll(StateLabels);
     }
 
-    /// <summary>浮点滑条。原版音量条就是这个形态（只是它用 0..100 的整数刻度）。</summary>
+    /// <summary>Floating-point slider. The game's volume bars have this form (though they use an integer 0..100 scale).</summary>
     internal sealed class SliderSetting : SettingDefinition<float>
     {
         internal SliderSetting(string id, string label, float def) : base(id, label, def) { }
@@ -173,10 +173,10 @@ namespace CradleLoader.Settings
 
         private protected override object Coerce(object value)
         {
-            // Min > Max 是非法配置，原样返回，不让夹取出错。
+            // Min > Max is invalid configuration; return the value unchanged so clamping does not misbehave.
             if (value is float f && Min <= Max)
             {
-                // NaN 夹不掉（比较全为假），手改 .cfg 写出 NaN 时退回默认值。
+                // NaN cannot be clamped (all comparisons are false); fall back to the default when a hand-edited .cfg contains NaN.
                 if (float.IsNaN(f))
                 {
                     return DefaultValue;
@@ -189,7 +189,7 @@ namespace CradleLoader.Settings
         }
     }
 
-    /// <summary>整数滑条，与 <see cref="SliderSetting"/> 走同一个 meter 控件，<c>valintv</c> 固定为步长。</summary>
+    /// <summary>Integer slider, using the same meter control as <see cref="SliderSetting"/>, with <c>valintv</c> fixed to the step.</summary>
     internal sealed class IntSetting : SettingDefinition<int>
     {
         internal IntSetting(string id, string label, int def) : base(id, label, def) { }
@@ -209,19 +209,19 @@ namespace CradleLoader.Settings
         }
     }
 
-    /// <summary>多选一设置项的非泛型视角，让渲染层只按"选项文案 + 当前下标"操作，与具体值类型（下标或枚举）无关。</summary>
+    /// <summary>Non-generic view of a single-choice setting, so the rendering layer only deals with "option texts + current index", independent of the value type (index or enum).</summary>
     internal interface IChoiceSetting
     {
         string[] Choices { get; }
 
-        /// <summary>按当前语言求值之后的选项文案，长度与 <see cref="Choices"/> 一致。</summary>
+        /// <summary>Option texts evaluated for the current language, same length as <see cref="Choices"/>.</summary>
         string[] DisplayChoices { get; }
 
-        /// <summary>越界的下标一律忽略，调用方不必自己夹取值范围。</summary>
+        /// <summary>Out-of-range indexes are ignored, so callers need not clamp.</summary>
         int SelectedIndex { get; set; }
     }
 
-    /// <summary>多选一，值是选项下标。渲染成原版的左右箭头选择器（<c>Adesc_keys</c> + CtSetterMeter）。</summary>
+    /// <summary>Single choice whose value is the option index. Rendered as the game's left/right arrow selector (<c>Adesc_keys</c> + CtSetterMeter).</summary>
     internal sealed class ChoiceSetting : SettingDefinition<int>, IChoiceSetting
     {
         internal ChoiceSetting(string id, string label, string[] choices, int def)
@@ -257,11 +257,11 @@ namespace CradleLoader.Settings
         }
     }
 
-    /// <summary>枚举，值就是枚举本身（配置文件里存枚举名，比存下标更抗改动）。</summary>
+    /// <summary>Enum whose value is the enum itself (the config file stores the enum name, which survives changes better than an index).</summary>
     internal sealed class EnumSetting<TEnum> : SettingDefinition<TEnum>, IChoiceSetting
         where TEnum : struct, Enum
     {
-        /// <summary>选项文案由调用方（扫描器）核对过长度，为 null 时用枚举名。</summary>
+        /// <summary>The caller (the scanner) has checked the option texts' length; null uses the enum names.</summary>
         internal EnumSetting(string id, string label, TEnum def, string[] choices) : base(id, label, def)
         {
             Values = (TEnum[])Enum.GetValues(typeof(TEnum));
@@ -270,14 +270,14 @@ namespace CradleLoader.Settings
 
         public TEnum[] Values { get; }
 
-        /// <summary>选项显示文案（原始串），缺省是枚举名。</summary>
+        /// <summary>Option display texts (raw strings); the enum names by default.</summary>
         public string[] Choices { get; }
 
         string[] IChoiceSetting.DisplayChoices => CLAPI.Localization.TextAll(Choices);
 
         int IChoiceSetting.SelectedIndex
         {
-            // 手改配置为已删除的枚举名时 IndexOf 给 -1，退回第一项而非空白界面。
+            // When a hand-edited config names a removed enum member, IndexOf gives -1; fall back to the first option rather than a blank UI.
             get => Math.Max(0, Array.IndexOf(Values, Value));
             set
             {
@@ -289,7 +289,7 @@ namespace CradleLoader.Settings
         }
     }
 
-    /// <summary>文本输入。</summary>
+    /// <summary>Text input.</summary>
     internal sealed class TextSetting : SettingDefinition<string>
     {
         internal TextSetting(string id, string label, string def) : base(id, label, def ?? "") { }
@@ -298,13 +298,13 @@ namespace CradleLoader.Settings
 
         private protected override object Coerce(object value)
         {
-            // 字段为 null 时按空串处理，配置文件与输入框都不收 null。
+            // A null field is treated as an empty string; neither the config file nor the input field accepts null.
             if (value == null)
             {
                 return "";
             }
 
-            // MaxLength < 0 表示不限长。
+            // MaxLength < 0 means unlimited length.
             if (value is string text && MaxLength >= 0 && text.Length > MaxLength)
             {
                 return text.Substring(0, MaxLength);

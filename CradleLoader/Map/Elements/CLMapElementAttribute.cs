@@ -4,36 +4,36 @@ using System;
 namespace CradleLoader.Map.Elements
 {
     /// <summary>
-    /// 标在 <see cref="MapElement"/> 的子类上，登记一种自定义原件。
-    /// 地图里 key 等于 <see cref="Prefix"/>，或以 <c>Prefix_</c> 开头的标记点，进图时建成这个原件。
-    /// 类需要 public 无参构造。
+    /// Put on a <see cref="MapElement"/> subclass to register a custom map element.
+    /// Markers in a map whose key equals <see cref="Prefix"/> or starts with <c>Prefix_</c> become this element on entering the map.
+    /// The class needs a public parameterless constructor.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
     public sealed class CLMapElementAttribute : Attribute
     {
-        /// <summary>创建一个原件登记特性，指定它认领的标记点 key 前缀。</summary>
-        /// <param name="prefix">标记点 key 的前缀，只含字母、数字、下划线，不以 <c>Exit</c> 开头。</param>
+        /// <summary>Creates a map element registration attribute naming the marker key prefix it claims.</summary>
+        /// <param name="prefix">Marker key prefix; only letters, digits and underscores, not starting with <c>Exit</c>.</param>
         public CLMapElementAttribute(string prefix)
         {
             Prefix = prefix;
         }
 
-        /// <summary>标记点 key 前缀。</summary>
+        /// <summary>Marker key prefix.</summary>
         public string Prefix { get; }
 
-        /// <summary>编辑器原件面板显示名；为空时用类名。</summary>
+        /// <summary>Display name in the editor's map element panel; the class name when empty.</summary>
         public string? DisplayName { get; set; }
 
-        /// <summary>编辑器原件面板的分组；为空时为 <c>Mod</c>。</summary>
+        /// <summary>Group in the editor's map element panel; <c>Mod</c> when empty.</summary>
         public string? Category { get; set; }
 
-        /// <summary>编辑器原件面板的说明。</summary>
+        /// <summary>Description in the editor's map element panel.</summary>
         public string? Description { get; set; }
 
-        /// <summary>编辑器预览用的 .pxls 相对路径，写法同 <c>CLResource</c>。</summary>
+        /// <summary>Relative path of the .pxls used for editor preview, written as for <c>CLResource</c>.</summary>
         public string? PreviewPxls { get; set; }
 
-        /// <summary><see cref="PreviewPxls"/> 里使用的姿势名。</summary>
+        /// <summary>Pose name used in <see cref="PreviewPxls"/>.</summary>
         public string? PreviewPose { get; set; }
     }
 }

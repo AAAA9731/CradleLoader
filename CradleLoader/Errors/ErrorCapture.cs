@@ -4,20 +4,20 @@ using BepInEx.Logging;
 namespace CradleLoader.Errors
 {
     /// <summary>
-    /// 全局兜底：接住 AppDomain 与 BepInEx 日志两条通道里的异常，交给 <see cref="ErrorLog"/> 记录。
-    /// 不收 Unity 日志通道：那里原版自己的异常和模组的混在一起，不判断归属就分不开，它们照样在 Unity 写的日志里。
+    /// Global catch-all: picks up exceptions from the AppDomain and BepInEx log channels and hands them to <see cref="ErrorLog"/>.
+    /// The Unity log channel is not captured: the game's own exceptions are mixed with mods' there and cannot be told apart without ownership checks; they still appear in Unity's log.
     /// </summary>
     internal static class ErrorCapture
     {
-        /// <summary>BepInEx 转发 Unity 日志时用的 source 名；须过滤掉，避免与 Unity 日志回调重复收录。</summary>
+        /// <summary>Source name BepInEx uses when forwarding Unity logs; filtered out so entries are not recorded twice alongside the Unity log callback.</summary>
         const string UnitySourceName = "Unity Log";
 
         static CLLogListener listener;
 
-        /// <summary>由 <c>Plugin.Awake</c> 调用一次。</summary>
+        /// <summary>Called once by <c>Plugin.Awake</c>.</summary>
         internal static void Install()
         {
-            // 每一步单独 try：两条通道互不依赖，一条挂不上不该连累另一条。
+            // Each step has its own try: the two channels are independent, and failing to hook one should not affect the other.
             Try(() => AppDomain.CurrentDomain.UnhandledException += OnUnhandled);
             Try(() =>
             {
@@ -26,9 +26,9 @@ namespace CradleLoader.Errors
             });
         }
 
-        // ================== AppDomain 未捕获异常 ==================
+        // ================== AppDomain unhandled exceptions ==================
 
-        /// <summary>后台线程未捕获异常。</summary>
+        /// <summary>Unhandled exceptions on background threads.</summary>
         static void OnUnhandled(object sender, UnhandledExceptionEventArgs args)
         {
             if (args.ExceptionObject is Exception exception)
@@ -37,11 +37,11 @@ namespace CradleLoader.Errors
             }
         }
 
-        // ================== BepInEx 日志监听 ==================
+        // ================== BepInEx log listener ==================
 
         /// <summary>
-        /// 监听 BepInEx 日志：<c>SourceName</c> 直接给出插件名。只记 <c>Fatal</c> 和带
-        /// <see cref="Exception"/> 对象的 <c>Error</c>，普通 <c>LogError</c> 不记。
+        /// Listens to the BepInEx log: <c>SourceName</c> gives the plugin name directly. Records only <c>Fatal</c> and <c>Error</c> entries carrying an
+        /// <see cref="Exception"/> object; plain <c>LogError</c> is not recorded.
         /// </summary>
         sealed class CLLogListener : ILogListener
         {
@@ -55,13 +55,13 @@ namespace CradleLoader.Errors
                     return;
                 }
 
-                // Unity 日志已经从别的通道收过，跳过避免重复。
+                // Unity logs are already collected through another channel; skip to avoid duplicates.
                 if (source == UnitySourceName)
                 {
                     return;
                 }
 
-                // 自己写的日志不听：错误记录本身就会写 LogError。
+                // Ignore the loader's own log: recording an error itself writes LogError.
                 if (source == MyPluginInfo.PLUGIN_NAME)
                 {
                     return;
@@ -89,7 +89,7 @@ namespace CradleLoader.Errors
             public void Dispose() { }
         }
 
-        /// <summary>包装插件用 <c>LogFatal</c> 报出的无异常对象错误，让下游按统一路径处理。</summary>
+        /// <summary>Wraps an error a plugin reports with <c>LogFatal</c> without an exception object, so downstream code handles it the same way.</summary>
         sealed class PluginReportedError : Exception
         {
             internal PluginReportedError(string message) : base(message) { }

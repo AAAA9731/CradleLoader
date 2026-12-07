@@ -1,31 +1,31 @@
-# 自定义粒子特效（.ceffect）
+# Custom particle effects (.ceffect)
 
-`.ceffect` 是一个文本文件，正文是游戏原版的粒子脚本（`.particle` 的写法），文件里再用分节头标出每个粒子和时间线。模组的 `.ceffect` 随 dll 嵌入，游戏启动时登记进原版的粒子加载器，之后按 key 播放。
+A `.ceffect` is a text file whose body is the game's vanilla particle script (the `.particle` syntax), with section headers marking each particle and timeline. A mod's `.ceffect` is embedded in its dll, registered into the vanilla particle loader when the game starts, and played by key afterwards.
 
-在 CradleToolkit 里：添加 → 新建项 → CradleLoader → Particle Effect (.ceffect)。编辑器的上方列出文件里的分节（Effects in this file），下方是源码和问题列表。保存后生成 `X.ceffect.g.cs`，见下文。
+In CradleToolkit: Add → New Item → CradleLoader → Particle Effect (.ceffect). The top of the editor lists the sections in the file (Effects in this file), and the bottom shows the source and the problem list. Saving generates `X.ceffect.g.cs`; see below.
 
-## 文件格式
+## File format
 
-分节头独占一行，有三种：
+A section header takes a line of its own; there are three kinds:
 
-| 分节头 | 种类 | 怎么播放 |
+| Section header | Kind | How it is played |
 | --- | --- | --- |
-| `/* ___ KEY ___ */` | Particle，单粒子 | `SpawnParticle` |
-| `/* ___ SETTER.KEY ___ */` | Timeline，SETTER 时间线 | `PlayTimeline` |
-| `/* ___ AGD.KEY ___ */` | AttackGhost，攻击残影（AGD） | 只能用 `ContainsAttackGhost` 查询 |
+| `/* ___ KEY ___ */` | Particle, a single particle | `SpawnParticle` |
+| `/* ___ SETTER.KEY ___ */` | Timeline, a SETTER timeline | `PlayTimeline` |
+| `/* ___ AGD.KEY ___ */` | AttackGhost, attack afterimage (AGD) | Can only be queried with `ContainsAttackGhost` |
 
-规则：
+Rules:
 
-- KEY 只含字母、数字和下划线。
-- 同一种分节的 KEY 在所有 `.ceffect` 之间不能重复。粒子、时间线、残影分别查重。
-- 分节头之后、下一个分节头之前的行是正文，原样交给原版加载器。正文的写法见原版 `.particle` 脚本，CradleLoader 只读分节头和 `@` 行。
-- `@名字` 单独一行，名字是另一个 `.ceffect` 的文件名（不带扩展名）。先找同一个模组里的文件，没有再找别的模组里同名的（有多个时取程序集名排在前面的）；找到了就把内容合并到前面，找不到的 `@` 行原样交给原版。循环引用是错误。
-- 文件名（去掉 `.ceffect`）只能用字母、数字和下划线，同一个模组里不能重名；不同模组可以有同名文件，互不影响。嵌入资源名的最后一段就是文件名，所以 `MyMod.Sparks.ceffect` 的文件名是 `Sparks`。和原版粒子文件同名（如 `magic`）不影响原版：模组的文件都合并进加载器自己的运行时文件，不会顶替原版文件。
-- 分节 key 是全局的（游戏按 key 找粒子和时间线），要带模组前缀；在 VS 里新建 `.ceffect` 时模板里的 key 会自动加上模组 Id 前缀。
-- 出错的文件只跳过它自己，记一条错误，其余照常登记：同一个模组里重名的（先排到的留下）、分节 key 和别的文件撞车的、分节头写错解析不了的。
-- 单个文件最多 2097152 个字符，所有文件合计最多 16777216 个字符。
+- KEY contains only letters, digits and underscores.
+- KEYs of the same kind of section cannot repeat across all `.ceffect` files. Particles, timelines and afterimages are checked for duplicates separately.
+- Lines after a section header and before the next one are the body, passed to the vanilla loader as is. For the body syntax see vanilla `.particle` scripts; CradleLoader only reads section headers and `@` lines.
+- `@name` on a line of its own, where name is the file name (without extension) of another `.ceffect`. It looks for the file in the same mod first, then for a file with the same name in other mods (if several, the one whose assembly name sorts first); when found, its content is merged in front; `@` lines that cannot be resolved are passed to vanilla as is. Circular references are an error.
+- File names (without `.ceffect`) can only use letters, digits and underscores, and cannot repeat within a mod; different mods can have files with the same name without affecting each other. The last segment of the embedded resource name is the file name, so the file name of `MyMod.Sparks.ceffect` is `Sparks`. Sharing a name with a vanilla particle file (e.g. `magic`) does not affect vanilla: mod files are all merged into the loader's own runtime file and never replace vanilla files.
+- Section keys are global (the game finds particles and timelines by key), so they should carry a mod prefix; when creating a `.ceffect` in VS, the keys in the template get the mod Id prefix automatically.
+- A faulty file only skips itself, logging one error, while the rest register as usual: duplicate names within the same mod (the first in order stays), section keys colliding with another file, and section headers too malformed to parse.
+- At most 2097152 characters per file, and at most 16777216 characters across all files.
 
-最小的例子（模板里的内容，文件名 `Sparks.ceffect`）：
+The smallest example (the template content, file name `Sparks.ceffect`):
 
 ```
 /* ___ Sparks_spark ___ */
@@ -40,70 +40,70 @@ alp 255 0
 Sparks_spark
 ```
 
-`Sparks_spark` 是单粒子，正文是原版的粒子参数。`SETTER.Sparks_preview` 是时间线，正文是原版的 SETTER 脚本，这里直接引用了同一文件里的粒子。
+`Sparks_spark` is a single particle whose body is vanilla particle parameters. `SETTER.Sparks_preview` is a timeline whose body is a vanilla SETTER script, here directly referencing the particle in the same file.
 
-## 生成的 key
+## Generated keys
 
-保存后生成 `X.ceffect.g.cs`（`X` 是文件名），是一个 `internal static class X`，和文件里的分节对应：
+Saving generates `X.ceffect.g.cs` (`X` is the file name), an `internal static class X` matching the sections in the file:
 
-| 生成的成员 | 类型 | 对应的分节 |
+| Generated member | Type | Matching section |
 | --- | --- | --- |
 | `X.Particles.<KEY>` | `ParticleKey` | `/* ___ KEY ___ */` |
-| `X.Timelines.<KEY>` | `TimelineKey` | `/* ___ SETTER.KEY ___ */`（不含 `SETTER.`） |
-| `X.AttackGhosts.<KEY>` | `AttackGhostKey` | `/* ___ AGD.KEY ___ */`（不含 `AGD.`） |
+| `X.Timelines.<KEY>` | `TimelineKey` | `/* ___ SETTER.KEY ___ */` (without `SETTER.`) |
+| `X.AttackGhosts.<KEY>` | `AttackGhostKey` | `/* ___ AGD.KEY ___ */` (without `AGD.`) |
 
-生成的类只在本程序集里可见，命名空间跟项目的默认命名空间一致。
+The generated class is only visible within its own assembly, and its namespace follows the project's default namespace.
 
-## 注册
+## Registration
 
-- **自动**：游戏启动时，各模组程序集里名字以 `.ceffect` 结尾的嵌入资源都会被登记。CradleToolkit 会把项目里的 `.ceffect` 设成 EmbeddedResource。
-- **手动**：`ParticlesAPI.Effects.Files.RegisterEmbedded(Assembly owner, string resourceName, string virtualName = null)`，可以指定文件名。在模组的 Awake 里调用；登记已经封存之后再调用会抛 `InvalidOperationException`。
-- `ParticlesAPI.Effects.Files.Registered` 列出已登记的文件（`EffectFileRecord`，有 `Owner`、`ResourceName`、`VirtualName`），`IsSealed` 表示是否已封存。
+- **Automatic**: when the game starts, embedded resources in each mod assembly whose name ends with `.ceffect` are registered. CradleToolkit sets `.ceffect` files in the project to EmbeddedResource.
+- **Manual**: `ParticlesAPI.Effects.Files.RegisterEmbedded(Assembly owner, string resourceName, string virtualName = null)`, which can specify the file name. Call it in the mod's Awake; calling it after registration has been sealed throws `InvalidOperationException`.
+- `ParticlesAPI.Effects.Files.Registered` lists the registered files (`EffectFileRecord`, with `Owner`, `ResourceName`, `VirtualName`); `IsSealed` tells whether registration has been sealed.
 
-## 播放
+## Playing
 
-`CradleLoader.Particles.ParticlesAPI.Effects` 是入口：
+`CradleLoader.Particles.ParticlesAPI.Effects` is the entry point:
 
-| 成员 | 作用 |
+| Member | Purpose |
 | --- | --- |
-| `ContainsParticle(key)`、`ContainsTimeline(key)`、`ContainsAttackGhost(key)` | key 是否已登记。参数可以是生成的 `ParticleKey` 等，也可以是字符串 |
-| `SpawnParticle(key, request)`、`TrySpawnParticle(key, request, out runtime, out failure)` | 生成单粒子。`Spawn` 失败时抛 `InvalidOperationException`；`Try` 失败时返回 `false`，原因在 `EffectPlayFailure` |
-| `PlayTimeline(key, request)`、`TryPlayTimeline(key, request, out runtime, out failure)` | 播放 SETTER 时间线，失败的处理同上 |
-| `BeginScope()` | 开一个 `EffectScope`，`Dispose()` 时停止它播放过的全部实例 |
+| `ContainsParticle(key)`, `ContainsTimeline(key)`, `ContainsAttackGhost(key)` | Whether the key is registered. The argument can be a generated `ParticleKey` etc., or a string |
+| `SpawnParticle(key, request)`, `TrySpawnParticle(key, request, out runtime, out failure)` | Spawns a single particle. `Spawn` throws `InvalidOperationException` on failure; `Try` returns `false`, with the reason in `EffectPlayFailure` |
+| `PlayTimeline(key, request)`, `TryPlayTimeline(key, request, out runtime, out failure)` | Plays a SETTER timeline; failures are handled as above |
+| `BeginScope()` | Opens an `EffectScope`; `Dispose()` stops every instance it played |
 
-`EffectPlayFailure` 的值：`MapNotLoaded`（没有地图，或目标层还没就绪）、`KeyNotFound`、`EffectContainerFull`（特效容器满了）、`TargetUnavailable`（跟随的目标此刻不可用）。
+Values of `EffectPlayFailure`: `MapNotLoaded` (no map, or the target layer is not ready yet), `KeyNotFound`, `EffectContainerFull` (the effect container is full), `TargetUnavailable` (the followed target is unavailable right now).
 
-坐标都是地图坐标（格）。
+Coordinates are all map coordinates (tiles).
 
-`ParticleSpawnRequest`（`ParticleSpawnRequest.At(x, y, z = 0)` 创建）：
+`ParticleSpawnRequest` (created with `ParticleSpawnRequest.At(x, y, z = 0)`):
 
-| 成员 | 作用 |
+| Member | Purpose |
 | --- | --- |
-| `WithLife(frames)` | 寿命帧数，至少为 1（否则抛 `ArgumentOutOfRangeException`）。只有模板声明了 `time maxt`（原版的 rep_time）时才生效；不调用时按模板的 `maxt` 播放 |
-| `WithDelay(frames)` | 延迟 `frames` 帧起播，不能为负。与 `WithStartAge` 共用起播偏移，后调用的覆盖前一个 |
-| `WithStartAge(frames)` | 起播时已经过去 `frames` 帧，不能为负。与 `WithDelay` 共用起播偏移，后调用的覆盖前一个 |
-| `OnLayer(layer)` | 所在层 |
+| `WithLife(frames)` | Lifetime in frames, at least 1 (otherwise throws `ArgumentOutOfRangeException`). Only takes effect when the template declares `time maxt` (vanilla rep_time); without this call, it plays with the template's `maxt` |
+| `WithDelay(frames)` | Starts after a delay of `frames` frames; cannot be negative. Shares the start offset with `WithStartAge`; the later call overrides the earlier |
+| `WithStartAge(frames)` | Starts as if `frames` frames have already passed; cannot be negative. Shares the start offset with `WithDelay`; the later call overrides the earlier |
+| `OnLayer(layer)` | The layer it is on |
 
-`EffectPlayRequest`（`EffectPlayRequest.At(x, y)` 或 `Following(...)` 创建）：
+`EffectPlayRequest` (created with `EffectPlayRequest.At(x, y)` or `Following(...)`):
 
-| 成员 | 作用 |
+| Member | Purpose |
 | --- | --- |
-| `At(x, y)` | 固定的地图坐标 |
-| `Following(target, onTargetLost = StopTimeline)` | 跟随一个 `IMapDrawTarget`，如 `MagicObject`、`MagicEntity`。目标没了按 `onTargetLost` 处理 |
-| `Follow(owner, point)` | 跟随原版的角色或怪物（`IEfPInteractale`），`point` 是 `EffectFollowPoint`：`Caster`、`Target`、`Hip`、`Head`、`MagicPosition`（魔法当前位置；旧名 `Source` 已过时，效果相同）、`Destination`、`MagicCircle`，各值取的是哪个点见 API 注释。与 `Following` 不能同用 |
-| `OnLayer(layer)` | `EffectLayer.World`（普通层，默认）或 `WorldTop`（顶层） |
-| `Set(key, value)` | 本次播放的变量，值是数字或字符串，脚本里用 `&key` 引用 |
+| `At(x, y)` | Fixed map coordinates |
+| `Following(target, onTargetLost = StopTimeline)` | Follows an `IMapDrawTarget`, such as `MagicObject` or `MagicEntity`. When the target is gone, `onTargetLost` decides what happens |
+| `Follow(owner, point)` | Follows a vanilla character or monster (`IEfPInteractale`); `point` is an `EffectFollowPoint`: `Caster`, `Target`, `Hip`, `Head`, `MagicPosition` (the magic's current position; the old name `Source` is obsolete and behaves the same), `Destination`, `MagicCircle`; see the API comments for which point each value takes. Cannot be combined with `Following` |
+| `OnLayer(layer)` | `EffectLayer.World` (normal layer, default) or `WorldTop` (top layer) |
+| `Set(key, value)` | A variable for this playback, a number or string, referenced as `&key` in the script |
 
-`EffectRuntime` 是播放的句柄：`Key`、`IsAlive`、`State`（`EffectRuntimeState`：`Playing`、`Stopped`、`Completed`），`Stop(mode)` 和 `Dispose()`。`Stop` 的 `mode` 是 `EffectStopMode`：
+`EffectRuntime` is the playback handle: `Key`, `IsAlive`, `State` (`EffectRuntimeState`: `Playing`, `Stopped`, `Completed`), `Stop(mode)` and `Dispose()`. The `mode` of `Stop` is an `EffectStopMode`:
 
-- `TimelineOnly`：只停时间线本身，它派生的粒子继续播完。
-- `IncludeSpawnedEffects`（默认）：派生的粒子一起停。
+- `TimelineOnly`: only stops the timeline itself; particles it spawned keep playing to the end.
+- `IncludeSpawnedEffects` (default): spawned particles stop too.
 
-`EffectTargetLostBehavior` 是跟随的目标没了之后的处理：
+`EffectTargetLostBehavior` is what happens after the followed target is gone:
 
-- `StopTimeline`（默认）：停掉时间线，已经生成的粒子播完。
-- `Freeze`：时间线继续按脚本跑，粒子停在最后跟到的位置。
-- `StopAll`：粒子也立即清掉。
+- `StopTimeline` (default): stops the timeline; particles already spawned play to the end.
+- `Freeze`: the timeline keeps running according to its script, and particles stay at the last followed position.
+- `StopAll`: particles are cleared immediately too.
 
 ```csharp
 using CradleLoader.Particles;
@@ -112,13 +112,13 @@ using CradleLoader.Particles.Effects;
 if (!ParticlesAPI.Effects.TrySpawnParticle(Sparks.Particles.Sparks_spark,
         ParticleSpawnRequest.At(x, y).WithLife(20), out EffectRuntime spark, out EffectPlayFailure failure))
 {
-    // failure 说明没有生成的原因
+    // failure tells why nothing was spawned
 }
 ```
 
-在魔法里，`context.Magic.PlayEffect(key, position)` 播放一次粒子或时间线，要传变量或跟随目标时用 `PlayEffect(key, request)`；原版手雷的爆炸有现成的 `context.Magic.PlayBombExplosion(position, radius)`。见 [自定义魔法](../Magic/README.md)。
+In magic, `context.Magic.PlayEffect(key, position)` plays a particle or timeline once; to pass variables or follow a target, use `PlayEffect(key, request)`; the vanilla grenade explosion has a ready-made `context.Magic.PlayBombExplosion(position, radius)`. See [Custom magic](../Magic/README.md).
 
-一段跟着魔法对象走、结束时统一停止的时间线：
+A timeline that follows a magic object and is stopped together at the end:
 
 ```csharp
 using (EffectScope scope = ParticlesAPI.Effects.BeginScope())
@@ -127,14 +127,14 @@ using (EffectScope scope = ParticlesAPI.Effects.BeginScope())
         EffectPlayRequest.Following(missile, EffectTargetLostBehavior.StopTimeline).Set("power", 2));
 
     await context.DelayFramesAsync(60, cancellationToken);
-}   // 离开 using：停止 scope 里的全部实例
+}   // leaving using: stops every instance in the scope
 ```
 
-## 调试
+## Debugging
 
-游戏里打开模组控制台（见 [模组控制台](../DevConsole/README.md)），调试窗口跟着打开，切到 **Particles** 页。这一页列出已加载模组登记的 `.ceffect`；改了文件要重新构建模组、重启游戏才看得到。
+Open the mod console in game (see [Mod console](../DevConsole/README.md)); the debug window opens with it; switch to the **Particles** page. This page lists the `.ceffect` files registered by loaded mods; after changing a file, rebuild the mod and restart the game to see it.
 
-- 顶部显示登记了几个文件。一个都没有时提示去模组里加；登记出错时提示看 BepInEx 日志。
-- **Files**：左边列出文件，每个文件下面写着分节数和它来自哪个程序集。
-- **Preview**：上面的 **Definitions** 列出选中文件的分节（种类、名字、行号），点一个选中；下面在隔离的离屏画面里播放它，不改动地图。`X`、`Y`、`Z` 是播放位置，`Life(fr)` 是帧数（至少 1），`Zoom` 调画面缩放。按钮有 **Play / restart**、**Stop**；**Loop** 开着时每次播完隔 0.6 秒重播。
-- **Source**：显示选中文件的源码。
+- The top shows how many files are registered. When there are none, it suggests adding some to a mod; when registration has errors, it points to the BepInEx log.
+- **Files**: files are listed on the left, each with its number of sections and the assembly it comes from.
+- **Preview**: **Definitions** at the top lists the sections of the selected file (kind, name, line number); click one to select it; below, it plays in an isolated offscreen view without touching the map. `X`, `Y`, `Z` are the play position, `Life(fr)` is the frame count (at least 1), and `Zoom` adjusts the view scale. Buttons are **Play / restart** and **Stop**; with **Loop** on, it replays 0.6 seconds after each run finishes.
+- **Source**: shows the source of the selected file.

@@ -15,24 +15,24 @@ using XX;
 namespace CradleLoader.Map.Internal
 {
     /// <summary>
-    /// .cmap 里的模组图片：picture 的 <c>image="res:相对路径"</c>，路径相对模组的 Res 目录（模组包的 <c>Res/</c>）。
+    /// Mod images in .cmap: a picture's <c>image="res:relative path"</c>, relative to the mod's Res folder (<c>Res/</c> in the mod package).
     /// <para>
-    /// 每张图在原版图片表里占一个固定 id（从 <see cref="FirstId"/> 起），记在 StateDir 的 <c>map-images.txt</c>，只增不改，
-    /// 所以写进 TMAP 的 id 跨会话不变。一张图一个目录 <c>cl_img_&lt;id&gt;/</c>，图名 <c>image</c>。
+    /// Each image takes a fixed id in the vanilla image table (starting at <see cref="FirstId"/>), recorded in <c>map-images.txt</c> in StateDir, append-only,
+    /// so the ids written into TMAP stay the same across sessions. One folder per image, <c>cl_img_&lt;id&gt;/</c>, image name <c>image</c>.
     /// </para>
     /// <para>
-    /// 每个世界（M2DBase）第一次用到时登记：纹理 → 只含这张图的 PxlCharacter（加进芯片图集的来源表）→ M2ChipImage（mesh_type 1，Meta 为空）。
-    /// 原版读到地图的 IMGDIR 时把目录加进图集，之后按原版流程把图画进图集、给 M2ChipImage 建网格。世界卸载时放掉。
+    /// Registered the first time each world (M2DBase) uses it: texture → PxlCharacter holding only this image (added to the chip atlas source table) → M2ChipImage (mesh_type 1, empty Meta).
+    /// When vanilla reads a map's IMGDIR it adds the folder to the atlas, then draws the image into the atlas and builds meshes for the M2ChipImage the vanilla way. Released when the world unloads.
     /// </para>
-    /// 只在主线程使用。
+    /// Main thread only.
     /// </summary>
     internal static class MapCustomImages
     {
         const string Tag = "[CradleLoader.Map]";
 
         /// <summary>
-        /// 第一个 id。原版图片 id 不到 12000（0.30i 最大 11054）；原版运行时新分配的 id 从已有最大值往上数，碰不到这里。
-        /// 不调 <c>reserveId</c>：抬高 chips_id_max 会让原版后面新分配的 id 落到这个区间里来。
+        /// First id. Vanilla image ids stay below 12000 (max 11054 in 0.30i); ids allocated by vanilla at runtime count up from the existing maximum and never reach here.
+        /// <c>reserveId</c> is not called: raising chips_id_max would make later vanilla allocations land in this range.
         /// </summary>
         internal const uint FirstId = 65536;
 
@@ -40,7 +40,7 @@ namespace CradleLoader.Map.Internal
         const string ImageName = "image";
         const string TableFileName = "map-images.txt";
 
-        /// <summary>PxlCharacter 私有枚举 LP 的 COMPLETE。</summary>
+        /// <summary>COMPLETE of PxlCharacter's private enum LP.</summary>
         const int LoadPhaseComplete = 128;
 
         sealed class Registration
@@ -51,22 +51,22 @@ namespace CradleLoader.Map.Internal
             internal IResourceLease<Texture2D> Texture;
         }
 
-        // 持久 id 表：key 是"程序集名:小写路径"。
+        // Persistent id table: key is "assembly name:lowercase path".
         static Dictionary<string, uint> ids;
         static Dictionary<uint, string> keys;
         static uint nextId = FirstId;
 
-        // 当前世界登记过的图，和登记失败的（key → 原因，本世界不再重试）。
+        // Images registered in the current world, and failed ones (key → reason; not retried in this world).
         static M2DBase world;
         static readonly Dictionary<uint, Registration> registered = new();
         static readonly Dictionary<string, string> failed = new(StringComparer.Ordinal);
 
         static readonly Dictionary<Assembly, ModResources> resources = new();
 
-        // 报过的错误，同一条每个会话只报一次。
+        // Errors already reported; each is reported once per session.
         static readonly HashSet<string> reported = new(StringComparer.Ordinal);
 
-        // PixelLiner 不在 publicize 范围内，私有字段用反射取。
+        // PixelLiner is outside the publicize scope; private fields are read by reflection.
         static FieldInfo imageTextureField;
         static FieldInfo sequenceFramesField;
         static FieldInfo loadPhaseField;
@@ -74,8 +74,8 @@ namespace CradleLoader.Map.Internal
         static string TablePath => Path.Combine(CLAPI.Paths.StateDir, TableFileName);
 
         /// <summary>
-        /// 把 <paramref name="document"/>（编译用的副本）里的模组图片换成登记后的原版写法 <c>cl_img_&lt;id&gt;/image.png#&lt;id&gt;</c>。
-        /// 登记不了的（文件缺、读不了、太大）记一条错误并从副本里删掉这个元素，地图照常编译。
+        /// Replaces mod images in <paramref name="document"/> (the copy used for compiling) with the registered vanilla form <c>cl_img_&lt;id&gt;/image.png#&lt;id&gt;</c>.
+        /// Images that cannot be registered (missing, unreadable, too large) log an error and the element is removed from the copy; the map compiles as usual.
         /// </summary>
         internal static void Apply(M2DBase m2d, CmapDocument document, Assembly owner)
         {
@@ -103,8 +103,8 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 原版准备图集目录前调用（补丁）。<paramref name="dirname"/> 是模组图片的目录、本世界还没登记时，按 id 表找回程序集和路径登记。
-        /// 以前的会话写到磁盘上的 TMAP（<c>LoadAndEnterCmap</c> 装过的图）也引用这些 id，进这种图时走这里。
+        /// Called before vanilla prepares an atlas folder (patch). When <paramref name="dirname"/> is a mod image folder not yet registered in this world, finds the assembly and path in the id table and registers it.
+        /// TMAPs written to disk in earlier sessions (maps installed by <c>LoadAndEnterCmap</c>) also reference these ids, and entering such maps goes through here.
         /// </summary>
         internal static void OnPrepareDirectory(M2ImageAtlas atlas, string dirname)
         {
@@ -142,7 +142,7 @@ namespace CradleLoader.Map.Internal
             ReportOnce(assemblyName, "dir|" + dirname, $"{Tag} Picture '{image}' from {assemblyName} is skipped: {error}");
         }
 
-        /// <summary>由 <c>NelM2DBase.destruct</c> 的补丁经 <see cref="MapRuntime.OnWorldDestructing"/> 调用：放掉这个世界的登记和纹理。</summary>
+        /// <summary>Called by the <c>NelM2DBase.destruct</c> patch through <see cref="MapRuntime.OnWorldDestructing"/>: releases this world's registrations and textures.</summary>
         internal static void OnWorldDestructing(M2DBase owner)
         {
             if (ReferenceEquals(world, owner)) ReleaseWorld();
@@ -189,7 +189,7 @@ namespace CradleLoader.Map.Internal
             }
         }
 
-        /// <summary>记下这个世界里登记失败的图，同一张图不再重复读文件。</summary>
+        /// <summary>Records images that failed to register in this world, so the same file is not read again.</summary>
         static Registration Remember(string key, string message, out string error)
         {
             failed[key] = message;
@@ -197,7 +197,7 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 先搭 PxlCharacter（会因游戏版本变化而失败的反射都在这一步），再登记进图片表和图集来源表，避免登记到一半。
+        /// Builds the PxlCharacter first (all reflection that may break with game versions happens here), then registers it in the image table and atlas source table, so registration never stops halfway.
         /// </summary>
         static Registration Create(M2DBase m2d, uint id, IResourceLease<Texture2D> lease)
         {
@@ -206,7 +206,7 @@ namespace CradleLoader.Map.Internal
             int height = texture.height;
             string title = DirectoryPrefix + id.ToString(CultureInfo.InvariantCulture);
 
-            // PxlCharacter → pose（标题是目录名去掉 '/'，图集按它找）→ 朝向 0 的 sequence → frame → layer（名字是图名）→ PxlImage（直接挂纹理）。
+            // PxlCharacter → pose (title is the folder name without '/', used by the atlas for lookup) → sequence for direction 0 → frame → layer (named after the image) → PxlImage (texture attached directly).
             var character = new PxlCharacter("CradleLoader_MapImage_" + id.ToString(CultureInfo.InvariantCulture), false);
             var pxlImage = new PxlImage(character) { type = 0, width = width, height = height };
             ImageTextureField().SetValue(pxlImage, texture);
@@ -219,11 +219,11 @@ namespace CradleLoader.Map.Internal
             frame.ALay = new[] { layer };
             SequenceFramesField().SetValue(sequence, new[] { frame });
             character.createFromOther(new[] { pose }, new Dictionary<PxlImage.PxlImageId, PxlImage> { [pxlImage.idkey] = pxlImage });
-            // createFromOther 不改加载状态，图集只认加载完成的 PxlCharacter。
+            // createFromOther does not change the load state, and the atlas only accepts fully loaded PxlCharacters.
             FieldInfo phase = LoadPhaseField();
             phase.SetValue(character, Enum.ToObject(phase.FieldType, LoadPhaseComplete));
 
-            // 字段照原版 M2ChipImage.readFromBytes 设；碰撞格全 0（picture 不参与碰撞）。
+            // Fields set as in vanilla M2ChipImage.readFromBytes; collision cells all 0 (pictures do not collide).
             M2ImageContainer images = m2d.IMGS;
             var chip = new M2ChipImage(images, title + "/", ImageName)
             {
@@ -239,7 +239,7 @@ namespace CradleLoader.Map.Internal
             chip.refineConfig();
             images.FixId(images.assignNewImage(chip));
 
-            // 构造时 ReplaceExternalPng 并 MTRX.assignMI；世界卸载时 releaseMI。纹理归 Res 缓存，MImage 不销毁它。
+            // The constructor does ReplaceExternalPng and MTRX.assignMI; releaseMI on world unload. The texture belongs to the Res cache, and MImage does not destroy it.
             var image = new MImage(texture);
             images.Atlas.APxcEntry.Add(new M2ImageAtlas.AtlasPxcEntry(character, title, title, image, null));
 
@@ -267,13 +267,13 @@ namespace CradleLoader.Map.Internal
             return uint.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id >= FirstId;
         }
 
-        /// <summary>内容错误：同一个 key 只记一次（进错误记录，日志里也只写一次）。</summary>
+        /// <summary>Content error: logged once per key (goes into the error record, and is written to the log only once).</summary>
         static void ReportOnce(string owner, string key, string message)
         {
             if (reported.Add(key)) Errors.ErrorLog.ReportContent(owner, message);
         }
 
-        /// <summary>加载器自己的问题（作者改不了）：同一个 key 只写一次日志，不进错误记录。</summary>
+        /// <summary>Loader's own problem (the author cannot fix it): logged once per key, not added to the error record.</summary>
         static void LogOnce(string key, string message)
         {
             if (reported.Add(key)) Plugin.Logger.LogError(message);
@@ -286,14 +286,14 @@ namespace CradleLoader.Map.Internal
         {
             if (!resources.TryGetValue(owner, out ModResources result))
             {
-                // 单独的命名空间，不和模组自己 CLAPI.Res.For(...) 的挂载混在一起。
+                // A separate namespace, kept apart from the mod's own CLAPI.Res.For(...) mounts.
                 result = CLAPI.Res.For(owner.GetName().Name + "#map").Mount(CLAPI.Paths.DefaultResRootOf(owner));
                 resources[owner] = result;
             }
             return result;
         }
 
-        // ================== 世界 ==================
+        // ================== World ==================
 
         static void BeginWorld(M2DBase m2d)
         {
@@ -321,7 +321,7 @@ namespace CradleLoader.Map.Internal
             world = null;
         }
 
-        // ================== id 表 ==================
+        // ================== id table ==================
 
         static void LoadTable()
         {
@@ -382,7 +382,7 @@ namespace CradleLoader.Map.Internal
                     text.Append(pair.Key).Append('=').Append(pair.Value.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
                 }
 
-                // 先写临时文件再换过去：写到一半崩溃时旧文件还完整。
+                // Write a temporary file first and swap it in: if it crashes halfway, the old file stays intact.
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 string temp = path + ".tmp";
                 File.WriteAllText(temp, text.ToString(), new UTF8Encoding(false));
@@ -397,7 +397,7 @@ namespace CradleLoader.Map.Internal
             }
         }
 
-        // ================== 反射 ==================
+        // ================== Reflection ==================
 
         static FieldInfo ImageTextureField() => imageTextureField ??= RequireField(typeof(PxlImage), "I");
 

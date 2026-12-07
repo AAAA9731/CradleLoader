@@ -2,19 +2,19 @@ using System;
 
 namespace CradleLoader.Drawing
 {
-    /// <summary>填充颜色。<see cref="ColorArgb"/> 是 0xAARRGGBB 顺序的 32 位颜色，与 ver029 的颜色码一致。</summary>
+    /// <summary>Fill color. <see cref="ColorArgb"/> is a 32-bit color in 0xAARRGGBB order, the same as ver029 color codes.</summary>
     public readonly struct DrawPaint : IEquatable<DrawPaint>
     {
-        /// <summary>按 0xAARRGGBB 颜色创建填充，例如 <c>0xFFFF0000</c> 是不透明红色。</summary>
+        /// <summary>Creates a fill from a 0xAARRGGBB color; e.g. <c>0xFFFF0000</c> is opaque red.</summary>
         public DrawPaint(uint colorArgb)
         {
             ColorArgb = colorArgb;
         }
 
-        /// <summary>填充颜色，0xAARRGGBB。</summary>
+        /// <summary>Fill color, 0xAARRGGBB.</summary>
         public uint ColorArgb { get; }
 
-        /// <summary>按 0xAARRGGBB 颜色创建填充，等同于构造函数。</summary>
+        /// <summary>Creates a fill from a 0xAARRGGBB color; same as the constructor.</summary>
         public static DrawPaint FromArgb(uint colorArgb) => new DrawPaint(colorArgb);
 
         public bool Equals(DrawPaint other) => ColorArgb == other.ColorArgb;
@@ -30,10 +30,10 @@ namespace CradleLoader.Drawing
         public static bool operator !=(DrawPaint left, DrawPaint right) => !left.Equals(right);
     }
 
-    /// <summary>描边样式：颜色 + 粗细（像素）。</summary>
+    /// <summary>Stroke style: color + width (pixels).</summary>
     public readonly struct DrawStroke : IEquatable<DrawStroke>
     {
-        /// <summary>用颜色和线宽构造描边。</summary>
+        /// <summary>Creates a stroke from a color and line width.</summary>
         public DrawStroke(uint colorArgb, float thickness)
         {
             if (thickness <= 0f)
@@ -45,10 +45,10 @@ namespace CradleLoader.Drawing
             Thickness = thickness;
         }
 
-        /// <summary>描边颜色，0xAARRGGBB。</summary>
+        /// <summary>Stroke color, 0xAARRGGBB.</summary>
         public uint ColorArgb { get; }
 
-        /// <summary>线宽，单位像素；构造时已拒绝小于等于 0 的值。</summary>
+        /// <summary>Line width in pixels; values less than or equal to 0 are rejected at construction.</summary>
         public float Thickness { get; }
 
         public bool Equals(DrawStroke other) => ColorArgb == other.ColorArgb && Thickness.Equals(other.Thickness);
@@ -71,16 +71,16 @@ namespace CradleLoader.Drawing
     }
 
     /// <summary>
-    /// 一张可绘制的位图。只包装调用方自备的 <see cref="UnityEngine.Texture2D"/>，不接触游戏内部的图集/资源系统；
-    /// Drawing 不负责加载或缓存贴图本体，只在绘制时读取其像素尺寸与内容。
+    /// A drawable bitmap. Only wraps a <see cref="UnityEngine.Texture2D"/> supplied by the caller and does not touch the game's internal atlas/resource system;
+    /// Drawing does not load or cache the texture itself, it only reads its pixel size and contents when drawing.
     /// </summary>
     /// <remarks>
-    /// Screen 节点每张图片各自一个 <c>MeshDrawer</c>（同一张贴图共用一个材质）；Map 节点每张图片各自一份缓存网格，
-    /// 每帧通过 <c>RotaTempMeshDrawer</c> 复制到 Effect Mesh，和文本走同一套已验证的路径。
+    /// Screen nodes use one <c>MeshDrawer</c> per image (images of the same texture share one material); Map nodes keep one cached mesh per image,
+    /// copied each frame to the Effect Mesh through <c>RotaTempMeshDrawer</c>, the same proven path as text.
     /// </remarks>
     public sealed class DrawImage
     {
-        /// <summary>包装一张贴图；<paramref name="texture"/> 为 <c>null</c> 时抛 <see cref="ArgumentNullException"/>。</summary>
+        /// <summary>Wraps a texture; throws <see cref="ArgumentNullException"/> when <paramref name="texture"/> is <c>null</c>.</summary>
         public DrawImage(UnityEngine.Texture2D texture)
         {
             Texture = texture ?? throw new ArgumentNullException(nameof(texture));
@@ -88,22 +88,22 @@ namespace CradleLoader.Drawing
 
         internal UnityEngine.Texture2D Texture { get; }
 
-        /// <summary>贴图宽，单位像素，即 <c>Texture2D.width</c>。</summary>
+        /// <summary>Texture width in pixels, i.e. <c>Texture2D.width</c>.</summary>
         public int PixelWidth => Texture.width;
 
-        /// <summary>贴图高，单位像素，即 <c>Texture2D.height</c>。</summary>
+        /// <summary>Texture height in pixels, i.e. <c>Texture2D.height</c>.</summary>
         public int PixelHeight => Texture.height;
     }
 
-    /// <summary>图片绘制的可选样式：着色与源矩形裁切（像素坐标，<c>null</c> 表示整张贴图）。</summary>
+    /// <summary>Optional style for drawing an image: tint and source rectangle crop (pixel coordinates; <c>null</c> means the whole texture).</summary>
     public sealed class DrawImageStyle
     {
-        /// <summary>着色，0xAARRGGBB，作为顶点色乘到贴图颜色上。</summary>
+        /// <summary>Tint, 0xAARRGGBB, multiplied into the texture color as the vertex color.</summary>
         public uint TintArgb { get; set; } = 0xFFFFFFFFu;
 
         /// <summary>
-        /// 只取贴图的这一块，单位是贴图像素；为空时用整张贴图。与绘制目标一样是 <see cref="DrawRect"/>，X/Y 为中心点
-        /// （按角点构造用 <see cref="DrawRect.FromCorner"/>），纵坐标从贴图底边往上算。
+        /// Uses only this part of the texture, in texture pixels; the whole texture when null. A <see cref="DrawRect"/> like the draw target, with X/Y as the center
+        /// (use <see cref="DrawRect.FromCorner"/> to build from a corner); Y counts up from the texture's bottom edge.
         /// </summary>
         public DrawRect? SourcePixelRect { get; set; }
     }

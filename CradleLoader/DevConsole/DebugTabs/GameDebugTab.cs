@@ -8,7 +8,7 @@ using UnityEngine;
 namespace CradleLoader.DevConsole
 {
     /// <summary>
-    /// Game 页：当前地图、玩家状态、帧率、在场的敌人（只读），以及回血和复制坐标两个按钮。
+    /// Game tab: current map, player state, frame rate, enemies present (read-only), plus heal and copy-position buttons.
     /// </summary>
     internal sealed class GameDebugTab : IDebugTab
     {
@@ -35,7 +35,7 @@ namespace CradleLoader.DevConsole
             Map2d map = CLAPI.Game.World.CurrentMap;
             PR player = CLAPI.Game.World.CurrentPlayer;
 
-            // 只在 Repaint 时更新（每帧一次），指数平滑，系数 0.1。
+            // Updated only on Repaint (once per frame), exponential smoothing with factor 0.1.
             if (Event.current.type == EventType.Repaint && Time.unscaledDeltaTime > 0f)
             {
                 float instant = 1f / Time.unscaledDeltaTime;

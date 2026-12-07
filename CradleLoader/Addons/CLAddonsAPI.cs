@@ -3,44 +3,44 @@ using CradleLoader.Addons.Runtime;
 
 namespace CradleLoader.Addons
 {
-    /// <summary>Addons 的公开入口。</summary>
+    /// <summary>Public entry point of Addons.</summary>
     public static class CLAddonsAPI
     {
-        /// <summary>定义扫描是否已经完成。</summary>
+        /// <summary>Whether the definition scan has finished.</summary>
         public static bool IsReady => AddonRuntime.IsReady;
 
-        /// <summary>定义是否已经装进原版的物品表、插件表和技能表。</summary>
+        /// <summary>Whether the definitions have been installed into the game's item, plugin and skill tables.</summary>
         public static bool IsGameAdapterInstalled => AddonRuntime.IsGameAdapterInstalled;
 
-        /// <summary>全部定义的目录。</summary>
+        /// <summary>Catalog of all definitions.</summary>
         public static AddonCatalog Catalog => AddonRuntime.Catalog;
 
-        /// <summary>数值修正的登记表，各模组共用。</summary>
+        /// <summary>Registry of stat modifiers, shared by all mods.</summary>
         public static IModifierSink Modifiers => AddonRuntime.Modifiers;
 
-        /// <summary>插件和技能的获得、开关状态，只读查询。</summary>
+        /// <summary>Obtained and on/off state of plugins and skills, read-only.</summary>
         public static IAddonStateStore State => AddonRuntime.State;
 
-        /// <summary>装上或卸下一个自定义插件，成功返回 true。没进入游戏（存档没载入）、id 不是自定义插件、还没得到这个插件，或插槽不够装不上时返回 false。</summary>
+        /// <summary>Equips or unequips a custom plugin; returns true on success. Returns false if no game is in progress (no save loaded), the id is not a custom plugin, the plugin has not been obtained, or there are not enough slots.</summary>
         public static bool SetPluginEnabled(string pluginId, bool enabled) =>
             AddonRuntime.SetPluginEnabled(pluginId, enabled);
 
-        /// <summary>给玩家或拿走一个自定义插件，成功返回 true。没进入游戏（存档没载入）或 id 不是自定义插件时返回 false。</summary>
+        /// <summary>Gives the player a custom plugin or takes it away; returns true on success. Returns false if no game is in progress (no save loaded) or the id is not a custom plugin.</summary>
         public static bool SetPluginObtained(string pluginId, bool obtained) =>
             AddonRuntime.SetPluginObtained(pluginId, obtained);
 
-        /// <summary>开启或关闭一个已学会的自定义技能，成功返回 true。没有玩家（标题画面等）、id 不是自定义技能或技能还没学会时返回 false。</summary>
+        /// <summary>Turns a learned custom skill on or off; returns true on success. Returns false if there is no player (title screen and so on), the id is not a custom skill, or the skill has not been learned.</summary>
         public static bool SetSkillEnabled(string skillId, bool enabled) =>
             AddonRuntime.SetSkillEnabled(skillId, enabled);
 
-        /// <summary>让玩家学会或忘掉一个自定义技能，成功返回 true。没有玩家（标题画面等）或 id 不是自定义技能时返回 false。</summary>
+        /// <summary>Makes the player learn or forget a custom skill; returns true on success. Returns false if there is no player (title screen and so on) or the id is not a custom skill.</summary>
         public static bool SetSkillObtained(string skillId, bool obtained) =>
             AddonRuntime.SetSkillObtained(skillId, obtained);
 
-        /// <summary>技能开着且 Behavior 实现了 <see cref="ISkillTriggerBehavior"/> 时调用其 Trigger 并返回 true；效果同玩家按下触发键，但不看玩家能否操作。</summary>
+        /// <summary>If the skill is on and its Behavior implements <see cref="ISkillTriggerBehavior"/>, calls its Trigger and returns true. Same effect as the player pressing the trigger keys, but ignores whether the player can act.</summary>
         public static bool TriggerSkill(string skillId) => AddonRuntime.TriggerSkill(skillId);
 
-        /// <summary>把扩展杖装到玩家身上。需要已进入游戏（有玩家）；id 不是杖或等级不在 0 到 4 时返回 false。</summary>
+        /// <summary>Equips an extended staff on the player. Requires a game in progress (a player exists); returns false if the id is not a staff or the grade is not 0 to 4.</summary>
         public static bool EquipStaff(string itemId, int grade = 0) => AddonRuntime.EquipStaff(itemId, grade);
     }
 }

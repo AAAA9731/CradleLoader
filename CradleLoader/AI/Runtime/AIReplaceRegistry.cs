@@ -9,8 +9,8 @@ using nel;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 替换规则的登记与接管。对象出现时由 <see cref="AIReplacePatches"/> 调 <see cref="Consider"/>。
-/// 对象只归一条规则：手动挂过行为（<c>ReplaceRule</c> 为空）的不套规则；命中多条时取优先级最大、同级登记最晚的。
+/// Registration and takeover for replacement rules. <see cref="AIReplacePatches"/> calls <see cref="Consider"/> when an object appears.
+/// An object belongs to one rule only: objects with a manually attached behavior (<c>ReplaceRule</c> null) are not subject to rules; with several matches the highest priority wins, and on a tie the latest registered.
 /// </summary>
 internal static class AIReplaceRegistry
 {
@@ -22,7 +22,7 @@ internal static class AIReplaceRegistry
 
     internal static string OwnerOf(Assembly caller) => Loader.ModulesAPI.ModNameOf(caller) ?? caller.GetName().Name;
 
-    /// <summary>登记一条规则。行为 id 未加载时只记警告，命中时才会失败。</summary>
+    /// <summary>Registers a rule. If the behavior id is not loaded only a warning is logged; it fails only on a match.</summary>
     internal static AIReplaceRule Register(string kind, string target, string behaviorId, string owner, AIReplaceOptions? options,
         Func<M2Mover, bool> matches)
     {
@@ -40,7 +40,7 @@ internal static class AIReplaceRegistry
         return rule;
     }
 
-    /// <summary>撤销规则：解除它接管的对象，再让其它规则重新挑一次。</summary>
+    /// <summary>Revokes a rule: releases the objects it took over, then lets the other rules choose again.</summary>
     internal static void Remove(AIReplaceRule rule)
     {
         if (rule.IsDisposed) return;
@@ -58,7 +58,7 @@ internal static class AIReplaceRegistry
         }
     }
 
-    /// <summary>对象出现后调用。没有规则、已被手动接管或没有命中的，什么都不做。</summary>
+    /// <summary>Called after an object appears. Does nothing if there are no rules, it was taken over manually, or nothing matches.</summary>
     internal static void Consider(M2Mover mover)
     {
         if (Active.Count == 0 || mover == null || mover.destructed) return;
@@ -91,7 +91,7 @@ internal static class AIReplaceRegistry
         rule.CountMatch();
     }
 
-    /// <summary>解除一个替换接管：先停行为，再从注册表移除（NPC 还原原版 MovePat）。</summary>
+    /// <summary>Ends a replacement takeover: stops the behavior first, then removes it from the registry (NPCs get their vanilla MovePat back).</summary>
     static void Release(M2Mover mover, AIActor actor)
     {
         if (actor.IsValid) actor.DetachBehavior();
@@ -126,7 +126,7 @@ internal static class AIReplaceRegistry
         }
     }
 
-    /// <summary>同一组规则只警告一次。</summary>
+    /// <summary>Warns only once per group of rules.</summary>
     static void WarnConflict(M2Mover mover, List<AIReplaceRule> matched, AIReplaceRule winner)
     {
         var sequences = new List<string>();
@@ -138,7 +138,7 @@ internal static class AIReplaceRegistry
             $"Using {winner.Owner} '{winner.Target}'.");
     }
 
-    /// <summary>登记时对当前地图上已有的对象立即挑选。只看当前地图。</summary>
+    /// <summary>On registration, picks immediately among objects already on the current map. Only the current map is considered.</summary>
     static void ApplyToExisting(AIReplaceRule rule)
     {
         Map2d? map = CLAPI.Game.World.CurrentMap;
@@ -152,9 +152,9 @@ internal static class AIReplaceRegistry
         }
     }
 
-    /// <summary>敌人出现后（<c>NelEnemy.appear</c>）调用。</summary>
+    /// <summary>Called after an enemy appears (<c>NelEnemy.appear</c>).</summary>
     internal static void OnEnemyAppear(NelEnemy enemy) => Consider(enemy);
 
-    /// <summary>原版 NPC 出现后（<c>M2EventItem.appear</c>）调用。</summary>
+    /// <summary>Called after a vanilla NPC appears (<c>M2EventItem.appear</c>).</summary>
     internal static void OnNpcAppear(M2EventItem item) => Consider(item);
 }

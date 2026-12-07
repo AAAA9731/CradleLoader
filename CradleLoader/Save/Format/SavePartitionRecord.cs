@@ -1,6 +1,6 @@
 namespace CradleLoader.Save.Format
 {
-    /// <summary>容器里的一个分区：framing 元数据 + 未解释的 payload 字节。</summary>
+    /// <summary>One partition in the container: framing metadata + uninterpreted payload bytes.</summary>
     internal sealed class SavePartitionRecord
     {
         internal SavePartitionRecord(string id, ushort schemaVersion, ushort flags, byte[] payload)
@@ -19,7 +19,7 @@ namespace CradleLoader.Save.Format
 
         internal byte[] Payload { get; }
 
-        /// <summary>payload 的 CRC 与记录不符，这份数据不能用。</summary>
+        /// <summary>The payload CRC does not match the record; this data cannot be used.</summary>
         internal bool PayloadDamaged { get; set; }
     }
 }

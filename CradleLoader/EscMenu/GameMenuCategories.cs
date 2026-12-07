@@ -7,34 +7,34 @@ using CradleLoader.Enums;
 
 namespace CradleLoader.EscMenu
 {
-    /// <summary>游戏内 ESC 菜单的自定义分类登记表。公开入口是 <see cref="CLAPI.Game.Menu.AddCategory"/>。</summary>
+    /// <summary>Registry of custom categories in the in-game ESC menu. The public entry point is <see cref="CLAPI.Game.Menu.AddCategory"/>.</summary>
     internal static class GameMenuCategories
     {
-        /// <summary>一次 <see cref="Add"/> 注册的完整信息。</summary>
+        /// <summary>Everything registered by one <see cref="Add"/> call.</summary>
         internal sealed class CategoryRegistration
         {
-            /// <summary>显示名的原始串，可能是 <c>&amp;&amp;</c> 开头的本地化键；重建分类列表时才求值。</summary>
+            /// <summary>Raw display name, possibly a localization key starting with <c>&amp;&amp;</c>; evaluated only when the category list is rebuilt.</summary>
             public string DisplayName;
             public Action<UiBoxDesigner> BuildContent;
             public Func<bool> CanEnter;
 
-            /// <summary>分配到的分类枚举值，注册时定下、之后不变。</summary>
+            /// <summary>Assigned category enum value, fixed at registration.</summary>
             public CATEG Value;
         }
 
-        /// <summary>原版左侧的分类按钮数（STAT..CONFIG，CATEG 的 0..9），用于行高计算。</summary>
+        /// <summary>Number of vanilla category buttons on the left (STAT..CONFIG, CATEG 0..9), used for row height.</summary>
         internal const int VanillaCategoryCount = (int)CATEG._MAX;
 
         /// <summary>
-        /// 菜单分类枚举的扩展登记表。分配方式取缺省的"已定义值之后"：原版定义到 <c>_MAXGMC</c>（11），自定义分类从 12 起，
-        /// 不会与 <c>_MAX</c> / <c>_ITEMMOVE</c>（10）这类哨兵值重合；原版按分类值开的 <c>AGmcCache</c> 随 <see cref="EnumExtender{TEnum}.Capacity"/> 扩容。
+        /// Extension registry of the menu category enum. Uses the default "after defined values" allocation: vanilla defines up to <c>_MAXGMC</c> (11), so custom categories start at 12
+        /// and never overlap sentinels such as <c>_MAX</c> / <c>_ITEMMOVE</c> (10); the vanilla <c>AGmcCache</c>, sized by category value, grows with <see cref="EnumExtender{TEnum}.Capacity"/>.
         /// </summary>
         internal static EnumExtender<CATEG> CategoryValues => CLAPI.Enums.For<CATEG>();
 
-        /// <summary>按左侧显示顺序排列；枚举值与显示位置无关，插入中间不会让已有分类改值。</summary>
+        /// <summary>In left-side display order; enum values do not depend on display position, so inserting in the middle does not change existing categories' values.</summary>
         static readonly List<CategoryRegistration> categories = [];
 
-        /// <summary>登记一个自定义分类并返回分配到的 <c>CATEG</c> 整数值，参数语义见 <see cref="CLAPI.Game.Menu.AddCategory"/>。</summary>
+        /// <summary>Registers a custom category and returns its assigned <c>CATEG</c> integer value; see <see cref="CLAPI.Game.Menu.AddCategory"/> for parameters.</summary>
         internal static int Add(string displayName, Action<UiBoxDesigner> buildContent, Func<bool> canEnter, int insertIndex)
         {
             var registration = new CategoryRegistration
@@ -49,7 +49,7 @@ namespace CradleLoader.EscMenu
                 throw new ArgumentException("Illegal category insert position", nameof(insertIndex));
             }
 
-            // 扩展登记表的键按登记先后编号，同时用作原版名字解析的名字。值不持久化，键只在本局内有意义。
+            // Extension registry keys are numbered in registration order and also serve as names for vanilla name lookup. Values are not persisted; keys are only meaningful within this session.
             string key = "CL_GM_" + CategoryValues.Extensions.Count;
             registration.Value = CategoryValues.Add(key, registration).Value;
 
@@ -73,23 +73,23 @@ namespace CradleLoader.EscMenu
             return reg != null;
         }
 
-        // 分类超过这个数后不再压缩行高，改成固定行高加滚动条。
+        // Above this many categories the row height stops shrinking; a fixed row height with a scroll bar is used instead.
         internal const int ScrollThreshold = 14;
 
         internal static int TotalCategoryCount => VanillaCategoryCount + categories.Count;
 
-        /// <summary>供 transpiler 替换原版硬编码行高除数；超过阈值后固定行高，改用滚动条。</summary>
+        /// <summary>Replaces the vanilla hard-coded row height divisor for the transpiler; above the threshold the row height is fixed and a scroll bar is used.</summary>
         internal static float CategoryRowDivisor() => Math.Min(TotalCategoryCount, ScrollThreshold);
 
         internal static bool ShouldScrollCategories => TotalCategoryCount > ScrollThreshold;
 
-        /// <summary>最近一次重建分类列表的那个菜单的 <c>BxCategory</c>（见 Patch_UiGameMenu_remakeLeftCategories）。</summary>
+        /// <summary><c>BxCategory</c> of the menu that last rebuilt its category list (see Patch_UiGameMenu_remakeLeftCategories).</summary>
         internal static Designer CategoryBox;
 
         /// <summary>
-        /// 代替原版 UiGameMenu 里的 <c>getBtn(int)</c>（见 Patch_UiGameMenu_CategoryButtonByValue）。原版拿分类枚举值当按钮位置用：
-        /// 原版 0..9 两者一样，自定义分类的值从 12 起、按钮位置却从 10 起，按位置取到的是 null 或别的分类的按钮。
-        /// 分类列表上 10 及以上的值改按名字 <c>"categ_" + 值</c> 取（原版和自定义按钮都这样命名）；别的盒子、0..9 照原版按位置取。
+        /// Replaces <c>getBtn(int)</c> in vanilla UiGameMenu (see Patch_UiGameMenu_CategoryButtonByValue). Vanilla uses the category enum value as the button position:
+        /// the two match for vanilla 0..9, but custom category values start at 12 while their button positions start at 10, so lookup by position returns null or another category's button.
+        /// On the category list, values 10 and up are looked up by name <c>"categ_" + value</c> (both vanilla and custom buttons are named this way); other boxes and 0..9 use position as in vanilla.
         /// </summary>
         internal static aBtn ButtonAt(Designer box, int index)
         {

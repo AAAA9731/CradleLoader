@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace CradleLoader.Events
 {
-    /// <summary>一条已登记的事件命令。</summary>
+    /// <summary>A registered event command.</summary>
     internal sealed class EventCommand
     {
         internal EventCommand(string name, string source, Func<string[], EventCommandResult> handler)
@@ -17,14 +17,14 @@ namespace CradleLoader.Events
 
         internal string Name { get; }
 
-        /// <summary>登记者：模组名，取不到时为程序集名。</summary>
+        /// <summary>Registrant: the mod name, or the assembly name if unavailable.</summary>
         internal string Source { get; }
 
         internal Func<string[], EventCommandResult> Handler { get; }
     }
 
     /// <summary>
-    /// 模组事件命令表。代码登记和 <see cref="CLEventCommandAttribute"/> 扫描都写这里，脚本执行时按名字查表。
+    /// Mod event command table. Both code registration and <see cref="CLEventCommandAttribute"/> scanning write here; scripts look commands up by name at run time.
     /// </summary>
     internal static class EventCommandRegistry
     {
@@ -34,7 +34,7 @@ namespace CradleLoader.Events
 
         private static readonly Dictionary<string, EventCommand> Commands = new Dictionary<string, EventCommand>(StringComparer.Ordinal);
 
-        /// <summary>去掉首尾空白并转大写；不符合 ^[A-Z_][A-Z0-9_]*$ 时返回 false。</summary>
+        /// <summary>Trims whitespace and converts to upper case; returns false if the result does not match ^[A-Z_][A-Z0-9_]*$.</summary>
         internal static bool TryNormalize(string name, out string key)
         {
             key = null;
@@ -53,7 +53,7 @@ namespace CradleLoader.Events
             return true;
         }
 
-        /// <summary>按脚本里写的名字查表（不分大小写）。</summary>
+        /// <summary>Looks up by the name written in the script (case-insensitive).</summary>
         internal static bool TryGet(string cmd, out EventCommand command)
         {
             command = null;
@@ -65,7 +65,7 @@ namespace CradleLoader.Events
             return Commands.TryGetValue(cmd.ToUpperInvariant(), out command);
         }
 
-        /// <summary>登记一条命令，key 须已由 TryNormalize 规范化。同名或保留名记错误日志并返回 false；<paramref name="who"/> 出现在日志里。</summary>
+        /// <summary>Registers a command; key must already be normalized by TryNormalize. Duplicate or reserved names log an error and return false; <paramref name="who"/> appears in the log.</summary>
         internal static bool Add(string key, Func<string[], EventCommandResult> handler, string source, string who)
         {
             if (EventCommandNames.IsReserved(key))
@@ -84,7 +84,7 @@ namespace CradleLoader.Events
             return true;
         }
 
-        /// <summary>扫描所有插件程序集里标了 <see cref="CLEventCommandAttribute"/> 的静态方法。</summary>
+        /// <summary>Scans all plugin assemblies for static methods marked with <see cref="CLEventCommandAttribute"/>.</summary>
         internal static void ScanAll()
         {
             foreach (Assembly assembly in CLAPI.Modules.PluginAssemblies)
@@ -153,8 +153,8 @@ namespace CradleLoader.Events
         }
 
         /// <summary>
-        /// 执行一条命令。处理器抛异常时交给 <see cref="CLAPI.Errors"/> 上报，结果按 <see cref="EventCommandResult.Error"/> 处理；
-        /// 返回值不在枚举里的也按 Error。<paramref name="where"/> 是出错的事件和行号（<see cref="EventLine.Where"/> 的结果，可以为 null），报错时接在后面。
+        /// Runs a command. If the handler throws, the exception is reported through <see cref="CLAPI.Errors"/> and the result is treated as <see cref="EventCommandResult.Error"/>;
+        /// a return value outside the enum is also treated as Error. <paramref name="where"/> is the failing event and line (result of <see cref="EventLine.Where"/>, may be null), appended to error messages.
         /// </summary>
         internal static EventCommandResult Dispatch(EventCommand command, string[] args, string where)
         {

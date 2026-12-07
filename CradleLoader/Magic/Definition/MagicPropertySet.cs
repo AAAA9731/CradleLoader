@@ -5,7 +5,7 @@ using CradleLoader.Magic.Authoring;
 
 namespace CradleLoader.Magic.Definitions
 {
-    /// <summary>一条自定义静态属性的运行时快照。值在注册期就已定型，施法期只读。</summary>
+    /// <summary>Runtime snapshot of one custom static property. Values are fixed at registration and read-only while casting.</summary>
     public readonly struct MagicPropertyEntry
     {
         internal MagicPropertyEntry(string name, MagicPropertyType type, object value)
@@ -15,23 +15,23 @@ namespace CradleLoader.Magic.Definitions
             Value = value;
         }
 
-        /// <summary>属性名，即 <c>.cmagic</c> 里写的名字；是合法的 C# 标识符，同一条魔法里不重复，区分大小写。</summary>
+        /// <summary>Property name, as written in <c>.cmagic</c>; a valid C# identifier, unique within one magic, case-sensitive.</summary>
         public string Name { get; }
 
-        /// <summary>属性的值类型，决定 <see cref="Value"/> 里装的是哪种值。</summary>
+        /// <summary>The property's value type, which decides what kind of value <see cref="Value"/> holds.</summary>
         public MagicPropertyType Type { get; }
 
-        /// <summary>装箱后的值：<see cref="int"/>、<see cref="float"/>、<see cref="bool"/> 或 <see cref="string"/>。</summary>
+        /// <summary>The boxed value: <see cref="int"/>, <see cref="float"/>, <see cref="bool"/> or <see cref="string"/>.</summary>
         public object Value { get; }
     }
 
     /// <summary>
-    /// 自定义静态属性表，按 <c>.cmagic</c> 的行顺序排列。生成代码另外为每条属性提供强类型的
-    /// <c>public static</c> 只读属性，作者应直接用那些属性；这张表用于按名字查看参数。
+    /// Custom static property table, in <c>.cmagic</c> row order. Generated code also provides a strongly typed
+    /// <c>public static</c> read-only property per entry, which authors should use directly; this table is for looking up parameters by name.
     /// </summary>
     public sealed class MagicPropertySet : IReadOnlyList<MagicPropertyEntry>
     {
-        /// <summary>空表单例，没有自定义属性的魔法共用它。</summary>
+        /// <summary>Shared empty table, used by all magic without custom properties.</summary>
         public static readonly MagicPropertySet Empty = new MagicPropertySet(new List<MagicPropertyEntry>());
 
         private readonly List<MagicPropertyEntry> entries;
@@ -47,13 +47,13 @@ namespace CradleLoader.Magic.Definitions
             }
         }
 
-        /// <summary>自定义属性的条数；没有自定义属性时为 0。</summary>
+        /// <summary>Number of custom properties; 0 when there are none.</summary>
         public int Count => entries.Count;
 
-        /// <summary>按声明顺序取；顺序与 <c>.cmagic</c> 里的行顺序一致。</summary>
+        /// <summary>Gets by declaration order, which matches the row order in <c>.cmagic</c>.</summary>
         public MagicPropertyEntry this[int i] => entries[i];
 
-        /// <summary>按名字取一条属性，找不到或 name 为 null 时返回 false。</summary>
+        /// <summary>Gets a property by name; returns false if not found or name is null.</summary>
         public bool TryGet(string name, out MagicPropertyEntry entry)
         {
             if (name != null && index.TryGetValue(name, out int i))
@@ -66,7 +66,7 @@ namespace CradleLoader.Magic.Definitions
             return false;
         }
 
-        /// <summary>按 <c>.cmagic</c> 里的行顺序逐条枚举。</summary>
+        /// <summary>Enumerates entries in <c>.cmagic</c> row order.</summary>
         public IEnumerator<MagicPropertyEntry> GetEnumerator() => entries.GetEnumerator();
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

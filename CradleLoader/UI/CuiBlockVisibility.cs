@@ -6,24 +6,24 @@ using XX;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 块的显隐：拨行管理器里的 DsnMem.active（藏起来的块不占位置），同时把块里的按钮 hide()/bind()。
-    /// 原版方向键导航跳过 hide() 过的按钮（aBtn.isActive 为 false），只停用 GameObject 的按钮照样走得到。
+    /// Block visibility: toggles DsnMem.active in the row manager (a hidden block takes no space) and hide()/bind()s the buttons in the block.
+    /// The game's arrow-key navigation skips hide()n buttons (aBtn.isActive is false); buttons whose GameObject is merely deactivated are still reachable.
     /// </summary>
     internal static class CuiBlockVisibility
     {
         /// <summary>
-        /// 有块被藏起来的面板。原版 Designer.bind()（窗口显示、ESC 菜单切回分类）把面板里的按钮全部重新 bind，
-        /// 之后要由 <see cref="Patch_Designer_bind_CuiHidden"/> 再藏一遍。
+        /// Panels with hidden blocks. The game's Designer.bind() (window shown, ESC menu switching back to a category) rebinds every button in the panel,
+        /// so <see cref="Patch_Designer_bind_CuiHidden"/> hides them again afterwards.
         /// </summary>
         static readonly HashSet<Designer> hidingOwners = new HashSet<Designer>();
 
         /// <summary>
-        /// 设 <paramref name="block"/> 的显隐，返回放它的面板（要重排行的那个）；状态没变、或面板的行管理器里没有这个块时返回 null。
-        /// 按钮组按它在行里的载体块找；带数值框的滑条（addSliderCT）连数值框一起藏。
+        /// Sets the visibility of <paramref name="block"/> and returns the panel holding it (the one to relay out); returns null if the state did not change or the panel's row manager does not hold this block.
+        /// A button group is found by its carrier block in the row; a slider with a value box (addSliderCT) is hidden together with the value box.
         /// </summary>
-        /// <param name="block">要显示或隐藏的块。</param>
-        /// <param name="visible"><c>true</c> 显示，<c>false</c> 隐藏（不占位置）。</param>
-        /// <param name="window">块所在的窗口：找不到放块的面板时用它；它没在显示时放出来的按钮不 bind，等窗口显示时原版一起 bind。</param>
+        /// <param name="block">The block to show or hide.</param>
+        /// <param name="visible"><c>true</c> to show, <c>false</c> to hide (takes no space).</param>
+        /// <param name="window">The block's window: used when the panel holding the block cannot be found; if it is not shown, the revealed buttons are not bound, and the game binds them together when the window shows.</param>
         internal static Designer Set(IDesignerBlock block, bool visible, Designer window)
         {
             Designer owner = OwnerOf(block) ?? window;
@@ -38,14 +38,14 @@ namespace CradleLoader.UI
             var buttons = new List<aBtn>();
             if (visible)
             {
-                // 先启用再 bind（bind 要改皮肤）；面板里单独藏起来的块不放出来。
+                // Enable first, then bind (bind changes the skin); blocks hidden individually inside the panel stay hidden.
                 mem.active = true;
                 if (setter != null)
                 {
                     setter.active = true;
                 }
 
-                // 外层面板还藏着时不 bind：按钮看不见却能被方向键选到；等外层面板显示时由它一起 bind。
+                // Do not bind while an outer panel is still hidden: the buttons would be invisible yet selectable with arrow keys; the outer panel binds them together when it shows.
                 if ((window == null || window.isActive()) && AncestorsShown(owner, window))
                 {
                     Collect(mem.Blk, buttons, onlyShown: true);
@@ -57,7 +57,7 @@ namespace CradleLoader.UI
             }
             else
             {
-                // 先 hide 再停用：hide 要改皮肤、放掉悬停和选中。
+                // hide first, then deactivate: hide changes the skin and drops hover and selection.
                 Collect(mem.Blk, buttons, onlyShown: false);
                 foreach (aBtn button in buttons)
                 {
@@ -76,7 +76,7 @@ namespace CradleLoader.UI
             return owner;
         }
 
-        /// <summary>原版 Designer.bind() 之后：<paramref name="designer"/> 里藏起来的块的按钮再 hide() 一遍。</summary>
+        /// <summary>After the game's Designer.bind(): hide() the buttons of the hidden blocks in <paramref name="designer"/> again.</summary>
         internal static void Rehide(Designer designer)
         {
             if (hidingOwners.Count == 0 || !hidingOwners.Contains(designer) || designer.Row == null)
@@ -101,7 +101,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary><paramref name="panel"/> 里方向键能选到的按钮，按放的先后；藏起来的块里的不算。</summary>
+        /// <summary>Buttons in <paramref name="panel"/> reachable by arrow keys, in placement order; those in hidden blocks do not count.</summary>
         internal static List<aBtn> Selectable(Designer panel)
         {
             var buttons = new List<aBtn>();
@@ -109,7 +109,7 @@ namespace CradleLoader.UI
             return buttons;
         }
 
-        /// <summary>这些面板不再由 CUI 管显隐（绑定退订：窗口重建、拆掉，ESC 菜单换了分类）。</summary>
+        /// <summary>These panels are no longer under CUI visibility control (bindings unsubscribed: window rebuilt or torn down, ESC menu switched category).</summary>
         internal static void Forget(IEnumerable<Designer> owners)
         {
             foreach (Designer owner in owners)
@@ -118,17 +118,17 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>放这个块的面板：块挂在面板的行节点下面，往上找第一个 Designer（块自己可能就是子面板，所以从父节点找起）。</summary>
+        /// <summary>The panel holding this block: the block sits under the panel's row node, so walk up to the first Designer (the block itself may be a sub-panel, so start from the parent).</summary>
         static Designer OwnerOf(IDesignerBlock block)
         {
             Transform parent = block.getTransform()?.parent;
             return parent != null ? parent.GetComponentInParent<Designer>(true) : null;
         }
 
-        /// <summary><paramref name="panel"/> 和它往外到 <paramref name="window"/> 为止的各层面板，在各自父面板的行里都没被藏起来。</summary>
+        /// <summary>Whether <paramref name="panel"/> and each enclosing panel up to <paramref name="window"/> are not hidden in their parent panel's rows.</summary>
         static bool AncestorsShown(Designer panel, Designer window)
         {
-            // 层数上限只防万一出现环。
+            // The depth limit only guards against an unexpected cycle.
             for (int depth = 0; panel != null && panel != window && depth < 64; depth++)
             {
                 Designer parent = OwnerOf(panel);
@@ -157,7 +157,7 @@ namespace CradleLoader.UI
                 return mem;
             }
 
-            // 按钮组在行里登记的是载体块（ObjCarrierConBlockBtnContainer，滚动列表是 ScrollAppendBtnContainer），不是容器本身。
+            // A button group is registered in the row as its carrier block (ObjCarrierConBlockBtnContainer, or ScrollAppendBtnContainer for scroll lists), not the container itself.
             for (int i = 0; i < row.block_count; i++)
             {
                 IDesignerBlock each = row.ABlk[i]?.Blk;
@@ -172,8 +172,8 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 块里方向键能选到的按钮。面板自己的 AddSelectableItems 只给直接放在里面的按钮，嵌套的面板、按钮组要逐块往里找；
-        /// <paramref name="onlyShown"/> 时跳过面板里单独藏起来的块。
+        /// Buttons in the block reachable by arrow keys. A panel's own AddSelectableItems only gives buttons placed directly in it, so nested panels and button groups are searched block by block;
+        /// with <paramref name="onlyShown"/>, blocks hidden individually inside the panel are skipped.
         /// </summary>
         static void Collect(IDesignerBlock block, List<aBtn> into, bool onlyShown)
         {
@@ -200,7 +200,7 @@ namespace CradleLoader.UI
         }
     }
 
-    /// <summary>原版 Designer.bind() 会把藏起来的块里的按钮也重新 bind，方向键能走进看不见的块：bind 完再藏一遍。</summary>
+    /// <summary>The game's Designer.bind() rebinds buttons in hidden blocks too, letting arrow keys enter invisible blocks: hide them again after bind.</summary>
     [HarmonyPatch(typeof(Designer), nameof(Designer.bind))]
     internal static class Patch_Designer_bind_CuiHidden
     {

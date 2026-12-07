@@ -3,10 +3,10 @@ using System.IO;
 
 namespace CradleLoader.Res.Mounts
 {
-    /// <summary>路径逃逸校验：对拼接后的路径跑 <see cref="Path.GetFullPath(string)"/>，再校验结果确实在挂载根目录内。</summary>
+    /// <summary>Path escape check: runs <see cref="Path.GetFullPath(string)"/> on the combined path, then verifies the result is inside the mount root.</summary>
     internal static class PathSandbox
     {
-        /// <summary>返回规范化后的绝对路径；若 <paramref name="combinedPath"/> 逃出 <paramref name="root"/> 或路径非法，返回 null。</summary>
+        /// <summary>Returns the normalized absolute path; returns null if <paramref name="combinedPath"/> escapes <paramref name="root"/> or is invalid.</summary>
         internal static string Sanitize(string root, string combinedPath)
         {
             string rootFull;

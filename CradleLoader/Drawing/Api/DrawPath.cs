@@ -31,43 +31,43 @@ namespace CradleLoader.Drawing
     }
 
     /// <summary>
-    /// 任意路径：直线、二次/三次贝塞尔曲线与子路径闭合，可以有多个子路径（多次 <see cref="MoveTo"/>）以支持带孔轮廓。
-    /// 路径本身只是数据，离散、三角化与缓存只在渲染时（见 <see cref="Internal.PathGeometry"/>）发生一次。
+    /// Arbitrary path: lines, quadratic/cubic Bezier curves and subpath closing; can have several subpaths (multiple <see cref="MoveTo"/>) for contours with holes.
+    /// The path is only data; flattening, triangulation and caching happen once at render time (see <see cref="Internal.PathGeometry"/>).
     /// </summary>
-    /// <remarks>曲线用自适应细分离散；填充按轮廓包含深度处理嵌套。</remarks>
+    /// <remarks>Curves are flattened by adaptive subdivision; fills handle nesting by contour containment depth.</remarks>
     public sealed class DrawPath
     {
         readonly List<DrawPathCommand> commands = new();
 
-        /// <summary>在 <paramref name="point"/> 开始一条新子路径，返回自身以便链式调用。</summary>
+        /// <summary>Starts a new subpath at <paramref name="point"/>; returns itself for chaining.</summary>
         public DrawPath MoveTo(DrawPoint point)
         {
             commands.Add(new DrawPathCommand(DrawPathVerb.Move, point, default, default));
             return this;
         }
 
-        /// <summary>从当前点画直线到 <paramref name="point"/>，返回自身以便链式调用。</summary>
+        /// <summary>Draws a straight line from the current point to <paramref name="point"/>; returns itself for chaining.</summary>
         public DrawPath LineTo(DrawPoint point)
         {
             commands.Add(new DrawPathCommand(DrawPathVerb.Line, point, default, default));
             return this;
         }
 
-        /// <summary>从当前点画一段二次贝塞尔曲线到 <paramref name="end"/>，返回自身以便链式调用。</summary>
+        /// <summary>Draws a quadratic Bezier curve from the current point to <paramref name="end"/>; returns itself for chaining.</summary>
         public DrawPath QuadraticTo(DrawPoint control, DrawPoint end)
         {
             commands.Add(new DrawPathCommand(DrawPathVerb.Quadratic, control, end, default));
             return this;
         }
 
-        /// <summary>从当前点画一段三次贝塞尔曲线到 <paramref name="end"/>，返回自身以便链式调用。</summary>
+        /// <summary>Draws a cubic Bezier curve from the current point to <paramref name="end"/>; returns itself for chaining.</summary>
         public DrawPath CubicTo(DrawPoint control0, DrawPoint control1, DrawPoint end)
         {
             commands.Add(new DrawPathCommand(DrawPathVerb.Cubic, control0, control1, end));
             return this;
         }
 
-        /// <summary>闭合当前子路径（连回最近一次 <see cref="MoveTo"/> 的点）。</summary>
+        /// <summary>Closes the current subpath (back to the point of the latest <see cref="MoveTo"/>).</summary>
         public DrawPath Close()
         {
             commands.Add(new DrawPathCommand(DrawPathVerb.Close, default, default, default));
@@ -77,13 +77,13 @@ namespace CradleLoader.Drawing
         internal IReadOnlyList<DrawPathCommand> Commands => commands;
     }
 
-    /// <summary>路径的渲染方式：可以只填充、只描边或两者都要。</summary>
+    /// <summary>How a path is rendered: fill only, stroke only, or both.</summary>
     public sealed class DrawPathStyle
     {
-        /// <summary>填充颜色；<c>null</c> 表示不填充。</summary>
+        /// <summary>Fill color; <c>null</c> means no fill.</summary>
         public DrawPaint? Fill { get; set; }
 
-        /// <summary>描边样式；<c>null</c> 表示不描边。</summary>
+        /// <summary>Stroke style; <c>null</c> means no stroke.</summary>
         public DrawStroke? Stroke { get; set; }
 
     }

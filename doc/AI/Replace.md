@@ -1,101 +1,101 @@
-# 替换原版敌人与 NPC
+# Replacing vanilla enemies and NPCs
 
-`AIAPI.Replace` 让行为树接管原版敌人或原版 NPC。命中的对象不再由原版决策，决策和动作都由挂上的行为执行。
-入口在 `CradleLoader.AI.AIAPI.Replace`，返回的 `AIReplaceRule` 用于撤销。
+`AIAPI.Replace` lets behavior trees take over vanilla enemies or vanilla NPCs. Matched objects no longer make decisions through vanilla; the attached behavior does both the deciding and the acting.
+The entry point is `CradleLoader.AI.AIAPI.Replace`; the returned `AIReplaceRule` is used to undo it.
 
-## 替换敌人
+## Replacing enemies
 
 ```csharp
 using CradleLoader.AI;
 using nel;
 
-// 按 ENEMYID 替换
+// Replace by ENEMYID
 AIReplaceRule rule = AIAPI.Replace.Enemy(ENEMYID.SLIME_0, "mymod.bee_chase");
 
-// 按谓词替换，只替换 HP 满的那些
+// Replace by predicate, only those at full HP
 AIAPI.Replace.Enemy(e => e.is_alive && e.get_hp() == e.get_maxhp(), "mymod.bee_chase",
     new AIReplaceOptions { Priority = 5 });
 ```
 
-- 挂接时机：`NelEnemy.appear(Map2d, NOD.BasicData)` 之后。此时原版 `NAI` 已经创建。
-- 挂上行为后，原版 `NAI.consider` 不再运行（由 `Patch_NAI_Consider` 压制）。原版票据队列仍由游戏执行，行为树通过
-  `NAI.AddTicket` 等把动作交给原版，见下文"原版动作节点"。
-- 行为树设置目标时同步写入 `NAI.AimPr`，原版票据据此朝向和追击。
+- Attach timing: after `NelEnemy.appear(Map2d, NOD.BasicData)`. Vanilla `NAI` already exists at this point.
+- Once a behavior is attached, vanilla `NAI.consider` no longer runs (suppressed by `Patch_NAI_Consider`). The vanilla ticket queue is still run by the game, and the behavior tree hands actions to vanilla through
+  `NAI.AddTicket` and the like; see "Vanilla action nodes" below.
+- When the behavior tree sets a target, it also writes `NAI.AimPr`, which vanilla tickets use for facing and pursuit.
 
-## 替换 NPC
+## Replacing NPCs
 
 ```csharp
-// 按地图 key 与 NPC key 替换
+// Replace by map key and NPC key
 AIAPI.Replace.Npc("map_key", "npc_key", "mymod.wander");
 
-// 按谓词替换
+// Replace by predicate
 AIAPI.Replace.Npc(item => item.key.StartsWith("guard_"), "mymod.guard");
 ```
 
-- 挂接时机：`M2EventItem.appear(Map2d)` 之后。事件容器创建的所有原版 NPC 都经过这里，包括流浪 NPC。
-- 接管时原版 `MovePat` 被替换为一个不移动的模式，移动由行为树控制（`AIActor.SetVelocity`：有物理的躯体设走速，没有物理的直接设速度）。
-  接管期间事件脚本的 `MovePat` 命令不生效，最后一次被挡下的模式会记住，接管结束时装回。
-- 原版 NPC 没有血量：`IsAlive` 恒为真，`Hp`、`Mp` 读数为 0。
+- Attach timing: after `M2EventItem.appear(Map2d)`. Every vanilla NPC created by the event container goes through here, including wandering NPCs.
+- On takeover, the vanilla `MovePat` is replaced with a pattern that does not move, and movement is controlled by the behavior tree (`AIActor.SetVelocity`: sets walking speed for bodies with physics, sets velocity directly for those without).
+  During the takeover, `MovePat` commands from event scripts have no effect; the last blocked pattern is remembered and put back when the takeover ends.
+- Vanilla NPCs have no health: `IsAlive` is always true, and `Hp` and `Mp` read 0.
 
-## 登记选项
+## Registration options
 
-`AIReplaceOptions` 的字段：
+Fields of `AIReplaceOptions`:
 
-| 字段 | 默认 | 说明 |
+| Field | Default | Description |
 |---|---|---|
-| `Parameters` | null | 传给行为的参数覆盖值（.cai 里 `behaviorAttributes` 声明的那些），与 `AttachBehavior` 的 `parameters` 相同。 |
-| `Priority` | 0 | 同一对象命中多条规则时，优先级大的胜。 |
-| `ApplyToExisting` | true | 登记时对当前地图上已有的对象立即生效。为 false 时只影响之后出现的对象。 |
+| `Parameters` | null | Parameter overrides passed to the behavior (the ones declared in `behaviorAttributes` in the .cai), same as `parameters` of `AttachBehavior`. |
+| `Priority` | 0 | When an object matches several rules, the higher priority wins. |
+| `ApplyToExisting` | true | Takes effect immediately on objects already on the current map at registration. When false, only affects objects that appear later. |
 
-同一对象命中多条规则时，优先级相同则后登记的胜。命中多条规则时（不论优先级是否相同）日志里记一次警告。
-已经被 `AIAPI.Actors.Attach` 手动挂过行为的对象不套规则。手动挂接在替换之后发生时，替换的接管被清除。
+When an object matches several rules with the same priority, the one registered later wins. Matching several rules (whether or not the priorities are equal) logs one warning.
+Objects that already had a behavior attached manually with `AIAPI.Actors.Attach` are not subject to rules. When a manual attach happens after a replacement, the replacement's takeover is cleared.
 
-## 撤销
+## Undoing
 
 ```csharp
 rule.Dispose();
 ```
 
-撤销时，这条规则接管的对象解除行为：敌人恢复原版 `consider`，NPC 恢复原版 `MovePat`。
-之后其它仍有效的规则会对这些对象重新挑选一次。`AIAPI.Replace.Rules` 列出当前有效的规则。
+On undo, the objects taken over by this rule have their behavior removed: enemies get vanilla `consider` back, NPCs get vanilla `MovePat` back.
+The other rules still in effect then pick again for these objects. `AIAPI.Replace.Rules` lists the rules currently in effect.
 
-每条规则记录 `Owner`（登记者的模组名）、`Matched`（累计接管次数）、`IsDisposed`。调试页的 "Replace rules" 块显示同样的信息。
+Each rule records `Owner` (the registering mod's name), `Matched` (cumulative takeover count) and `IsDisposed`. The "Replace rules" block of the debug page shows the same information.
 
-## 暂停规则
+## Pause rules
 
-行为树在以下状态不步进，原版对象照常处理：
+The behavior tree does not tick in the following states, and vanilla handles the object as usual:
 
-- 被动反应：敌人不在普通站立状态（受击、眩晕、吸收、OD 激活、召唤中等，原版 `isNormalState()` 为假），或已经死亡。由原版处理，期间行为树暂停。原版 NPC 没有这一条。
-- 事件状态：有脚本事件执行中，或躯体自己的移动脚本生效中。
-- 地图不可处理（`Map2d.can_handle` 为假）。
+- Passive reactions: the enemy is not in its normal standing state (being hit, stunned, absorbing, OD active, summoning, etc.; vanilla `isNormalState()` is false), or is already dead. Vanilla handles these, and the behavior tree is paused meanwhile. Vanilla NPCs do not have this case.
+- Event state: a script event is running, or the body's own move script is in effect.
+- The map cannot be handled (`Map2d.can_handle` is false).
 
-暂停期间行为树的计时不推进，恢复后从中断处接着跑。
+While paused, behavior tree timers do not advance; after resuming it continues where it left off.
 
-## 原版动作节点
+## Vanilla action nodes
 
-原版动作节点（分类 "Vanilla"，编辑器里的说明以 "Vanilla:" 开头）让行为树复用这只敌人自己的动作。
-动画、判定、伤害都是原版的，节点只决定何时开始、何时算完成。宿主不是原版敌人时（NPC）这些节点失败。
+Vanilla action nodes (category "Vanilla"; their descriptions in the editor start with "Vanilla:") let the behavior tree reuse the enemy's own actions.
+Animation, hit checks and damage are all vanilla; the node only decides when to start and when it counts as finished. These nodes fail when the host is not a vanilla enemy (an NPC).
 
-| 节点 | 作用 |
+| Node | Effect |
 |---|---|
-| `NativeAction` | 把一个 `NAI.TYPE` 动作加入原版票据队列。端口 `action`、`priority`（默认 10）、`waitRecovery`（默认 true）。 |
-| `NativeMoveTo` | 用原版 `AddMoveTicketFor` 寻路、跳跃走向目标，进入 `stopDistance` 即成功。 |
-| `NativeFindTarget` | 调原版 `NAI.FD_SearchPlayer` 找玩家，找到就设为目标。 |
+| `NativeAction` | Adds an `NAI.TYPE` action to the vanilla ticket queue. Ports `action`, `priority` (default 10), `waitRecovery` (default true). |
+| `NativeMoveTo` | Pathfinds and jumps toward the target with vanilla `AddMoveTicketFor`; succeeds within `stopDistance`. |
+| `NativeFindTarget` | Calls vanilla `NAI.FD_SearchPlayer` to find the player and sets it as the target when found. |
 
-`NativeAction` 的完成判断：
+How `NativeAction` decides it is finished:
 
-- 票据 quit 后，若 `waitRecovery` 为真，等它从原版队列移除（原版 `after_delay` 倒数完，即硬直结束）再成功。
-- 票据 `isError()` 时失败。
-- 第一次检查时票据已 quit 且 `t` 仍为 0（原版没有执行它），且动作不是 `WAIT`，视为这只敌人不支持，失败。
-- `BACKSTEP` 用 `AddTicketBackStep(priority, 6, 15)`，原版拒绝加入（返回 null）时失败。
+- After the ticket quits, if `waitRecovery` is true, it waits until the ticket is removed from the vanilla queue (vanilla `after_delay` has counted down, i.e. the recovery is over) before succeeding.
+- Fails when the ticket reports `isError()`.
+- If on the first check the ticket has already quit with `t` still 0 (vanilla did not run it), and the action is not `WAIT`, the enemy is considered not to support it, and the node fails.
+- `BACKSTEP` uses `AddTicketBackStep(priority, 6, 15)`; fails when vanilla refuses to add it (returns null).
 
-中断时，仍在等待的票据被 quit，由原版流程移除。
+When halted, a ticket still being waited on is quit and removed by vanilla logic.
 
-### 各敌人支持的动作（0.30）
+### Actions supported per enemy (0.30)
 
-以下是 0.30 各敌人类 `readTicket` 实现的动作。0.29 未逐一核对。表中没有的动作，`NativeAction` 失败。
+These are the actions implemented by `readTicket` of each enemy class in 0.30. 0.29 has not been checked one by one. For actions not in the table, `NativeAction` fails.
 
-| 类 | 支持的 NAI.TYPE |
+| Class | Supported NAI.TYPE |
 |---|---|
 | NelNBossSpider | APPEAL_0 BACKSTEP GAZE GUARD_1 GUARD_2 MAG MAG_0 MAG_1 MAG_2 PUNCH PUNCH_0 PUNCH_1 PUNCH_2 WAIT WALK WALK_TO_WEED |
 | NelNBoss_Nusi | GAZE MAG MAG_0 PUNCH PUNCH_0 WAIT WARP |

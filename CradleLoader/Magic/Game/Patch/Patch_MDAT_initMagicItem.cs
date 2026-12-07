@@ -6,9 +6,9 @@ using XX;
 namespace CradleLoader.Magic.Game.Patch
 {
     /// <summary>
-    /// 整段接管 <c>MDAT.initMagicItem</c>。原版 <c>switch</c> 的 default 分支会给未知 kind 打上 <c>IMMEDIATE</c>
-    /// 并清掉 <c>CHANTED</c>，导致绕过咏唱直接释放。Prefix 跳过原方法后，类型分派前的重置和末尾的谜题覆盖
-    /// 由 <c>Initialize</c> 与 <c>ApplyPuzzleOverrides</c> 补上。
+    /// Takes over <c>MDAT.initMagicItem</c> entirely. The default branch of the vanilla <c>switch</c> marks unknown kinds <c>IMMEDIATE</c>
+    /// and clears <c>CHANTED</c>, which skips the chant and releases at once. Since the Prefix skips the original, the reset before type dispatch and the puzzle override at the end
+    /// are redone by <c>Initialize</c> and <c>ApplyPuzzleOverrides</c>.
     /// </summary>
     [HarmonyPatch(typeof(MDAT), nameof(MDAT.initMagicItem))]
     internal static class Patch_MDAT_initMagicItem
@@ -33,7 +33,7 @@ namespace CradleLoader.Magic.Game.Patch
                     ex,
                     "initializing magic " + registration.Definition.Id);
 
-                // 初始化没走完的实体不能留在场上：立刻结束它，而不是让一个半初始化的魔法运行。
+                // An entity whose initialization did not finish must not stay on the field: end it now rather than let a half-initialized magic run.
                 Mg.hittype |= MGHIT.IMMEDIATE;
                 Mg.casttime = 0f;
             }
@@ -45,7 +45,7 @@ namespace CradleLoader.Magic.Game.Patch
         {
             bool immediate = (Mg.hittype & MGHIT.IMMEDIATE) != 0;
 
-            // 原版在类型分派前做的重置。
+            // Reset done by vanilla before type dispatch.
             Mg.casttime = 0f;
             Mg.mp_crystalize = 0.5f;
             Mg.hittype |= MGHIT.CHANTED;
@@ -56,8 +56,8 @@ namespace CradleLoader.Magic.Game.Patch
                 Mg.phase = -14;
             }
 
-            // Atk0 必须在 MKind.initMagicS 之前建好：MKind.initMagic 只在 Atk0 非 null 时才会写
-            // knockback_len 与 tired_time_to_super_armor，也就是 .cmagic 里的 SuperArmorTiredTime。
+            // Atk0 must be built before MKind.initMagicS: MKind.initMagic only writes knockback_len and tired_time_to_super_armor
+            // (SuperArmorTiredTime in .cmagic) when Atk0 is not null.
             if (Mg.Atk0 == null)
             {
                 Mg.Atk0 = Mg.MGC.makeAtk();
@@ -65,12 +65,12 @@ namespace CradleLoader.Magic.Game.Patch
 
             MKind.initMagicS(Mg);
 
-            // 显式模板：MagicNotifiearData 的内置表在容器构造时就封板了，认不出自定义 kind。
+            // Explicit template: MagicNotifiearData's built-in table is sealed when the container is constructed and does not recognize custom kinds.
             Mg.MGC.Notf.GetForCaster(Mg, registration.NotifierTemplate);
 
             if (immediate)
             {
-                // 只有正式态才装运行委托。准备态留给 MagicItem.init 装通用咏唱圆，提前装上会让作者 Task 在咏唱期间开跑。
+                // Install the run delegate only in the active state. The preparing state is left to MagicItem.init to install the generic chant circle; installing early would start the author Task during the chant.
                 MagicTaskHolder holder = MagicHolderInstaller.Require(Mg.MGC, registration);
                 if (holder == null)
                 {
@@ -80,7 +80,7 @@ namespace CradleLoader.Magic.Game.Patch
 
                 holder.initFunc(Mg);
 
-                // 必须放在 MKind 之后：initMagic 会把基础 casttime 写回来，而正式实体的 casttime 是 0。
+                // Must come after MKind: initMagic writes the base casttime back, while an active entity's casttime is 0.
                 Mg.casttime = 0f;
             }
 
@@ -88,8 +88,8 @@ namespace CradleLoader.Magic.Game.Patch
         }
 
         /// <summary>
-        /// 复现原方法末尾的谜题房间覆盖：咏唱型魔法在 <c>PUZ.IT.isPuzzleManagingMp()</c> 为真时，
-        /// mp_crystalize 归零，咏唱时间不低于 10 帧，消耗大于 0 时 reduce_mp 设为 64。
+        /// Reproduces the puzzle room override at the end of the original method: for chanted magic, when <c>PUZ.IT.isPuzzleManagingMp()</c> is true,
+        /// mp_crystalize becomes 0, chant time is at least 10 frames, and reduce_mp is set to 64 when the cost is above 0.
         /// </summary>
         private static void ApplyPuzzleOverrides(MagicItem Mg)
         {
@@ -107,7 +107,7 @@ namespace CradleLoader.Magic.Game.Patch
 
             if (Mg.reduce_mp > 0f)
             {
-                // 原版这里对 PR_BURST 翻倍；自定义魔法永远不是 PR_BURST。
+                // Vanilla doubles PR_BURST here; custom magic is never PR_BURST.
                 Mg.reduce_mp = 64f;
             }
         }

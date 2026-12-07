@@ -5,20 +5,20 @@ using XX;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// <see cref="DrawContext.DrawPath"/> 的离散化与三角化：把 Move/Line/Quadratic/Cubic/Close 命令流
-    /// 拍平成折线子路径，再交给填充（带孔）/描边两条路径。曲线用自适应细分（de Casteljau + 平坦度判定），
-    /// 不是固定分段数。只在节点重建时跑，结果烘焙进节点的源几何。
+    /// Flattening and triangulation for <see cref="DrawContext.DrawPath"/>: flattens the Move/Line/Quadratic/Cubic/Close command stream
+    /// into polyline subpaths, then feeds the fill (with holes) and stroke paths. Curves use adaptive subdivision (de Casteljau + flatness test),
+    /// not a fixed segment count. Runs only when a node is rebuilt; the result is baked into the node's source geometry.
     /// </summary>
     /// <remarks>
-    /// 填充按包含深度的奇偶性区分外轮廓和洞；每个洞桥接进直接外轮廓后再做耳切三角化。
-    /// 坐标与线宽都是像素，交给 MeshDrawer 按 ppu 换算（多边形顶点走 PosD，线段走 Line）。
+    /// Fill tells outer contours from holes by the parity of containment depth; each hole is bridged into its immediate outer contour before ear-clipping triangulation.
+    /// Coordinates and line widths are pixels, converted by MeshDrawer using ppu (polygon vertices via PosD, segments via Line).
     /// </remarks>
     internal static class PathGeometry
     {
         const float FlattenToleranceUnits = 0.5f;
         const int MaxSubdivisionDepth = 10;
 
-        /// <summary>把一条路径命令烘焙进 <paramref name="target"/>：先填充、再描边，颜色烤进顶点。</summary>
+        /// <summary>Bakes one path command into <paramref name="target"/>: fill first, then stroke, with colors baked into vertices.</summary>
         internal static void Bake(MeshDrawer target, DrawOp op)
         {
             List<List<DrawPoint>> subpaths = Flatten(op.PathCommands);
@@ -35,7 +35,7 @@ namespace CradleLoader.Drawing.Internal
             }
         }
 
-        // ── 拍平 ──────────────────────────────────────────
+        // -- Flattening ------------------------------------------
 
         internal static List<List<DrawPoint>> Flatten(IReadOnlyList<DrawPathCommand> commands)
         {
@@ -86,7 +86,7 @@ namespace CradleLoader.Drawing.Internal
             return subpaths;
         }
 
-        /// <summary>没有先 <see cref="DrawPath.MoveTo"/> 就画线/曲线时，从当前游标位置起一条新子路径，不抛异常。</summary>
+        /// <summary>Drawing a line/curve without a prior <see cref="DrawPath.MoveTo"/> starts a new subpath at the current cursor position instead of throwing.</summary>
         static void EnsureCurrent(ref List<DrawPoint> current, List<List<DrawPoint>> subpaths, DrawPoint cursor, ref DrawPoint subpathStart)
         {
             if (current != null)
@@ -152,7 +152,7 @@ namespace CradleLoader.Drawing.Internal
             return Vector2.Distance(new Vector2(p.X, p.Y), new Vector2(projX, projY));
         }
 
-        // ── 填充：按包含深度的奇偶性分出外轮廓/洞，洞用钥匙孔桥接进直接外轮廓 ──
+        // -- Fill: split outer contours/holes by parity of containment depth; holes are keyhole-bridged into their immediate outer contour --
 
         internal static void Fill(MeshDrawer target, List<List<DrawPoint>> subpaths)
         {
@@ -194,7 +194,7 @@ namespace CradleLoader.Drawing.Internal
                 directParent[i] = -1;
                 if (containerCount[i] % 2 == 0)
                 {
-                    continue; // 只有洞（奇数层）需要认领一个直接外轮廓
+                    continue; // only holes (odd depth) need to claim an immediate outer contour
                 }
 
                 for (int k = 0; k < polygons.Count; k++)
@@ -211,7 +211,7 @@ namespace CradleLoader.Drawing.Internal
             {
                 if (containerCount[i] % 2 != 0)
                 {
-                    continue; // 偶数层（含 0）才是外轮廓，本身走独立一次填充
+                    continue; // only even depths (including 0) are outer contours, each filled independently
                 }
 
                 List<DrawPoint> merged = NormalizeWinding(polygons[i], ccw: true);
@@ -239,7 +239,7 @@ namespace CradleLoader.Drawing.Internal
             return reversed;
         }
 
-        /// <summary>经典钥匙孔拼接：把洞的顶点环缝进外轮廓，产出一条耳切三角化能直接吃的简单多边形。</summary>
+        /// <summary>Classic keyhole join: stitches the hole's vertex ring into the outer contour, producing a simple polygon ear clipping can take directly.</summary>
         static List<DrawPoint> BridgeHole(List<DrawPoint> outer, List<DrawPoint> hole)
         {
             int holeStart = IndexOfRightmost(hole);
@@ -278,7 +278,7 @@ namespace CradleLoader.Drawing.Internal
             return best;
         }
 
-        /// <summary>挑一个洞能直连、且桥接线不穿过外轮廓自身边界的顶点；找不到就退而求其次挑最近的。</summary>
+        /// <summary>Picks a vertex the hole can connect to directly without the bridge crossing the outer contour's own edges; falls back to the nearest one if none is found.</summary>
         static int FindBridgeOuterIndex(List<DrawPoint> outer, DrawPoint from)
         {
             int fallback = 0;
@@ -314,7 +314,7 @@ namespace CradleLoader.Drawing.Internal
                 int next = (i + 1) % n;
                 if (i == candidateIndex || next == candidateIndex)
                 {
-                    continue; // 桥接线本来就该碰到它自己的端点，不算穿过
+                    continue; // the bridge is expected to touch its own endpoint; that does not count as crossing
                 }
                 if (SegmentsProperlyIntersect(from, to, outer[i], outer[next]))
                 {
@@ -379,7 +379,7 @@ namespace CradleLoader.Drawing.Internal
             return inside;
         }
 
-        // ── 描边：逐子路径按相邻点连线，Close() 时 Flatten 已经把首点补在末尾，闭合线段自然就有了 ──
+        // -- Stroke: connect adjacent points per subpath; on Close() Flatten already appended the first point at the end, so the closing segment comes for free --
 
         internal static void Stroke(MeshDrawer target, List<List<DrawPoint>> subpaths, float thickness)
         {
@@ -394,7 +394,7 @@ namespace CradleLoader.Drawing.Internal
             }
         }
 
-        // ── 简单多边形三角化（耳切法，支持凸/凹；洞已由 Fill 桥接成简单多边形，不支持自相交） ──
+        // -- Simple polygon triangulation (ear clipping, convex/concave; holes already bridged into simple polygons by Fill; self-intersection not supported) --
 
         static void FillPolygon(MeshDrawer target, IReadOnlyList<DrawPoint> points)
         {
@@ -448,7 +448,7 @@ namespace CradleLoader.Drawing.Internal
 
                 if (!clipped)
                 {
-                    // 退化/自相交轮廓：放弃继续耳切，保留已经三角化的部分，不抛异常拖垮整个节点重建。
+                    // Degenerate/self-intersecting contour: stop ear clipping and keep the part already triangulated, rather than throwing and breaking the whole node rebuild.
                     break;
                 }
             }
@@ -490,7 +490,7 @@ namespace CradleLoader.Drawing.Internal
             return true;
         }
 
-        /// <summary>正值表示逆时针（CCW）。</summary>
+        /// <summary>Positive means counterclockwise (CCW).</summary>
         static float SignedArea(IReadOnlyList<DrawPoint> polygon)
         {
             float area = 0f;

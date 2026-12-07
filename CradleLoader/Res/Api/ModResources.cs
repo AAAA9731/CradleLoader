@@ -14,15 +14,15 @@ using UnityEngine;
 
 namespace CradleLoader.Res
 {
-    /// <summary>一个模组的资源句柄：挂载目录、取用素材。从 <see cref="ResAPI.For"/> 取得，同一个 <c>modId</c> 只有一个实例。</summary>
+    /// <summary>A mod's resource handle: mounts folders and loads resources. Get it from <see cref="ResAPI.For"/>; there is one instance per <c>modId</c>.</summary>
     public sealed class ModResources
     {
         private readonly MountTable mountTable = new MountTable();
 
-        /// <summary>传给 <see cref="ResAPI.For"/> 的模组 id，也是这里取到的资源的 <see cref="ResourceId.ModId"/>。</summary>
+        /// <summary>The mod id passed to <see cref="ResAPI.For"/>; also the <see cref="ResourceId.ModId"/> of resources loaded here.</summary>
         public string ModId { get; }
 
-        /// <summary>"拿了不还"入口，见 <see cref="OwnerScope"/>。</summary>
+        /// <summary>Load-and-keep entry point; see <see cref="OwnerScope"/>.</summary>
         public OwnerScope Own { get; }
 
         internal ModResources(string modId)
@@ -31,19 +31,19 @@ namespace CradleLoader.Res
             Own = new OwnerScope(this);
         }
 
-        // 挂载
+        // Mounting
 
         /// <summary>
-        /// 约定挂载 <see cref="Infra.PathsAPI.DefaultResRootOf"/>：模组包是包的 <c>Res/</c>，普通 BepInEx 插件是 DLL 所在目录下、与 DLL 同名的子文件夹；必须由模组自己的代码直接调用，不能包一层再转发，否则 <see cref="Assembly.GetCallingAssembly"/> 会取到转发者的目录。
+        /// Mounts the conventional <see cref="Infra.PathsAPI.DefaultResRootOf"/>: the package's <c>Res/</c> for a mod package, or the subfolder named after the DLL next to the DLL for a plain BepInEx plugin. Must be called directly from the mod's own code, not through a wrapper, otherwise <see cref="Assembly.GetCallingAssembly"/> returns the wrapper's folder.
         /// </summary>
-        /// <remarks><see cref="MethodImplOptions.NoInlining"/> 防止方法被内联导致 <c>GetCallingAssembly</c> 取错调用帧。</remarks>
+        /// <remarks><see cref="MethodImplOptions.NoInlining"/> keeps the method from being inlined, which would make <c>GetCallingAssembly</c> see the wrong frame.</remarks>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public ModResources MountDefault(int priority = 0)
         {
             return Mount(CLAPI.Paths.DefaultResRootOf(Assembly.GetCallingAssembly()), priority);
         }
 
-        /// <summary>挂载任意绝对路径；开发期可指向源目录并给更高优先级来覆盖发行目录。</summary>
+        /// <summary>Mounts any absolute path; during development it can point at the source folder with a higher priority to override the release folder.</summary>
         public ModResources Mount(string absoluteRoot, int priority = 0)
         {
             if (string.IsNullOrEmpty(absoluteRoot))
@@ -55,7 +55,7 @@ namespace CradleLoader.Res
             return this;
         }
 
-        /// <summary>当前挂载点的快照，按探测顺序排列：优先级高的在前，相同时后挂载的在前。</summary>
+        /// <summary>Snapshot of the current mounts in probe order: higher priority first; on ties, later mounts first.</summary>
         public IReadOnlyList<MountInfo> Mounts
         {
             get
@@ -70,20 +70,20 @@ namespace CradleLoader.Res
             }
         }
 
-        /// <summary>按挂载顺序和扩展名探测 <paramref name="id"/> 对应的文件，不加载；找到时返回 <c>true</c> 并给出绝对路径。</summary>
+        /// <summary>Probes the file for <paramref name="id"/> by mount order and extension without loading it; returns <c>true</c> with the absolute path when found.</summary>
         public bool TryResolve(ResourceId id, out string absolutePath) =>
             mountTable.TryResolve(id, out absolutePath, out _);
 
-        // 取用
+        // Loading
 
-        /// <summary>读取原始字节。<paramref name="path"/> 必须自带扩展名（不做扩展名探测）。</summary>
+        /// <summary>Reads raw bytes. <paramref name="path"/> must include its extension (no extension probing).</summary>
         public IResourceLease<byte[]> Bytes(string path)
         {
             ResourceId id = new ResourceId(ModId, ResourceKind.Bytes, path);
             return ResourceCache.AcquireSync<byte[]>(id, () => (LoadBytes(id), null));
         }
 
-        /// <summary>读取 <c>.png</c>/<c>.jpg</c> 为裸 <see cref="Texture2D"/>；导入设置由旁路 JSON 元数据决定（逐层 <c>_import.json</c> 叠加同名 <c>.import.json</c>），见 <see cref="ImportMetaResolver.ResolveTexture"/>。</summary>
+        /// <summary>Reads a <c>.png</c>/<c>.jpg</c> as a bare <see cref="Texture2D"/>; import settings come from sidecar JSON metadata (each folder's <c>_import.json</c> layered, then the file's own <c>.import.json</c>); see <see cref="ImportMetaResolver.ResolveTexture"/>.</summary>
         public IResourceLease<Texture2D> Texture(string path)
         {
             ResourceId id = new ResourceId(ModId, ResourceKind.Texture, path);
@@ -97,8 +97,8 @@ namespace CradleLoader.Res
         }
 
         /// <summary>
-        /// 读取图像并包成游戏能直接消费的 <see cref="XX.MImage"/>（材质/Shader 缓存）。
-        /// 内部复用 <see cref="Texture"/> 的缓存（持有内部 <c>Texture</c> 租约），底层同一张纹理只会被读取/解码一次。
+        /// Reads an image and wraps it as an <see cref="XX.MImage"/> the game can use directly (material/shader cache).
+        /// Reuses the <see cref="Texture"/> cache (holds an internal <c>Texture</c> lease), so the underlying texture is read and decoded only once.
         /// </summary>
         public IResourceLease<XX.MImage> Image(string path)
         {
@@ -111,7 +111,7 @@ namespace CradleLoader.Res
                 {
                     image = new XX.MImage(textureLease.Value)
                     {
-                        // 纹理归底层 Texture 缓存条目所有，MImage.Dispose() 不应重复销毁它。
+                        // The texture belongs to the underlying Texture cache entry; MImage.Dispose() must not destroy it again.
                         dispose_texture = false,
                     };
                 }
@@ -133,8 +133,8 @@ namespace CradleLoader.Res
         }
 
         /// <summary>
-        /// 读取 PixelLiner 角色（<c>.pxls</c>/<c>.pxl</c>），因跨帧解析而立即返回 <see cref="PxlsCharacterHandle"/>，订阅其 <c>Ready</c>/<c>Faulted</c> 事件获知结果。
-        /// 必须在 <see cref="CLAPI.Game.Assets.IsReady"/> 之后调用，否则抛 <see cref="InvalidOperationException"/>（不受严格模式影响）。
+        /// Reads a PixelLiner character (<c>.pxls</c>/<c>.pxl</c>). Parsing spans frames, so it returns a <see cref="PxlsCharacterHandle"/> immediately; subscribe to its <c>Ready</c>/<c>Faulted</c> events for the result.
+        /// Must be called after <see cref="CLAPI.Game.Assets.IsReady"/>, otherwise throws <see cref="InvalidOperationException"/> (regardless of strict mode).
         /// </summary>
         public IResourceLease<PxlsCharacterHandle> Pxls(string path, PxlsImportSettings over = null)
         {
@@ -152,12 +152,12 @@ namespace CradleLoader.Res
                 PxlsImportSettings settings = ImportMetaResolver.ResolvePxls(mountRoot, absolutePath, over);
                 string baseTitle = PxlsNaming.BuildTitle(ModId, id.Path);
                 string title = baseTitle;
-                // 默认前缀必须带上资源自己的 path，不能只用 modId，否则同名 pose（idle/walk）会在不同角色间撞名。
+                // The default prefix must include the resource's own path, not just modId, otherwise same-named poses (idle/walk) collide between characters.
                 string prefix = settings.FrameNamePrefix ?? (ModId + "/" + id.Path + "/");
 
                 PxlCharacter character = PxlsLoader.loadCharacterASync(title, bytes, null, settings.PixelsPerUnit, settings.AutoFlipX);
-                // 解析没完成就被释放的旧加载，会一直占着 title 直到后台解析结束；这种情况换代次后缀再试，不让刚释放又重新拿的调用失败。
-                // 只有 title 确实是被这种待拆除的加载占着时才重试；真泄漏（没有这类加载）仍按原来抛异常。
+                // An old load released before parsing finished keeps its title until background parsing ends; in that case retry with a generation suffix so a release-then-reacquire does not fail.
+                // Retry only when the title really is held by such a pending-teardown load; a real leak (no such load) still throws.
                 for (int generation = 2;
                      character == null && generation <= PxlsNaming.MaxTitleGenerations && PxlsPump.IsTitlePendingTeardown(title);
                      generation++)
@@ -172,7 +172,7 @@ namespace CradleLoader.Res
                         id, $"PXLS load failed: title \"{title}\" already exists (a previous load of the same path may not have been released properly).");
                 }
 
-                // 必须为 true，否则解析期会尝试用 external_png_header 去 Resources.Load，抛异常被吞成 ERROR。
+                // Must be true, otherwise parsing tries Resources.Load with external_png_header and the exception is swallowed into an ERROR.
                 character.no_load_external_texture_on_first = true;
 
                 PxlsCharacterHandle handle = new PxlsCharacterHandle(id, title, settings.FrameNamePolicy, prefix);
@@ -184,7 +184,7 @@ namespace CradleLoader.Res
             });
         }
 
-        /// <summary>读取 <c>.wav</c>/<c>.ogg</c> 为 Unity 原生 <see cref="AudioClip"/>；播放交给调用方的 <c>AudioSource</c>，见 <see cref="Loaders.AudioLoader"/>。</summary>
+        /// <summary>Reads a <c>.wav</c>/<c>.ogg</c> as a native Unity <see cref="AudioClip"/>; playback is up to the caller's <c>AudioSource</c>. See <see cref="Loaders.AudioLoader"/>.</summary>
         public IResourceLease<AudioClip> Audio(string path)
         {
             ResourceId id = new ResourceId(ModId, ResourceKind.Audio, path);
@@ -196,7 +196,7 @@ namespace CradleLoader.Res
             });
         }
 
-        /// <summary>解析 <c>.mp4</c> 的绝对路径，包成 <see cref="VideoHandle"/>；只解析路径不读取内容，调用方自建 <c>VideoPlayer</c> 从磁盘播放。</summary>
+        /// <summary>Resolves the absolute path of an <c>.mp4</c> and wraps it in a <see cref="VideoHandle"/>; only the path is resolved, nothing is read. The caller plays it from disk with its own <c>VideoPlayer</c>.</summary>
         public IResourceLease<VideoHandle> Video(string path)
         {
             ResourceId id = new ResourceId(ModId, ResourceKind.Video, path);
@@ -213,7 +213,7 @@ namespace CradleLoader.Res
 
         private byte[] LoadBytes(ResourceId id) => LoadBytes(id, out _, out _);
 
-        /// <summary>同上，另外带出解析到的绝对路径与命中的挂载根，供 <see cref="ImportMetaResolver"/> 目录链查找用。</summary>
+        /// <summary>Same as above, and also returns the resolved absolute path and the matching mount root, used by <see cref="ImportMetaResolver"/> for the folder chain lookup.</summary>
         private byte[] LoadBytes(ResourceId id, out string absolutePath, out string mountRoot)
         {
             if (!mountTable.TryResolve(id, out absolutePath, out mountRoot, out MountProbeLog probeLog))
@@ -231,18 +231,18 @@ namespace CradleLoader.Res
             }
         }
 
-        // [CLResource] 静态字段绑定
+        // [CLResource] static field binding
 
-        /// <summary>扫描调用方自己程序集里的全部类型，把标了 <see cref="CLResourceAttribute"/> 的 static 字段一次性填好。</summary>
-        /// <returns>本次成功绑定的字段数。</returns>
+        /// <summary>Scans every type in the caller's own assembly and fills all static fields marked with <see cref="CLResourceAttribute"/>.</summary>
+        /// <returns>Number of fields bound in this call.</returns>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public int BindStaticFields()
         {
             return BindStaticFields(Assembly.GetCallingAssembly());
         }
 
-        /// <summary>扫描指定程序集里的全部类型。</summary>
-        /// <returns>本次成功绑定的字段数。</returns>
+        /// <summary>Scans every type in the given assembly.</summary>
+        /// <returns>Number of fields bound in this call.</returns>
         public int BindStaticFields(Assembly assembly)
         {
             if (assembly == null)
@@ -259,8 +259,8 @@ namespace CradleLoader.Res
             return bound;
         }
 
-        /// <summary>只扫描单个类型；要缩小范围或绑定别的程序集里的类型时用。</summary>
-        /// <returns>本次成功绑定的字段数。</returns>
+        /// <summary>Scans a single type; use it to narrow the scope or to bind a type from another assembly.</summary>
+        /// <returns>Number of fields bound in this call.</returns>
         public int BindStaticFields(Type type)
         {
             if (type == null)
@@ -298,7 +298,7 @@ namespace CradleLoader.Res
             return bound;
         }
 
-        /// <summary>按字段类型分派到对应的 <see cref="Own"/> 方法。类型不支持时抛异常，由 <see cref="BindStaticFields(Type)"/> 记日志，其余字段照常绑定。</summary>
+        /// <summary>Dispatches to the matching <see cref="Own"/> method by field type. An unsupported type throws; <see cref="BindStaticFields(Type)"/> logs it and binds the other fields as usual.</summary>
         private void BindField(FieldInfo field, string path)
         {
             Type fieldType = field.FieldType;
@@ -323,7 +323,7 @@ namespace CradleLoader.Res
 
             if (fieldType == typeof(PxlsCharacterHandle))
             {
-                // PXLS 要等游戏资源就绪才能解析；自动绑定在就绪前跑，所以排到就绪之后再绑。
+                // PXLS can only be parsed once game assets are ready; auto-binding runs before that, so bind after ready.
                 API.GameSessionRuntime.WhenReady(() =>
                 {
                     try

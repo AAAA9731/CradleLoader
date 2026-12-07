@@ -9,8 +9,8 @@ using BepInEx.Preloader.Core.Patching;
 namespace CradleLoader.Preloader
 {
     /// <summary>
-    /// BepInEx 预加载器补丁的入口。不改任何程序集，只借 <see cref="BasePatcher.Initialize"/> 的时机（BepInEx 扫描 plugins 目录之前）整理模组包，见 <see cref="ModInstaller"/>。
-    /// 之后 BepInEx 像对待普通插件一样加载为模组包生成的插件。
+    /// Entry point of the BepInEx preloader patcher. Patches no assemblies; it only borrows the timing of <see cref="BasePatcher.Initialize"/> (before BepInEx scans the plugins folder) to sort out mod packages, see <see cref="ModInstaller"/>.
+    /// BepInEx then loads the plugins generated for mod packages like any ordinary plugin.
     /// </summary>
     [PatcherPluginInfo(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
     public sealed class ModPreloader : BasePatcher
@@ -28,12 +28,12 @@ namespace CradleLoader.Preloader
             }
             catch (Exception ex)
             {
-                // 整理失败时 plugins 里还是上次的产物，BepInEx 照样加载它们；CradleLoader 本体发现状态文件不是这次写的会提示。
+                // If sorting fails, plugins still holds last time's output and BepInEx loads it as usual; CradleLoader shows a notice when it finds the state file was not written this launch.
                 Log.LogError($"Mod packages could not be prepared: {ex}");
             }
         }
 
-        /// <summary>编译时针对的游戏版本（程序集元数据 AicGameVersion），如 <c>0.30i</c>；读不到时为 null。</summary>
+        /// <summary>Game version targeted at compile time (AicGameVersion assembly metadata), e.g. <c>0.30i</c>; null when unreadable.</summary>
         static string BuiltFor()
         {
             foreach (AssemblyMetadataAttribute attribute in typeof(ModPreloader).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>())
@@ -48,7 +48,7 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 正在运行的游戏版本：预加载阶段还不能问 Unity，和构建脚本一样从 <c>globalgamemanagers</c> 里找第一个版本号。读不到时为 null。
+        /// The running game version: Unity cannot be queried yet during preload, so, like the build script, this finds the first version number in <c>globalgamemanagers</c>. Null when unreadable.
         /// </summary>
         static string RunningGameVersion()
         {
@@ -60,7 +60,7 @@ namespace CradleLoader.Preloader
                     return null;
                 }
 
-                // 二进制文件按单字节逐个转成字符（相当于 Latin-1），不依赖运行时有哪些编码表。
+                // Converts the binary file to characters one byte at a time (like Latin-1), independent of which encodings the runtime has.
                 byte[] bytes = File.ReadAllBytes(file);
                 var chars = new char[bytes.Length];
                 for (int i = 0; i < bytes.Length; i++)

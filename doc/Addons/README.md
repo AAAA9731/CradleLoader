@@ -1,23 +1,23 @@
-# 自定义物品、插件和技能（Addons）
+# Custom items, plugins and skills (Addons)
 
-模组可以往游戏里加物品、插件（原版的强化插件 Enhancer）和技能。用 CradleToolkit 写 `.citem`、`.cplugin`、`.cskill` 三种定义文件，保存时生成注册代码；玩法写在旁边的 `X.citem.cs` 这类文件里。CradleLoader 启动时扫描模组程序集里的定义，把它们装进原版的物品表、插件表和技能表。
+Mods can add items, plugins (the game's enhancers, Enhancer) and skills to the game. Write the three kinds of definition files `.citem`, `.cplugin`, `.cskill` in CradleToolkit, and registration code is generated on save; gameplay goes in files next to them such as `X.citem.cs`. At startup CradleLoader scans mod assemblies for definitions and puts them into the vanilla item table, plugin table and skill table.
 
-## 定义文件
+## Definition files
 
-在 CradleToolkit 里：添加 → 新建项 → CradleLoader → Item / Plugin / Skill。双击打开的是表单编辑器，顶部预览游戏里的样子，每个字段下面显示校验结果。新建时 id 自动填成"项目名.文件名"。
+In CradleToolkit: Add → New Item → CradleLoader → Item / Plugin / Skill. Double-clicking opens a form editor, with a preview of how it looks in game at the top and validation results under each field. On creation the id is filled in automatically as "project name.file name".
 
-文件是一个 XML 元素，版本号 `Version="1"`。文件名就是生成的 C# 类名（`Potion.citem` → `Potion`，`Potion.Id` 是它的 id），所以文件名要是合法的类名。
+A file is a single XML element with version `Version="1"`. The file name is the generated C# class name (`Potion.citem` → `Potion`, and `Potion.Id` is its id), so the file name must be a valid class name.
 
-### 共同的写法
+### Common fields
 
-- **Id**：小写字母和数字，段之间用 `.`、`_`、`/`、`-` 分隔，至少两段，如 `mymod.potion`。存档按 id 记录，发布后不要改。
-- **名字和说明**（`NameKey`/`TitleKey`、`DescriptionKey`）：直接写文字，或写 `&&key`。`&&key` 先查原版文本表，再查 CradleLoader 的文案表（含模组 `.clang`）；其它写法原样显示。名字为空时显示 id。
-- **Icon**：
-  - 物品和技能写原版物品图标编号（`MTR.AItemIcon` 的下标），插件写原版插件图标的帧名；
-  - 或写模组 Res 里一张图的 id：项目里标了 `[CLResource]` 的 `MImage` 字段，写 `类名.字段名`（和 CUI Image 下拉里显示的一样），也可以写带命名空间的全名。`.cres` 里按 Image 读的条目就是这种字段。
-  - 物品不填时按分类自动选；插件不填用第 0 帧；技能书默认 18 号图标。
+- **Id**: lowercase letters and digits, segments separated by `.`, `_`, `/`, `-`, at least two segments, e.g. `mymod.potion`. Saves record by id, so do not change it after release.
+- **Name and description** (`NameKey`/`TitleKey`, `DescriptionKey`): plain text, or `&&key`. `&&key` looks in the game's text table first, then in CradleLoader's string table (including mod `.clang`); anything else is shown as is. When the name is empty, the id is shown.
+- **Icon**:
+  - Items and skills take a vanilla item icon number (index into `MTR.AItemIcon`); plugins take the frame name of a vanilla plugin icon;
+  - Or the id of an image in the mod's Res: an `MImage` field marked `[CLResource]` in the project, written as `ClassName.FieldName` (same as shown in the CUI Image dropdown), or as the full name with namespace. Entries read as Image in a `.cres` are such fields.
+  - When empty, items pick one by category; plugins use frame 0; skill books default to icon 18.
 
-Res 里的图在游戏启动时画进原版图标图集，大于原版图标的会按比例缩小（点采样）。技能还会用它画技能菜单里的大图（整数倍放大到原版大图的一半左右）；技能没有 Res 图时大图用技能书的图标。
+Images from Res are drawn into the vanilla icon atlas when the game starts; those larger than vanilla icons are scaled down proportionally (point sampling). Skills also use it to draw the large image in the skill menu (scaled up by an integer factor to about half the size of the vanilla large image); for skills without a Res image, the large image uses the skill book icon.
 
 ### .citem
 
@@ -26,16 +26,16 @@ Res 里的图在游戏启动时画进原版图标图集，大于原版图标的�
        Icon="Icons.GlowBerry" Color="" Price="30" StackLimit="10" Category="FRUIT" OnUse="true" />
 ```
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `Kind` | 物品种类：`Item`（默认）、`Staff`（魔法杖）、`Grenade`（手雷）、`Chest`（宝箱）或 `Food`（食物），见下 |
-| `Price` | 价格，≥ 0 |
-| `StackLimit` | 一格最多叠几个，≥ 1 |
-| `Category` | 原版 `NelItem.CATEG` 的标志名，用 `\|` 连，如 `TOOL\|FRUIT`；`OTHER` 或空表示没有分类。拼错的名字原版会忽略。影响背包分组和不填 Icon 时的默认图标。下面这些标志不用手填，写了会被去掉：`CURE_HP`、`CURE_MP`、`CURE_EP`、`CURE_MP_CRACK`、`SER_APPLY`、`SER_CURE`（由 `Use` 效果设置）、`BOMB`（`Kind="Grenade"` 时设置）、`BOTTLE`、`FOOD`（`Kind="Food"` 时设置） |
-| `Color` | 图标颜色 `#RRGGBB` 或 `#AARRGGBB`。原版物品图标是单色剪影，空着时按图标编号用原版的颜色；Res 里的图空着时按原色显示 |
-| `OnUse` | 是否有使用回调，见下；手雷用 `OnExplode`，见手雷一节；食物用 `OnEat`，见食物一节 |
+| `Kind` | Item kind: `Item` (default), `Staff` (magic staff), `Grenade`, `Chest` or `Food`; see below |
+| `Price` | Price, ≥ 0 |
+| `StackLimit` | Maximum stack per slot, ≥ 1 |
+| `Category` | Flag names of vanilla `NelItem.CATEG`, joined with `\|`, e.g. `TOOL\|FRUIT`; `OTHER` or empty means no category. Vanilla ignores misspelled names. Affects inventory grouping and the default icon when Icon is empty. The following flags need not be filled in by hand and are removed if written: `CURE_HP`, `CURE_MP`, `CURE_EP`, `CURE_MP_CRACK`, `SER_APPLY`, `SER_CURE` (set by `Use` effects), `BOMB` (set for `Kind="Grenade"`), `BOTTLE`, `FOOD` (set for `Kind="Food"`) |
+| `Color` | Icon color, `#RRGGBB` or `#AARRGGBB`. Vanilla item icons are single-color silhouettes; when empty, the vanilla color for the icon number is used; Res images are shown in their original colors when empty |
+| `OnUse` | Whether there is a use callback, see below; grenades use `OnExplode`, see the Grenades section; food uses `OnEat`, see the Food section |
 
-`Use` 和 `Cooking` 是可选的子元素，写了才生效。效果直接用原版物品表的数值和状态，作者不用写代码：
+`Use` and `Cooking` are optional child elements that only take effect when present. The effects use vanilla item table values and statuses directly, with no code needed from the author:
 
 ```xml
 <CItem Version="1" Id="mymod.milk" NameKey="Milk" Price="20" StackLimit="10" Category="">
@@ -43,36 +43,36 @@ Res 里的图在游戏启动时画进原版图标图集，大于原版图标的�
 </CItem>
 ```
 
-`Use` 的属性，数值都是整数，可以为负：
+Attributes of `Use`; all values are integers and can be negative:
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `HP` | 回复 HP；负数减少 HP |
-| `MPCrack` | 修复 MP 槽的裂痕 |
-| `MP` | 回复 MP；负数消耗 MP |
-| `EP` | 提高 EP；负数降低 EP |
-| `Cure` | 解除的状态，用 `\|` 连，状态名见下 |
-| `Apply` | 施加的状态，写法同 `Cure` |
-| `ApplyLevel` | 施加状态的强度，默认 1，只在写了 `Apply` 时有效 |
-| `GradeMultiplier` | 最高品质（grade 4）时的倍率，≥ 0，默认 3。每个数值在品质 0 时为 ×1，随品质线性增加到这个倍率 |
+| `HP` | Restores HP; negative reduces HP |
+| `MPCrack` | Repairs cracks in the MP gauge |
+| `MP` | Restores MP; negative consumes MP |
+| `EP` | Raises EP; negative lowers EP |
+| `Cure` | Statuses removed, joined with `\|`; status names below |
+| `Apply` | Statuses applied, same format as `Cure` |
+| `ApplyLevel` | Strength of applied statuses, default 1; only effective when `Apply` is set |
+| `GradeMultiplier` | Multiplier at the highest grade (grade 4), ≥ 0, default 3. Each value is ×1 at grade 0 and increases linearly with grade up to this multiplier |
 
-`Cure` 和 `Apply` 的状态名：`CONFUSE`（Confusion）、`POISON`（Poison）、`PARALYSIS`（Paralysis）、`BURNED`（Burning）、`SHIELD_BREAK`（Shield Break）、`SLEEP`（Sleep）、`JAMMING`（Empty-headed）、`FROZEN`（Frozen）、`DRUNK`（Woozy）、`STONE`（Stiff）、`WEB_TRAPPED`（Sticky）、`ATK_UP`（Attack up）、`DEF_UP`（Defense up）、`ATK_DOWN`（Attack down）、`DEF_DOWN`（Defense down）、`SEXERCISE`（Aroused）。
+Status names for `Cure` and `Apply`: `CONFUSE` (Confusion), `POISON` (Poison), `PARALYSIS` (Paralysis), `BURNED` (Burning), `SHIELD_BREAK` (Shield Break), `SLEEP` (Sleep), `JAMMING` (Empty-headed), `FROZEN` (Frozen), `DRUNK` (Woozy), `STONE` (Stiff), `WEB_TRAPPED` (Sticky), `ATK_UP` (Attack up), `DEF_UP` (Defense up), `ATK_DOWN` (Attack down), `DEF_DOWN` (Defense down), `SEXERCISE` (Aroused).
 
-`Cooking` 的属性：
+Attributes of `Cooking`:
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `Type` | 食材类型，空着就不是食材。可选 `WHEAT`（Grains）、`VEGI`（Vegetable）、`MEAT`（Meat）、`FISH`（Seafood）、`FRUIT`（Fruit）、`MUSH`（Mushroom）、`EGG`（Egg）、`WATER`（Water）、`FLOWER`（Flower）、`SEASONING`（Seasoning）、`HERB`（Herb）、`OTHER`（Other）、`CRAFTMATERIAL`（Crafting）、`JEWEL`（Minerals）、`ENEMY`（Monster drop）、`CUSHION`（Cushioning）、`BEAN`（Bean）、`MILK`（Milk） |
-| `Fullness` | 用它做的菜带来的饱腹度，≥ 0，默认 1 |
-| `Effects` | 做出的菜带的效果，格式 `EFFECT:power`，用 `\|` 连，如 `MAXHP:45\|ATK_MAGIC:40`。power 是 0–1000 的整数 |
+| `Type` | Ingredient type; empty means not an ingredient. One of `WHEAT` (Grains), `VEGI` (Vegetable), `MEAT` (Meat), `FISH` (Seafood), `FRUIT` (Fruit), `MUSH` (Mushroom), `EGG` (Egg), `WATER` (Water), `FLOWER` (Flower), `SEASONING` (Seasoning), `HERB` (Herb), `OTHER` (Other), `CRAFTMATERIAL` (Crafting), `JEWEL` (Minerals), `ENEMY` (Monster drop), `CUSHION` (Cushioning), `BEAN` (Bean), `MILK` (Milk) |
+| `Fullness` | Fullness given by dishes made with it, ≥ 0, default 1 |
+| `Effects` | Effects carried by dishes made with it, format `EFFECT:power`, joined with `\|`, e.g. `MAXHP:45\|ATK_MAGIC:40`. power is an integer 0–1000 |
 
-`Effects` 的效果名：`MAXHP`、`MAXMP`、`MANA_NEUTRAL`、`SHIELD_ENPOWER`、`ATK`、`ATK_MAGIC`、`ATK_MAGIC_OVERSPELL`、`PUNCH_DRAIN`、`EVADE_NODAM_EXTEND`、`ARREST_HPDAMAGE_REDUCE`、`ARREST_MPDAMAGE_REDUCE`、`SMOKE_RESIST`、`ARREST_ESCAPE`、`FIRE_DAMAGE_REDUCE`、`ELEC_DAMAGE_REDUCE`、`SER_FAST`、`SINK_REDUCE`、`CHANT_SPEED_OVERHOLD`、`REEL_SPEED`、`SER_RESIST`、`LOST_MP_WHEN_CHANTING`、`CHANT_SPEED`、`MP_GAZE_RESIST`、`FROZEN_DAMAGE_REDUCE`、`SLEEP_RESIST`、`ITEMDROP_RATIO`。
+Effect names for `Effects`: `MAXHP`, `MAXMP`, `MANA_NEUTRAL`, `SHIELD_ENPOWER`, `ATK`, `ATK_MAGIC`, `ATK_MAGIC_OVERSPELL`, `PUNCH_DRAIN`, `EVADE_NODAM_EXTEND`, `ARREST_HPDAMAGE_REDUCE`, `ARREST_MPDAMAGE_REDUCE`, `SMOKE_RESIST`, `ARREST_ESCAPE`, `FIRE_DAMAGE_REDUCE`, `ELEC_DAMAGE_REDUCE`, `SER_FAST`, `SINK_REDUCE`, `CHANT_SPEED_OVERHOLD`, `REEL_SPEED`, `SER_RESIST`, `LOST_MP_WHEN_CHANTING`, `CHANT_SPEED`, `MP_GAZE_RESIST`, `FROZEN_DAMAGE_REDUCE`, `SLEEP_RESIST`, `ITEMDROP_RATIO`.
 
-有 `Use` 的物品不写 `OnUse` 也能使用；开着 `OnUse` 时，回调在游戏的效果之后执行。有 `Cooking` 时，原版的料理配方可以用这个物品作食材，做出的菜带上 `Effects` 的效果。
+Items with `Use` can be used without `OnUse`; with `OnUse` on, the callback runs after the game's effects. With `Cooking`, vanilla cooking recipes can use the item as an ingredient, and the dishes made carry the `Effects`.
 
-#### 法杖
+#### Staffs
 
-`Kind="Staff"` 的物品是魔法杖，进入原版的法杖表，和游戏里的杖一样可以装备。法杖不用 `Category`、`Use`、`Cooking`、`OnUse`（杖只能装备，不能使用）。
+Items with `Kind="Staff"` are magic staffs; they go into the vanilla staff table and can be equipped like the staffs in the game. Staffs do not use `Category`, `Use`, `Cooking` or `OnUse` (staffs can only be equipped, not used).
 
 ```xml
 <CItem Version="1" Id="mymod.ember_staff" Kind="Staff" NameKey="Ember Staff" Price="200" StackLimit="1" Category="" OnUse="false">
@@ -80,21 +80,21 @@ Res 里的图在游戏启动时画进原版图标图集，大于原版图标的�
 </CItem>
 ```
 
-`<Staff>` 的属性：
+Attributes of `<Staff>`:
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `Color` | 充能满时法杖头光效的颜色，`#RRGGBB` 或 `#AARRGGBB`，默认 `#BAF4FF`（原版的淡青色）。默认颜色且不写 `GlowPath` 时，光效与原版一样。挥杖施法时的拖尾也用这个颜色（默认颜色时同默认杖） |
-| `HeadX` | 光效和魔法发出的位置，沿杖身，像素，+ 向杖尖，默认 0 |
-| `HeadY` | 光效和魔法发出的位置，垂直于杖身，像素，法杖平放、杖头在左时 + 向图片下方，默认 0 |
-| `GlowPath` | 光效的形状，替换圆形光球，见下；空着是原版的圆形光效 |
-| `Look` | 法杖图片的 Res 图片 id，尺寸和格式见下；空着是默认法杖的外观 |
+| `Color` | Color of the staff head glow when fully charged, `#RRGGBB` or `#AARRGGBB`, default `#BAF4FF` (vanilla's pale cyan). With the default color and no `GlowPath`, the glow is the same as vanilla. The trail when swinging the staff to cast uses this color too (same as the default staff with the default color) |
+| `HeadX` | Where the glow and magic come out, along the staff, in pixels, + toward the tip, default 0 |
+| `HeadY` | Where the glow and magic come out, perpendicular to the staff, in pixels; with the staff lying flat and the head on the left, + is toward the bottom of the image, default 0 |
+| `GlowPath` | Shape of the glow, replacing the round glow orb, see below; empty is the vanilla round glow |
+| `Look` | Res image id of the staff picture, size and format below; empty is the default staff's look |
 
-`Look` 的图是一张 411×188 的模板：3 列 4 行，每格 137×47，每格画杖的一个图层。默认杖有 11 层（m 和 b2 各有一张 `_dark` 暗色层），按 AAImg 顺序放进格子，剩下一格不用。默认法杖画在格子正中，格子里多出来的空白可以画更大的杖头。模板的参考图标出了各格对应的图层。CradleToolkit 的法杖编辑器有 Download template 和 Upload picture 两个按钮。尺寸不对时用默认外观，并在日志里警告。
+The `Look` image is a 411×188 template: 3 columns × 4 rows, each cell 137×47, each cell holding one layer of the staff. The default staff has 11 layers (m and b2 each have a `_dark` shading layer), placed into the cells in AAImg order, with one cell left unused. The default staff is drawn in the middle of each cell; the extra space in a cell can hold a larger staff head. The template's reference image marks which layer each cell is. CradleToolkit's staff editor has Download template and Upload picture buttons. When the size is wrong, the default look is used and a warning is logged.
 
-数值属性写一个数或两个数：两个数分别是品质 0 和品质 4 的值，写一个数时各品质相同。`<Staff>` 省略时数值用下表的默认值；写了 `<Staff>` 时，没写的数值属性是 ×1。
+Numeric attributes take one or two numbers: two numbers are the values at grade 0 and grade 4; one number means the same value at every grade. When `<Staff>` is omitted, values use the defaults in the table below; when `<Staff>` is present, numeric attributes not written are ×1.
 
-| 属性 | 游戏里的名字 | 默认值 | 高级 |
+| Attribute | Name in game | Default | Advanced |
 | --- | --- | --- | --- |
 | `NearPower` | Short-range | `1 1.4` | |
 | `FarPower` | Long-range | `1 1.6` | |
@@ -105,17 +105,17 @@ Res 里的图在游戏启动时画进原版图标图集，大于原版图标的�
 | `Stability` | Retention | `1 1.52` | |
 | `MpUseRatio` | Efficiency | `1 1.2` | |
 | `Neutral` | Balance | `1 1.2` | |
-| `NearShotgunPower` | Shotgun power | `1 1.4` | 是 |
-| `ManaSplashRatio` | Mana scatter | ×1 | 是 |
-| `DrainAfterLock` | Mana absorb lock | `1 1.5` | 是 |
-| `CastSpeedOverhold` | Cast speed when MP is depleted | ×1 | 是 |
-| `MagicPrepareSpeed` | Spell wind-up speed | ×1 | 是 |
+| `NearShotgunPower` | Shotgun power | `1 1.4` | Yes |
+| `ManaSplashRatio` | Mana scatter | ×1 | Yes |
+| `DrainAfterLock` | Mana absorb lock | `1 1.5` | Yes |
+| `CastSpeedOverhold` | Cast speed when MP is depleted | ×1 | Yes |
+| `MagicPrepareSpeed` | Spell wind-up speed | ×1 | Yes |
 
-`GlowPath` 是充能满时光效的形状，替换原版的圆形光球。路径是 SVG 式的，坐标是相对法杖头（0,0）的像素，y 向下。命令有 `M m L l H h V v C c Q q Z z`（小写为相对坐标），数字用逗号或空格分开，必须以 `M` 或 `m` 开头。每个子路径按扇形从 0,0 填充，所以图形要围住 0,0。原版光球的半径约 11 像素。形状不随法杖转动，周围的电弧火花照常出现。`M0,-11 L11,0 L0,11 L-11,0 Z` 是半径 11 像素的菱形。
+`GlowPath` is the shape of the glow when fully charged, replacing the vanilla round glow orb. The path is SVG-style, with coordinates in pixels relative to the staff head (0,0), y downward. Commands are `M m L l H h V v C c Q q Z z` (lowercase is relative), numbers separated by commas or spaces, and it must start with `M` or `m`. Each subpath is filled as a fan from 0,0, so the shape must enclose 0,0. The vanilla glow orb has a radius of about 11 pixels. The shape does not rotate with the staff, and the arc sparks around it appear as usual. `M0,-11 L11,0 L0,11 L-11,0 Z` is a diamond with an 11-pixel radius.
 
-#### 手雷
+#### Grenades
 
-`Kind="Grenade"` 的物品是手雷，像原版手雷一样投掷。不用 `Category`、`Use`、`Cooking`、`OnUse`。
+Items with `Kind="Grenade"` are grenades, thrown like vanilla grenades. They do not use `Category`, `Use`, `Cooking` or `OnUse`.
 
 ```xml
 <CItem Version="1" Id="mymod.frost_bomb" Kind="Grenade" NameKey="Frost Bomb" Price="80" StackLimit="10" OnExplode="true">
@@ -123,25 +123,25 @@ Res 里的图在游戏启动时画进原版图标图集，大于原版图标的�
 </CItem>
 ```
 
-`<Grenade>` 的属性：
+Attributes of `<Grenade>`:
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `Type` | 原版的三种手雷之一，见下表，默认 `Fire` |
-| `Damage` | HP 伤害，写法同法杖的数值属性，省略时用该类型的默认值 |
-| `MpDamage` | MP 伤害，写法同 `Damage` |
-| `Radius` | 爆炸半径，单位是格，必须大于 0，写法同 `Damage` |
-| `Color` | 瞄准弧线和爆炸圈的颜色，`#RRGGBB` 或 `#AARRGGBB`；空着是游戏里的颜色 |
+| `Type` | One of the three vanilla grenades, see the table below, default `Fire` |
+| `Damage` | HP damage, written like the staff's numeric attributes; when omitted, the type's default is used |
+| `MpDamage` | MP damage, written like `Damage` |
+| `Radius` | Explosion radius in tiles, must be greater than 0, written like `Damage` |
+| `Color` | Color of the aiming arc and explosion ring, `#RRGGBB` or `#AARRGGBB`; empty is the in-game color |
 
-| `Type` | 游戏里的名字 | `Damage` | `MpDamage` | `Radius` |
+| `Type` | Name in game | `Damage` | `MpDamage` | `Radius` |
 | --- | --- | --- | --- | --- |
 | `Fire` | Grenade | `220 350` | `0` | `2.9 3.3` |
 | `Stun` | Stun Grenade | `55 130` | `0` | `6.5 7.2` |
 | `Magic` | Magic Grenade | `7 15` | `6 17` | `4.5 5.8` |
 
-`Damage`、`MpDamage`、`Radius` 写一个数或两个数：两个数分别是品质 0 和品质 4 的值，写一个数时各品质相同。
+`Damage`, `MpDamage` and `Radius` take one or two numbers: two numbers are the values at grade 0 and grade 4; one number means the same value at every grade.
 
-`OnExplode="true"` 开启爆炸回调，代码写在 `.citem.cs` 里，每颗手雷爆炸时调用一次：
+`OnExplode="true"` turns on the explosion callback; the code goes in `.citem.cs` and is called once each time a grenade explodes:
 
 ```csharp
 using CradleLoader.Addons.Runtime;
@@ -152,15 +152,15 @@ namespace MyMod
     {
         private void OnExplode(IGrenadeExplosion explosion)
         {
-            // explosion.ItemId、explosion.Grade（品质 0–4）、explosion.X、explosion.Y（地图坐标）、explosion.Radius（格）
+            // explosion.ItemId, explosion.Grade (grade 0–4), explosion.X, explosion.Y (map coordinates), explosion.Radius (tiles)
         }
     }
 }
 ```
 
-#### 宝箱
+#### Chests
 
-`Kind="Chest"` 的物品是宝箱，在物品菜单里打开，和原版的宝箱一样。每次开箱，从 `Prizes` 里随机选出一行，得到那一件奖品。不用 `Icon`、`StackLimit`、`Use`、`Cooking`，也不写代码。
+Items with `Kind="Chest"` are chests, opened from the item menu like vanilla chests. Each time one is opened, one row is picked at random from `Prizes` and that prize is given. They do not use `Icon`, `StackLimit`, `Use` or `Cooking`, and need no code.
 
 ```xml
 <CItem Version="1" Id="mymod.lucky_box" Kind="Chest" NameKey="Lucky Box" Price="50">
@@ -168,24 +168,24 @@ namespace MyMod
 </CItem>
 ```
 
-`<Chest>` 的属性：
+Attributes of `<Chest>`:
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `Rare` | 是否是闪闪发光的宝箱，默认 `false` |
-| `Color` | 宝箱的颜色，`#RRGGBB` 或 `#AARRGGBB`，默认 `#C8A060` |
-| `Prizes` | 奖品表，至少一行 |
+| `Rare` | Whether it is a sparkling chest, default `false` |
+| `Color` | Color of the chest, `#RRGGBB` or `#AARRGGBB`, default `#C8A060` |
+| `Prizes` | Prize table, at least one row |
 
-`Prizes` 的写法是 `item:count:grade:weight`，各行之间用 `|` 连，后面的部分可以省略：
+`Prizes` is written as `item:count:grade:weight`, rows joined with `|`; trailing parts can be omitted:
 
-- `item`：游戏物品的 key（如 `fruit_apple0`），或 Addons 物品的 id（如 `mymod.berry`）。只用字母、数字、`_`、`.`、`-`。
-- `count`：个数，1–99，默认 1。
-- `grade`：品质，0–4，默认 0。
-- `weight`：权重，1–99，默认 1。权重是这一行在奖品表里重复的行数：权重 3 的行被抽到的机会是权重 1 的行的三倍。
+- `item`: a game item key (e.g. `fruit_apple0`), or the id of an Addons item (e.g. `mymod.berry`). Only letters, digits, `_`, `.`, `-`.
+- `count`: count, 1–99, default 1.
+- `grade`: grade, 0–4, default 0.
+- `weight`: weight, 1–99, default 1. The weight is how many times the row is repeated in the prize table: a row with weight 3 is three times as likely to be drawn as a row with weight 1.
 
-#### 食物
+#### Food
 
-`Kind="Food"` 的物品是食物。吃下去或喝下去，效果经过原版的胃结算，和原版的料理一样。不用 `Category`、`Use`、`Cooking`，回调用 `OnEat`。
+Items with `Kind="Food"` are food. When eaten or drunk, the effects go through the vanilla stomach resolution, like vanilla dishes. They do not use `Category`, `Use` or `Cooking`; the callback is `OnEat`.
 
 ```xml
 <CItem Version="1" Id="mymod.ember_stew" Kind="Food" NameKey="Ember Stew" Price="60" StackLimit="5" OnEat="true">
@@ -193,20 +193,20 @@ namespace MyMod
 </CItem>
 ```
 
-`<Food>` 的属性：
+Attributes of `<Food>`:
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `Fullness` | 吃下后填进胃的量，1–28，满胃是 28，默认 4 |
-| `Effects` | 这道食物的效果，格式 `NAME:level`，用 `\|` 连。level 是 -100 到 100 的整数，是这道菜的最终效果等级。默认没有效果 |
-| `Drink` | 是否是饮料：喝下去而不是吃下去。需要物品栏里有空瓶子，和原版的饮料一样。默认 `false` |
-| `EdibleInBattle` | 战斗中能不能吃，默认 `false`；饮料总能喝 |
-| `Rots` | 是否会变质：在安全区域外的战斗之后会坏掉，放在饭盒里的除外。默认 `false` |
-| `DigestRate` | 消化速度的倍数，大于 0，默认 1 |
+| `Fullness` | Amount added to the stomach when eaten, 1–28 (a full stomach is 28), default 4 |
+| `Effects` | Effects of this food, format `NAME:level`, joined with `\|`. level is an integer from -100 to 100, the final effect level of the dish. No effects by default |
+| `Drink` | Whether it is a drink: drunk rather than eaten. Requires an empty bottle in the inventory, like vanilla drinks. Default `false` |
+| `EdibleInBattle` | Whether it can be eaten during battle, default `false`; drinks can always be drunk |
+| `Rots` | Whether it spoils: goes bad after battles outside safe areas, except when kept in a lunch box. Default `false` |
+| `DigestRate` | Multiplier of digestion speed, greater than 0, default 1 |
 
-`Effects` 的效果名和上面 `Cooking` 的 `Effects` 相同，另加 `EGG_RESIST`（Egg resistance）。品质不改变食物的效果。
+Effect names for `Effects` are the same as `Effects` of `Cooking` above, plus `EGG_RESIST` (Egg resistance). Grade does not change food effects.
 
-`OnEat="true"` 开启进食回调，代码写在 `.citem.cs` 里，吃下或喝下时调用一次：
+`OnEat="true"` turns on the eat callback; the code goes in `.citem.cs` and is called once when eaten or drunk:
 
 ```csharp
 using CradleLoader.Addons.Runtime;
@@ -217,7 +217,7 @@ namespace MyMod
     {
         private void OnEat(IFoodEaten food)
         {
-            // food.ItemId、food.Amount（这一份进了胃的比例，0–1；胃快满时只吃进一部分）、food.Drink
+            // food.ItemId, food.Amount (fraction of this serving that went into the stomach, 0–1; only part is eaten when the stomach is nearly full), food.Drink
         }
     }
 }
@@ -230,11 +230,11 @@ namespace MyMod
          DescriptionKey="" Icon="Icons.Feather" Cost="1" OnEquip="true" />
 ```
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `ItemId` | 所属物品的 id，要是 Addons 物品（本模组或别的模组的 `.citem`），不能是原版物品。编辑器从项目里的 `.citem` 选，别的模组的手写 id |
-| `Cost` | 装上要占几个插槽，≥ 0 |
-| `OnEquip` | 是否有装上回调 |
+| `ItemId` | Id of the owning item, which must be an Addons item (a `.citem` of this mod or another mod), not a vanilla item. The editor picks from `.citem` files in the project; ids from other mods are typed by hand |
+| `Cost` | Number of plugin slots taken when equipped, ≥ 0 |
+| `OnEquip` | Whether there is an equip callback |
 
 ### .cskill
 
@@ -243,38 +243,38 @@ namespace MyMod
         Icon="Icons.NightBook" Unlock="ConsumeOwnerItem" Tab="Magic" TriggerKey="Ctrl+G" OnEnable="true" />
 ```
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `ItemId` | 所属物品的 id，同插件 |
-| `Unlock` | 什么时候学会：`OwnItem` 获得物品时；`ConsumeOwnerItem` 物品使用成功时（默认）；`External` 只由代码调 `CLAddonsAPI.SetSkillObtained` |
-| `Tab` | 列在技能菜单哪一页：`Attack`（默认）、`Magic`、`Defense`、`HP`、`MP`。玩家在那里用 Use 勾选开关技能 |
-| `TriggerKey` | 触发键，空着就是被动技能。几个键用 `+` 连起来，如 `z+x`、`ba+z`、`Ctrl+G`。写法和录键见下 |
-| `OnEnable` | 是否有开启回调 |
+| `ItemId` | Id of the owning item, same as for plugins |
+| `Unlock` | When it is learned: `OwnItem` when the item is obtained; `ConsumeOwnerItem` when the item is used successfully (default); `External` only when code calls `CLAddonsAPI.SetSkillObtained` |
+| `Tab` | Which page of the skill menu lists it: `Attack` (default), `Magic`, `Defense`, `HP`, `MP`. The player toggles the skill there with Use |
+| `TriggerKey` | Trigger keys; empty means a passive skill. Join several keys with `+`, e.g. `z+x`, `ba+z`, `Ctrl+G`. Format and recording below |
+| `OnEnable` | Whether there is an enable callback |
 
-`TriggerKey` 的写法：
+How to write `TriggerKey`:
 
-- 编辑器里点 **Trigger keys** 的框，同时按住要用的键，全部松开就录好。按 Esc 取消；框旁边的 × 清掉触发键，技能变回被动技能。
-- 录键时，按下的全是游戏默认键位里的 `Z X C A S D`、左 Shift 和方向键，录成游戏按键（`z x c a s d lsh ta ba la ra`），跟随玩家的按键设置，手柄也能按。有 Ctrl、Alt 或别的键时，整组录成键盘键，如 `Ctrl+G`、`E+Q`、`Shift+F5`。
-- 手写时，**游戏按键**用小写：`z x c a s d lsh`（`lsh` 是闪避键，默认左 Shift），方向是 `ta ba la ra`（上下左右）。跟随玩家的按键设置，手柄也能按。
-- **键盘键**用 Input System 的键名，可以写几个：字母 `A`–`Z`，`Digit0`–`Digit9`，`F1`–`F12`，`Numpad0`–`Numpad9`、`NumpadPlus`、`NumpadMinus`、`NumpadMultiply`、`NumpadDivide`、`NumpadPeriod`、`NumpadEnter`，`Space`、`Enter`、`Tab`、`Backspace`、`Insert`、`Delete`、`Home`、`End`、`PageUp`、`PageDown`，方向键 `UpArrow`、`DownArrow`、`LeftArrow`、`RightArrow`，符号键 `Backquote`、`Minus`、`Equals`、`LeftBracket`、`RightBracket`、`Backslash`、`Semicolon`、`Quote`、`Comma`、`Period`、`Slash`。
-- `Ctrl`、`Shift`、`Alt` 至少要和一个键盘键一起写，如 `Ctrl+G`、`Ctrl+Shift+F5`。按下的修饰键要和写的完全一致，多按或少按都不触发。写的顺序不限，规范写法是游戏按键、Ctrl、Shift、Alt、键盘键。
-- 两类可以混用，如 `ba+Ctrl+G`。大小写有区别：`a` 是游戏按键 A，`A` 是键盘的 A 键。
-- 组合里的键全部按住的那一刻触发一次，按住不放不会连续触发。游戏按键触发时，游戏原有的动作照常执行。
-- 编辑器在触发键下面列出这组键在游戏里还会做什么（默认键位），比如 `z+x` 会提示和原版的 Burst（按住 X+Z）、攻击、魔法重复。
-- 技能菜单的操作说明栏用游戏的按键图标显示游戏按键，键盘键写成文字：`z+x` 显示为按键图标，`Ctrl+G` 显示为 `Ctrl+G`。
+- In the editor, click the **Trigger keys** box, hold down the keys to use, and release them all to finish recording. Esc cancels; the × next to the box clears the trigger keys, turning the skill back into a passive skill.
+- When recording, if all pressed keys are among `Z X C A S D`, left Shift and the arrow keys of the game's default layout, they are recorded as game keys (`z x c a s d lsh ta ba la ra`), which follow the player's key settings and work on gamepads too. With Ctrl, Alt or other keys, the whole set is recorded as keyboard keys, e.g. `Ctrl+G`, `E+Q`, `Shift+F5`.
+- When writing by hand, **game keys** are lowercase: `z x c a s d lsh` (`lsh` is the evade key, left Shift by default), and directions are `ta ba la ra` (up, down, left, right). They follow the player's key settings and work on gamepads too.
+- **Keyboard keys** use Input System key names, and several can be written: letters `A`–`Z`, `Digit0`–`Digit9`, `F1`–`F12`, `Numpad0`–`Numpad9`, `NumpadPlus`, `NumpadMinus`, `NumpadMultiply`, `NumpadDivide`, `NumpadPeriod`, `NumpadEnter`, `Space`, `Enter`, `Tab`, `Backspace`, `Insert`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, arrow keys `UpArrow`, `DownArrow`, `LeftArrow`, `RightArrow`, symbol keys `Backquote`, `Minus`, `Equals`, `LeftBracket`, `RightBracket`, `Backslash`, `Semicolon`, `Quote`, `Comma`, `Period`, `Slash`.
+- `Ctrl`, `Shift` and `Alt` must be written together with at least one keyboard key, e.g. `Ctrl+G`, `Ctrl+Shift+F5`. The modifiers pressed must match exactly what is written; pressing more or fewer does not trigger. Order does not matter; the canonical order is game keys, Ctrl, Shift, Alt, keyboard keys.
+- The two kinds can be mixed, e.g. `ba+Ctrl+G`. Case matters: `a` is game key A, `A` is the keyboard A key.
+- Fires once at the moment all keys in the combination are held; holding them does not fire repeatedly. When game keys trigger, the game's own actions still run as usual.
+- Under the trigger keys, the editor lists what else this key combination does in game (default layout); for example `z+x` warns that it overlaps vanilla Burst (hold X+Z), attack and magic.
+- The controls help bar of the skill menu shows game keys with the game's key icons and keyboard keys as text: `z+x` is shown as key icons, `Ctrl+G` as `Ctrl+G`.
 
-插件、技能没选所属物品时只生成 `Id` 常量，不注册，错误列表里给警告。运行时找不到所属物品的插件和技能、id 重复的定义、写错的定义都会记错误并跳过，不影响其它定义。
+Plugins and skills with no owning item selected only generate the `Id` constant, are not registered, and get a warning in the error list. At runtime, plugins and skills whose owning item cannot be found, definitions with duplicate ids, and malformed definitions are logged as errors and skipped, without affecting other definitions.
 
-### 改名和文件名
+### Renaming and file names
 
-- 改定义文件的名字时，CradleToolkit 同时改名旁边的 `X.citem.cs`（`.cplugin.cs`、`.cskill.cs` 同理）和里面的类名。
-- 同一个文件夹里两个定义文件同名（如 `Charm.citem` 和 `Charm.cplugin`）是错误，两个文件生成同名的类。
-- 文件名不能是 C# 关键字，也不能是成员名（如 `Id`、`OnUse`），否则是错误。
-- 缺少回调文件或回调方法，或回调文件的命名空间和定义文件不一致，CradleToolkit 的错误列表会报错。
+- When a definition file is renamed, CradleToolkit also renames the `X.citem.cs` next to it (likewise `.cplugin.cs`, `.cskill.cs`) and the class name inside.
+- Two definition files with the same name in the same folder (e.g. `Charm.citem` and `Charm.cplugin`) are an error, since the two files generate classes with the same name.
+- A file name cannot be a C# keyword or a member name (e.g. `Id`, `OnUse`); otherwise it is an error.
+- A missing callback file or callback method, or a callback file whose namespace differs from the definition file, is reported in CradleToolkit's error list.
 
-## 回调
+## Callbacks
 
-编辑器里点 **Add OnUse**（插件是 OnEquip，技能是 OnEnable）：定义文件里打开开关，在定义文件旁边建 `Potion.citem.cs`（挂在定义文件下面），补好空方法并跳过去。之后按钮变成 **Go to OnUse**；旁边的 × 只关开关，代码留着。技能有触发键时还有 **Go to OnTrigger**。
+Click **Add OnUse** in the editor (OnEquip for plugins, OnEnable for skills): it turns the switch on in the definition file, creates `Potion.citem.cs` next to the definition file (nested under it), adds an empty method and jumps to it. The button then becomes **Go to OnUse**; the × next to it only turns the switch off and keeps the code. Skills with trigger keys also have **Go to OnTrigger**.
 
 ```csharp
 using CradleLoader.Addons.Runtime;
@@ -285,7 +285,7 @@ namespace MyMod
     {
         private ItemUseResult OnUse(IItemUseContext context)
         {
-            // context.ItemId、context.Grade（品质 0–4）
+            // context.ItemId, context.Grade (grade 0–4)
             return ItemUseResult.Succeeded;
         }
     }
@@ -294,12 +294,12 @@ namespace MyMod
     {
         private readonly IAddonStateStore state;
 
-        // 要服务就写构造函数，由 Addons 注入。
+        // To get services, write a constructor; Addons injects them.
         public FeatherCharm(IAddonStateStore state) => this.state = state;
 
         private void OnEquip(IPluginContext context, IBehaviorLifetime lifetime)
         {
-            lifetime.Track(StartGlowing());   // 卸下、换存档时 Dispose
+            lifetime.Track(StartGlowing());   // Disposed on unequip or save change
         }
     }
 
@@ -312,46 +312,46 @@ namespace MyMod
 }
 ```
 
-| 回调 | 什么时候调 |
+| Callback | When it is called |
 | --- | --- |
-| `OnUse` | 玩家真正使用物品时同步执行。游戏打开物品菜单时只探测物品能不能用，不执行 `OnUse`。返回 `Succeeded` 时原版当作用掉了（返回 1），并解锁 `ConsumeOwnerItem` 的技能；`Rejected`、`Failed` 原版返回 0。物品同时配了 `Use` 效果时，由原版效果决定这次用没用掉：原版效果生效后才执行 `OnUse`，它的返回值不再影响这次使用；原版效果没生效时不执行 `OnUse`。没有 `OnUse` 也没有 `Use` 效果的物品不能使用，所以 `ConsumeOwnerItem` 的技能要求物品能使用且使用成功（`OnUse` 返回 `Succeeded`，或有 `Use` 效果） |
-| `OnEquip` | 插件装上时，以及读档、开新游戏后插件还装着时。卸下或换存档时 lifetime 释放 |
-| `OnEnable` | 技能开着时（学会且勾着 Use），以及读档、开新游戏后。关掉、忘掉或换存档时 lifetime 释放 |
-| `OnTrigger` | 技能开着、触发键的键全部按住的那一刻。玩家要能操作角色：有存档、没开菜单和界面、不在演出里；控制台打字时不算 |
+| `OnUse` | Runs synchronously when the player actually uses the item. When the game opens the item menu it only probes whether the item can be used and does not run `OnUse`. Returning `Succeeded` makes vanilla treat it as used up (returns 1) and unlocks `ConsumeOwnerItem` skills; for `Rejected` and `Failed` vanilla returns 0. When the item also has `Use` effects, the vanilla effects decide whether this use consumed it: `OnUse` runs only after the vanilla effects take effect, and its return value no longer affects this use; when the vanilla effects do not take effect, `OnUse` is not run. Items with neither `OnUse` nor `Use` effects cannot be used, so `ConsumeOwnerItem` skills require the item to be usable and used successfully (`OnUse` returns `Succeeded`, or it has `Use` effects) |
+| `OnEquip` | When the plugin is equipped, and after loading a save or starting a new game while the plugin is still equipped. The lifetime is released on unequip or save change |
+| `OnEnable` | When the skill is on (learned and Use checked), and after loading a save or starting a new game. The lifetime is released when it is turned off, forgotten, or on save change |
+| `OnTrigger` | At the moment the skill is on and all trigger keys are held. The player must be able to control the character: a save is loaded, no menu or UI is open, not in a cutscene; typing in the console does not count |
 
-- 回调所在的类每次进入游戏（读档或新游戏）时创建，回到标题画面时实例结束；类可以有一个公开构造函数，参数从服务里取：`IAddonStateStore`、`IModifierSink`，以及 `IAddonModule` 登记的服务；没登记的具体类会被当场构造。构造不出来时启动阶段就记错误，跳过这条定义。
-- lifetime 释放时只 Dispose `Track` 过的对象，回调所在的类本身不会被 Dispose。
-- 回调抛出的异常记进错误日志，只影响这一次；插件和技能开启失败后，到卸下或换存档前不再重试。
-- 生成的 `X.citem.g.cs` 由保存时的生成器覆盖，不要改。定义文件不用随包发布，生成的代码编进 dll。
+- The class holding the callbacks is created each time the game is entered (loading a save or a new game), and the instance ends on returning to the title screen; the class can have one public constructor whose parameters come from services: `IAddonStateStore`, `IModifierSink`, and services registered by `IAddonModule`; unregistered concrete classes are constructed on the spot. If it cannot be constructed, an error is logged during startup and the definition is skipped.
+- When the lifetime is released, only objects passed to `Track` are disposed; the class holding the callbacks is not disposed itself.
+- Exceptions thrown by callbacks go to the error log and only affect that one call; after a plugin or skill fails to turn on, it is not retried until it is unequipped or the save changes.
+- The generated `X.citem.g.cs` is overwritten by the generator on save; do not edit it. Definition files need not ship with the package; the generated code is compiled into the dll.
 
-## 游戏里的行为
+## Behavior in game
 
-- **物品**：装进原版物品表，key 是 `cl_item_<id 转写>_<散列>`。在背包里和原版物品一样显示、堆叠、出售。
-- **插件**：玩家获得所属物品（拾取、奖励等经 `NelItemManager.getItem` 的途径）时得到插件，出现在原版的插件页，装配受插槽数限制，插槽不够时装不上。
-- **技能**：按 `Unlock` 学会后出现在技能菜单的 `Tab` 页并默认开着。每个技能还有一本技能书物品，使用它也会学会技能。
-- **存档**：插件、技能的获得和开关状态存在 CradleLoader 的模组存档数据里（`cl.addons/state`），换存档时按新存档重建。
+- **Items**: go into the vanilla item table with key `cl_item_<transliterated id>_<hash>`. In the inventory they display, stack and sell like vanilla items.
+- **Plugins**: the player gets a plugin on obtaining its owning item (pickup, rewards and other paths through `NelItemManager.getItem`); it appears on the vanilla plugin page, and equipping is limited by the number of slots; it cannot be equipped when slots run out.
+- **Skills**: after being learned according to `Unlock`, they appear on the `Tab` page of the skill menu and are on by default. Each skill also has a skill book item, and using it also teaches the skill.
+- **Saves**: obtained and on/off states of plugins and skills are stored in CradleLoader's mod save data (`cl.addons/state`) and rebuilt from the new save on save change.
 
-## 代码 API
+## Code API
 
-`CradleLoader.Addons.CLAddonsAPI`：
+`CradleLoader.Addons.CLAddonsAPI`:
 
-| 成员 | 作用 |
+| Member | Purpose |
 | --- | --- |
-| `IsReady`、`IsGameAdapterInstalled` | 定义扫描完了没有；已经装进原版物品表没有 |
-| `Catalog` | 全部定义（含原版内容的只读镜像）：`GetItem`、`GetPlugin`、`GetSkill` 等 |
-| `SetPluginObtained(id, bool)`、`SetPluginEnabled(id, bool)` | 给或拿走插件、装上或卸下。要已经进入游戏，没有游戏时返回 false 且不做任何事；装不上（没得到、插槽不够）时也返回 false |
-| `SetSkillObtained(id, bool)`、`SetSkillEnabled(id, bool)` | 学会或忘掉技能、开或关。要已经进入游戏，没有游戏时返回 false 且不做任何事 |
-| `TriggerSkill(id)` | 像按下触发键那样触发技能（不看玩家当前能不能操作）；技能没开或不能触发时返回 false |
-| `EquipStaff(id, grade = 0)` | 把法杖装到玩家手上，品质 0 到 4，不经过物品栏。要已经进入游戏；id 不是法杖或品质不对时返回 false |
-| `State` | `IAddonStateStore`：查插件、技能的获得和开关状态（`IsObtained`、`IsEnabled`）。模组自己的数据用 `CLAPI.Save`（`[CLSaveData]`），随存档保存 |
-| `Modifiers` | `IModifierSink`：按来源登记数值修正、求值。只是各模组共用的登记表，CradleLoader 不把它接到原版数值上 |
+| `IsReady`, `IsGameAdapterInstalled` | Whether the definition scan has finished; whether they have been installed into the vanilla item table |
+| `Catalog` | All definitions (including a read-only mirror of vanilla content): `GetItem`, `GetPlugin`, `GetSkill`, etc. |
+| `SetPluginObtained(id, bool)`, `SetPluginEnabled(id, bool)` | Give or take away a plugin, equip or unequip it. Requires being in game; without a game, returns false and does nothing; also returns false when it cannot be equipped (not obtained, not enough slots) |
+| `SetSkillObtained(id, bool)`, `SetSkillEnabled(id, bool)` | Learn or forget a skill, turn it on or off. Requires being in game; without a game, returns false and does nothing |
+| `TriggerSkill(id)` | Triggers the skill as if the trigger keys were pressed (regardless of whether the player can currently act); returns false when the skill is off or cannot trigger |
+| `EquipStaff(id, grade = 0)` | Puts the staff in the player's hands, grade 0 to 4, without going through the inventory. Requires being in game; returns false when the id is not a staff or the grade is invalid |
+| `State` | `IAddonStateStore`: queries obtained and on/off states of plugins and skills (`IsObtained`, `IsEnabled`). A mod's own data uses `CLAPI.Save` (`[CLSaveData]`) and is saved with the save |
+| `Modifiers` | `IModifierSink`: registers value modifiers by source and evaluates them. It is only a registry shared by mods; CradleLoader does not hook it into vanilla values |
 
-不用 CradleToolkit 时可以手写注册：类上标 `[ItemDefinitionProvider]`（`[PluginDefinitionProvider]`、`[SkillDefinitionProvider]`），写一个静态方法 `BuildDefinition()`，用 `ItemDefinitionBuilder` 等构建并返回定义。生成的 `X.citem.g.cs` 就是这样写的，照着看即可。
+Without CradleToolkit you can register by hand: mark a class with `[ItemDefinitionProvider]` (`[PluginDefinitionProvider]`, `[SkillDefinitionProvider]`), write a static method `BuildDefinition()`, and build and return the definition with `ItemDefinitionBuilder` etc. The generated `X.citem.g.cs` is written this way; use it as a reference.
 
-`[ItemOverlayProvider]` + `ItemOverlayBuilder` 给已有物品（原版或别的模组的）挂前后行为：`IItemOverlayBehavior.BeforeUse` / `AfterUse` 在原行为前后执行，按 `Priority`、id 排序，不能阻止或替换原行为。
+`[ItemOverlayProvider]` + `ItemOverlayBuilder` attach before/after behavior to existing items (vanilla or from other mods): `IItemOverlayBehavior.BeforeUse` / `AfterUse` run before and after the original behavior, ordered by `Priority` and id, and cannot block or replace the original behavior.
 
-`[AddonModule]` 标在实现 `IAddonModule` 的类上，`Configure(AddonServiceCollection)` 里用 `AddSingleton`、`AddTransient` 登记服务，给回调所在的类注入。
+`[AddonModule]` goes on a class implementing `IAddonModule`; in `Configure(AddonServiceCollection)`, register services with `AddSingleton` and `AddTransient` to be injected into the classes holding callbacks.
 
-## 测试
+## Testing
 
-设置里打开模组控制台后，`give`、`use`、`addons`、`plugin`、`skill` 等命令能直接拿物品、装插件、学技能、触发技能。见 [模组控制台](../DevConsole/README.md)。
+After enabling the mod console in settings, commands such as `give`, `use`, `addons`, `plugin` and `skill` can directly give items, equip plugins, learn skills and trigger skills. See [Mod console](../DevConsole/README.md).

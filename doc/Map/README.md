@@ -1,35 +1,35 @@
-# 自定义地图（Map）
+# Custom maps (Map)
 
-模组可以做自己的地图：在 CradleToolkit 的 CMap Editor 里用游戏原版的图块画 `.cmap`，地图之间用 `.cmapc` 连起来，还可以挂 C# 事件、自定义原件，或者替换原版地图。CradleLoader 运行时把 `.cmap` 编译成游戏的 TMAP 文件，交给游戏加载。
+Mods can make their own maps: draw a `.cmap` with the game's vanilla chips in CradleToolkit's CMap Editor, link maps together with `.cmapc`, and attach C# events, custom map elements, or replace vanilla maps. At runtime CradleLoader compiles `.cmap` into the game's TMAP files and hands them to the game to load.
 
-## .cmap 文件
+## .cmap files
 
-`.cmap` 是 XML，根元素是 `<cmap>`。它包含地图 key、尺寸、背景色、若干图层，以及可选的 `<script>`（地图脚本，见 [Scripts.md](Scripts.md)）。
+A `.cmap` is XML with root element `<cmap>`. It contains the map key, size, background color, a number of layers, and an optional `<script>` (map script, see [Scripts.md](Scripts.md)).
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `version` | 必须是 `1` |
-| `key` | 地图 key，必填，见"地图 key"一节 |
-| `width`、`height` | 宽高，单位是格（1 格 28 像素），默认 32 和 18，取值 1 到 2340 |
-| `background` | 背景色，`#RRGGBB` 或 `#RRGGBBAA`，默认 `#F5FFEE` |
-| `comment` | 地图注释。游戏把它当作这张图的 Meta |
+| `version` | Must be `1` |
+| `key` | Map key, required; see the "Map keys" section |
+| `width`, `height` | Width and height in tiles (1 tile = 28 pixels), default 32 and 18, range 1 to 2340 |
+| `background` | Background color, `#RRGGBB` or `#RRGGBBAA`, default `#F5FFEE` |
+| `comment` | Map comment. The game uses it as this map's Meta |
 
-图层是 `<layer>`，`name` 必填。`key="true"` 的那一层是主层，每张图必须且只能有一个。元素写在图层里：
+Layers are `<layer>` with a required `name`. The layer with `key="true"` is the key layer; every map must have exactly one. Elements are written inside layers:
 
-| 元素 | 必填属性 | 说明 |
+| Element | Required attributes | Description |
 | --- | --- | --- |
-| `chip` | `image`、`x`、`y` | 图块。`image` 是 `目录/文件.png#芯片编号`，如 `forest_p/block_b_0.png#471`，`#` 后是游戏里的芯片编号。`x`、`y` 是格坐标 |
-| `picture` | `image`、`x`、`y` | 装饰图。`x`、`y` 是图片中心的格坐标。`image` 写原版图片，或写 `res:路径` 用模组自己的图（见"模组图片"一节） |
-| `labelPoint` | `key`、`x`、`y`、`width`、`height` | 标记点，是一个矩形（格）。`key` 决定它的用途，见各主题页 |
-| `gradation`、`subMap`、`joint` | | 渐变、子地图和线。只在编辑器里画，这里不展开，细节见 `CmapDocument.cs` |
+| `chip` | `image`, `x`, `y` | A chip. `image` is `folder/file.png#chipNumber`, e.g. `forest_p/block_b_0.png#471`; after `#` is the chip number in the game. `x`, `y` are tile coordinates |
+| `picture` | `image`, `x`, `y` | A decoration image. `x`, `y` are the tile coordinates of the image center. `image` is a vanilla image, or `res:path` for the mod's own image (see the "Mod images" section) |
+| `labelPoint` | `key`, `x`, `y`, `width`, `height` | A marker, which is a rectangle (in tiles). `key` decides what it is for; see the topic pages |
+| `gradation`, `subMap`, `joint` | | Gradients, submaps and lines. Only drawn in the editor and not covered here; see `CmapDocument.cs` for details |
 
-chip 和 picture 还可以写 `rotation`、`flip`、`opacity`（0 到 100，默认 100）和 `id`（同一张图里唯一）。`rotation` 对图块是 90° 的次数（对 4 取余），对图片是度数。
+chip and picture can also have `rotation`, `flip`, `opacity` (0 to 100, default 100) and `id` (unique within the map). For chips, `rotation` is a number of 90° turns (mod 4); for pictures it is degrees.
 
-labelPoint 的 `focusX`、`focusY` 是焦点，单位是格，从矩形左上角算起：`0` 是第一格的中心，`-1` 是矩形中心，省略时为 `-1`。出生位置和相机对准都用焦点。
+`focusX` and `focusY` of a labelPoint are its focus, in tiles, counted from the top-left corner of the rectangle: `0` is the center of the first tile, `-1` is the center of the rectangle, and `-1` when omitted. Spawn positions and camera targeting both use the focus.
 
-`<cmap>` 下还有 `csp`、`meshRects`、`editorAdditional`，是 TMAP 头部的附加数据，这里不展开。取值检查在 `CmapDocument.Validate` 里做，`CmapDocument.Parse` 遇到不合法的文件会抛 `CmapFormatException`。
+`<cmap>` also has `csp`, `meshRects` and `editorAdditional`, extra data for the TMAP header, not covered here. Value checks are done in `CmapDocument.Validate`; `CmapDocument.Parse` throws `CmapFormatException` on an invalid file.
 
-### 最小例子
+### Minimal example
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -51,123 +51,123 @@ labelPoint 的 `focusX`、`focusY` 是焦点，单位是格，从矩形左上角
 </cmap>
 ```
 
-`start` 是玩家进图时的出生标记点，游戏用它定位玩家。`ExitD_front` 是门，它的去向写在 `.cmapc` 里（见 [Connections.md](Connections.md)）。
+`start` is the spawn marker for when the player enters the map; the game uses it to position the player. `ExitD_front` is a door, and where it leads is written in the `.cmapc` (see [Connections.md](Connections.md)).
 
-### 用 CMap Editor 编辑
+### Editing with CMap Editor
 
-平时用 CradleToolkit 的 **CMap Editor** 编辑 `.cmap`，窗口标题带 `[CMap Editor]`。
+Normally you edit `.cmap` with CradleToolkit's **CMap Editor**; its window title contains `[CMap Editor]`.
 
-- 第一次打开时，如果原版图块还没提取，顶部会提示 *Original map chips are not extracted yet*，点 **Extract** 由 `MapAssetExtractor` 从游戏里提取。提取结果按游戏目录缓存。
-- **Chips** 页列出原版图块，可按名字或路径搜索。**Elements** 页列出游戏原件和本项目编译出的 `[CLMapElement]`，后者要先编译项目。
-- 画笔用 B，矩形 U，擦除 E，取色 I，标记点 L，选择 V；R 旋转，F 翻转。
-- **File** 菜单：`New from vanilla map...` 以原版地图为起点，`Map script...` 编辑 `<script>`，`Save`（Ctrl+S）保存。
-- 图层面板的右键菜单里有 `Set as key layer`，用来设置主层。
+- On first open, if the vanilla chips have not been extracted yet, the top shows *Original map chips are not extracted yet*; click **Extract** and `MapAssetExtractor` extracts them from the game. The extraction result is cached per game folder.
+- The **Chips** page lists vanilla chips, searchable by name or path. The **Elements** page lists game map elements and the `[CLMapElement]`s compiled from this project; the latter require building the project first.
+- Brush B, rectangle U, erase E, pick I, marker L, select V; R rotates, F flips.
+- **File** menu: `New from vanilla map...` starts from a vanilla map, `Map script...` edits `<script>`, `Save` (Ctrl+S) saves.
+- The layer panel's context menu has `Set as key layer` for setting the key layer.
 
-保存后，`CradleCmapGenerator` 把 `.cmap` 打包成 `X.cmap.g.cs`，见下一节。
+After saving, `CradleCmapGenerator` packs the `.cmap` into `X.cmap.g.cs`; see the next section.
 
-### 模组图片
+### Mod images
 
-picture 的 `image` 可以写 `res:` 加路径，用模组包 `Res/` 里的图片，路径从 `Res/` 算起，用 `/` 分隔：
+A picture's `image` can be `res:` plus a path to use an image from the mod package's `Res/`; the path is relative to `Res/`, separated by `/`:
 
 ```xml
 <picture image="res:MapImages/sign.png" x="9" y="8" />
 ```
 
-- 只能用在 picture 上。chip 写 `res:` 时整个文件不合法（`CmapFormatException`）。
-- 支持 png、jpg、jpeg，每边不超过 2048 像素。路径不能有 `..`、`:`、`#`。图片按原尺寸显示，28 像素一格，和原版图片一样。
-- 装图时（`[CLCmap]`、`.cmapc`、`Replace.Map`、`LoadAndEnterCmap`）读图，在游戏里登记成图片目录 `cl_img_<编号>`。编号从 65536 起，按"程序集名:路径"记在 `BepInEx\CradleLoader\map-images.txt`，以后的会话沿用，所以存档在这种图里、下次直接读档也能显示。不要手改或删除这个文件。
-- 找不到、读不出或超过 2048 的图：跳过这一张 picture，日志记一条（同一张图每次运行只记一次），地图照常加载。
-- 同一个世界里改了图片文件，要重新读档才能看到新图：图已经画进游戏的图集。
+- Only usable on pictures. A chip with `res:` makes the whole file invalid (`CmapFormatException`).
+- Supports png, jpg, jpeg, at most 2048 pixels per side. Paths cannot contain `..`, `:` or `#`. Images are shown at their original size, 28 pixels per tile, like vanilla images.
+- Images are read when the map is installed (`[CLCmap]`, `.cmapc`, `Replace.Map`, `LoadAndEnterCmap`) and registered in the game as image folder `cl_img_<number>`. Numbers start at 65536 and are recorded by "assembly name:path" in `BepInEx\CradleLoader\map-images.txt`, reused in later sessions, so a save made on such a map still shows them when loaded directly next time. Do not edit or delete this file by hand.
+- An image that is missing, unreadable or larger than 2048: that picture is skipped and one log entry is written (once per run per image); the map loads as usual.
+- If an image file is changed within the same world, reload the save to see the new image: the image has already been drawn into the game's atlas.
 
-在 CMap Editor 里：
+In CMap Editor:
 
-- **Chips** 页最上面一行是 **Mod images (Res folder)**，列出所在项目 `Res\` 下的图片（`.cmap` 要在模组项目里，往上能找到 `.csproj`）。
-- **Import image...** 把选中的图片复制到 `Res\MapImages\`：内容相同就用已有的文件，同名不同内容时加 `_2`、`_3`。导入后它就是当前画笔。
-- 用画笔点一下放一张 picture，图片左上角对齐点的那一格。R 转 90°，放好后可以在右侧把 Rotation 改成任意角度。矩形工具不能用模组图片。
-- 缩略图和画布显示要用到提取好的原版图块（顶部的 Extract）。
+- The top row of the **Chips** page is **Mod images (Res folder)**, listing images under the project's `Res\` (the `.cmap` must be inside a mod project, with a `.csproj` found going up).
+- **Import image...** copies the selected image into `Res\MapImages\`: identical content reuses the existing file, a same name with different content gets `_2`, `_3`. After import it becomes the current brush.
+- Click with the brush to place a picture, with the image's top-left corner aligned to the clicked tile. R rotates by 90°; after placing, Rotation on the right can be set to any angle. The rectangle tool cannot use mod images.
+- Thumbnails and the canvas need the extracted vanilla chips (Extract at the top).
 
-## 在模组里用
+## Using it in a mod
 
 ```csharp
 using CradleLoader.Map;
 
-// CradleCmapGenerator 从 MyRoom.cmap 生成的类，不要手改：
+// Class generated by CradleCmapGenerator from MyRoom.cmap; do not edit by hand:
 [CLCmap]
 internal static class MyRoom
 {
-    public static string Xml => ...;                             // .cmap 的 XML
-    public static MapTransition Enter(Type pluginType) => ...;   // 编译、写入并进入
+    public static string Xml => ...;                             // XML of the .cmap
+    public static MapTransition Enter(Type pluginType) => ...;   // compile, write and enter
 }
 
-// 进入这张图：
+// Enter this map:
 MapTransition transition = MyRoom.Enter(typeof(ModEntry));
 ```
 
-`[CLCmap]` 让启动时的扫描登记这张图。`Enter` 的 `pluginType` 传模组程序集里的任意类型，比如项目模板的入口类 `ModEntry`，用来确认所有权。不要写 `typeof(Plugin)`：文件里引用了 `CradleLoader` 命名空间时，它指的是加载器自己的类，进图时会报这张图归别人。手写 XML 也可以直接调用 `MapAPI.LoadAndEnterCmap(string xml, Type ownerType, string sourceName = ".cmap")`，或传入 `CmapDocument` 的重载。
+`[CLCmap]` makes the startup scan register this map. `Enter`'s `pluginType` takes any type in the mod assembly, such as the project template's entry class `ModEntry`, used to confirm ownership. Do not write `typeof(Plugin)`: when the file references the `CradleLoader` namespace, it refers to the loader's own class, and entering reports that the map belongs to someone else. With hand-written XML you can also call `MapAPI.LoadAndEnterCmap(string xml, Type ownerType, string sourceName = ".cmap")` directly, or the overload that takes a `CmapDocument`.
 
-`MapTransition` 是换图的句柄：`Status`（`Pending`、`Completed`、`Failed`）、`Error`、`IsFinished`、`TargetKey`、`FilePath`。`Finished` 在成功或失败时于主线程触发一次。
+`MapTransition` is the handle of the map change: `Status` (`Pending`, `Completed`, `Failed`), `Error`, `IsFinished`, `TargetKey`, `FilePath`. `Finished` fires once on the main thread on success or failure.
 
-当前地图用 `MapAPI.Current`，返回 `LiveMap`。标题画面、读档中或还没进游戏时为 `null`。`LiveMap` 切图后失效，之后调用 `GetElements`、`AddChip` 等会抛 `InvalidLiveMapException`。
+Use `MapAPI.Current` for the current map; it returns a `LiveMap`. It is `null` on the title screen, while loading a save, or before entering the game. A `LiveMap` becomes invalid after a map change, and calling `GetElements`, `AddChip` etc. afterwards throws `InvalidLiveMapException`.
 
 ```csharp
 LiveMap map = MapAPI.Current;
 if (map != null) map.AddChip("main", "forest_p/block_b_0.png#471", 3, 7);
 ```
 
-### 进入时发生什么
+### What happens on enter
 
-`LoadAndEnterCmap` 依次做：
+`LoadAndEnterCmap` does the following in order:
 
-1. 确认已经进入游戏世界（否则抛 `InvalidOperationException`），并且这个 key 没有被别的程序集登记或拥有。
-2. 编译 `.cmap`，写入游戏的 `StreamingAssets/m2d/<key>.tmap`；`<script>` 非空时写入 `<key>.cmd`。
-3. key 不在游戏的地图列表 `__m2d_list.dat` 里时追加进去，然后重建这张图在游戏里的地图对象。之后读到的是新文件。
-4. 交给游戏的异步换图流程。加载期间画面由原版的换图遮罩盖住。进入后玩家被放到 `start` 标记点，没有时放在图的中央。
+1. Confirms the game world has been entered (otherwise throws `InvalidOperationException`) and that the key is not registered or owned by another assembly.
+2. Compiles the `.cmap` and writes the game's `StreamingAssets/m2d/<key>.tmap`; writes `<key>.cmd` when `<script>` is not empty.
+3. If the key is not in the game's map list `__m2d_list.dat`, appends it, then rebuilds the game's map object for this map. From then on the new file is read.
+4. Hands over to the game's asynchronous map change. During loading the screen is covered by the vanilla map change mask. After entering, the player is placed at the `start` marker, or at the center of the map if there is none.
 
-`.cmapc` 连接的地图在世界加载时做第 2、3 步，只装不进（第 1 步的程序集检查不需要：这些图本来就属于登记它们的模组）。见 [Connections.md](Connections.md)。
+Maps linked by `.cmapc` go through steps 2 and 3 when the world loads, installed but not entered (the assembly check in step 1 is not needed: these maps belong to the mod that registered them). See [Connections.md](Connections.md).
 
-### 写出的文件
+### Files written
 
-- `<key>.tmap` 和 `<key>.tmap.cl-map`：地图本体和所有权标记。标记里记着 `CradleLoader.Map owned TMAP v1`、key 和最后写入内容的 SHA-256；
-  文件内容和记录的对不上（被别的东西改过，比如游戏更新带来了同名地图）时，就不再当成 CradleLoader 的文件，不覆盖也不删。
-- `<key>.cmd` 和 `<key>.cmd.cl-map`：地图脚本和它的标记。
-- `__m2d_list.dat`：只追加 key。
+- `<key>.tmap` and `<key>.tmap.cl-map`: the map itself and its ownership marker. The marker records `CradleLoader.Map owned TMAP v1`, the key and the SHA-256 of the last written content;
+  when the file content does not match the record (changed by something else, e.g. a game update brought a map with the same name), it is no longer treated as CradleLoader's file and is neither overwritten nor deleted.
+- `<key>.cmd` and `<key>.cmd.cl-map`: the map script and its marker.
+- `__m2d_list.dat`: keys are only appended.
 
-同名文件的标记不符时，CradleLoader 抛 `IOException`，不覆盖。脚本变空时，只删除自己写过的 `.cmd`。
+When the marker of a same-named file does not match, CradleLoader throws `IOException` and does not overwrite. When the script becomes empty, only the `.cmd` it wrote itself is deleted.
 
-`MapAPI.CreateAndEnter(MapDraft)` 也走换图，但不写标记；key 已在列表里或已有 `.tmap` 时拒绝。
+`MapAPI.CreateAndEnter(MapDraft)` also goes through a map change but writes no marker; it refuses when the key is already in the list or a `.tmap` already exists.
 
-## 地图 key
+## Map keys
 
-- 只用 ASCII 字母、数字、`_`、`-`、`.`，首字符不能是 `.`，UTF-8 不超过 255 字节。
-- 不能和原版地图重名。原版的同名 `.tmap` 或 `.csv` 会让写入抛 `IOException`。要改原版地图，用 `MapAPI.Replace.Map`（见 [Replace.md](Replace.md)）。
-- 进图时游戏还会用 `m2d/___whole_map_list.dat` 给地图找所属的大地图。`%HEADER` 是 `^_*` 加名字的前缀匹配，`%REG` 是不锚定的正则。地图的 key 命中某条规则，又没有对应的大地图区域（`WMItem`），而且注释里没有 `wholemap_pos`，游戏就记一条 `wholemap_pos` 错误（`WholeMapItem.initS`）。
-- 避开的办法：key 用模组前缀（如 `mymod_room`），并且不以原版 `%HEADER` 的名字开头。`%REG` 规则要对着游戏里的 `___whole_map_list.dat` 核对，这个文件不在仓库里。
-- 避不开时，在 `.cmap` 的 `comment` 里写一行 `wholemap_pos 大地图key..标记点`，指向大地图上已有的图标位置。找不到这个位置仍会报错（`getSpecialPosition`）。
+- Only ASCII letters, digits, `_`, `-`, `.`; the first character cannot be `.`; at most 255 bytes in UTF-8.
+- Cannot share a name with a vanilla map. A vanilla `.tmap` or `.csv` with the same name makes the write throw `IOException`. To change a vanilla map, use `MapAPI.Replace.Map` (see [Replace.md](Replace.md)).
+- On entering a map, the game also uses `m2d/___whole_map_list.dat` to find the world map the map belongs to. `%HEADER` is a prefix match of `^_*` plus the name, `%REG` is an unanchored regex. If a map's key matches a rule, has no corresponding world map area (`WMItem`), and its comment has no `wholemap_pos`, the game logs a `wholemap_pos` error (`WholeMapItem.initS`).
+- To avoid it: use a mod prefix for the key (e.g. `mymod_room`) and do not start it with a vanilla `%HEADER` name. `%REG` rules have to be checked against the game's `___whole_map_list.dat`, which is not in the repository.
+- When it cannot be avoided, write a line `wholemap_pos <world map key>..<marker>` in the `.cmap`'s `comment`, pointing at an existing icon position on the world map. If that position cannot be found, an error is still reported (`getSpecialPosition`).
 
-## 调试
+## Debugging
 
-打开模组控制台（见 [DevConsole](../DevConsole/README.md)），Debug 窗口的 **Map** 页有两个标签。
+Open the mod console (see [DevConsole](../DevConsole/README.md)); the **Map** page of the Debug window has two tabs.
 
-- **Map Export**：把当前地图导出成 PNG，默认路径是游戏目录下的 `CLCaptures/<地图 key>.png`。可以选带上玩家、NPC 和敌人，扩大边界，逐层开关。
-- **CMap Debug**：
-  - 已登记的 `.cmap`：是否当前图、是否在加载中。可以 Reload and enter，或复制 XML。
-  - Connections：登记的图、本世界是否已安装、有向路线，以及被跳过的 link 和原因。
-  - Replacements：每条替换规则的 key、所有者、优先级、状态（Active、Shadowed、Disposed）、是否替换脚本、最近的错误。
-  - Custom elements：已登记的原件种类，和当前图上的原件。
-  - C# map events：每条绑定的触发方式、标记点、所有者、命中次数和最近的错误。
+- **Map Export**: exports the current map as a PNG, by default to `CLCaptures/<map key>.png` under the game folder. Can optionally include the player, NPCs and enemies, expand the bounds, and toggle each layer.
+- **CMap Debug**:
+  - Registered `.cmap`s: whether it is the current map, whether it is loading. Can Reload and enter, or copy the XML.
+  - Connections: registered maps, whether installed in this world, directed routes, and skipped links with reasons.
+  - Replacements: each replacement rule's key, owner, priority, state (Active, Shadowed, Disposed), whether it replaces the script, and the latest error.
+  - Custom elements: registered element kinds, and the elements on the current map.
+  - C# map events: each binding's trigger, marker, owner, hit count and latest error.
 
-## 限制
+## Limitations
 
-- 宽高 1 到 2340 格。key、图层名、标记点 key 最多 255 字节（UTF-8），注释和标记点命令最多 65535 字节。
-- 每张图恰好一个主层。chip 和 picture 的 `image` 不能为空。带 `flip` 的图块不能 `opacity="0"`。
-- 一张图用到的图片目录最多 255 个。每张模组图片单独占一个目录，原版的每个目录也算一个。
-- `LoadAndEnterCmap` 和 `Replace.Map` 只能在主线程调用，`LoadAndEnterCmap` 还要求已进入游戏世界。同一个 key 正在加载时再次调用会抛异常。
-- 连接图和 `[CLCmap]` 的登记只在启动时扫描一次。改了要重启游戏。
-- CradleLoader 写下的 `.tmap` 和 `.cmd` 留在游戏目录里，只在脚本变空时删除自己写过的 `.cmd`。
+- Width and height 1 to 2340 tiles. Keys, layer names and marker keys at most 255 bytes (UTF-8); comments and marker commands at most 65535 bytes.
+- Exactly one key layer per map. `image` of chip and picture cannot be empty. Chips with `flip` cannot have `opacity="0"`.
+- At most 255 image folders per map. Each mod image takes a folder of its own, and each vanilla folder counts as one too.
+- `LoadAndEnterCmap` and `Replace.Map` can only be called on the main thread, and `LoadAndEnterCmap` also requires that the game world has been entered. Calling again while the same key is loading throws.
+- Connection graphs and `[CLCmap]` registrations are scanned only once at startup. Restart the game after changing them.
+- The `.tmap` and `.cmd` files CradleLoader writes stay in the game folder; only the `.cmd` it wrote itself is deleted when the script becomes empty.
 
-## 其它主题
+## Other topics
 
-- [Connections.md](Connections.md)：`.cmapc` 连接图，边缘出口和门的规则。
-- [Scripts.md](Scripts.md)：C# 地图事件（`[CLMapEvent]`、`MapAPI.Scripts.On`）和 `.cmd` 写法。事件命令本身见 [doc/Event/README.md](../Event/README.md)。
-- [Elements.md](Elements.md)：自定义地图原件（`[CLMapElement]`）。
-- [Replace.md](Replace.md)：用 `.cmap` 替换原版或自定义地图（`MapAPI.Replace.Map`）。
+- [Connections.md](Connections.md): `.cmapc` connection graphs, rules for edge exits and doors.
+- [Scripts.md](Scripts.md): C# map events (`[CLMapEvent]`, `MapAPI.Scripts.On`) and writing `.cmd`. For event commands themselves see [doc/Event/README.md](../Event/README.md).
+- [Elements.md](Elements.md): custom map elements (`[CLMapElement]`).
+- [Replace.md](Replace.md): replacing vanilla or custom maps with `.cmap` (`MapAPI.Replace.Map`).

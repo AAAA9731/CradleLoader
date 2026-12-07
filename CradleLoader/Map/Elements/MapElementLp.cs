@@ -9,8 +9,8 @@ using XX;
 namespace CradleLoader.Map.Elements
 {
     /// <summary>
-    /// 承载 <see cref="MapElement"/> 的标记点。进出图、玩家矩形、调查事件、逐帧和绘制在这里转发给原件。
-    /// 回调异常由 CallVoid / CallBool / CallText 记录，不影响其它原件。
+    /// Marker hosting a <see cref="MapElement"/>. Map enter/leave, player rectangle, inspect events, per-frame updates and drawing are forwarded to the element here.
+    /// Callback exceptions are logged by CallVoid / CallBool / CallText and do not affect other elements.
     /// </summary>
     internal sealed class MapElementLp : M2LabelPointEffect, IRunAndDestroy
     {
@@ -49,12 +49,12 @@ namespace CradleLoader.Map.Elements
 
         internal static IEnumerable<MapElementLp> Live => live.Values;
 
-        /// <summary>按事件命令里的编号找进图中的原件。</summary>
+        /// <summary>Finds the element in the entered map by the number in the event command.</summary>
         internal static MapElementLp? Find(int id)
             => live.TryGetValue(id, out MapElementLp? lp) ? lp : null;
 
         /// <summary>
-        /// 玩家碰撞框与矩形相交即为 true。不用原版 isContainingMover：它要求玩家整个身体都在矩形内，比身体矮的矩形永远进不去。
+        /// true when the player's hitbox intersects the rectangle. Vanilla isContainingMover is not used: it requires the player's whole body inside the rectangle, so rectangles shorter than the body could never be entered.
         /// </summary>
         internal bool IsPlayerInside()
         {
@@ -74,11 +74,11 @@ namespace CradleLoader.Map.Elements
         {
             var reader = new EvReader("%CL_MAP_ELEMENT__" + key);
             reader.parseText(script);
-            // 插到队列最前：调查事件里调用时，当前事件一结束就执行，和地图 C# 事件的 Run 一致。
+            // Insert at the front of the queue: when called inside an inspect event it runs as soon as the current event ends, consistent with Run of C# map events.
             EV.stackReader(reader, 0);
         }
 
-        /// <summary>执行调查回调。原件没有进图或没有建成时返回 false。</summary>
+        /// <summary>Runs the inspect callback. Returns false when the element has not entered the map or was not built.</summary>
         internal bool InvokeCheck()
         {
             MapElement? el = element;
@@ -181,7 +181,7 @@ namespace CradleLoader.Map.Elements
             return entered;
         }
 
-        /// <summary>IRunAndDestroy 要求的方法，留空。清理在 <see cref="closeAction"/> 里做。</summary>
+        /// <summary>Method required by IRunAndDestroy; left empty. Cleanup is done in <see cref="closeAction"/>.</summary>
         public void destruct()
         {
         }
@@ -228,14 +228,14 @@ namespace CradleLoader.Map.Elements
         }
 
         /// <summary>
-        /// 建调查事件，照 <c>M2LpMapTransferDoor</c> 的写法。事件随 <see cref="closeAction"/> 销毁。
-        /// 同一标记点的旧事件还在时直接复用。
+        /// Builds the inspect event, following <c>M2LpMapTransferDoor</c>. The event is destroyed with <see cref="closeAction"/>.
+        /// An old event of the same marker that still exists is reused.
         /// </summary>
         private void SetupCheck(MapElement el)
         {
             M2EventContainer evc = Mp.getEventContainer();
-            // 同一标记点留下的旧事件也重新绑定：命令里带的实例 id 每次构造都会变，assign 会替换掉旧命令。
-            // 不用 ??：M2EventItem 是 Unity 对象，已销毁的对象要靠重载的 == 判空。
+            // An old event left by the same marker is also rebound: the instance id in the command changes with every construction, and assign replaces the old command.
+            // No ??: M2EventItem is a Unity object, and destroyed objects need the overloaded == for the null check.
             M2EventItem? ev = evc.Get(unique_key, no_make: true, no_error: true);
             if (ev == null) ev = evc.CreateAndAssignT<M2EventItem>(unique_key);
             ev.setToArea(this);
@@ -285,7 +285,7 @@ namespace CradleLoader.Map.Elements
                     value = Enum.Parse(type, raw, true);
                     return true;
                 }
-                // 超出底层类型范围（如 byte 枚举填 "256"）时 Enum.Parse 抛的是 OverflowException，不是 ArgumentException。
+                // Out of the underlying type's range (e.g. "256" for a byte enum), Enum.Parse throws OverflowException, not ArgumentException.
                 catch (Exception ex) when (ex is ArgumentException || ex is OverflowException)
                 {
                     return false;

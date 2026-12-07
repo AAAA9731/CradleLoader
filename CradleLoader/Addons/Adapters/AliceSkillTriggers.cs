@@ -9,9 +9,9 @@ using XX;
 namespace CradleLoader.Addons.Adapters
 {
     /// <summary>
-    /// 技能触发键（见 <see cref="AddonSkillKeys"/>）。原版 <c>KEY.updatePressing</c> 之后检查每个组合，组合全部按住的那一帧触发一次。
-    /// 游戏按键取原版 <c>KEY</c> 的按住状态（跟随按键设置和手柄），键盘键读 Input System。
-    /// 玩家能操作角色时才触发：有玩家、没开菜单界面（<c>IN.FlgUiUse</c>）、没在演出中（<c>EV.isStoppingGameHandle</c>）、控制台没开。
+    /// Skill trigger keys (see <see cref="AddonSkillKeys"/>). After the game's <c>KEY.updatePressing</c>, each combination is checked and fires once on the frame all its keys are held.
+    /// Game keys use the held state of the game's <c>KEY</c> (following key bindings and gamepad); keyboard keys read the Input System.
+    /// Fires only while the player can control the character: a player exists, no menu UI is open (<c>IN.FlgUiUse</c>), no cutscene is running (<c>EV.isStoppingGameHandle</c>), and the console is closed.
     /// </summary>
     internal static class AliceSkillTriggers
     {
@@ -27,7 +27,7 @@ namespace CradleLoader.Addons.Adapters
 
         private static readonly Dictionary<string, Trigger> triggers = new Dictionary<string, Trigger>(StringComparer.Ordinal);
 
-        /// <summary>登记技能的触发组合；写法不对时返回 false（定义构建时已经校验过）。</summary>
+        /// <summary>Registers a skill's trigger combination; returns false if malformed (already validated when the definition was built).</summary>
         internal static bool Register(string skillId, string spec)
         {
             if (!AddonSkillKeys.TryParse(spec, out string[] buttons, out AddonKeyModifiers modifiers, out string[] keyNames))
@@ -100,7 +100,7 @@ namespace CradleLoader.Addons.Adapters
                 return false;
             }
 
-            // 键盘拔插后 Keyboard.current 是新设备，按键控件要重新取。
+            // After the keyboard is unplugged and replugged, Keyboard.current is a new device and key controls must be fetched again.
             for (int i = 0; i < trigger.KeyCodes.Length; i++)
             {
                 if (trigger.Keys[i] == null || trigger.Keys[i].device != keyboard)
@@ -120,7 +120,7 @@ namespace CradleLoader.Addons.Adapters
             return held == trigger.Modifiers;
         }
 
-        /// <summary>原版的按键计数：按住时大于 0（按住的帧数），松开为 0，被原版清掉的按下为负（如 -1024）。</summary>
+        /// <summary>The game's key counter: greater than 0 while held (the number of frames held), 0 when released, negative for presses cleared by the game (such as -1024).</summary>
         private static float ButtonState(KEY input, string button) => button switch
         {
             "z" => input.mvZ,
@@ -143,7 +143,7 @@ namespace CradleLoader.Addons.Adapters
             [HarmonyPostfix]
             private static void Postfix(KEY __instance)
             {
-                // 按键设置界面会建别的 KEY 实例，只看游戏正在用的那个。
+                // The key binding screen creates other KEY instances; only the one the game is using counts.
                 if (__instance == IN.KA)
                 {
                     Evaluate(__instance);

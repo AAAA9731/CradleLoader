@@ -11,7 +11,7 @@ using CradleLoader.Addons.Authoring;
 namespace CradleLoader.Addons.Adapters
 {
     /// <summary>
-    /// 扩展杖的图：按模板把 Res 图切成和默认杖一样的图层（同名、同角度、同位置），图层直接用 Res 图的纹理。
+    /// Extended staff images: the Res image is cut by the template into the same layers as the default staff (same names, angles and positions), and the layers use the Res image's texture directly.
     /// </summary>
     internal static class AliceStaffLook
     {
@@ -19,29 +19,29 @@ namespace CradleLoader.Addons.Adapters
         {
             public Func<XX.MImage> Look;
 
-            // 上次建图用的纹理和默认杖的 AAImg，二者任一变化就重建。
+            // Texture and default staff AAImg used for the last build; a change in either triggers a rebuild.
             public Texture2D Texture;
             public PxlLayer[][] Source;
             public PxlLayer[][] Layers;
 
-            // 尺寸不对的纹理。每根杖只提醒一次。
+            // Textures with the wrong size. Each staff warns only once.
             public Texture2D Rejected;
             public bool Warned;
 
-            // look() 抛出过异常，重新 Set 之前不再调用。
+            // look() threw; not called again until Set is called again.
             public bool Failed;
         }
 
-        // PxlImage 的私有字段 Texture2D I，新切出的图借它挂上 Res 纹理。
+        // PxlImage's private field Texture2D I; newly cut images attach the Res texture through it.
         private static readonly FieldInfo ImageTexture = typeof(PxlImage).GetField("I", BindingFlags.Instance | BindingFlags.NonPublic);
         private static bool missingFieldReported;
 
         private static readonly Dictionary<CaneManager.CaneItem, Entry> entries = new Dictionary<CaneManager.CaneItem, Entry>();
 
-        // 切出的图 -> 默认图层的图。碰撞体按默认图的尺寸建，见 ColliderImageOf。
+        // Cut image -> image of the default layer. Colliders are built at the default image's size; see ColliderImageOf.
         private static readonly ConditionalWeakTable<PxlImage, PxlImage> DefaultImages = new ConditionalWeakTable<PxlImage, PxlImage>();
 
-        /// <summary>登记杖的图；null 表示用默认杖的外观。</summary>
+        /// <summary>Registers a staff's image; null means the default staff's look.</summary>
         internal static void Set(CaneManager.CaneItem cane, Func<XX.MImage> look)
         {
             if (look == null)
@@ -53,7 +53,7 @@ namespace CradleLoader.Addons.Adapters
             entries[cane] = new Entry { Look = look };
         }
 
-        /// <summary>杖从原版杖表移除时调用。</summary>
+        /// <summary>Called when the staff is removed from the game's staff table.</summary>
         internal static void Remove(CaneManager.CaneItem cane)
         {
             if (cane != null)
@@ -62,12 +62,12 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>是否登记过图（不管图是否已经载入）。</summary>
+        /// <summary>Whether an image has been registered (whether or not it is loaded).</summary>
         internal static bool HasCustomLook(CaneManager.CaneItem cane) => cane != null && entries.ContainsKey(cane);
 
         /// <summary>
-        /// 杖自己的图层。没有图、图还没载入、尺寸不对或默认杖还没有图层时返回 null，调用方沿用默认杖的图层。
-        /// 结果按杖缓存，默认杖的 AAImg 或图的纹理对象变了才重建。
+        /// The staff's own layers. Returns null when there is no image, it is not loaded yet, its size is wrong, or the default staff has no layers yet; the caller then keeps the default staff's layers.
+        /// Results are cached per staff and rebuilt only when the default staff's AAImg or the image's texture object changes.
         /// </summary>
         internal static PxlLayer[][] Layers(CaneManager.CaneItem cane)
         {
@@ -138,7 +138,7 @@ namespace CradleLoader.Addons.Adapters
             return entry.Layers;
         }
 
-        // 图层序号按原版顺序：角度 0..8，同角度内按层序，和模板的格子一一对应。
+        // Layer indices follow the game's order: angles 0..8, then layer order within an angle, matching the template cells one to one.
         private static PxlLayer[][] Build(PxlLayer[][] defaults, Texture2D tex)
         {
             var built = new PxlLayer[defaults.Length][];
@@ -160,8 +160,8 @@ namespace CradleLoader.Addons.Adapters
             return built;
         }
 
-        // 把默认图层 dl 对应的格子切出来。格子放不下、序号超出模板时沿用 dl。
-        // 切出的图比默认图每边多出 mx、my 的边距，中心和默认图的中心重合，所以图层位置照抄 dl。
+        // Cuts out the cell for default layer dl. Keeps dl when the cell does not fit or the index is beyond the template.
+        // The cut image has margins mx, my on each side beyond the default image and shares its center, so the layer position is copied from dl.
         private static PxlLayer CutLayer(PxlLayer dl, int index, Texture2D tex)
         {
             if (dl == null || dl.Img == null || index >= AddonStaffTemplate.Columns * AddonStaffTemplate.Rows)
@@ -185,7 +185,7 @@ namespace CradleLoader.Addons.Adapters
             int left = (index % AddonStaffTemplate.Columns) * AddonStaffTemplate.CellWidth;
             int top = (index / AddonStaffTemplate.Columns) * AddonStaffTemplate.CellHeight;
 
-            // 图片 y 向下，Unity 纹理 y 向上。
+            // Image y points down, Unity texture y points up.
             float texW = AddonStaffTemplate.Width;
             float texH = AddonStaffTemplate.Height;
 
@@ -210,7 +210,7 @@ namespace CradleLoader.Addons.Adapters
             return layer;
         }
 
-        /// <summary>碰撞体用的图：本模组切出的图返回对应的默认图，其它图（含 null）原样返回。</summary>
+        /// <summary>Image used for colliders: images cut by this module return the matching default image; other images (null included) are returned as is.</summary>
         internal static PxlImage ColliderImageOf(PxlImage image)
         {
             if (image == null)
@@ -223,7 +223,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(M2MvColliderCreatorNoelCane), nameof(M2MvColliderCreatorNoelCane.BaseImg), MethodType.Setter)]
         private static class Patch_M2MvColliderCreatorNoelCane_SetBaseImg_Addons
         {
-            // 原版按 BaseImg 的宽高建胶囊碰撞，切出的图更大，这里换成默认图。
+            // The game builds the capsule collider from BaseImg's width and height; cut images are larger, so the default image is used instead.
             [HarmonyPrefix]
             private static void Prefix(ref PxlImage value)
             {

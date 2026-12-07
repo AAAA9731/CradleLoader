@@ -1,24 +1,24 @@
-# AI 行为框架
+# AI behavior framework
 
-CradleLoader.AI 用行为树驱动敌人和 NPC：挂到原版敌人、原版 NPC 或模组自建的 NPC 上，生成新 NPC，替换原版敌人和 NPC 的行为，并管理阵营。
+CradleLoader.AI drives enemies and NPCs with behavior trees: attach to vanilla enemies, vanilla NPCs or NPCs created by mods, spawn new NPCs, replace the behavior of vanilla enemies and NPCs, and manage factions.
 
-阵营和己方魔物见 [Factions.md](Factions.md)，替换原版行为见 [Replace.md](Replace.md)。
+For factions and allied monsters see [Factions.md](Factions.md); for replacing vanilla behavior see [Replace.md](Replace.md).
 
-## 行为文件（.cai）
+## Behavior files (.cai)
 
-### 来源和加载顺序
+### Sources and load order
 
-| 来源 | 位置 |
+| Source | Location |
 | --- | --- |
-| 内置 | 加载器程序集里嵌入的 `AI/Defaults/*.cai`，目前只有 `cl.helper_combat` |
-| 配置目录 | `BepInEx/config/CradleLoader/AI/trees/` 下的 `.cai`，含子目录 |
-| 模组 | 模组程序集里的嵌入资源，资源名以 `.cai` 结尾。CradleToolkit 里是 `AI Behavior (.cai)` 项 |
+| Built-in | `AI/Defaults/*.cai` embedded in the loader assembly; currently only `cl.helper_combat` |
+| Config folder | `.cai` files under `BepInEx/config/CradleLoader/AI/trees/`, including subfolders |
+| Mods | Embedded resources in mod assemblies whose resource name ends with `.cai`. In CradleToolkit this is the `AI Behavior (.cai)` item |
 
-按内置、配置目录、模组的顺序登记。行为 id 只能登记一次：后面来源的同名 id 报错并跳过。同一个模组程序集里重复的 id，后者覆盖前者。配置目录里每个文件各算一个来源：两个文件用同一个 id 时，后加载的报错跳过；用 `ai reload` 重读同一个文件时，它原来登记的行为被替换。
+Registered in the order built-in, config folder, mods. A behavior id can be registered only once: the same id from a later source is reported as an error and skipped. For duplicate ids within the same mod assembly, the later one overrides the earlier. Each file in the config folder counts as its own source: when two files use the same id, the one loaded later is reported and skipped; when `ai reload` rereads the same file, the behaviors it registered before are replaced.
 
-`.cai` 启动时各读一次。改了配置目录里的文件，在控制台敲 `ai reload` 重读全部，或敲 `ai reload 文件名` 只重读这一个（文件名也可以写相对 trees 目录的路径），引用它的 SubTree 跟着更新，不用重启游戏。模组 dll 里内置的 `.cai` 改了仍要重启。调试页的 Reload 只用内存中的版本重建运行时。加载完成后检查 SubTree 引用：引用的行为不存在，或引用绕回自己，都报错。
+Each `.cai` is read once at startup. After changing a file in the config folder, type `ai reload` in the console to reread all of them, or `ai reload <file name>` to reread just that one (the file name can also be a path relative to the trees folder); SubTrees referencing it are updated too, with no game restart. Changes to `.cai` built into a mod dll still need a restart. Reload in the debug page only rebuilds the runtime from the in-memory version. After loading, SubTree references are checked: a referenced behavior that does not exist, or a reference that loops back to itself, is reported as an error.
 
-### 文件格式
+### File format
 
 ```json
 {
@@ -51,77 +51,77 @@ CradleLoader.AI 用行为树驱动敌人和 NPC：挂到原版敌人、原版 NP
 }
 ```
 
-- `format` 固定为 `"cl.ai.behavior"`，`version` 为 `1`。
-- `id` 是行为 id，非空。其它行为的 SubTree 用它引用。
-- `mainTree` 是主树的 id，默认 `"main"`。
-- `imports` 必须是空数组。引用其它行为用 `SubTree`。
-- `behaviorAttributes` 是参数表（键名就叫这个，不随代码改名）。每项的 `type` 为 `string`、`boolean`、`integer` 或 `number`，`default` 必须与 `type` 相符。
-- `trees` 是树的数组，每棵有 `id`、`root` 和 `nodes`。节点有 `id`、`type`、`ports`（对象）和 `children`（子节点 id 数组），`name`、`description` 可省。
-- `editor`、`extensions` 是编辑器的布局和扩展数据，只影响编辑器画布。
+- `format` is always `"cl.ai.behavior"`, `version` is `1`.
+- `id` is the behavior id, non-empty. Other behaviors' SubTrees reference it by this.
+- `mainTree` is the id of the main tree, default `"main"`.
+- `imports` must be an empty array. Use `SubTree` to reference other behaviors.
+- `behaviorAttributes` is the parameter table (the key keeps this name; it is not renamed along with the code). Each entry's `type` is `string`, `boolean`, `integer` or `number`, and `default` must match `type`.
+- `trees` is an array of trees, each with `id`, `root` and `nodes`. A node has `id`, `type`, `ports` (object) and `children` (array of child node ids); `name` and `description` are optional.
+- `editor` and `extensions` are the editor's layout and extension data and only affect the editor canvas.
 
-规则：
+Rules:
 
-- 节点 id 在整个文件里唯一。除根以外，每个节点恰有一个父节点；所有节点都能从根到达；不能成环。
-- 装饰节点恰有一个子节点。动作、条件和 SubTree 没有子节点。
-- 节点目录里标为必填的端口必须写；写了目录里没有的端口会报错。
-- 端口值是声明类型的字面量，或 `"{behavior.参数名}"` 形式的绑定（适用范围见「限制」）。
-- `AttachBehavior` 传入的参数覆盖 `default`，类型不符时挂接失败。
+- Node ids are unique within the whole file. Every node except the root has exactly one parent; every node is reachable from the root; no cycles.
+- A decorator node has exactly one child. Actions, conditions and SubTree have no children.
+- Ports marked as required in the node catalog must be set; a port not in the catalog is an error.
+- A port value is a literal of the declared type, or a binding of the form `"{behavior.paramName}"` (see "Limitations" for where it applies).
+- Parameters passed to `AttachBehavior` override `default`; a type mismatch makes the attach fail.
 
-`cl.helper_combat`（`AI/Defaults/helper_combat.cai`）是同样结构的完整例子，还用到了原版节点。CradleToolkit 的 VS 编辑器（`AI Behavior (.cai)` 项）以节点图编辑这些文件。
+`cl.helper_combat` (`AI/Defaults/helper_combat.cai`) is a complete example with the same structure that also uses vanilla nodes. The CradleToolkit VS editor (`AI Behavior (.cai)` item) edits these files as node graphs.
 
-## 节点
+## Nodes
 
-| 类别 | 节点 | 作用 |
+| Category | Node | Effect |
 | --- | --- | --- |
-| 组合 | `Sequence` | 依次执行子节点；全部成功才成功，遇到失败即失败 |
-| 组合 | `Fallback` | 依次执行，直到一个成功；全部失败才失败 |
-| 组合 | `ReactiveSequence` | 同 `Sequence`，但每次从第一个子节点重新判断；前面的子节点失败或运行中，会中止后面正在运行的子节点 |
-| 组合 | `ReactiveFallback` | 同 `Fallback`，每次从第一个子节点重新判断 |
-| 组合 | `Parallel` | 同时执行未结束的子节点；`successPolicy`、`failurePolicy` 决定何时结束（默认 SucceedOnAll、FailOnOne） |
-| 组合 | `WeightedSelector` | 每次按 `weights` 随机选一个子节点，执行到结束 |
-| 组合 | `SubTree` | 运行另一个行为的主树，`behavior` 填它的 id |
-| 装饰 | `Inverter` | 翻转子节点的成功与失败 |
-| 装饰 | `Succeeder` | 把子节点的失败变成成功 |
-| 装饰 | `Cooldown` | 子节点结束后，`seconds` 秒内直接失败 |
-| 装饰 | `Timeout` | 子节点运行超过 `seconds` 就中止并失败 |
-| 装饰 | `Repeat` | 连续执行 `count` 次，`-1` 表示直到子节点失败 |
-| 装饰 | `Chance` | 开始时按 `probability` 掷骰，没中则直接失败 |
-| 动作 | `Wait` | 等 `seconds` 秒 |
-| 动作 | `AlwaysSuccess` / `AlwaysFailure` | 每次返回成功 / 失败 |
-| 动作 | `ClearTarget` | 清除目标 |
-| 动作 | `FaceTarget` | 转向目标 |
-| 动作 | `MoveToTarget` | 以 `speed` 横向走向目标，进入 `stopDistance` 即成功；只设横向速度，不跳 |
-| 动作 | `AttackTarget` | 目标在 `range` 内时，每 `cooldown` 秒经受击流程扣 `damage` 点 HP；目标死亡才成功 |
-| 动作 | `CastMagic` | 立即施放 `magic` 指定的 `.cmagic` 魔法，见「魔法」 |
-| 条件 | `HasTarget` | 有目标时成功 |
-| 条件 | `TargetInRange` | 目标在 `range` 内时成功 |
-| 原版 | `NativeAction` | 让敌人执行一个原版动作（`action`，如 `PUNCH`），动画和判定都是原版的 |
-| 原版 | `NativeMoveTo` | 用原版寻路和跳跃走向目标 |
-| 原版 | `NativeFindTarget` | 用原版的搜索找目标 |
+| Composite | `Sequence` | Runs children in order; succeeds only if all succeed, fails on the first failure |
+| Composite | `Fallback` | Runs children in order until one succeeds; fails only if all fail |
+| Composite | `ReactiveSequence` | Like `Sequence`, but re-evaluates from the first child every time; if an earlier child fails or is running, a later running child is halted |
+| Composite | `ReactiveFallback` | Like `Fallback`, re-evaluating from the first child every time |
+| Composite | `Parallel` | Runs all unfinished children at the same time; `successPolicy` and `failurePolicy` decide when it ends (default SucceedOnAll, FailOnOne) |
+| Composite | `WeightedSelector` | Picks one child at random by `weights` each time and runs it to completion |
+| Composite | `SubTree` | Runs the main tree of another behavior; `behavior` is its id |
+| Decorator | `Inverter` | Swaps the child's success and failure |
+| Decorator | `Succeeder` | Turns the child's failure into success |
+| Decorator | `Cooldown` | After the child finishes, fails immediately for `seconds` seconds |
+| Decorator | `Timeout` | Halts the child and fails if it runs longer than `seconds` |
+| Decorator | `Repeat` | Runs the child `count` times in a row; `-1` means until the child fails |
+| Decorator | `Chance` | Rolls against `probability` at start; fails immediately on a miss |
+| Action | `Wait` | Waits `seconds` seconds |
+| Action | `AlwaysSuccess` / `AlwaysFailure` | Always returns success / failure |
+| Action | `ClearTarget` | Clears the target |
+| Action | `FaceTarget` | Turns toward the target |
+| Action | `MoveToTarget` | Walks horizontally toward the target at `speed`, succeeds within `stopDistance`; only sets horizontal speed, does not jump |
+| Action | `AttackTarget` | While the target is within `range`, deals `damage` HP through the hit flow every `cooldown` seconds; succeeds only when the target dies |
+| Action | `CastMagic` | Immediately casts the `.cmagic` magic given by `magic`; see "Magic" |
+| Condition | `HasTarget` | Succeeds when there is a target |
+| Condition | `TargetInRange` | Succeeds when the target is within `range` |
+| Vanilla | `NativeAction` | Makes the enemy perform a vanilla action (`action`, e.g. `PUNCH`), with vanilla animation and hit checks |
+| Vanilla | `NativeMoveTo` | Walks toward the target with vanilla pathfinding and jumping |
+| Vanilla | `NativeFindTarget` | Finds a target with vanilla search |
 
-原版节点只在原版敌人上工作，挂在 NPC 上时三个都失败。树要驱动原版敌人的移动、跳跃和攻击，就必须用 `NativeMoveTo` 和 `NativeAction`；`MoveToTarget` 只设横向速度，`AttackTarget` 不播原版招式。`cl.helper_combat` 把原版节点放在 Fallback 前面，直接节点放在后面，所以非敌人躯体会落到直接节点上。
+Vanilla nodes only work on vanilla enemies; all three fail when attached to an NPC. For a tree to drive a vanilla enemy's movement, jumping and attacks, it must use `NativeMoveTo` and `NativeAction`; `MoveToTarget` only sets horizontal speed, and `AttackTarget` does not play vanilla moves. `cl.helper_combat` puts the vanilla nodes first in a Fallback and the direct nodes after them, so non-enemy bodies fall through to the direct nodes.
 
-## 步进
+## Ticking
 
-- 树在宿主本帧的 `runPre` 执行完之后步进（宿主的子类 `runPre` 调了 `base` 时，等最外层返回），每次推进宿主自己的 TS（游戏帧）。不看真实时间：1 秒 = 60 帧。`Wait`、`Cooldown`、`Timeout` 等的秒数按这个换算。
-- 下列情况不步进，计时也停，恢复后从中断处继续：
-  - 游戏暂停（`Map2d.can_handle` 为假）；
-  - 事件中：有脚本事件在执行，或躯体自己的移动脚本生效中；
-  - 被动反应中：敌人不在常态（STAND）状态，即受击、眩晕等；躯体已死亡；
-  - 宿主的 TS 为 0。
-- 行为抛出异常时报告错误，中止行为并禁用它（`IsBehaviorEnabled` 为假）。行为仍挂着，`SetBehaviorEnabled(true)` 可以重新启用。
+- The tree ticks after the host's `runPre` for the frame has run (when a host subclass's `runPre` calls `base`, after the outermost one returns), advancing by the host's own TS (game frames) each time. Real time is not used: 1 second = 60 frames. Seconds in `Wait`, `Cooldown`, `Timeout` and the like are converted with this.
+- In the following cases the tree does not tick and timers stop too; it resumes where it left off:
+  - The game is paused (`Map2d.can_handle` is false);
+  - During events: a script event is running, or the body's own move script is in effect;
+  - During passive reactions: the enemy is not in its normal (STAND) state, i.e. being hit, stunned, etc.; the body is dead;
+  - The host's TS is 0.
+- When a behavior throws, the error is reported and the behavior is halted and disabled (`IsBehaviorEnabled` is false). The behavior stays attached; `SetBehaviorEnabled(true)` re-enables it.
 
-## 入口 API
+## Entry API
 
-`AIAPI` 在 `CradleLoader.AI` 命名空间。
+`AIAPI` is in the `CradleLoader.AI` namespace.
 
-### 生成 NPC：`AIAPI.Npcs`
+### Spawning NPCs: `AIAPI.Npcs`
 
-- `Spawn(definitionId, map, position, instanceKey?)`、`SpawnAtAnchor(definitionId, map, anchorKey, instanceKey?)`、`Spawn(NpcSpawnRequest)`：返回 `AINpc`。失败时记录错误并返回 null。
-- 只能生成在当前可写的地图上。`instanceKey` 在一张地图内唯一，省略时自动分配。
-- `Find(instanceKey, map?)` 和 `GetAll(map?)` 查找已生成的 NPC。
+- `Spawn(definitionId, map, position, instanceKey?)`, `SpawnAtAnchor(definitionId, map, anchorKey, instanceKey?)`, `Spawn(NpcSpawnRequest)`: return an `AINpc`. On failure, log an error and return null.
+- Can only spawn on the map that is currently writable. `instanceKey` is unique within a map and assigned automatically when omitted.
+- `Find(instanceKey, map?)` and `GetAll(map?)` look up spawned NPCs.
 
-`definitionId` 是 `.cnpc` 的 `Id`，或内置的 `custom.basic`（一个方块标记，能放魔法）。
+`definitionId` is the `Id` of a `.cnpc`, or the built-in `custom.basic` (a square marker that can cast magic).
 
 ```csharp
 using CradleLoader.AI;
@@ -136,83 +136,83 @@ AINpc? guard = AIAPI.Npcs.Spawn(
 AINpc? same = AIAPI.Npcs.Find("guard_1");
 ```
 
-`.cnpc` 是 XML，根元素为 `<CNpc>`，没有子元素。在 CradleToolkit 里用 `NPC (.cnpc)` 项新建，保存时生成注册代码。双击 `.cnpc` 用表单编辑。属性：
+`.cnpc` is XML with root element `<CNpc>` and no child elements. Create one with the `NPC (.cnpc)` item in CradleToolkit; registration code is generated on save. Double-click a `.cnpc` to edit it in a form. Attributes:
 
-| 属性 | 含义 |
+| Attribute | Meaning |
 | --- | --- |
-| `Id` | 定义 id：ASCII，字母开头，之后可用字母、数字、`_`、`.`、`:`、`-` |
-| `CharacterResource` | `类名.字段名`，指向一个 `PxlsCharacterHandle` 静态字段；该字段所在类型须标 `[CLResourceFolder]` |
-| `InitialPose` | 初始姿势，默认 `stand` |
-| `Width`、`Height` | 尺寸（格），默认 0.5 和 1 |
-| `MaxHp`、`MaxMp` | 默认 100 和 100；`MaxHp` 须为正 |
-| `HitType` | `None`（不被命中）、`Player` 或 `Enemy`，默认 `None` |
-| `Faction` | 默认阵营 |
-| `DefaultBehavior` | 生成后自动挂上的行为 id |
+| `Id` | Definition id: ASCII, starts with a letter, followed by letters, digits, `_`, `.`, `:`, `-` |
+| `CharacterResource` | `ClassName.FieldName`, pointing to a static `PxlsCharacterHandle` field; the type containing the field must be marked `[CLResourceFolder]` |
+| `InitialPose` | Initial pose, default `stand` |
+| `Width`, `Height` | Size (tiles), default 0.5 and 1 |
+| `MaxHp`, `MaxMp` | Default 100 and 100; `MaxHp` must be positive |
+| `HitType` | `None` (cannot be hit), `Player` or `Enemy`, default `None` |
+| `Faction` | Default faction |
+| `DefaultBehavior` | Behavior id attached automatically after spawning |
 
-`.cnpc` 的 `Id` 不能是 `custom.basic`、`citycaster.default`、`citycaster.td`、`shadow.noel`。
+A `.cnpc` `Id` cannot be `custom.basic`, `citycaster.default`, `citycaster.td` or `shadow.noel`.
 
-### 挂到原版敌人和 NPC：`AIAPI.Actors`
+### Attaching to vanilla enemies and NPCs: `AIAPI.Actors`
 
-- `Attach(M2Attackable)`：原版敌人，以及 `.cnpc` 和 `custom.basic` 的躯体。
-- `Attach(M2EventItem)`：原版 NPC。挂接并启用行为后，原版 MovePat 换成行为树接管；事件脚本的 MovePat 命令在此期间被挡下，停止接管时按最后一次命令重放。
-- `Find(...)`、`GetAll(map?)`、`Detach(...)`。`Detach` 还原原版 AI（敌人）或原版 MovePat（NPC）。
+- `Attach(M2Attackable)`: vanilla enemies, and the bodies of `.cnpc` and `custom.basic`.
+- `Attach(M2EventItem)`: vanilla NPCs. After attaching and enabling a behavior, the behavior tree takes over from the vanilla MovePat; MovePat commands from event scripts are blocked during this time, and the last command is replayed when the takeover stops.
+- `Find(...)`, `GetAll(map?)`, `Detach(...)`. `Detach` restores the vanilla AI (enemies) or vanilla MovePat (NPCs).
 
 ```csharp
-AIActor? actor = AIAPI.Actors.Attach(enemy);   // enemy 是 NelEnemy
+AIActor? actor = AIAPI.Actors.Attach(enemy);   // enemy is a NelEnemy
 actor?.AttachBehavior("mymod.chase");
 // ...
-AIAPI.Actors.Detach(enemy);                    // 还原原版 AI
+AIAPI.Actors.Detach(enemy);                    // restore vanilla AI
 ```
 
 ### AIActor
 
-`AIAPI.Npcs` 返回的 `AINpc` 是 `AIActor` 的子类，另有 `InstanceKey`、`SetVisible`、`Despawn`。
+The `AINpc` returned by `AIAPI.Npcs` is a subclass of `AIActor`, with `InstanceKey`, `SetVisible` and `Despawn` in addition.
 
-- `AttachBehavior(behaviorId, parameters?)`：挂上并启用行为，替换已挂的行为。`parameters` 是参数的覆盖值，可以不传。行为 id 找不到或参数类型不符时返回 false。`DetachBehavior()` 卸下行为。
-- `SetBehaviorEnabled(bool)`：关闭时中止当前运行的节点，行为保留。
-- `SetTarget(M2Attackable)`：目标须在躯体所在的地图上，否则返回 false。`ClearTarget()` 清除。`Target` 在目标仍在地图上时返回它。
-- `TryGetBehaviorParameter<T>(key, out T)`、`SetBehaviorParameter<T>(key, value)`。`RemoveBehaviorParameter(key)` 去掉覆盖：参数恢复为行为声明的默认值；没有声明默认值的从参数表删掉，节点改用节点目录的默认值。
-- `HitTarget(target, damage, burstVx, burstVy)`：只打敌对阵营的目标，经原版受击流程，返回实际扣掉的 HP。
-- `CastMagic(magicId)`：见「魔法」。
-- `SetVelocity(Vector2)`：单位是格/帧。有物理的躯体（如原版敌人）只设横向走速，`y` 不生效，纵向由重力和跳跃决定。每次步进都要设，停下传 0。
+- `AttachBehavior(behaviorId, parameters?)`: attaches and enables a behavior, replacing the attached one. `parameters` are override values for parameters and are optional. Returns false if the behavior id is not found or a parameter type does not match. `DetachBehavior()` removes the behavior.
+- `SetBehaviorEnabled(bool)`: disabling halts the currently running node; the behavior is kept.
+- `SetTarget(M2Attackable)`: the target must be on the body's map, otherwise returns false. `ClearTarget()` clears it. `Target` returns the target while it is still on the map.
+- `TryGetBehaviorParameter<T>(key, out T)`, `SetBehaviorParameter<T>(key, value)`. `RemoveBehaviorParameter(key)` removes the override: the parameter goes back to the default declared by the behavior; parameters with no declared default are removed from the parameter table, and nodes fall back to the node catalog defaults.
+- `HitTarget(target, damage, burstVx, burstVy)`: only hits targets of hostile factions, through the vanilla hit flow; returns the HP actually deducted.
+- `CastMagic(magicId)`: see "Magic".
+- `SetVelocity(Vector2)`: in tiles per frame. Bodies with physics (such as vanilla enemies) only take the horizontal walking speed; `y` has no effect, and vertical motion is decided by gravity and jumping. Set it on every tick; pass 0 to stop.
 
-`TryGetBehaviorParameter<T>` 在数值类型之间会换算：`number`、`integer` 参数用 `int`、`float`、`double` 等去读都行；`string`、`boolean` 参数要用对应的类型读。
+`TryGetBehaviorParameter<T>` converts between numeric types: `number` and `integer` parameters can be read as `int`, `float`, `double`, etc.; `string` and `boolean` parameters must be read with the matching type.
 
 ```csharp
-actor.SetBehaviorParameter("speed", 0.1);                  // 存为 double
+actor.SetBehaviorParameter("speed", 0.1);                  // stored as double
 actor.SetTarget(CLAPI.Game.World.CurrentPlayer);
 actor.HitTarget(target, 10, 0.1f, -0.05f);
 actor.CastMagic("mymod.fireball");
-actor.SetVelocity(new Vector2(0.08f, 0f));                 // 有物理的躯体只认 x
+actor.SetVelocity(new Vector2(0.08f, 0f));                 // bodies with physics only use x
 ```
 
-### 替换和阵营
+### Replacement and factions
 
-- `AIAPI.Replace`：让行为树接管原版敌人或原版 NPC，返回 `AIReplaceRule`，`Dispose()` 撤销。见 [Replace.md](Replace.md)。
-- `AIAPI.Factions` 和 `AIAPI.Allies`：阵营表、敌对关系，以及己方魔物。见 [Factions.md](Factions.md)。
+- `AIAPI.Replace`: lets a behavior tree take over vanilla enemies or vanilla NPCs; returns an `AIReplaceRule`, and `Dispose()` undoes it. See [Replace.md](Replace.md).
+- `AIAPI.Factions` and `AIAPI.Allies`: the faction table, hostility, and allied monsters. See [Factions.md](Factions.md).
 
-## 魔法
+## Magic
 
-- 能放魔法的躯体实现了原版 `M2MagicCaster`：原版敌人，以及 `.cnpc` 和 `custom.basic` 的躯体。原版 NPC 不能放：`CastMagic` 节点失败，`AIActor.CastMagic` 返回 false。
-- `CastMagic` 节点和 `AIActor.CastMagic` 都立即施放，不咏唱，不扣 MP。瞄准当前目标；没有目标时由躯体决定，`.cnpc` 朝面向的方向。
-- 节点的 `waitFinish` 为真时，等魔法结束才成功。节点被中止时，已放出的魔法不收回。
-- 魔法打哪一侧由阵营决定。躯体有阵营（覆盖、`.cnpc` 的 `Faction`，或 `custom.basic` 的 `neutral`）时按阵营换算，与 `HitTarget` 一致；中立阵营不命中任何躯体。没有阵营的，玩家侧躯体打敌人，原版敌人按它自己的 `mg_hit`。
-- `magic` 填 `.cmagic` 的 `Id`。魔法本身见 [自定义魔法](../Magic/README.md)。
+- Bodies that can cast magic implement vanilla `M2MagicCaster`: vanilla enemies, and the bodies of `.cnpc` and `custom.basic`. Vanilla NPCs cannot cast: the `CastMagic` node fails and `AIActor.CastMagic` returns false.
+- The `CastMagic` node and `AIActor.CastMagic` both cast immediately, with no chanting and no MP cost. They aim at the current target; with no target the body decides, and a `.cnpc` casts in the direction it faces.
+- When the node's `waitFinish` is true, it succeeds only after the magic ends. When the node is halted, magic already cast is not taken back.
+- Which side the magic hits is decided by faction. When the body has a faction (an override, the `.cnpc` `Faction`, or `neutral` for `custom.basic`), it is resolved by faction, consistent with `HitTarget`; the neutral faction hits no bodies. Without a faction, player-side bodies hit enemies, and vanilla enemies use their own `mg_hit`.
+- `magic` is the `Id` of a `.cmagic`. For the magic itself see [Custom magic](../Magic/README.md).
 
-## 调试
+## Debugging
 
-控制台的 Debug 窗口里有一页 "AI"：
+The Debug window of the console has an "AI" page:
 
-- 顶部：替换规则（种类、目标、行为、登记者、优先级、接管次数），以及阵营表和非默认的敌对关系。
-- 当前地图的躯体列表，每行是 Key、Kind（Enemy、Custom NPC、Vanilla NPC）、Source（Manual，或 `Replace: 登记者`）、Behavior、State、HP 和 Target。State 是 Running、Disabled、`Paused: game` / `hit reaction` / `event`，或 No behavior。
-- 选中一个躯体后显示阵营、位置、速度、朝向、目标和参数（只读）。行为树每个节点前面的标记是最近一次结果：R、S、F；亮色的节点是最近一次步进执行过的。敌人还有一行 Native AI，显示原版 AI 是否被行为树压制，以及它醒着与否、瞄准谁、正在执行的票据。
-- 按钮：Enable / Disable、Detach、Reload、Clear target、Target player。
+- Top: replacement rules (kind, target, behavior, registrant, priority, takeover count), plus the faction table and non-default hostility.
+- The list of bodies on the current map; each row shows Key, Kind (Enemy, Custom NPC, Vanilla NPC), Source (Manual, or `Replace: <registrant>`), Behavior, State, HP and Target. State is Running, Disabled, `Paused: game` / `hit reaction` / `event`, or No behavior.
+- Selecting a body shows its faction, position, velocity, facing, target and parameters (read-only). The mark before each behavior tree node is its latest result: R, S, F; highlighted nodes were run on the latest tick. Enemies also have a Native AI line showing whether the vanilla AI is suppressed by the behavior tree, whether it is awake, whom it targets, and the ticket it is running.
+- Buttons: Enable / Disable, Detach, Reload, Clear target, Target player.
 
-## 限制
+## Limitations
 
-- 不支持 `imports`。每个文件最多 256 棵树、10000 个节点。
-- `.cai` 启动时读取；改了配置目录里的文件后用 `ai reload` 重读（见「来源和加载顺序」），模组 dll 里内置的要重启。
-- 端口的 `{behavior.x}` 绑定只能用在数值端口（`number`、`integer`），`x` 要在 `behaviorAttributes` 里声明成 `number` 或 `integer`。写在别的端口上、名字没声明、参数类型不对，校验都报 CAI0221 错误（编辑器里显示，游戏里这个行为加载失败）。
-- 原版节点只在原版敌人上工作。原版 NPC 没有血量：`Hp`、`Mp` 为 0，`IsAlive` 恒为真；也不能放魔法。
-- `Npcs.Spawn` 和 `Allies.Spawn` 只能生成在当前可写的地图上。
-- 阵营 id 为 1 到 64 个字符，只允许 `a-z`、`0-9`、`_` 和 `.`。
+- `imports` is not supported. Each file has at most 256 trees and 10000 nodes.
+- `.cai` files are read at startup; after changing files in the config folder, reread them with `ai reload` (see "Sources and load order"); ones built into a mod dll need a restart.
+- `{behavior.x}` port bindings can only be used on numeric ports (`number`, `integer`), and `x` must be declared as `number` or `integer` in `behaviorAttributes`. Using one on another port, an undeclared name, or a wrong parameter type all fail validation with error CAI0221 (shown in the editor; in game this behavior fails to load).
+- Vanilla nodes only work on vanilla enemies. Vanilla NPCs have no health: `Hp` and `Mp` are 0 and `IsAlive` is always true; they cannot cast magic either.
+- `Npcs.Spawn` and `Allies.Spawn` can only spawn on the map that is currently writable.
+- A faction id is 1 to 64 characters, only `a-z`, `0-9`, `_` and `.`.

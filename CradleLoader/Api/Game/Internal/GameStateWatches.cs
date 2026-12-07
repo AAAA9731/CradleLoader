@@ -6,7 +6,7 @@ using XX;
 
 namespace CradleLoader.API
 {
-    /// <summary>昼夜、夜晚程度、危险度、天气。写入方法见 <c>NightController</c> 的补丁。</summary>
+    /// <summary>Day/night, night level, danger level and weather. Write methods: see the <c>NightController</c> patches.</summary>
     internal sealed class WorldStateWatch : GameStateWatch
     {
         internal static readonly WorldStateWatch Instance = new();
@@ -82,7 +82,7 @@ namespace CradleLoader.API
         }
     }
 
-    /// <summary>游戏语言。写入方法是 <c>TX.changeFamily</c>/<c>TX.reloadTx</c> 以及读配置的 <c>CFG.readBinary</c>。</summary>
+    /// <summary>Game language. Write methods are <c>TX.changeFamily</c>/<c>TX.reloadTx</c> and <c>CFG.readBinary</c>, which reads the config.</summary>
     internal sealed class LocaleWatch : GameStateWatch
     {
         internal static readonly LocaleWatch Instance = new();
@@ -98,7 +98,7 @@ namespace CradleLoader.API
             string locale = TX.getCurrentFamily()?.key;
             if (string.IsNullOrEmpty(locale))
             {
-                // 语言还没选定：那是初始化，不是一次切换。
+                // The language has not been chosen yet: that is initialization, not a switch.
                 return false;
             }
 
@@ -111,16 +111,16 @@ namespace CradleLoader.API
 
             Plugin.Logger.LogMessage($"[CradleLoader] Game language changed: {previous} -> {locale}.");
 
-            // CradleLoader 自身的先行订阅者（GameCallbackChannel.AddEarly，例如 UI 重建文案）先于公开订阅者调用。
+            // CradleLoader's own early subscribers (GameCallbackChannel.AddEarly, e.g. UI string rebuilds) are called before public subscribers.
             GameCallbackChannels.LocaleChanged.Publish(() => new LocaleChangedEventArgs(previous, locale));
             return true;
         }
     }
 
-    /// <summary>三种货币余额。写入方法是 <c>CoinEntry</c> 的各个改余额的方法。</summary>
+    /// <summary>Balances of the three currencies. Write methods are the balance-changing methods of <c>CoinEntry</c>.</summary>
     internal sealed class MoneyWatch : GameStateWatch
     {
-        // 静态字段按书写顺序初始化：Currencies 必须写在 Instance 前面，构造函数要用它。
+        // Static fields initialize in source order: Currencies must come before Instance, whose constructor uses it.
         static readonly GameCurrency[] Currencies = (GameCurrency[])Enum.GetValues(typeof(GameCurrency));
 
         internal static readonly MoneyWatch Instance = new();
@@ -150,7 +150,7 @@ namespace CradleLoader.API
         }
     }
 
-    /// <summary>四路音量。写入方法是 <c>SND</c> 的四个音量 setter，以及调用它们的选项菜单与读配置。</summary>
+    /// <summary>The four volume channels. Write methods are the four volume setters of <c>SND</c>, plus the options menu and config reading that call them.</summary>
     internal sealed class VolumeWatch : GameStateWatch
     {
         internal static readonly VolumeWatch Instance = new();
@@ -163,7 +163,7 @@ namespace CradleLoader.API
 
         protected override bool Observe(bool publish)
         {
-            // 下标与 GameVolumeChannel 的取值一一对应。
+            // Indices correspond one-to-one to GameVolumeChannel values.
             int[] volumes = { SND.master_volume, SND.volume, SND.voice_volume, SND.bgm_volume };
 
             for (int i = 0; i < volumes.Length; i++)
@@ -184,8 +184,8 @@ namespace CradleLoader.API
     }
 
     /// <summary>
-    /// 前台 BGM 与它是否在响。曲目只在 <c>BGM.replace</c>/<c>initBgm</c>/<c>BgmPlayer.releaseSheets</c> 里变；
-    /// "是否在响"由 CRI 播放器自己推进、没有托管层写入点，只能在原版每帧的 <c>BGM.runBGM</c> 里跟着读。
+    /// The foreground BGM and whether it is sounding. The track changes only in <c>BGM.replace</c>/<c>initBgm</c>/<c>BgmPlayer.releaseSheets</c>;
+    /// "sounding" is advanced by the CRI player itself with no managed write point, so it can only be read along in the game's per-frame <c>BGM.runBGM</c>.
     /// </summary>
     internal sealed class MusicWatch : GameStateWatch
     {
@@ -201,7 +201,7 @@ namespace CradleLoader.API
 
         protected override bool Observe(bool publish)
         {
-            // initBgm 之前前台播放器还不存在。
+            // The foreground player does not exist before initBgm.
             if (BGM.CurPl == null)
             {
                 return false;
@@ -234,8 +234,8 @@ namespace CradleLoader.API
     }
 
     /// <summary>
-    /// 任务追踪栏顶上那条任务。原版是惰性的：改任务的方法只置脏标记，<c>getHeadQuest</c> 读的时候才重算；
-    /// 这里在改任务的方法退出时读一次，让它当场重算出结果。
+    /// The quest at the top of the quest tracker. The game is lazy: quest-changing methods only set a dirty flag and <c>getHeadQuest</c> recomputes on read;
+    /// here it is read once when a quest-changing method exits, forcing the recomputation on the spot.
     /// </summary>
     internal sealed class FocusedQuestWatch : GameStateWatch
     {
@@ -279,8 +279,8 @@ namespace CradleLoader.API
     }
 
     /// <summary>
-    /// 全部插件的获得/启用状态。写入方法见强化品存储与 <c>ENHA</c> 的补丁。
-    /// 没人订阅 <c>EnhancerChanged</c> 时不比（返回"没有基线"，订阅之后的第一次写入前再取基线），存储每次增删物品都不白跑一遍目录。
+    /// Obtained/enabled state of all plugins. Write methods: see the enhancer storage and <c>ENHA</c> patches.
+    /// Not compared when nobody subscribes to <c>EnhancerChanged</c> (returns "no baseline"; the baseline is taken before the first write after subscribing), so storage adds/removes do not walk the catalog for nothing.
     /// </summary>
     internal sealed class EnhancerStateWatch : GameStateWatch
     {
@@ -321,7 +321,7 @@ namespace CradleLoader.API
                 }
             }
 
-            // 先整张记完基线再发：订阅者在回调里读别的插件，看到的已经是新值。
+            // Record the whole baseline before publishing: a subscriber reading another plugin in its callback already sees the new values.
             if (changes != null)
             {
                 foreach (EnhancerChangedEventArgs change in changes)
@@ -335,8 +335,8 @@ namespace CradleLoader.API
     }
 
     /// <summary>
-    /// 全部技能的获得/启用/操作方式。写入方法见 <c>PrSkill</c>/<c>SkillManager</c>/技能菜单的补丁。
-    /// 同 <see cref="EnhancerStateWatch"/>，没人订阅 <c>SkillChanged</c> 时不比。
+    /// Obtained/enabled/control mode of all skills. Write methods: see the <c>PrSkill</c>/<c>SkillManager</c>/skill menu patches.
+    /// Like <see cref="EnhancerStateWatch"/>, not compared when nobody subscribes to <c>SkillChanged</c>.
     /// </summary>
     internal sealed class SkillStateWatch : GameStateWatch
     {
@@ -391,7 +391,7 @@ namespace CradleLoader.API
         }
     }
 
-    /// <summary>各输入动作的按下/松开。写入方法是原版每帧的 <c>KEY.updatePressing</c> 与各个清按键的方法。</summary>
+    /// <summary>Press/release of each input action. Write methods are the game's per-frame <c>KEY.updatePressing</c> and the key-clearing methods.</summary>
     internal sealed class InputWatch : GameStateWatch
     {
         internal static readonly InputWatch Instance = new();

@@ -3,14 +3,14 @@ using System;
 namespace CradleLoader.Magic.Definitions
 {
     /// <summary>
-    /// 加在生成的提供器类型上。CradleLoader.Magic 启动时扫描模组程序集，调用它的 <c>BuildDefinition</c>
-    /// 取得 <see cref="MagicDefinition"/>。注册必须早于 <c>MagicSelector.readBinaryFrom</c>，
-    /// 所以不靠模组在 Awake 里调用注册函数。
+    /// Placed on generated provider types. CradleLoader.Magic scans mod assemblies at startup and calls their <c>BuildDefinition</c>
+    /// to get the <see cref="MagicDefinition"/>. Registration must happen before <c>MagicSelector.readBinaryFrom</c>,
+    /// so it does not rely on mods calling a register function in Awake.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class MagicDefinitionProviderAttribute : Attribute
     {
-        /// <summary>提供器类型上无参、返回 <see cref="MagicDefinition"/> 的静态方法名。</summary>
+        /// <summary>Name of the parameterless static method on the provider type that returns a <see cref="MagicDefinition"/>.</summary>
         public const string FactoryMethodName = "BuildDefinition";
     }
 }

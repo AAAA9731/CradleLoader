@@ -10,9 +10,9 @@ using Mono.Cecil;
 namespace CradleLoader.Preloader
 {
     /// <summary>
-    /// 预加载阶段的整理流程：扫描 <c>Mods/</c>，找循环依赖，按 MD5 判断哪些包要（重新）装，装包、删掉不再需要的产物，写状态文件。
-    /// 装一个包 = 包里的 dll 和生成的插件 dll 放进 <c>plugins/CradleLoader.Mods/&lt;Id&gt;/</c>，
-    /// <c>Res/</c> 放进 <c>content/Res/&lt;Id&gt;/</c>，<c>Data/&lt;模块名&gt;/</c> 放进 <c>content/&lt;模块名&gt;/&lt;Id&gt;/</c>。
+    /// Preload-phase sorting: scans <c>Mods/</c>, finds dependency cycles, uses MD5 to decide which packages need (re)installing, installs packages, deletes output no longer needed, and writes the state file.
+    /// Installing a package = its dlls and the generated plugin dll go into <c>plugins/CradleLoader.Mods/&lt;Id&gt;/</c>,
+    /// <c>Res/</c> goes into <c>content/Res/&lt;Id&gt;/</c>, and <c>Data/&lt;module&gt;/</c> goes into <c>content/&lt;module&gt;/&lt;Id&gt;/</c>.
     /// </summary>
     internal static class ModInstaller
     {
@@ -20,7 +20,7 @@ namespace CradleLoader.Preloader
         const string ResFolder = "Res";
         const string DataFolder = "Data";
 
-        /// <summary>整理一遍。<paramref name="gameVersion"/> 是预加载器编译时针对的游戏版本，<paramref name="runningVersion"/> 是从游戏文件读到的版本（读不到为 null）。</summary>
+        /// <summary>Runs one pass. <paramref name="gameVersion"/> is the game version the preloader was compiled for; <paramref name="runningVersion"/> is the version read from the game files (null if unreadable).</summary>
         internal static void Run(string gameVersion, string runningVersion)
         {
             ModsState previous = ReadPrevious();
@@ -31,14 +31,14 @@ namespace CradleLoader.Preloader
                 ProcessId = Process.GetCurrentProcess().Id,
             };
 
-            // 普通 BepInEx 插件：先执行上次在模组管理页提的启停请求（改名），再扫描，结果写进状态文件。要在下面列 plugins 里的程序集之前做。
+            // Ordinary BepInEx plugins: first apply the enable/disable requests from the mod manager (renames), then scan and write the results to the state file. Must run before the plugins assemblies are listed below.
             state.Plugins.AddRange(PluginScanner.Run(ModLayout.PluginsDir, ModLayout.PluginTogglesFile, ModLayout.ModPluginsDir,
                 new[] { Paths.BepInExAssemblyDirectory, Paths.ManagedPath }, message => ModPreloader.Logger.LogWarning(message)));
 
             Dictionary<string, ModInstallRecord> previousInstalls = PreviousInstalls(previous);
             bool sameLoader = previous != null && previous.Loader == state.Loader;
 
-            // 装错了版本：CradleLoader 本体这次不会启动，模组包也一个都不装，上次装的全部撤掉。
+            // Wrong version installed: CradleLoader itself will not start this time, so no mod package is installed and everything from last time is removed.
             if (gameVersion != null && runningVersion != null && !string.Equals(gameVersion, runningVersion, StringComparison.OrdinalIgnoreCase))
             {
                 ModPreloader.Logger.LogError($"This CradleLoader build targets AliceInCradle {gameVersion}, but the game is {runningVersion}. No mod package is installed this session.");
@@ -55,7 +55,7 @@ namespace CradleLoader.Preloader
             FailCycles(candidates);
             candidates = new ModDependencyGraph(candidates.Where(p => p.State == ModRecordState.Installed)).InstallOrder();
 
-            // 先判断哪些包没变：没变的直接沿用上次的产物，并占住它们的程序集名。
+            // First find unchanged packages: they reuse last time's output and claim their assembly names.
             Dictionary<string, string> external = ExternalAssemblies();
             var owners = new Dictionary<string, ModPackageRecord>(StringComparer.OrdinalIgnoreCase);
             var changed = new List<ModPackageRecord>();
@@ -87,7 +87,7 @@ namespace CradleLoader.Preloader
                 }
             }
 
-            // 没变的包当初让给别人的程序集，如果现在没人提供了，也要重装。
+            // Assemblies an unchanged package gave up to another package must be reinstalled if nobody provides them now.
             foreach (ModPackageRecord package in candidates.Where(p => p.Install != null && !changed.Contains(p)).ToList())
             {
                 if (package.Install.SkippedAssemblies.Any(name => !external.ContainsKey(name) && !(owners.TryGetValue(name, out ModPackageRecord owner) && owner != package)))
@@ -102,7 +102,7 @@ namespace CradleLoader.Preloader
                 }
             }
 
-            // 先撤：这次不装的、要重装的，都把上次的产物删掉。
+            // Remove first: delete last time's output for packages not installed this time and packages being reinstalled.
             var kept = new HashSet<string>(candidates.Where(p => p.Install != null && !changed.Contains(p)).Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
             foreach (KeyValuePair<string, ModInstallRecord> old in previousInstalls)
             {
@@ -112,7 +112,7 @@ namespace CradleLoader.Preloader
                 }
             }
 
-            // 再装：按依赖顺序，被依赖的包先装好，后面的包找入口类时才解析得到它的程序集。
+            // Then install in dependency order: dependencies are installed first so later packages can resolve their assemblies when looking for entry classes.
             foreach (ModPackageRecord package in candidates.Where(changed.Contains))
             {
                 try
@@ -138,7 +138,7 @@ namespace CradleLoader.Preloader
             LogSummary(packages, changed);
         }
 
-        /// <summary>依赖成环的包都判失败：它们谁也装不上，留着只会让 BepInEx 的依赖排序出错。</summary>
+        /// <summary>Fails every package on a dependency cycle: none of them can install, and keeping them would break BepInEx's dependency sorting.</summary>
         static void FailCycles(List<ModPackageRecord> candidates)
         {
             foreach (List<ModPackageRecord> cycle in new ModDependencyGraph(candidates).FindCycles())
@@ -153,7 +153,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>完整装一个包：插件目录、各模块的内容目录、生成的插件。出错时抛异常，调用方负责清理。</summary>
+        /// <summary>Fully installs one package: plugin folder, each module's content folder, the generated plugin. Throws on error; the caller cleans up.</summary>
         static void Install(ModPackageRecord package, Dictionary<string, string> external, Dictionary<string, ModPackageRecord> owners)
         {
             ModInstallRecord install = package.Install;
@@ -231,7 +231,7 @@ namespace CradleLoader.Preloader
                     }
                     catch (BadImageFormatException)
                     {
-                        // 不是托管程序集（原生库之类）：原样放进去，不参与入口类查找和同名判断。
+                        // Not a managed assembly (native library etc.): copied as is, excluded from the entry class search and name clash checks.
                         written.Add((null, dll, bytes));
                         continue;
                     }
@@ -270,7 +270,7 @@ namespace CradleLoader.Preloader
                     }
                 }
 
-                // 调试符号、XML 文档等跟着同名的 dll 走：dll 没放进去，它们也不放。
+                // Debug symbols, XML docs, etc. follow the dll with the same name: if the dll was not copied, neither are they.
                 foreach (ModSourceFile file in assemblyExtras)
                 {
                     string fileName = Path.GetFileName(file.Path);
@@ -285,7 +285,7 @@ namespace CradleLoader.Preloader
                 install.SkippedAssemblies.AddRange(skipped);
                 install.Files.Add(ModLayout.ToStatePath(ModPluginGenerator.Generate(package, entry, pluginDir)));
 
-                // 基类解析不了（多半是依赖的模组包还没装），入口可能没找全：不记哈希，下次启动哈希对不上就重装并重新找。
+                // A base class could not be resolved (usually a mod package dependency not yet installed), so entry classes may be missing: skip the hash so the mismatch reinstalls and searches again next launch.
                 if (entryUnresolved)
                 {
                     install.Hash = null;
@@ -321,11 +321,11 @@ namespace CradleLoader.Preloader
             return target;
         }
 
-        /// <summary>上次的产物都还在（玩家没手动删过）。</summary>
+        /// <summary>All of last time's output still exists (the player has not deleted any by hand).</summary>
         static bool IsIntact(ModInstallRecord install)
             => install.Files.All(f => File.Exists(ModLayout.FromStatePath(f)));
 
-        /// <summary>删掉一个包的产物目录。只删插件根和内容根之下的目录，状态文件被改坏了也不会删到别处去。<paramref name="quiet"/> 用于清理装到一半失败的包，不另记日志。</summary>
+        /// <summary>Deletes a package's output folders. Only folders under the plugin root and content root are deleted, so a corrupted state file cannot delete anything elsewhere. <paramref name="quiet"/> is for cleaning up a half-installed package and logs nothing extra.</summary>
         static void RemoveArtifacts(string id, ModInstallRecord install, bool quiet = false)
         {
             if (install == null)
@@ -345,7 +345,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>装之前清掉这个 Id 名下可能残留的目录（例如上次整理到一半被打断）。</summary>
+        /// <summary>Before installing, clears folders that may be left under this Id (e.g. the last pass was interrupted).</summary>
         static void ClearPackageDirectories(string id)
         {
             DeleteOwnedDirectory(ModLayout.PluginDirectoryOf(id));
@@ -358,7 +358,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>插件根与内容根都归预加载器管：不属于本次已装的包的目录和文件都删掉。</summary>
+        /// <summary>The plugin root and content root belong to the preloader: folders and files not belonging to a package installed this time are deleted.</summary>
         static void Sweep(HashSet<string> installed)
         {
             SweepRoot(ModLayout.ModPluginsDir, installed);
@@ -382,7 +382,7 @@ namespace CradleLoader.Preloader
                 return;
             }
 
-            // 根本身是联接或符号链接时不枚举：它指向的是别处的文件夹，不是 CradleLoader 建的。
+            // Do not enumerate when the root itself is a junction or symlink: it points at a folder elsewhere that CradleLoader did not create.
             if (IsLink(root))
             {
                 ModPreloader.Logger.LogWarning($"Skipping {root}: it is a link, not a folder created by CradleLoader.");
@@ -410,7 +410,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>删掉插件根或内容根之下的一个目录；返回是否真的删了。删不掉只记警告。</summary>
+        /// <summary>Deletes one folder under the plugin root or content root; returns whether it was actually deleted. Failure only logs a warning.</summary>
         static bool DeleteOwnedDirectory(string dir)
         {
             if (!Directory.Exists(dir))
@@ -437,8 +437,8 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 递归删目录。联接和符号链接只删链接本身、不跟进去：不然会顺着链接把安装根以外的文件也删掉。
-        /// 文件夹包复制过来的文件可能带只读属性，删文件前先去掉；链接文件不去，那样会改到链接指向的文件上。
+        /// Deletes a folder recursively. Junctions and symlinks are removed as links without following them; otherwise files outside the install root would be deleted through the link.
+        /// Files copied from folder packages may be read-only, so the attribute is cleared before deleting; not for link files, since that would change the link target.
         /// </summary>
         static void DeleteTree(string dir)
         {
@@ -473,7 +473,7 @@ namespace CradleLoader.Preloader
             Directory.Delete(dir, false);
         }
 
-        /// <summary>是不是联接或符号链接（重解析点）；取属性失败（路径不存在等）时按不是处理。</summary>
+        /// <summary>Whether this is a junction or symlink (reparse point); false when the attributes cannot be read (path missing etc.).</summary>
         static bool IsLink(string path)
         {
             try
@@ -487,8 +487,8 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 模组包以外已经有的程序集：程序集名 → dll 路径，来自 BepInEx/core、游戏的 Managed、patchers 和 plugins（不含模组包的插件根），同名的先到先得。
-        /// 包里有同名 dll 时不放进去，运行时用已有的那份；找入口类时基类链走到普通插件或库里，也从这里找到 dll 去解析。
+        /// Assemblies that already exist outside mod packages: assembly name → dll path, from BepInEx/core, the game's Managed, patchers and plugins (excluding the mod package plugin root); first one wins on name clashes.
+        /// A package dll with the same name is not copied, and the existing one is used at runtime; when the entry class search reaches an ordinary plugin or library in the base class chain, its dll is also found here for resolution.
         /// </summary>
         static Dictionary<string, string> ExternalAssemblies()
         {
@@ -517,7 +517,7 @@ namespace CradleLoader.Preloader
             return paths;
         }
 
-        /// <summary>游戏（Managed，含系统库）或 BepInEx/core 自带的程序集：它们不引用 CradleLoader，里面不可能有 CLMod 的子类。</summary>
+        /// <summary>Assemblies of the game (Managed, including system libraries) or BepInEx/core: they do not reference CradleLoader, so they cannot contain CLMod subclasses.</summary>
         static bool IsGameOrBepInEx(Dictionary<string, string> external, string name)
             => external.TryGetValue(name, out string path)
                && (ModLayout.IsUnder(path, Paths.ManagedPath) || ModLayout.IsUnder(path, Paths.BepInExAssemblyDirectory));
@@ -535,7 +535,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>上次装好的包：Id → 产物清单。</summary>
+        /// <summary>Packages installed last time: Id → output list.</summary>
         static Dictionary<string, ModInstallRecord> PreviousInstalls(ModsState previous)
         {
             var installs = new Dictionary<string, ModInstallRecord>(StringComparer.OrdinalIgnoreCase);
@@ -556,8 +556,8 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 预加载器本身的指纹：程序集的 MVID（代码一变就变）、针对的游戏版本、BepInEx 版本。
-        /// 和上次不同时所有包都重装，生成的插件跟着新的生成方式和新的 BepInEx 走。
+        /// Fingerprint of the preloader itself: the assembly MVID (changes with any code change), the target game version, the BepInEx version.
+        /// When it differs from last time, all packages are reinstalled so generated plugins follow the new generation code and the new BepInEx.
         /// </summary>
         static string Fingerprint(string gameVersion)
             => $"{typeof(ModInstaller).Assembly.ManifestModule.ModuleVersionId:N}|{gameVersion}|{Paths.BepInExVersion}";
@@ -574,7 +574,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>装包出错：清单或包内容的问题只记一行；其它异常带上完整堆栈。</summary>
+        /// <summary>Package install error: manifest or package content problems log one line; other exceptions include the full stack trace.</summary>
         static void Fail(ModPackageRecord package, Exception exception)
         {
             string file = Path.GetFileName(package.SourcePath);

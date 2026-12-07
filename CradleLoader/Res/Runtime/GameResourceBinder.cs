@@ -6,9 +6,9 @@ using CradleLoader.Res.Pxls;
 namespace CradleLoader.Res.Runtime
 {
     /// <summary>
-    /// 回填 <see cref="CLGameResourceAttribute"/> 字段；与 <see cref="AutoBindScanner"/> 并行但不建 <c>ModResources</c> 也不看 <see cref="CLResourceFolderAttribute"/>，因为借用原版资源不需要挂载目录。
-    /// <see cref="GamePxlsLease"/> 字段立即填好，是否加载好看句柄的 <c>IsReady</c>。<c>PxlCharacter</c>/<c>MImage</c> 字段只取一次：
-    /// 启动时原版还没读任何 PXLS，所以等游戏资源就绪后再取，那时原版还没加载的资源会留空并记警告。
+    /// Fills <see cref="CLGameResourceAttribute"/> fields; runs alongside <see cref="AutoBindScanner"/> but creates no <c>ModResources</c> and ignores <see cref="CLResourceFolderAttribute"/>, because borrowing game resources needs no mount folder.
+    /// <see cref="GamePxlsLease"/> fields are filled immediately; whether loaded is the handle's <c>IsReady</c>. <c>PxlCharacter</c>/<c>MImage</c> fields are read once:
+    /// at startup the game has not read any PXLS, so they are read after game assets are ready; resources the game has not loaded by then stay empty with a warning.
     /// </summary>
     internal static class GameResourceBinder
     {

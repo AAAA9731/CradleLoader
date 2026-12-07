@@ -8,32 +8,32 @@ using XX;
 namespace CradleLoader.Settings.UI
 {
     /// <summary>
-    /// 0.30 设置界面的"恢复初始设置"弹窗：原版右侧的勾选项（普通设置 / 特殊设置 / 隐藏的特殊设置）之后追加
-    /// "CradleLoader 设置"和"模组设置"两项。确认时把勾选的那类设置项全部恢复默认值：它们都在模组设置页里，不属于任何分类页，
-    /// 所以不看左侧"仅此页 / 全部页"的范围（那只管原版设置项）；
-    /// 与原版一样只改内存里的值，退出设置界面时点"取消"会整体回滚（<see cref="SettingsStore.Revert"/>）。
-    /// 补丁在 Settings/UI/Patch 的 <c>Patch_UiCFG_ResetPrompt</c>。
+    /// The "Restore default settings" prompt of the 0.30 settings screen: after the game's checkboxes on the right (normal settings / special settings / hidden special settings), appends
+    /// "CradleLoader settings" and "Mod settings". On confirm, every setting of the checked kinds returns to its default: they all live on the mod settings page, not on any category page,
+    /// so the "this page only / all pages" scope on the left (which only covers the game's settings) is ignored;
+    /// like the game, only in-memory values change, and "Cancel" on leaving the settings screen rolls everything back (<see cref="SettingsStore.Revert"/>).
+    /// The patch is <c>Patch_UiCFG_ResetPrompt</c> in Settings/UI/Patch.
     /// </summary>
     internal static class SettingsResetPrompt
     {
-        /// <summary>原版一个勾选项占的高度：<c>h = 28</c> + <c>margin_h = 10</c>。</summary>
+        /// <summary>Height of one of the game's checkboxes: <c>h = 28</c> + <c>margin_h = 10</c>.</summary>
         const float RowHeight = 38f;
 
-        /// <summary>追加的勾选项个数。</summary>
+        /// <summary>Number of appended checkboxes.</summary>
         const int ExtraRows = 2;
 
-        /// <summary>追加的两个勾选项位于勾选组末尾（见 <see cref="ExtendKeys"/>），下标由勾选组总数推出。</summary>
+        /// <summary>The two appended checkboxes sit at the end of the group (see <see cref="ExtendKeys"/>), so their index is derived from the group's total count.</summary>
         static int LoaderIndexOf(BtnContainer<aBtn> checks) => checks.Length - ExtraRows;
 
         static int ModsIndexOf(BtnContainer<aBtn> checks) => checks.Length - 1;
 
         /// <summary>
-        /// 两项是否真的追加上了：<c>initResetPrompt</c> 的 transpiler 失败时勾选组仍是原版那几项，
-        /// 这时按末尾倒推下标会指到原版勾选项上，必须整体跳过。
+        /// Whether the two items were really appended: if the <c>initResetPrompt</c> transpiler failed, the group still has only the game's items,
+        /// and counting back from the end would point at the game's checkboxes, so everything must be skipped.
         /// </summary>
         static bool keysExtended;
 
-        /// <summary>transpiler 调用：在原版勾选项文字数组后面接上两项。</summary>
+        /// <summary>Called by the transpiler: appends two items after the game's checkbox text array.</summary>
         internal static string[] ExtendKeys(string[] keys)
         {
             keys ??= [];
@@ -46,12 +46,12 @@ namespace CradleLoader.Settings.UI
             ];
         }
 
-        /// <summary>transpiler 调用：弹窗高度加上追加的两行。</summary>
+        /// <summary>Called by the transpiler: the prompt height grows by the two appended rows.</summary>
         internal static float Height(float vanilla) => vanilla + ExtraRows * RowHeight;
 
         /// <summary>
-        /// <c>initResetPrompt</c> 后置（每次打开弹窗都会调）：没有第三方模组设置时"模组设置"一项锁住并取消勾选（CradleLoader 自己总有设置，那一项不用锁）；
-        /// 再补上手柄导航：原版"重置"按钮向上直接连到它自己的最后一项，会跳过追加的两项。
+        /// Postfix of <c>initResetPrompt</c> (called on every prompt open): with no third-party mod settings, the "Mod settings" item is locked and unchecked (CradleLoader always has settings, so that item needs no lock);
+        /// also fixes gamepad navigation: the game links up from the "Reset" button straight to its own last item, skipping the two appended ones.
         /// </summary>
         internal static void AfterOpen(UiCFG cfg)
         {
@@ -93,7 +93,7 @@ namespace CradleLoader.Settings.UI
             check.SetLocked(!hasGroups);
         }
 
-        /// <summary><c>fnClickResetPrompt</c> 前置：按下"重置"时，在原版处理之前重置勾选的 CradleLoader / 模组设置。</summary>
+        /// <summary>Prefix of <c>fnClickResetPrompt</c>: on "Reset", resets the checked CradleLoader / mod settings before the game's own handling.</summary>
         internal static void OnSubmit(UiCFG cfg)
         {
             BtnContainer<aBtn> checks = cfg.BConResetChecks;

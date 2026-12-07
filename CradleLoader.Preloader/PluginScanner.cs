@@ -8,9 +8,9 @@ using Mono.Cecil;
 namespace CradleLoader.Preloader
 {
     /// <summary>
-    /// 普通 BepInEx 插件的启停与扫描，在 BepInEx 加载插件之前运行（由 <see cref="ModInstaller.Run"/> 调用）。
-    /// 先执行 CradleLoader 本体留下的启停请求（<see cref="PluginToggleFile"/>：<c>X.dll</c> 和 <c>X.dll.disabled</c> 互相改名），
-    /// 再扫描插件目录，结果写进状态文件，模组管理页据此列出插件。
+    /// Enables/disables and scans ordinary BepInEx plugins before BepInEx loads plugins (called from <see cref="ModInstaller.Run"/>).
+    /// First applies the enable/disable requests left by CradleLoader (<see cref="PluginToggleFile"/>: renaming between <c>X.dll</c> and <c>X.dll.disabled</c>),
+    /// then scans the plugins folder and writes the results to the state file, which the mod manager uses to list plugins.
     /// </summary>
     internal static class PluginScanner
     {
@@ -19,23 +19,23 @@ namespace CradleLoader.Preloader
         const string StringTypeName = "System.String";
         const string ObjectTypeName = "System.Object";
 
-        /// <summary><c>BepInEx.DependencyFlags.SoftDependency</c>。</summary>
+        /// <summary><c>BepInEx.DependencyFlags.SoftDependency</c>.</summary>
         const int SoftDependencyFlag = 2;
 
-        /// <summary>沿基类链找依赖的层数上限，防止程序集里出现环或异常长的继承链。</summary>
+        /// <summary>Maximum depth when following the base class chain for dependencies, guarding against cycles or abnormally long inheritance chains in an assembly.</summary>
         const int MaxBaseDepth = 64;
 
         /// <summary>
-        /// 执行请求（执行完删掉请求文件），再扫描 <paramref name="pluginsDir"/> 下所有子目录里的 <c>*.dll</c> 和 <c>*.dll.disabled</c>，
-        /// 跳过 <paramref name="excludedDir"/>（模组包生成的插件）和 CradleLoader 自己（插件 GUID 为 <see cref="ModLayout.LoaderGuid"/> 的 dll）。
-        /// 不抛异常：执行或读取失败的记进对应记录的 <see cref="PluginFileRecord.Problem"/>，别的交给 <paramref name="log"/>。
+        /// Applies the requests (deleting the request file afterwards), then scans <c>*.dll</c> and <c>*.dll.disabled</c> in all subfolders of <paramref name="pluginsDir"/>,
+        /// skipping <paramref name="excludedDir"/> (plugins generated for mod packages) and CradleLoader itself (the dll with plugin GUID <see cref="ModLayout.LoaderGuid"/>).
+        /// Does not throw: failures applying or reading go into the matching record's <see cref="PluginFileRecord.Problem"/>, everything else goes to <paramref name="log"/>.
         /// </summary>
-        /// <param name="pluginsDir">BepInEx 的插件目录（<c>BepInEx/plugins</c>）。</param>
-        /// <param name="requestFile">启停请求文件（<see cref="ModLayout.PluginTogglesFile"/>）。</param>
-        /// <param name="excludedDir">不扫描的目录（<see cref="ModLayout.ModPluginsDir"/>）。</param>
-        /// <param name="resolverDirectories">Cecil 读特性参数里的枚举时找程序集的目录（BepInEx/core、游戏的 Managed）。</param>
-        /// <param name="log">警告输出。</param>
-        /// <returns>插件 dll 的记录，按相对路径排序（不区分大小写）。</returns>
+        /// <param name="pluginsDir">BepInEx plugins folder (<c>BepInEx/plugins</c>).</param>
+        /// <param name="requestFile">Enable/disable request file (<see cref="ModLayout.PluginTogglesFile"/>).</param>
+        /// <param name="excludedDir">Folder not scanned (<see cref="ModLayout.ModPluginsDir"/>).</param>
+        /// <param name="resolverDirectories">Folders Cecil searches for assemblies when reading enums in attribute arguments (BepInEx/core, the game's Managed).</param>
+        /// <param name="log">Warning output.</param>
+        /// <returns>Records of plugin dlls, sorted by relative path (case-insensitive).</returns>
         internal static List<PluginFileRecord> Run(string pluginsDir, string requestFile, string excludedDir,
             IEnumerable<string> resolverDirectories, Action<string> log)
         {
@@ -63,7 +63,7 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 执行启停请求，删掉请求文件。执行失败的原因按相对路径返回，扫描时记进对应的记录。
+        /// Applies the enable/disable requests and deletes the request file. Failure reasons are returned by relative path and recorded on the matching records during the scan.
         /// </summary>
         static Dictionary<string, string> ApplyRequests(string pluginsDir, string requestFile, string excludedDir, Action<string> log)
         {
@@ -115,8 +115,8 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 按请求把 <c>X.dll</c>（<paramref name="enabledPath"/>）和 <c>X.dll.disabled</c>（<paramref name="disabledPath"/>）互相改名。
-        /// 已经是要的状态时什么都不做；禁用时两个都在就不覆盖，原因记进 <paramref name="problems"/>。
+        /// Renames <c>X.dll</c> (<paramref name="enabledPath"/>) and <c>X.dll.disabled</c> (<paramref name="disabledPath"/>) as requested.
+        /// Does nothing when already in the requested state; when disabling with both files present, nothing is overwritten and the reason goes into <paramref name="problems"/>.
         /// </summary>
         static void Toggle(string rel, string enabledPath, string disabledPath, bool enabled,
             Dictionary<string, string> problems, Action<string> log)
@@ -161,7 +161,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>请求里的路径必须是插件目录之下的 <c>.dll</c> 相对路径，不能跳出去。</summary>
+        /// <summary>Paths in requests must be relative <c>.dll</c> paths under the plugins folder and cannot escape it.</summary>
         static bool IsValidRelativePath(string rel)
         {
             if (string.IsNullOrEmpty(rel) || rel.IndexOf(':') >= 0 || rel[0] == '/' || rel[0] == '\\')
@@ -178,7 +178,7 @@ namespace CradleLoader.Preloader
                || name.EndsWith(ModLayout.DllSuffix + ModLayout.DisabledSuffix, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
-        /// 扫描插件目录，把要列出的 dll 记进 <paramref name="records"/>；用掉的 <paramref name="problems"/> 项会被移除。
+        /// Scans the plugins folder and records the dlls to list in <paramref name="records"/>; used <paramref name="problems"/> entries are removed.
         /// </summary>
         static void Scan(string pluginsDir, string excludedDir, IEnumerable<string> resolverDirectories,
             Dictionary<string, string> problems, Action<string> log, List<PluginFileRecord> records)
@@ -224,7 +224,7 @@ namespace CradleLoader.Preloader
                     }
                     catch (BadImageFormatException)
                     {
-                        // 本地的非 .NET 文件不是插件；禁用的照样列出来，玩家才能重新启用。
+                        // Local non-.NET files are not plugins; disabled ones are still listed so the player can enable them again.
                         if (enabled)
                         {
                             continue;
@@ -245,13 +245,13 @@ namespace CradleLoader.Preloader
                         readProblem = "Could not read the plugin information: " + ex.Message;
                     }
 
-                    // 没有 [BepInPlugin] 的是库 dll，不列出。
+                    // A dll without [BepInPlugin] is a library and is not listed.
                     if (readProblem == null && plugins.Count == 0)
                     {
                         continue;
                     }
 
-                    // CradleLoader 自己不列出。
+                    // CradleLoader itself is not listed.
                     if (plugins.Any(p => string.Equals(p.Guid, ModLayout.LoaderGuid, StringComparison.Ordinal)))
                     {
                         continue;
@@ -270,7 +270,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>读程序集顶层类型上的 <c>[BepInPlugin]</c>（和 BepInEx 一样不看嵌套类型）；没有就返回空表。</summary>
+        /// <summary>Reads <c>[BepInPlugin]</c> on the assembly's top-level types (nested types are ignored, as in BepInEx); returns an empty list when there is none.</summary>
         static List<PluginRecord> ReadPlugins(string file, IAssemblyResolver resolver)
         {
             var plugins = new List<PluginRecord>();
@@ -307,7 +307,7 @@ namespace CradleLoader.Preloader
                 }
                 catch (Exception)
                 {
-                    // 这一项读不出就跳过，别的依赖照常记录。
+                    // If this entry cannot be read, skip it; other dependencies are still recorded.
                 }
             }
 
@@ -315,8 +315,8 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// 类型自己和基类链上声明的 <c>[BepInDependency]</c>，和 BepInEx 的规则一致（它用 <c>inherit: true</c> 沿基类收集，到 <c>System.Object</c> 为止）：
-        /// 基类上声明的依赖对派生的插件同样生效。
+        /// <c>[BepInDependency]</c> declared on the type itself and its base class chain, matching BepInEx's rule (it collects with <c>inherit: true</c> along base classes up to <c>System.Object</c>):
+        /// dependencies declared on a base class also apply to derived plugins.
         /// </summary>
         static IEnumerable<CustomAttribute> DependencyAttributes(TypeDefinition type)
         {
@@ -335,7 +335,7 @@ namespace CradleLoader.Preloader
             }
         }
 
-        /// <summary>基类的定义；到 <c>System.Object</c> 为止。基类解析不了（所在程序集找不到或读不了）时返回 null，依赖就只取到这一层。</summary>
+        /// <summary>Definition of the base class, up to <c>System.Object</c>. Returns null when the base class cannot be resolved (its assembly is missing or unreadable), so dependencies stop at this level.</summary>
         static TypeDefinition BaseDefinition(TypeDefinition type)
         {
             if (type.BaseType == null || type.BaseType.FullName == ObjectTypeName)
@@ -354,8 +354,8 @@ namespace CradleLoader.Preloader
         }
 
         /// <summary>
-        /// <c>[BepInDependency]</c>：第 0 个参数是 GUID；之后的参数里，字符串是版本范围，其它的是 <c>DependencyFlags</c>（看软依赖位）。
-        /// 不同的构造函数重载里 flags 的位置不同，所以不按固定下标取。
+        /// <c>[BepInDependency]</c>: argument 0 is the GUID; among the following arguments, strings are version ranges and others are <c>DependencyFlags</c> (checked for the soft dependency bit).
+        /// The position of flags differs between constructor overloads, so no fixed index is used.
         /// </summary>
         static PluginDependencyRecord ReadDependency(CustomAttribute attribute)
         {

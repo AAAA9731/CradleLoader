@@ -5,9 +5,9 @@ using XX;
 
 namespace CradleLoader.Particles
 {
-    // 0.30 起 getParticleScript 多了 (KeyValuePair<MTI, string>) 重载，这里写明参数，否则 Harmony 因重载歧义拒绝打补丁。
-    // addAdditionalFile 的 MTI 为 null 时，原版走的是这个 string 重载，运行时文件由此拦截。
-    // 只拦合并后的运行时文件：模组的 .ceffect 已全部合并进它。按模组文件名拦截会把同名的原版文件（magic、item、ui 等）整份顶掉。
+    // Since 0.30 getParticleScript has a (KeyValuePair<MTI, string>) overload, so the parameters are spelled out here; otherwise Harmony refuses to patch because of the ambiguous overload.
+    // When addAdditionalFile's MTI is null, the game takes this string overload, which is where the runtime file is intercepted.
+    // Only the merged runtime file is intercepted: all mod .ceffect files are merged into it. Intercepting by mod file name would wholly replace vanilla files with the same name (magic, item, ui, etc.).
     [HarmonyPatch(typeof(EfParticleManager), "getParticleScript", new[] { typeof(string) })]
     internal static class CEffectParticleScriptPatch
     {

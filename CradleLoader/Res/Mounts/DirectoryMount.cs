@@ -3,7 +3,7 @@ using System.IO;
 
 namespace CradleLoader.Res.Mounts
 {
-    /// <summary>一个磁盘根目录。先按原样的大小写找，找不到再查大小写不敏感的索引；索引第一次用到时建立，之后不更新（运行期间素材目录不变）。</summary>
+    /// <summary>One root folder on disk. Looks up with the exact casing first, then falls back to a case-insensitive index; the index is built on first use and never updated (resource folders do not change at runtime).</summary>
     internal sealed class DirectoryMount
     {
         internal string RootPath { get; }
@@ -20,7 +20,7 @@ namespace CradleLoader.Res.Mounts
             RegistrationOrder = registrationOrder;
         }
 
-        /// <summary>精确大小写命中。</summary>
+        /// <summary>Exact-case hit.</summary>
         internal bool TryResolveExact(string relativePath, out string absolutePath)
         {
             string combined = Path.Combine(RootPath, relativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -35,7 +35,7 @@ namespace CradleLoader.Res.Mounts
             return false;
         }
 
-        /// <summary>大小写不敏感兜底；<paramref name="actualRelativeCasing"/> 是磁盘上的真实大小写，用于警告。</summary>
+        /// <summary>Case-insensitive fallback; <paramref name="actualRelativeCasing"/> is the real casing on disk, used for the warning.</summary>
         internal bool TryResolveCaseInsensitive(string relativePath, out string absolutePath, out string actualRelativeCasing)
         {
             EnsureIndexed();

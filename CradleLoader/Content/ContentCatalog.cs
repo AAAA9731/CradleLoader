@@ -3,19 +3,19 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Content
 {
-    /// <summary>内容注册撞了同一个 Key 时的处置方式。</summary>
+    /// <summary>How to handle two content registrations with the same Key.</summary>
     internal enum ContentConflictPolicy
     {
-        /// <summary>发现冲突立刻抛 <see cref="InvalidOperationException"/>，调用方自行处理（通常是单条报告并跳过这一条）。</summary>
+        /// <summary>Throws <see cref="InvalidOperationException"/> on conflict; the caller handles it (usually reports that one entry and skips it).</summary>
         ThrowImmediately,
 
-        /// <summary>发现冲突返回 <c>false</c>，保留先注册的一方，由调用方处理冲突。</summary>
+        /// <summary>Returns <c>false</c> on conflict and keeps the first registration; the caller handles the conflict.</summary>
         KeepFirst,
     }
 
     /// <summary>
-    /// 按 Key 注册的内容目录，处理"两个来源注册了同一个 Key"的冲突。
-    /// 同一来源（<c>source</c> 相同）重复注册同一个 Key 是覆盖，不同来源才是冲突。
+    /// Content catalog keyed by Key that handles "two sources registered the same Key" conflicts.
+    /// Re-registering a Key from the same source (same <c>source</c>) overwrites it; only different sources conflict.
     /// </summary>
     internal sealed class ContentCatalog<TKey, TValue>
     {
@@ -28,7 +28,7 @@ namespace CradleLoader.Content
             this.policy = policy;
         }
 
-        /// <summary>当前目录内容的一份快照拷贝。</summary>
+        /// <summary>A snapshot copy of the catalog's current contents.</summary>
         public IReadOnlyDictionary<TKey, TValue> Snapshot
         {
             get
@@ -44,9 +44,9 @@ namespace CradleLoader.Content
         }
 
         /// <summary>
-        /// 注册一个 Key。同一来源重复注册视为覆盖（返回 <c>true</c>，覆盖发生时回调 <paramref name="onSameSourceOverwrite"/>）；
-        /// 不同来源注册已存在的 Key 是冲突，按构造时选定的策略处置：<see cref="ContentConflictPolicy.ThrowImmediately"/> 立刻抛出，
-        /// <see cref="ContentConflictPolicy.KeepFirst"/> 返回 <c>false</c>，先注册的一方保留。
+        /// Registers a Key. Re-registering from the same source overwrites (returns <c>true</c> and calls <paramref name="onSameSourceOverwrite"/> when it happens);
+        /// registering an existing Key from a different source is a conflict, handled by the policy chosen at construction: <see cref="ContentConflictPolicy.ThrowImmediately"/> throws at once,
+        /// <see cref="ContentConflictPolicy.KeepFirst"/> returns <c>false</c> and keeps the first registration.
         /// </summary>
         public bool TryRegister(TKey key, TValue value, string source, Action<string> onSameSourceOverwrite = null)
         {
@@ -73,7 +73,7 @@ namespace CradleLoader.Content
             return true;
         }
 
-        /// <summary>移除一个 Key。</summary>
+        /// <summary>Removes a Key.</summary>
         public bool Remove(TKey key) => entries.Remove(key);
 
         public bool TryGet(TKey key, out TValue value)

@@ -6,18 +6,18 @@ using CradleLoader.Addons.Authoring;
 
 namespace CradleLoader.Addons.Runtime
 {
-    /// <summary>修正的操作类型。</summary>
+    /// <summary>Operation type of a modifier.</summary>
     public enum ModifierOperation
     {
-        /// <summary>加上 <c>Value</c>。</summary>
+        /// <summary>Adds <c>Value</c>.</summary>
         Add,
-        /// <summary>乘以 <c>Value</c>。</summary>
+        /// <summary>Multiplies by <c>Value</c>.</summary>
         Multiply,
-        /// <summary>替换为 <c>Value</c>。</summary>
+        /// <summary>Replaces with <c>Value</c>.</summary>
         Override,
     }
 
-    /// <summary>一条数值修正，构造后只读。</summary>
+    /// <summary>A single stat modifier, read-only after construction.</summary>
     public sealed class ModifierContribution
     {
         internal ModifierContribution(
@@ -34,22 +34,22 @@ namespace CradleLoader.Addons.Runtime
             Priority = priority;
         }
 
-        /// <summary>登记者的 id。</summary>
+        /// <summary>Id of the registrant.</summary>
         public string SourceId { get; }
-        /// <summary>被修正的属性 id（Addons id 格式）。</summary>
+        /// <summary>Id of the modified stat (Addons id format).</summary>
         public string StatId { get; }
-        /// <summary>修正的操作类型，见 <see cref="ModifierOperation"/>。</summary>
+        /// <summary>Operation type of the modifier; see <see cref="ModifierOperation"/>.</summary>
         public ModifierOperation Operation { get; }
-        /// <summary>修正的数值。</summary>
+        /// <summary>The modifier's value.</summary>
         public double Value { get; }
-        /// <summary>排序键，同一操作类型内小的先应用；相同时按 <see cref="SourceId"/> 排。</summary>
+        /// <summary>Sort key; within one operation type lower applies first, ties are ordered by <see cref="SourceId"/>.</summary>
         public int Priority { get; }
     }
 
-    /// <summary>数值修正的登记表。</summary>
+    /// <summary>Registry of stat modifiers.</summary>
     public interface IModifierSink
     {
-        /// <summary>登记一条修正，返回的对象 Dispose 时撤掉这一条。</summary>
+        /// <summary>Registers a modifier; disposing the returned object removes it.</summary>
         IDisposable Contribute(
             string sourceId,
             string statId,
@@ -57,13 +57,13 @@ namespace CradleLoader.Addons.Runtime
             double value,
             int priority = 0);
 
-        /// <summary>算出 <paramref name="statId"/> 修正后的值：先应用全部 Add，再 Multiply，最后 Override，与登记顺序无关。</summary>
+        /// <summary>Computes the modified value of <paramref name="statId"/>: all Add first, then Multiply, then Override, regardless of registration order.</summary>
         double Evaluate(string statId, double baseValue);
 
-        /// <summary>取 <paramref name="statId"/> 的全部修正，按 priority、sourceId、操作类型排序。</summary>
+        /// <summary>Gets all modifiers of <paramref name="statId"/>, sorted by priority, sourceId and operation type.</summary>
         IReadOnlyList<ModifierContribution> GetContributions(string statId);
 
-        /// <summary>撤掉 <paramref name="sourceId"/> 登记的全部修正。</summary>
+        /// <summary>Removes all modifiers registered by <paramref name="sourceId"/>.</summary>
         void RemoveSource(string sourceId);
     }
 
@@ -94,8 +94,8 @@ namespace CradleLoader.Addons.Runtime
         }
 
         /// <summary>
-        /// 求值顺序固定为 Add → Multiply → Override，与注册顺序无关。同一操作内按 priority、SourceId 排序后依次应用，
-        /// 所以 Override 以排序最后的一个为准。
+        /// Evaluation order is always Add → Multiply → Override, regardless of registration order. Within one operation modifiers are applied in priority, SourceId order,
+        /// so the last one in sort order wins for Override.
         /// </summary>
         public double Evaluate(string statId, double baseValue)
         {

@@ -10,34 +10,34 @@ namespace CradleLoader
         public static partial class Game
         {
             /// <summary>
-            /// 游戏内插件（原版 <c>ENHA.Enhancer</c>）：目录查找、槽位，以及获得/移除/启用这几个要绕坑的写操作。
-            /// 插件定义在资源加载时建一次，新游戏/读档不重建；"获得"看强化品存储里有没有对应物品，"启用"看那件物品的 grade。
-            /// 状态变化（不论谁改的）发 <see cref="Callbacks.EnhancerChanged"/>。
+            /// In-game plugins (the game's <c>ENHA.Enhancer</c>): catalog lookup, slots, and the obtain/remove/enable writes that need care around pitfalls.
+            /// Plugin definitions are built once at asset load and not rebuilt on new game/load; "obtained" means the matching item is in enhancer storage, "enabled" depends on that item's grade.
+            /// State changes (by anyone) publish <see cref="Callbacks.EnhancerChanged"/>.
             /// </summary>
             public static class Enhancers
             {
-                /// <summary>贵重品存储里代表"插件槽位"的物品 key；总槽位就是它的持有数量。</summary>
+                /// <summary>Item key in valuables storage that represents "plugin slots"; total slots is how many are held.</summary>
                 const string SlotItemKey = "enhancer_slot";
 
-                /// <summary>按稳定键名取得插件定义；当前游戏版本没有该插件、或目录还没读进来时返回 <c>null</c>。</summary>
+                /// <summary>Gets a plugin definition by stable key name; <c>null</c> when the current game version lacks the plugin or the catalog is not loaded yet.</summary>
                 public static ENHA.Enhancer Find(string enhancerKey)
                     => string.IsNullOrEmpty(enhancerKey) || ENHA.AEh == null ? null : ENHA.Get(enhancerKey);
 
-                /// <summary>取得当前游戏版本定义的全部插件，保持原版 <c>ENHA.AEh</c> 的定义顺序；目录还没初始化时返回空列表。</summary>
+                /// <summary>Gets all plugins defined by the current game version, in the definition order of the game's <c>ENHA.AEh</c>; an empty list before the catalog is initialized.</summary>
                 public static IReadOnlyList<ENHA.Enhancer> GetAll()
                 {
                     List<ENHA.Enhancer> definitions = ENHA.AEh;
                     return definitions == null ? Array.Empty<ENHA.Enhancer>() : definitions.ToArray();
                 }
 
-                /// <summary>插件关联的物品定义（key 为 <c>Enhancer_&lt;key&gt;</c>）；没有对应物品时为 <c>null</c>。</summary>
-                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> 为 <c>null</c>。</exception>
+                /// <summary>The plugin's item definition (key <c>Enhancer_&lt;key&gt;</c>); <c>null</c> when there is no matching item.</summary>
+                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> is <c>null</c>.</exception>
                 public static NelItem GetItem(ENHA.Enhancer enhancer)
                     => Items.Find(ENHA.enhancer_item_header + Require(enhancer).key);
 
                 /// <summary>
-                /// 当前存档可用于启用插件的总槽位，即贵重品存储里 <c>enhancer_slot</c> 的持有数量；存档未加载时为 0。
-                /// 按存储现算，不读原版缓存的 <c>ENHA.max_slot</c>：它只在 <c>fineEnhancerStorage</c> 跑过之后才准。
+                /// Total slots available for enabling plugins in the current save, i.e. how many <c>enhancer_slot</c> are held in valuables storage; 0 when no save is loaded.
+                /// Computed from storage each time rather than reading the game's cached <c>ENHA.max_slot</c>, which is accurate only after <c>fineEnhancerStorage</c> has run.
                 /// </summary>
                 public static int SlotCapacity
                 {
@@ -49,7 +49,7 @@ namespace CradleLoader
                     }
                 }
 
-                /// <summary>当前已启用插件占用的槽位，即所有启用项的 <c>cost</c> 之和；按存储现算。</summary>
+                /// <summary>Slots used by enabled plugins, i.e. the sum of <c>cost</c> of all enabled ones; computed from storage each time.</summary>
                 public static int UsedSlots
                 {
                     get
@@ -73,24 +73,24 @@ namespace CradleLoader
                     }
                 }
 
-                /// <summary>当前剩余槽位；等于总槽位减已用槽位，且不小于零（旧存档可能残留超额启用项）。</summary>
+                /// <summary>Remaining slots; total minus used, never below zero (old saves may have leftover over-limit enabled plugins).</summary>
                 public static int RemainingSlots => Math.Max(0, SlotCapacity - UsedSlots);
 
-                /// <summary>当前存档是否已经获得该插件（关联物品在强化品存储里）；存储还没建好时为 <c>false</c>。</summary>
-                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> 为 <c>null</c>。</exception>
+                /// <summary>Whether the current save has obtained the plugin (its item is in enhancer storage); <c>false</c> when storage is not built yet.</summary>
+                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> is <c>null</c>.</exception>
                 public static bool IsObtained(ENHA.Enhancer enhancer) => ObtainInfoOf(Require(enhancer)) != null;
 
                 /// <summary>
-                /// 当前存档是否正在启用该插件。启用状态存在 <c>ObtainInfo.top_grade</c> 的 bit 1（值 2）上，bit 0 是收藏状态，两者互不干扰。
+                /// Whether the current save has the plugin enabled. Enabled state is bit 1 (value 2) of <c>ObtainInfo.top_grade</c>; bit 0 is the favorite state, and the two are independent.
                 /// </summary>
-                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> 为 <c>null</c>。</exception>
+                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> is <c>null</c>.</exception>
                 public static bool IsActive(ENHA.Enhancer enhancer)
                     => ObtainInfoOf(Require(enhancer)) is { } info && IsActiveGrade(info.top_grade);
 
                 /// <summary>
-                /// 现在能不能启用该插件，不能时给出原因；只查询，不改 grade、槽位，也不触发重算。已经启用时返回 <see cref="GameEnhancerActivationStatus.Active"/>。
+                /// Whether the plugin can be enabled now, with the reason if not; only queries, does not change grade or slots, and does not trigger recalculation. Returns <see cref="GameEnhancerActivationStatus.Active"/> when already enabled.
                 /// </summary>
-                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> 为 <c>null</c>。</exception>
+                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> is <c>null</c>.</exception>
                 public static GameEnhancerActivationStatus GetActivationStatus(ENHA.Enhancer enhancer)
                 {
                     Require(enhancer);
@@ -110,7 +110,7 @@ namespace CradleLoader
                         return GameEnhancerActivationStatus.Active;
                     }
 
-                    // 战斗边界期间原版 UI 不允许切换插件。
+                    // The vanilla UI does not allow switching plugins at combat boundaries.
                     if (EnemySummoner.isActiveBorder())
                     {
                         return GameEnhancerActivationStatus.RejectedByState;
@@ -122,10 +122,10 @@ namespace CradleLoader
                 }
 
                 /// <summary>
-                /// 获得该插件：走原版 <c>NelItemManager.getItem</c>（会记 obtain_count、选对仓库），而不是直接往存储里加。
-                /// 已经拥有、或世界还没建好时返回 <c>false</c>。<paramref name="notify"/> 只控制是否显示原版获得通知。
+                /// Obtains the plugin through the game's <c>NelItemManager.getItem</c> (which records obtain_count and picks the right storage) instead of adding to storage directly.
+                /// Returns <c>false</c> when already owned or the world is not built yet. <paramref name="notify"/> only controls whether the vanilla pickup notice is shown.
                 /// </summary>
-                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> 为 <c>null</c>。</exception>
+                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> is <c>null</c>.</exception>
                 public static bool Obtain(ENHA.Enhancer enhancer, bool notify = false)
                 {
                     if (IsObtained(enhancer))
@@ -154,10 +154,10 @@ namespace CradleLoader
                 }
 
                 /// <summary>
-                /// 移除该插件：若正在启用，先停用并重算，再只从强化品存储里移除（不走会遍历全部仓库的 <c>reduceItem</c>）。
-                /// 返回状态是否实际发生了变化；没有拥有、或世界还没建好时返回 <c>false</c>。
+                /// Removes the plugin: if enabled, disables it and recalculates first, then removes it from enhancer storage only (not via <c>reduceItem</c>, which walks every storage).
+                /// Returns whether state actually changed; <c>false</c> when not owned or the world is not built yet.
                 /// </summary>
-                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> 为 <c>null</c>。</exception>
+                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> is <c>null</c>.</exception>
                 public static bool Revoke(ENHA.Enhancer enhancer)
                 {
                     if (!IsObtained(enhancer))
@@ -175,7 +175,7 @@ namespace CradleLoader
                     EnhancerStateWatch.Instance.Enter();
                     try
                     {
-                        // 停用没成功就不往下走，避免留下"已移除但属性还按启用算"的半状态。
+                        // Stop if disabling failed, to avoid a half state of "removed but stats still counted as enabled".
                         if (IsActive(enhancer) && !WriteActiveGrade(enhancer, false))
                         {
                             return false;
@@ -193,17 +193,17 @@ namespace CradleLoader
                 }
 
                 /// <summary>
-                /// 启用或停用该插件，返回这次操作的确定结果：成功启用得到 <see cref="GameEnhancerActivationStatus.Active"/>，
-                /// 成功停用得到 <see cref="GameEnhancerActivationStatus.Inactive"/>；已经是目标状态时同样返回该状态；被拒绝时返回具体原因。
-                /// 启用时检查所有权、槽位与原版限制，并始终保留收藏 bit；写完跑原版重算，重算完才发 <see cref="Callbacks.EnhancerChanged"/>。
+                /// Enables or disables the plugin and returns the definite result: <see cref="GameEnhancerActivationStatus.Active"/> after enabling,
+                /// <see cref="GameEnhancerActivationStatus.Inactive"/> after disabling; the same status when already in the target state; the specific reason when refused.
+                /// Enabling checks ownership, slots and vanilla restrictions and always keeps the favorite bit; after writing, the vanilla recalculation runs, and <see cref="Callbacks.EnhancerChanged"/> is published only after it.
                 /// </summary>
-                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> 为 <c>null</c>。</exception>
+                /// <exception cref="ArgumentNullException"><paramref name="enhancer"/> is <c>null</c>.</exception>
                 public static GameEnhancerActivationStatus SetActive(ENHA.Enhancer enhancer, bool active)
                 {
                     GameEnhancerActivationStatus status = GetActivationStatus(enhancer);
                     if (active && status != GameEnhancerActivationStatus.Inactive)
                     {
-                        // 只有 Inactive 能启用；其余状态（已启用、未获得、槽位不足、被拒绝、存储未就绪）原样返回。
+                        // Only Inactive can be enabled; other statuses (already enabled, not obtained, not enough slots, refused, storage not ready) are returned as is.
                         return status;
                     }
 
@@ -214,7 +214,7 @@ namespace CradleLoader
                             return status;
                         }
 
-                        // 停用同样受原版"战斗边界不可改动"的限制；已启用时上面的查询会短路返回 Active，查不到这一条。
+                        // Disabling is also subject to the vanilla "no changes at combat boundaries" rule; when enabled, the query above short-circuits to Active and never reports it.
                         if (EnemySummoner.isActiveBorder())
                         {
                             return GameEnhancerActivationStatus.RejectedByState;
@@ -240,10 +240,10 @@ namespace CradleLoader
                 static ENHA.Enhancer Require(ENHA.Enhancer enhancer)
                     => enhancer ?? throw new ArgumentNullException(nameof(enhancer));
 
-                /// <summary>启用状态是 grade 的 bit 1（值 2）；bit 0 是收藏，读取时必须屏蔽掉。</summary>
+                /// <summary>Enabled state is bit 1 (value 2) of grade; bit 0 is favorite and must be masked out when reading.</summary>
                 static bool IsActiveGrade(int grade) => (grade & 2) == 2;
 
-                /// <summary>取插件在强化品存储里的记录；没有获得或存储未就绪时为 <c>null</c>。</summary>
+                /// <summary>Gets the plugin's record in enhancer storage; <c>null</c> when not obtained or storage is not ready.</summary>
                 static ItemStorage.ObtainInfo ObtainInfoOf(ENHA.Enhancer enhancer)
                 {
                     ItemStorage storage = GameBinding.EnhancerStorage;
@@ -251,7 +251,7 @@ namespace CradleLoader
                     return storage == null || item == null ? null : storage.getInfo(item);
                 }
 
-                /// <summary>写入启用位，收藏位原样带过去（两者共用同一个 grade 值）。</summary>
+                /// <summary>Writes the enabled bit, carrying the favorite bit over unchanged (both share one grade value).</summary>
                 static bool WriteActiveGrade(ENHA.Enhancer enhancer, bool active)
                 {
                     ItemStorage.ObtainInfo info = ObtainInfoOf(enhancer);
@@ -266,8 +266,8 @@ namespace CradleLoader
                 }
 
                 /// <summary>
-                /// 状态写入后的原版重算：<c>fineEnhancerStorage</c> 修正超出槽位的非法启用项并重建 <c>enhancer_bits</c>，
-                /// <c>resetSkillConnectionWhole</c> 让属性/技能连接跟上。存储还没建好时返回 <c>false</c>。
+                /// Vanilla recalculation after writing state: <c>fineEnhancerStorage</c> fixes invalid enabled plugins beyond the slot limit and rebuilds <c>enhancer_bits</c>,
+                /// and <c>resetSkillConnectionWhole</c> brings stat/skill connections up to date. Returns <c>false</c> when storage is not built yet.
                 /// </summary>
                 static bool Recalculate()
                 {

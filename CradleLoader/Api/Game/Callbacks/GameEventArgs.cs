@@ -7,7 +7,7 @@ using XX;
 
 namespace CradleLoader.API
 {
-    /// <summary>所有回调事件负荷的公共基类，统一携带事件发生时的帧号。负荷里的游戏对象就是原版对象本身，不是包装器。</summary>
+    /// <summary>Common base class of all callback event payloads, carrying the frame number when the event occurred. Game objects in payloads are the vanilla objects themselves, not wrappers.</summary>
     public abstract class GameEventArgs : System.EventArgs
     {
         private protected GameEventArgs()
@@ -15,10 +15,10 @@ namespace CradleLoader.API
             Frame = SafeFrame();
         }
 
-        /// <summary>事件发生时的 Unity 帧号。事件是同步派发的，它也就是订阅者被调用的那一帧。</summary>
+        /// <summary>Unity frame number when the event occurred. Events are dispatched synchronously, so it is also the frame in which subscribers are called.</summary>
         public int Frame { get; }
 
-        /// <summary>Unity 只许主线程读帧号；万一有事件在别的线程上构造，给 0 而不是抛。</summary>
+        /// <summary>Unity allows reading the frame number only on the main thread; if an event is ever built on another thread, use 0 instead of throwing.</summary>
         static int SafeFrame()
         {
             try
@@ -32,9 +32,9 @@ namespace CradleLoader.API
         }
     }
 
-    // ── 世界生命周期与存档 ─────────────────────────────────────────────────────
+    // -- World lifecycle and saves -----------------------------------------------------
 
-    /// <summary>世界建好（新游戏或读档）。</summary>
+    /// <summary>The world has been built (new game or load).</summary>
     public sealed class WorldStartedEventArgs : GameEventArgs
     {
         internal WorldStartedEventArgs(bool fromSave)
@@ -42,17 +42,17 @@ namespace CradleLoader.API
             IsFromSave = fromSave;
         }
 
-        /// <summary>这次是不是读档进来的；为 <c>false</c> 时是新游戏（含读档失败后落回的新游戏）。</summary>
+        /// <summary>Whether this came from loading a save; <c>false</c> means a new game (including one fallen back to after a failed load).</summary>
         public bool IsFromSave { get; }
     }
 
-    /// <summary>世界卸载（回标题、或在游戏里读档前丢掉当前世界）。</summary>
+    /// <summary>World unload (back to title, or dropping the current world before an in-game load).</summary>
     public sealed class WorldEndedEventArgs : GameEventArgs
     {
         internal WorldEndedEventArgs() { }
     }
 
-    /// <summary>存档读取失败。</summary>
+    /// <summary>Loading a save failed.</summary>
     public sealed class SaveFailedEventArgs : GameEventArgs
     {
         internal SaveFailedEventArgs(int slot, string reason)
@@ -61,14 +61,14 @@ namespace CradleLoader.API
             Reason = reason;
         }
 
-        /// <summary>存档槽位；未知时为 -1。</summary>
+        /// <summary>Save slot; -1 when unknown.</summary>
         public int Slot { get; }
 
-        /// <summary>失败原因的一句话描述；游戏没有给出原因时为 <c>null</c>。</summary>
+        /// <summary>One-sentence description of the failure reason; <c>null</c> when the game gave no reason.</summary>
         public string Reason { get; }
     }
 
-    /// <summary>存档文件写入完成。</summary>
+    /// <summary>Save file write completed.</summary>
     public sealed class SaveWrittenEventArgs : GameEventArgs
     {
         internal SaveWrittenEventArgs(int slot, bool succeeded)
@@ -77,14 +77,14 @@ namespace CradleLoader.API
             Succeeded = succeeded;
         }
 
-        /// <summary>存档槽位；未知时为 -1。</summary>
+        /// <summary>Save slot; -1 when unknown.</summary>
         public int Slot { get; }
 
-        /// <summary>写入是否成功：原版 <c>SVD.saveBinary</c> 返回 <c>null</c> 时为 <c>true</c>，返回失败原因时为 <c>false</c>。</summary>
+        /// <summary>Whether the write succeeded: <c>true</c> when the game's <c>SVD.saveBinary</c> returns <c>null</c>, <c>false</c> when it returns a failure reason.</summary>
         public bool Succeeded { get; }
     }
 
-    /// <summary>自动保存流程结束。</summary>
+    /// <summary>The autosave flow finished.</summary>
     public sealed class AutosaveCompletedEventArgs : GameEventArgs
     {
         internal AutosaveCompletedEventArgs(bool succeeded)
@@ -92,13 +92,13 @@ namespace CradleLoader.API
             Succeeded = succeeded;
         }
 
-        /// <summary>自动保存是否成功：原版 <c>COOK.autoSave</c> 返回了提示行且 <c>COOK.save_failure_announce</c> 为空时为 <c>true</c>。</summary>
+        /// <summary>Whether the autosave succeeded: <c>true</c> when the game's <c>COOK.autoSave</c> returned a notice line and <c>COOK.save_failure_announce</c> is empty.</summary>
         public bool Succeeded { get; }
     }
 
-    // ── 语言与输入 ─────────────────────────────────────────────────────────────
+    // -- Language and input -------------------------------------------------------------
 
-    /// <summary>游戏语言切换完成。</summary>
+    /// <summary>Game language switch completed.</summary>
     public sealed class LocaleChangedEventArgs : GameEventArgs
     {
         internal LocaleChangedEventArgs(string previous, string current)
@@ -107,14 +107,14 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>切换前的语言代码；首次探到语言时为 <c>null</c>。</summary>
+        /// <summary>Language code before the switch; <c>null</c> when the language is detected for the first time.</summary>
         public string Previous { get; }
 
-        /// <summary>切换后的语言代码，即原版 <c>TX.getCurrentFamily().key</c>，如 <c>en</c>、<c>zh-cn</c>；不会为空。</summary>
+        /// <summary>Language code after the switch, i.e. the game's <c>TX.getCurrentFamily().key</c>, such as <c>en</c> or <c>zh-cn</c>; never empty.</summary>
         public string Current { get; }
     }
 
-    /// <summary>某个输入动作被按下。</summary>
+    /// <summary>An input action was pressed.</summary>
     public sealed class ActionPressedEventArgs : GameEventArgs
     {
         internal ActionPressedEventArgs(GameInputAction action)
@@ -122,11 +122,11 @@ namespace CradleLoader.API
             Action = action;
         }
 
-        /// <summary>被按下的动作。</summary>
+        /// <summary>The action pressed.</summary>
         public GameInputAction Action { get; }
     }
 
-    /// <summary>某个输入动作被释放。</summary>
+    /// <summary>An input action was released.</summary>
     public sealed class ActionReleasedEventArgs : GameEventArgs
     {
         internal ActionReleasedEventArgs(GameInputAction action, int heldFrames)
@@ -135,16 +135,16 @@ namespace CradleLoader.API
             HeldFrames = heldFrames;
         }
 
-        /// <summary>被释放的动作。</summary>
+        /// <summary>The action released.</summary>
         public GameInputAction Action { get; }
 
-        /// <summary>这次按住持续了多少帧。</summary>
+        /// <summary>How many frames the hold lasted.</summary>
         public int HeldFrames { get; }
     }
 
-    // ── 地图 ─────────────────────────────────────────────────────────────────
+    // -- Maps -----------------------------------------------------------------
 
-    /// <summary>当前地图变了。</summary>
+    /// <summary>The current map changed.</summary>
     public sealed class MapChangedEventArgs : GameEventArgs
     {
         internal MapChangedEventArgs(Map2d previous, Map2d current)
@@ -153,16 +153,16 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>变化前的当前地图；此前没有地图时为 <c>null</c>。</summary>
+        /// <summary>Current map before the change; <c>null</c> when there was no map.</summary>
         public Map2d Previous { get; }
 
-        /// <summary>变化后的当前地图；变成"没有地图"时为 <c>null</c>。</summary>
+        /// <summary>Current map after the change; <c>null</c> when it became "no map".</summary>
         public Map2d Current { get; }
     }
 
     /// <summary>
-    /// 一张地图的事件，<see cref="CLAPI.Game.Callbacks.MapClosed"/>、<see cref="CLAPI.Game.Callbacks.MapActionInitialized"/>
-    /// 与 <see cref="CLAPI.Game.Callbacks.MapActionClosed"/> 共用。
+    /// An event about one map, shared by <see cref="CLAPI.Game.Callbacks.MapClosed"/>, <see cref="CLAPI.Game.Callbacks.MapActionInitialized"/>
+    /// and <see cref="CLAPI.Game.Callbacks.MapActionClosed"/>.
     /// </summary>
     public sealed class MapEventArgs : GameEventArgs
     {
@@ -171,13 +171,13 @@ namespace CradleLoader.API
             Map = map;
         }
 
-        /// <summary>事件所指的地图；<see cref="CLAPI.Game.Callbacks.MapClosed"/> 里可能不是当前地图（例如子地图）。</summary>
+        /// <summary>The map the event refers to; in <see cref="CLAPI.Game.Callbacks.MapClosed"/> it may not be the current map (e.g. a submap).</summary>
         public Map2d Map { get; }
     }
 
-    // ── 日夜、天气、危险度 ─────────────────────────────────────────────────────
+    // -- Day/night, weather, danger level -----------------------------------------------------
 
-    /// <summary>昼夜状态变化。</summary>
+    /// <summary>Day/night state changed.</summary>
     public sealed class DayNightChangedEventArgs : GameEventArgs
     {
         internal DayNightChangedEventArgs(bool isNight)
@@ -185,11 +185,11 @@ namespace CradleLoader.API
             IsNight = isNight;
         }
 
-        /// <summary>变化后是否为夜晚，即原版 <c>NightController.isNight()</c>（时段 <c>dlevel % 16</c> 大于等于 9）。</summary>
+        /// <summary>Whether it is night after the change, i.e. the game's <c>NightController.isNight()</c> (time slot <c>dlevel % 16</c> at least 9).</summary>
         public bool IsNight { get; }
     }
 
-    /// <summary>夜晚等级变化。</summary>
+    /// <summary>Night level changed.</summary>
     public sealed class NightLevelChangedEventArgs : GameEventArgs
     {
         internal NightLevelChangedEventArgs(float previous, float current)
@@ -198,14 +198,14 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>变化前的夜色程度，含义同 <see cref="Current"/>。</summary>
+        /// <summary>Night level before the change; same meaning as <see cref="Current"/>.</summary>
         public float Previous { get; }
 
-        /// <summary>变化后的夜色程度，即原版 <c>NightController.night_level</c>：白天为 0，夜晚为 1 到 1.5，两者之间的时段为 0.5 到 0.75。</summary>
+        /// <summary>Night level after the change, i.e. the game's <c>NightController.night_level</c>: 0 by day, 1 to 1.5 at night, 0.5 to 0.75 in between.</summary>
         public float Current { get; }
     }
 
-    /// <summary>危险度变化。</summary>
+    /// <summary>Danger level changed.</summary>
     public sealed class DangerLevelChangedEventArgs : GameEventArgs
     {
         internal DangerLevelChangedEventArgs(float previous, float current)
@@ -214,14 +214,14 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>变化前的危险等级，含义同 <see cref="Current"/>。</summary>
+        /// <summary>Danger level before the change; same meaning as <see cref="Current"/>.</summary>
         public float Previous { get; }
 
-        /// <summary>变化后的危险等级，同 <see cref="CLAPI.Game.World.DangerLevel"/>：原版 <c>getDangerLevel()</c>，即（基础危险度 + 附加危险度）/ 16，上限 10。</summary>
+        /// <summary>Danger level after the change, same as <see cref="CLAPI.Game.World.DangerLevel"/>: the game's <c>getDangerLevel()</c>, i.e. (base danger + extra danger) / 16, capped at 10.</summary>
         public float Current { get; }
     }
 
-    /// <summary>当前天气组合变化。</summary>
+    /// <summary>The current weather combination changed.</summary>
     public sealed class WeatherChangedEventArgs : GameEventArgs
     {
         internal WeatherChangedEventArgs(int previousBits, int currentBits)
@@ -230,20 +230,20 @@ namespace CradleLoader.API
             CurrentBits = currentBits;
         }
 
-        /// <summary>变化前的天气位掩码，逐位对应 <see cref="GameWeather"/>。</summary>
+        /// <summary>Weather bit mask before the change, one bit per <see cref="GameWeather"/>.</summary>
         public int PreviousBits { get; }
 
-        /// <summary>变化后的天气位掩码。</summary>
+        /// <summary>Weather bit mask after the change.</summary>
         public int CurrentBits { get; }
 
-        /// <summary>变化后是否包含指定天气。</summary>
+        /// <summary>Whether the given weather is present after the change.</summary>
         public bool Has(GameWeather weather) => (CurrentBits & (1 << (int)weather)) != 0;
     }
 
-    // ── 剧情事件 ─────────────────────────────────────────────────────────────
+    // -- Story events -------------------------------------------------------------
 
     /// <summary>
-    /// 剧情事件开始运行或结束，<see cref="CLAPI.Game.Callbacks.EventOpened"/> 与 <see cref="CLAPI.Game.Callbacks.EventClosed"/> 共用。
+    /// A story event started running or ended; shared by <see cref="CLAPI.Game.Callbacks.EventOpened"/> and <see cref="CLAPI.Game.Callbacks.EventClosed"/>.
     /// </summary>
     public sealed class StoryEventArgs : GameEventArgs
     {
@@ -252,13 +252,13 @@ namespace CradleLoader.API
             Event = reader;
         }
 
-        /// <summary>原版的事件读取器；事件名是 <c>Event.name</c>。</summary>
+        /// <summary>The game's event reader; the event name is <c>Event.name</c>.</summary>
         public EvReader Event { get; }
     }
 
-    // ── 物品、存储与货币 ───────────────────────────────────────────────────────
+    // -- Items, storages and currency -------------------------------------------------------
 
-    /// <summary>某件物品被记录为已获得。</summary>
+    /// <summary>An item was recorded as obtained.</summary>
     public sealed class ItemObtainedEventArgs : GameEventArgs
     {
         internal ItemObtainedEventArgs(NelItem item, int count, int grade)
@@ -268,17 +268,17 @@ namespace CradleLoader.API
             Grade = grade;
         }
 
-        /// <summary>获得的物品。</summary>
+        /// <summary>The item obtained.</summary>
         public NelItem Item { get; }
 
-        /// <summary>实际放进背包（背包满时溢出到家中仓库）的数量，大于 0；放不下的部分不计。</summary>
+        /// <summary>Count actually put into the inventory (overflowing to the home storage when full), greater than 0; what did not fit is not counted.</summary>
         public int Count { get; }
 
-        /// <summary>品质，0 到 4。</summary>
+        /// <summary>Grade, 0 to 4.</summary>
         public int Grade { get; }
     }
 
-    /// <summary>地图上生成了掉落物。</summary>
+    /// <summary>A drop was spawned on the map.</summary>
     public sealed class DropCreatedEventArgs : GameEventArgs
     {
         internal DropCreatedEventArgs(NelItemManager.NelItemDrop drop, NelItem item, int count, int grade, Vector2 position)
@@ -290,24 +290,24 @@ namespace CradleLoader.API
             Position = position;
         }
 
-        /// <summary>原版生成的掉落物对象。</summary>
+        /// <summary>The drop object the game created.</summary>
         public NelItemManager.NelItemDrop Drop { get; }
 
-        /// <summary>掉落的物品。</summary>
+        /// <summary>The item dropped.</summary>
         public NelItem Item { get; }
 
-        /// <summary>这个掉落物里的物品数量，即原版 <c>dropManual</c> 收到的 <c>count</c>。</summary>
+        /// <summary>Number of items in this drop, i.e. the <c>count</c> the game's <c>dropManual</c> received.</summary>
         public int Count { get; }
 
-        /// <summary>品质，0 到 4。</summary>
+        /// <summary>Grade, 0 to 4.</summary>
         public int Grade { get; }
 
-        /// <summary>掉落时的地图坐标。</summary>
+        /// <summary>Map coordinates where it dropped.</summary>
         public Vector2 Position { get; }
     }
 
     /// <summary>
-    /// 物品实际进出某个存储。<see cref="CLAPI.Game.Callbacks.ItemAdded"/> 与 <see cref="CLAPI.Game.Callbacks.ItemRemoved"/> 共用。
+    /// Items actually entered or left a storage. Shared by <see cref="CLAPI.Game.Callbacks.ItemAdded"/> and <see cref="CLAPI.Game.Callbacks.ItemRemoved"/>.
     /// </summary>
     public sealed class InventoryChangedEventArgs : GameEventArgs
     {
@@ -319,20 +319,20 @@ namespace CradleLoader.API
             Grade = grade;
         }
 
-        /// <summary>物品进出的存储（背包、仓库等任一 <c>ItemStorage</c>）；只关心某个存储时按它过滤。</summary>
+        /// <summary>The storage the items entered or left (any <c>ItemStorage</c>: inventory, warehouse, etc.); filter by it when only one storage matters.</summary>
         public ItemStorage Storage { get; }
 
-        /// <summary>进出的物品。</summary>
+        /// <summary>The item that entered or left.</summary>
         public NelItem Item { get; }
 
-        /// <summary>实际进出的数量，总是正数；方向看事件种类。</summary>
+        /// <summary>Count actually moved, always positive; the direction depends on the event.</summary>
         public int Count { get; }
 
-        /// <summary>品质，0 到 4。</summary>
+        /// <summary>Grade, 0 to 4.</summary>
         public int Grade { get; }
     }
 
-    /// <summary>两个存储之间的物品转移完成。</summary>
+    /// <summary>An item transfer between two storages completed.</summary>
     public sealed class ItemsTransferredEventArgs : GameEventArgs
     {
         internal ItemsTransferredEventArgs(ItemStorage source, ItemStorage destination)
@@ -341,14 +341,14 @@ namespace CradleLoader.API
             Destination = destination;
         }
 
-        /// <summary>转出物品的存储，即调用原版 <c>tranferItems</c> 的那一个。</summary>
+        /// <summary>The storage items were transferred out of, i.e. the one the game's <c>tranferItems</c> was called on.</summary>
         public ItemStorage Source { get; }
 
-        /// <summary>接收物品的存储。</summary>
+        /// <summary>The storage receiving the items.</summary>
         public ItemStorage Destination { get; }
     }
 
-    /// <summary>非空存储被清空。</summary>
+    /// <summary>A non-empty storage was cleared.</summary>
     public sealed class StorageClearedEventArgs : GameEventArgs
     {
         internal StorageClearedEventArgs(ItemStorage storage, int newCapacityRows)
@@ -357,14 +357,14 @@ namespace CradleLoader.API
             NewCapacityRows = newCapacityRows;
         }
 
-        /// <summary>被清空的存储。</summary>
+        /// <summary>The storage cleared.</summary>
         public ItemStorage Storage { get; }
 
-        /// <summary>清空后的容量行数。</summary>
+        /// <summary>Capacity in rows after clearing.</summary>
         public int NewCapacityRows { get; }
     }
 
-    /// <summary>物品实际被使用。</summary>
+    /// <summary>An item was actually used.</summary>
     public sealed class ItemUsedEventArgs : GameEventArgs
     {
         internal ItemUsedEventArgs(NelItem item, int grade, int result)
@@ -374,17 +374,17 @@ namespace CradleLoader.API
             Result = result;
         }
 
-        /// <summary>被使用的物品。</summary>
+        /// <summary>The item used.</summary>
         public NelItem Item { get; }
 
-        /// <summary>使用的那一件的品质，0 到 4。</summary>
+        /// <summary>Grade of the one used, 0 to 4.</summary>
         public int Grade { get; }
 
-        /// <summary>原版 <c>NelItem.Use</c> 返回的结果码，总是非零（为 0 表示没有生效，不发事件）；具体值的含义由物品种类决定。</summary>
+        /// <summary>Result code returned by the game's <c>NelItem.Use</c>, always non-zero (0 means no effect and no event); the meaning of the value depends on the item kind.</summary>
         public int Result { get; }
     }
 
-    /// <summary>某种货币余额实际变化。</summary>
+    /// <summary>A currency balance actually changed.</summary>
     public sealed class MoneyChangedEventArgs : GameEventArgs
     {
         internal MoneyChangedEventArgs(GameCurrency currency, uint previous, uint current)
@@ -394,24 +394,24 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>余额变化的货币。</summary>
+        /// <summary>The currency whose balance changed.</summary>
         public GameCurrency Currency { get; }
 
-        /// <summary>变化前的余额。</summary>
+        /// <summary>Balance before the change.</summary>
         public uint Previous { get; }
 
-        /// <summary>变化后的余额。</summary>
+        /// <summary>Balance after the change.</summary>
         public uint Current { get; }
 
-        /// <summary>本次变化量（可为负）。</summary>
+        /// <summary>Amount of this change (may be negative).</summary>
         public long Delta => (long)Current - Previous;
     }
 
-    // ── 任务与剧情旗标 ─────────────────────────────────────────────────────────
+    // -- Quests and story flags ---------------------------------------------------------
 
     /// <summary>
-    /// 任务阶段变化。<see cref="CLAPI.Game.Callbacks.QuestStarted"/>、<see cref="CLAPI.Game.Callbacks.QuestUpdated"/>
-    /// 与 <see cref="CLAPI.Game.Callbacks.QuestCompleted"/> 共用。
+    /// Quest phase changed. Shared by <see cref="CLAPI.Game.Callbacks.QuestStarted"/>, <see cref="CLAPI.Game.Callbacks.QuestUpdated"/>
+    /// and <see cref="CLAPI.Game.Callbacks.QuestCompleted"/>.
     /// </summary>
     public sealed class QuestChangedEventArgs : GameEventArgs
     {
@@ -423,20 +423,20 @@ namespace CradleLoader.API
             CurrentPhase = currentPhase;
         }
 
-        /// <summary>任务的 key，即原版 <c>QuestProgress.Q.key</c>。</summary>
+        /// <summary>The quest key, i.e. the game's <c>QuestProgress.Q.key</c>.</summary>
         public string QuestKey { get; }
 
-        /// <summary>原版的任务进度对象（追踪列表里的那一行）。</summary>
+        /// <summary>The game's quest progress object (its row in the tracking list).</summary>
         public QuestTracker.QuestProgress Progress { get; }
 
-        /// <summary>变化前的阶段；任务刚开始时为 -1。</summary>
+        /// <summary>Phase before the change; -1 when the quest just started.</summary>
         public int PreviousPhase { get; }
 
-        /// <summary>变化后的阶段，即原版 <c>QuestProgress.phase</c>；大于等于任务的 <c>end_phase</c> 时任务算完成。</summary>
+        /// <summary>Phase after the change, i.e. the game's <c>QuestProgress.phase</c>; the quest counts as finished when it is at least the quest's <c>end_phase</c>.</summary>
         public int CurrentPhase { get; }
     }
 
-    /// <summary>任务从追踪列表（或已完成列表）里被移除。</summary>
+    /// <summary>A quest was removed from the tracking list (or the finished list).</summary>
     public sealed class QuestRemovedEventArgs : GameEventArgs
     {
         internal QuestRemovedEventArgs(string questKey, QuestTracker.QuestProgress progress)
@@ -445,14 +445,14 @@ namespace CradleLoader.API
             Progress = progress;
         }
 
-        /// <summary>被移除任务的 key。</summary>
+        /// <summary>Key of the removed quest.</summary>
         public string QuestKey { get; }
 
-        /// <summary>被移除的那一行进度对象（已不在任何列表里）。</summary>
+        /// <summary>The removed progress row (no longer in any list).</summary>
         public QuestTracker.QuestProgress Progress { get; }
     }
 
-    /// <summary>任务栏顶上的重点任务变化。</summary>
+    /// <summary>The highlighted quest at the top of the quest bar changed.</summary>
     public sealed class FocusedQuestChangedEventArgs : GameEventArgs
     {
         internal FocusedQuestChangedEventArgs(QuestTracker.QuestProgress progress)
@@ -460,11 +460,11 @@ namespace CradleLoader.API
             Progress = progress;
         }
 
-        /// <summary>新的重点任务进度；被清空时为 <c>null</c>。</summary>
+        /// <summary>The new highlighted quest progress; <c>null</c> when cleared.</summary>
         public QuestTracker.QuestProgress Progress { get; }
     }
 
-    /// <summary>剧情旗标值实际变化。</summary>
+    /// <summary>A story flag value actually changed.</summary>
     public sealed class StoryFlagChangedEventArgs : GameEventArgs
     {
         internal StoryFlagChangedEventArgs(string key, int previous, int current)
@@ -474,20 +474,20 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>旗标名，即原版 <c>COOK.setSF</c> 的 <c>key</c>。</summary>
+        /// <summary>Flag name, i.e. the <c>key</c> of the game's <c>COOK.setSF</c>.</summary>
         public string Key { get; }
 
-        /// <summary>变化前的值，0 到 255；没设过的旗标为 0。</summary>
+        /// <summary>Value before the change, 0 to 255; 0 for a flag never set.</summary>
         public int Previous { get; }
 
-        /// <summary>变化后的值，0 到 255（原版写入时截到这个范围）。</summary>
+        /// <summary>Value after the change, 0 to 255 (the game clamps to this range when writing).</summary>
         public int Current { get; }
     }
 
-    // ── 菜单 ─────────────────────────────────────────────────────────────────
+    // -- Menus -----------------------------------------------------------------
 
     /// <summary>
-    /// 游戏菜单打开或关闭完成，<see cref="CLAPI.Game.Callbacks.GameMenuOpened"/> 与 <see cref="CLAPI.Game.Callbacks.GameMenuClosed"/> 共用。
+    /// The game menu finished opening or closing; shared by <see cref="CLAPI.Game.Callbacks.GameMenuOpened"/> and <see cref="CLAPI.Game.Callbacks.GameMenuClosed"/>.
     /// </summary>
     public sealed class GameMenuEventArgs : GameEventArgs
     {
@@ -496,13 +496,13 @@ namespace CradleLoader.API
             Menu = menu;
         }
 
-        /// <summary>原版的游戏菜单对象（全局复用同一个）。</summary>
+        /// <summary>The game's menu object (one instance reused globally).</summary>
         public UiGameMenu Menu { get; }
     }
 
-    // ── 音频 ─────────────────────────────────────────────────────────────────
+    // -- Audio -----------------------------------------------------------------
 
-    /// <summary>当前背景音乐曲目变化。</summary>
+    /// <summary>The current background music track changed.</summary>
     public sealed class BgmChangedEventArgs : GameEventArgs
     {
         internal BgmChangedEventArgs(GameBgmTrack previous, GameBgmTrack current)
@@ -511,14 +511,14 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>变化前的曲目；此前没有曲目时为 <c>null</c>。</summary>
+        /// <summary>Track before the change; <c>null</c> when there was none.</summary>
         public GameBgmTrack Previous { get; }
 
-        /// <summary>变化后的曲目；变成"没有曲目"时为 <c>null</c>。</summary>
+        /// <summary>Track after the change; <c>null</c> when it became "no track".</summary>
         public GameBgmTrack Current { get; }
     }
 
-    /// <summary>背景音乐播放/停止状态变化。</summary>
+    /// <summary>Background music play/stop state changed.</summary>
     public sealed class BgmPlaybackChangedEventArgs : GameEventArgs
     {
         internal BgmPlaybackChangedEventArgs(bool isPlaying)
@@ -526,11 +526,11 @@ namespace CradleLoader.API
             IsPlaying = isPlaying;
         }
 
-        /// <summary>变化后前台背景音乐是否在响，即原版 <c>BGM.isFrontPlaying()</c>。</summary>
+        /// <summary>Whether the foreground background music is sounding after the change, i.e. the game's <c>BGM.isFrontPlaying()</c>.</summary>
         public bool IsPlaying { get; }
     }
 
-    /// <summary>经 <see cref="CLAPI.Game.Audio.Play"/> 播放的音效成功开始播放。</summary>
+    /// <summary>A sound played through <see cref="CLAPI.Game.Audio.Play"/> started successfully.</summary>
     public sealed class SoundPlayedEventArgs : GameEventArgs
     {
         internal SoundPlayedEventArgs(string cue, SndPlayer player)
@@ -539,14 +539,14 @@ namespace CradleLoader.API
             Player = player;
         }
 
-        /// <summary>播放的音效 cue 名，即传给 <see cref="CLAPI.Game.Audio.Play"/> 的那个。</summary>
+        /// <summary>Cue name of the sound played, i.e. the one passed to <see cref="CLAPI.Game.Audio.Play"/>.</summary>
         public string Cue { get; }
 
-        /// <summary>这次播放用的原版播放器；播完后由 CradleLoader 回收（<c>Dispose</c>），之后不要再用。</summary>
+        /// <summary>The vanilla player used for this playback; CradleLoader reclaims it (<c>Dispose</c>) when done, so do not use it afterwards.</summary>
         public SndPlayer Player { get; }
     }
 
-    /// <summary>某个音量通道数值变化。</summary>
+    /// <summary>A volume channel's value changed.</summary>
     public sealed class VolumeChangedEventArgs : GameEventArgs
     {
         internal VolumeChangedEventArgs(GameVolumeChannel channel, int previous, int current)
@@ -556,32 +556,32 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>变化的音量通道。</summary>
+        /// <summary>The volume channel that changed.</summary>
         public GameVolumeChannel Channel { get; }
 
-        /// <summary>变化前的音量，0 到 100。</summary>
+        /// <summary>Volume before the change, 0 to 100.</summary>
         public int Previous { get; }
 
-        /// <summary>变化后的音量，0 到 100。</summary>
+        /// <summary>Volume after the change, 0 to 100.</summary>
         public int Current { get; }
     }
 
-    /// <summary>音量通道。</summary>
+    /// <summary>Volume channel.</summary>
     public enum GameVolumeChannel
     {
-        /// <summary>总音量，对应原版 <c>SND.master_volume</c>。</summary>
+        /// <summary>Master volume; the game's <c>SND.master_volume</c>.</summary>
         Master,
-        /// <summary>音效音量，对应原版 <c>SND.volume</c>。</summary>
+        /// <summary>Sound effect volume; the game's <c>SND.volume</c>.</summary>
         Sfx,
-        /// <summary>语音音量，对应原版 <c>SND.voice_volume</c>。</summary>
+        /// <summary>Voice volume; the game's <c>SND.voice_volume</c>.</summary>
         Voice,
-        /// <summary>背景音乐音量，对应原版 <c>SND.bgm_volume</c>。</summary>
+        /// <summary>Background music volume; the game's <c>SND.bgm_volume</c>.</summary>
         Bgm,
     }
 
-    // ── 角色与战斗 ─────────────────────────────────────────────────────────────
+    // -- Actors and combat -------------------------------------------------------------
 
-    /// <summary>一次伤害结算完成（顶层 <c>applyDamage</c>，体力与魔力的实际损失合在一起）。</summary>
+    /// <summary>One damage resolution completed (top-level <c>applyDamage</c>, with actual HP and MP loss combined).</summary>
     public sealed class DamageAppliedEventArgs : GameEventArgs
     {
         internal DamageAppliedEventArgs(M2Attackable target, int hpDealt, int mpDealt)
@@ -591,17 +591,17 @@ namespace CradleLoader.API
             MpDealt = mpDealt;
         }
 
-        /// <summary>挨打的角色（玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>）。</summary>
+        /// <summary>The actor hit (<c>PR</c> for the player, <c>NelEnemy</c> for enemies).</summary>
         public M2Attackable Target { get; }
 
-        /// <summary>这次结算前后的体力差（之前减之后）。</summary>
+        /// <summary>HP difference across this resolution (before minus after).</summary>
         public int HpDealt { get; }
 
-        /// <summary>这次结算前后的魔力差（之前减之后）。</summary>
+        /// <summary>MP difference across this resolution (before minus after).</summary>
         public int MpDealt { get; }
     }
 
-    /// <summary>角色实际损失体力值。</summary>
+    /// <summary>An actor actually lost HP.</summary>
     public sealed class HpDamageAppliedEventArgs : GameEventArgs
     {
         internal HpDamageAppliedEventArgs(M2Attackable target, int amount, int hpAfter)
@@ -611,17 +611,17 @@ namespace CradleLoader.API
             HpAfter = hpAfter;
         }
 
-        /// <summary>损失体力的对象，任一 <c>M2Attackable</c>：玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>。</summary>
+        /// <summary>Who lost HP, any <c>M2Attackable</c>: <c>PR</c> for the player, <c>NelEnemy</c> for enemies.</summary>
         public M2Attackable Target { get; }
 
-        /// <summary>实际扣掉的体力值，即原版 <c>applyHpDamage</c> 的返回值，大于 0。原版按剩余体力封顶（目标的 <c>overkill</c> 为真时不封顶）；目标无敌时返回 0，不发事件。</summary>
+        /// <summary>HP actually removed, i.e. the return value of the game's <c>applyHpDamage</c>, greater than 0. The game caps it at remaining HP (no cap when the target's <c>overkill</c> is true); it returns 0 for an invincible target and no event is published.</summary>
         public int Amount { get; }
 
-        /// <summary>扣完之后的体力值。</summary>
+        /// <summary>HP after the damage.</summary>
         public int HpAfter { get; }
     }
 
-    /// <summary>角色实际损失魔力值。</summary>
+    /// <summary>An actor actually lost MP.</summary>
     public sealed class MpDamageAppliedEventArgs : GameEventArgs
     {
         internal MpDamageAppliedEventArgs(M2Attackable target, int amount, int mpAfter)
@@ -631,17 +631,17 @@ namespace CradleLoader.API
             MpAfter = mpAfter;
         }
 
-        /// <summary>损失魔力的对象，任一 <c>M2Attackable</c>：玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>。</summary>
+        /// <summary>Who lost MP, any <c>M2Attackable</c>: <c>PR</c> for the player, <c>NelEnemy</c> for enemies.</summary>
         public M2Attackable Target { get; }
 
-        /// <summary>实际扣掉的魔力值，即原版 <c>applyMpDamage</c> 的返回值，大于 0；原版已按剩余魔力封顶。</summary>
+        /// <summary>MP actually removed, i.e. the return value of the game's <c>applyMpDamage</c>, greater than 0; the game already caps it at remaining MP.</summary>
         public int Amount { get; }
 
-        /// <summary>扣完之后的魔力值。</summary>
+        /// <summary>MP after the damage.</summary>
         public int MpAfter { get; }
     }
 
-    /// <summary>角色实际恢复体力值或魔力值。</summary>
+    /// <summary>An actor actually recovered HP or MP.</summary>
     public sealed class RecoveryAppliedEventArgs : GameEventArgs
     {
         internal RecoveryAppliedEventArgs(M2Attackable target, int hpRestored, int mpRestored)
@@ -651,17 +651,17 @@ namespace CradleLoader.API
             MpRestored = mpRestored;
         }
 
-        /// <summary>恢复的对象，任一 <c>M2Attackable</c>：玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>。</summary>
+        /// <summary>Who recovered, any <c>M2Attackable</c>: <c>PR</c> for the player, <c>NelEnemy</c> for enemies.</summary>
         public M2Attackable Target { get; }
 
-        /// <summary>实际恢复的体力值（原版 <c>cureHp</c> 前后的差）。</summary>
+        /// <summary>HP actually recovered (difference across the game's <c>cureHp</c>).</summary>
         public int HpRestored { get; }
 
-        /// <summary>实际恢复的魔力值（原版 <c>cureMp</c> 前后的差）。</summary>
+        /// <summary>MP actually recovered (difference across the game's <c>cureMp</c>).</summary>
         public int MpRestored { get; }
     }
 
-    /// <summary>角色被施加击退速度。</summary>
+    /// <summary>Knockback velocity was applied to an actor.</summary>
     public sealed class KnockbackAppliedEventArgs : GameEventArgs
     {
         internal KnockbackAppliedEventArgs(M2Attackable target, float velocity)
@@ -670,16 +670,16 @@ namespace CradleLoader.API
             Velocity = velocity;
         }
 
-        /// <summary>被击退的角色：玩家是 <c>PR</c>，敌人是 <c>NelEnemy</c>。</summary>
+        /// <summary>The actor knocked back: <c>PR</c> for the player, <c>NelEnemy</c> for enemies.</summary>
         public M2Attackable Target { get; }
 
-        /// <summary>本次施加的击退初速度，即原版 <c>addKnockbackVelocity</c> 收到的 <c>v0</c>：正值往右（+x），负值往左。</summary>
+        /// <summary>Initial knockback velocity applied, i.e. the <c>v0</c> the game's <c>addKnockbackVelocity</c> received: positive is right (+x), negative is left.</summary>
         public float Velocity { get; }
     }
 
     /// <summary>
-    /// 角色的状态效果变化。<see cref="CLAPI.Game.Callbacks.StatusAdded"/>、<see cref="CLAPI.Game.Callbacks.StatusRefreshed"/>
-    /// 与 <see cref="CLAPI.Game.Callbacks.StatusRemoved"/> 共用。
+    /// An actor's status effect changed. Shared by <see cref="CLAPI.Game.Callbacks.StatusAdded"/>, <see cref="CLAPI.Game.Callbacks.StatusRefreshed"/>
+    /// and <see cref="CLAPI.Game.Callbacks.StatusRemoved"/>.
     /// </summary>
     public sealed class StatusChangedEventArgs : GameEventArgs
     {
@@ -689,14 +689,14 @@ namespace CradleLoader.API
             Status = status;
         }
 
-        /// <summary>状态效果所在的角色，任一 <c>M2Attackable</c>。</summary>
+        /// <summary>The actor with the status effect, any <c>M2Attackable</c>.</summary>
         public M2Attackable Target { get; }
 
-        /// <summary>原版的状态效果编号。</summary>
+        /// <summary>The game's status effect number.</summary>
         public SER Status { get; }
     }
 
-    /// <summary>玩家状态机的状态实际变化。</summary>
+    /// <summary>The player state machine's state actually changed.</summary>
     public sealed class PlayerStateChangedEventArgs : GameEventArgs
     {
         internal PlayerStateChangedEventArgs(PR player, PR.STATE previous, PR.STATE current)
@@ -706,17 +706,17 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>状态变化的玩家角色。</summary>
+        /// <summary>The player character whose state changed.</summary>
         public PR Player { get; }
 
-        /// <summary>变化前的状态。</summary>
+        /// <summary>State before the change.</summary>
         public PR.STATE Previous { get; }
 
-        /// <summary>变化后的状态。</summary>
+        /// <summary>State after the change.</summary>
         public PR.STATE Current { get; }
     }
 
-    /// <summary>玩家进入死亡状态或从死亡状态恢复，<see cref="CLAPI.Game.Callbacks.PlayerDied"/> 与 <see cref="CLAPI.Game.Callbacks.PlayerRevived"/> 共用。</summary>
+    /// <summary>The player entered or recovered from the death state; shared by <see cref="CLAPI.Game.Callbacks.PlayerDied"/> and <see cref="CLAPI.Game.Callbacks.PlayerRevived"/>.</summary>
     public sealed class PlayerEventArgs : GameEventArgs
     {
         internal PlayerEventArgs(PR player)
@@ -724,11 +724,11 @@ namespace CradleLoader.API
             Player = player;
         }
 
-        /// <summary>死亡或复活的玩家角色。</summary>
+        /// <summary>The player character who died or revived.</summary>
         public PR Player { get; }
     }
 
-    /// <summary>敌人状态机的状态实际变化。</summary>
+    /// <summary>An enemy state machine's state actually changed.</summary>
     public sealed class EnemyStateChangedEventArgs : GameEventArgs
     {
         internal EnemyStateChangedEventArgs(NelEnemy enemy, NelEnemy.STATE previous, NelEnemy.STATE current)
@@ -738,17 +738,17 @@ namespace CradleLoader.API
             Current = current;
         }
 
-        /// <summary>状态变化的敌人。</summary>
+        /// <summary>The enemy whose state changed.</summary>
         public NelEnemy Enemy { get; }
 
-        /// <summary>变化前的状态。</summary>
+        /// <summary>State before the change.</summary>
         public NelEnemy.STATE Previous { get; }
 
-        /// <summary>变化后的状态。</summary>
+        /// <summary>State after the change.</summary>
         public NelEnemy.STATE Current { get; }
     }
 
-    /// <summary>敌人进入死亡状态。</summary>
+    /// <summary>An enemy entered the death state.</summary>
     public sealed class EnemyDiedEventArgs : GameEventArgs
     {
         internal EnemyDiedEventArgs(NelEnemy enemy)
@@ -756,13 +756,13 @@ namespace CradleLoader.API
             Enemy = enemy;
         }
 
-        /// <summary>死亡的敌人。</summary>
+        /// <summary>The enemy that died.</summary>
         public NelEnemy Enemy { get; }
     }
 
-    // ── 插件与技能 ─────────────────────────────────────────────────────────────
+    // -- Plugins and skills -------------------------------------------------------------
 
-    /// <summary>插件的获得或启用状态实际变化；派发时原版属性/技能连接重算已经完成。</summary>
+    /// <summary>A plugin's obtained or enabled state actually changed; the vanilla stat/skill connection recalculation has finished by dispatch time.</summary>
     public sealed class EnhancerChangedEventArgs : GameEventArgs
     {
         internal EnhancerChangedEventArgs(ENHA.Enhancer enhancer, bool wasObtained, bool isObtained, bool wasActive, bool isActive)
@@ -774,23 +774,23 @@ namespace CradleLoader.API
             IsActive = isActive;
         }
 
-        /// <summary>状态变化的插件。</summary>
+        /// <summary>The plugin whose state changed.</summary>
         public ENHA.Enhancer Enhancer { get; }
 
-        /// <summary>变化前是否已获得。</summary>
+        /// <summary>Whether it was obtained before the change.</summary>
         public bool WasObtained { get; }
 
-        /// <summary>变化后是否已获得。</summary>
+        /// <summary>Whether it is obtained after the change.</summary>
         public bool IsObtained { get; }
 
-        /// <summary>变化前是否已启用。</summary>
+        /// <summary>Whether it was enabled before the change.</summary>
         public bool WasActive { get; }
 
-        /// <summary>变化后是否已启用；未获得时总是 <c>false</c>。</summary>
+        /// <summary>Whether it is enabled after the change; always <c>false</c> when not obtained.</summary>
         public bool IsActive { get; }
     }
 
-    /// <summary>技能的获得、启用或操作方式实际变化；派发时原版技能连接重算已经完成。</summary>
+    /// <summary>A skill's obtained, enabled or control mode state actually changed; the vanilla skill connection recalculation has finished by dispatch time.</summary>
     public sealed class SkillChangedEventArgs : GameEventArgs
     {
         internal SkillChangedEventArgs(
@@ -805,25 +805,25 @@ namespace CradleLoader.API
             CurrentManipBits = currentManipBits;
         }
 
-        /// <summary>状态变化的技能。</summary>
+        /// <summary>The skill whose state changed.</summary>
         public PrSkill Skill { get; }
 
-        /// <summary>变化前是否已获得。</summary>
+        /// <summary>Whether it was obtained before the change.</summary>
         public bool WasObtained { get; }
 
-        /// <summary>变化后是否已获得。</summary>
+        /// <summary>Whether it is obtained after the change.</summary>
         public bool IsObtained { get; }
 
-        /// <summary>变化前是否启用，即原版 <c>PrSkill.enabled</c>。</summary>
+        /// <summary>Whether it was enabled before the change, i.e. the game's <c>PrSkill.enabled</c>.</summary>
         public bool WasEnabled { get; }
 
-        /// <summary>变化后是否启用。</summary>
+        /// <summary>Whether it is enabled after the change.</summary>
         public bool IsEnabled { get; }
 
-        /// <summary>变化前的原版 <c>manip_bits</c>：bit 0 是启用位，bit (n+1) 是第 n 个操作方式。</summary>
+        /// <summary>The game's <c>manip_bits</c> before the change: bit 0 is the enabled bit, bit (n+1) is control mode n.</summary>
         public byte PreviousManipBits { get; }
 
-        /// <summary>变化后的原版 <c>manip_bits</c>。</summary>
+        /// <summary>The game's <c>manip_bits</c> after the change.</summary>
         public byte CurrentManipBits { get; }
     }
 }

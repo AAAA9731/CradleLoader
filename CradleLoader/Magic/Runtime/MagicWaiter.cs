@@ -6,19 +6,19 @@ namespace CradleLoader.Magic.Runtime
 {
     internal enum MagicWaitKind
     {
-        /// <summary>下一次 Tick 就到期。</summary>
+        /// <summary>Due on the next Tick.</summary>
         NextTick,
 
-        /// <summary>累计帧数到达 <see cref="MagicWaiter.TargetFrames"/> 时到期。</summary>
+        /// <summary>Due when accumulated frames reach <see cref="MagicWaiter.TargetFrames"/>.</summary>
         Frames,
 
-        /// <summary>谓词为真时到期；每 Tick 求值一次。</summary>
+        /// <summary>Due when the predicate is true; evaluated once per Tick.</summary>
         Predicate,
     }
 
     /// <summary>
-    /// 一个挂起的等待。到期和取消都在主线程的 Tick 里判定，所以不注册 <see cref="CancellationTokenRegistration"/>。
-    /// 完成后 <c>await</c> 的续体由 <see cref="MagicSynchronizationContext"/> 排队，不在这里重入 Tick。
+    /// A pending wait. Expiry and cancellation are both decided in the main-thread Tick, so no <see cref="CancellationTokenRegistration"/> is registered.
+    /// After completion, the <c>await</c> continuation is queued by <see cref="MagicSynchronizationContext"/>, not re-entered into Tick here.
     /// </summary>
     internal sealed class MagicWaiter
     {
@@ -39,7 +39,7 @@ namespace CradleLoader.Magic.Runtime
 
         internal Func<bool> Predicate { get; }
 
-        /// <summary>作者传入的令牌。实例自己的令牌由 <see cref="MagicRuntimeInstance"/> 统一检查。</summary>
+        /// <summary>Token passed by the author. The instance's own token is checked by <see cref="MagicRuntimeInstance"/>.</summary>
         internal CancellationToken CallerToken { get; }
 
         internal ValueTask Task => new ValueTask(source.Task);

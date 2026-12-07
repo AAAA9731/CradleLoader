@@ -6,8 +6,8 @@ using nel;
 namespace CradleLoader.Map.Internal
 {
     /// <summary>
-    /// 原版异步加载队列的收尾点：这里把整个队列清掉，只进最新一张要进的图（可能一张都不进）。
-    /// 清掉之后还在等的转场/导图目标就是被丢下了。
+    /// Finalization point of the vanilla async load queue: the whole queue is cleared here and only the newest map to enter is entered (possibly none).
+    /// Transition or export targets still waiting after that were dropped.
     /// </summary>
     [HarmonyPatch(typeof(M2DBase), nameof(M2DBase.loadMapAsyncFinalize), new[] { typeof(Map2d) })]
     internal static class Patch_M2DBase_loadMapAsyncFinalize_MapTransitions
@@ -17,7 +17,7 @@ namespace CradleLoader.Map.Internal
         {
             try
             {
-                // 贴图集还没就绪时原版会提前返回、队列原样保留，下一帧再来。
+                // When the texture atlas is not ready, vanilla returns early, keeps the queue as is, and tries again next frame.
                 if (!__instance.isLoaderLoading())
                 {
                     MapRuntime.OnLoadingFinished(__instance, Mp_Next);
@@ -31,7 +31,7 @@ namespace CradleLoader.Map.Internal
         }
     }
 
-    /// <summary>世界卸载（回标题、重建场景）的入口；原版不会清空加载队列，只是整个丢掉。</summary>
+    /// <summary>Entry of world unload (returning to the title, rebuilding the scene); vanilla does not clear the load queue, it just discards it all.</summary>
     [HarmonyPatch(typeof(NelM2DBase), nameof(NelM2DBase.destruct), new[] { typeof(bool) })]
     internal static class Patch_NelM2DBase_destruct_MapTransitions
     {

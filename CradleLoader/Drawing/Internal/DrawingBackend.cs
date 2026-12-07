@@ -1,9 +1,9 @@
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// 一个 <see cref="DrawingSurface"/> 直接持有的后端：Screen 是 <see cref="ScreenDrawingBackend"/>，Map 是 <see cref="MapDrawingBackend"/>。
-    /// 节点表、绘制顺序与运行状态都在 Surface/<see cref="DrawNode"/> 上，后端只负责建节点对象（<see cref="RenderNode"/> 的子类）、
-    /// 把 Surface 级的变化落到管线上，以及释放自己的宿主对象。
+    /// The backend a <see cref="DrawingSurface"/> holds directly: <see cref="ScreenDrawingBackend"/> for Screen, <see cref="MapDrawingBackend"/> for Map.
+    /// The node table, draw order and runtime state live on the Surface/<see cref="DrawNode"/>; the backend only creates node objects (subclasses of <see cref="RenderNode"/>),
+    /// applies Surface-level changes to the pipeline, and releases its own host objects.
     /// </summary>
     internal abstract class DrawingBackend
     {
@@ -14,22 +14,22 @@ namespace CradleLoader.Drawing.Internal
 
         protected DrawingSurface Surface { get; }
 
-        /// <summary>当前挂着的原版地图绘制回调数量，供调试统计。</summary>
+        /// <summary>Number of vanilla map draw callbacks currently attached, for debug statistics.</summary>
         internal virtual int MapCallbackCount => 0;
 
         internal abstract RenderNode CreateNode(DrawNode owner);
 
-        /// <summary><see cref="DrawingSurface.DrawOrder"/> 或节点显隐变化之后调用。</summary>
+        /// <summary>Called after <see cref="DrawingSurface.DrawOrder"/> or node visibility changes.</summary>
         internal virtual void Relayout() { }
 
         internal virtual void OnSurfacePositionChanged() { }
 
         internal virtual void OnSurfaceVisibleChanged() { }
 
-        /// <summary>游戏切换当前地图时由 <see cref="DrawingSurfaceRegistry"/> 调用；Screen 不关心，Map 改挂到新地图上。</summary>
+        /// <summary>Called by <see cref="DrawingSurfaceRegistry"/> when the game changes the current map; Screen ignores it, Map reattaches to the new map.</summary>
         internal virtual void OnCurrentMapChanged(m2d.Map2d current) { }
 
-        /// <summary>Surface 释放时、在它的节点全部 <see cref="RenderNode.Release"/> 之后调用一次。</summary>
+        /// <summary>Called once when the Surface is released, after all its nodes have been <see cref="RenderNode.Release"/>d.</summary>
         internal abstract void Dispose();
     }
 }

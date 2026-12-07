@@ -10,40 +10,40 @@ using CradleLoader.Map.Internal;
 
 namespace CradleLoader.Map.Authoring
 {
-    /// <summary>CradleLoader 的 XML 地图源文件；它是 TMAP v4 的可读、高层封装。数值规则（正则、字节上限）与
-    /// <see cref="MapDraftValidator"/> 共享同一份出处，见 <see cref="MapFormat"/>。</summary>
+    /// <summary>CradleLoader's XML map source file; a readable, high-level wrapper of TMAP v4. Numeric rules (regexes, byte limits) come from the same source as
+    /// <see cref="MapDraftValidator"/>; see <see cref="MapFormat"/>.</summary>
     public sealed class CmapDocument
     {
-        /// <summary>当前支持的 .cmap 格式版本，即 1。</summary>
+        /// <summary>The .cmap format version currently supported, which is 1.</summary>
         public const int CurrentVersion = 1;
 
-        /// <summary>.cmap 格式版本，对应 <c>version</c> 属性，省略时为 <see cref="CurrentVersion"/>，且必须等于它。</summary>
+        /// <summary>.cmap format version, mapped to the <c>version</c> attribute; <see cref="CurrentVersion"/> when omitted, and it must equal that.</summary>
         public int Version { get; set; } = CurrentVersion;
-        /// <summary>地图 key，对应 <c>key</c> 属性。</summary>
+        /// <summary>Map key, mapped to the <c>key</c> attribute.</summary>
         public string Key { get; set; } = "new_map";
-        /// <summary>地图的宽度。</summary>
+        /// <summary>Map width.</summary>
         public int Width { get; set; } = 32;
-        /// <summary>地图的高度。</summary>
+        /// <summary>Map height.</summary>
         public int Height { get; set; } = 18;
-        /// <summary>地图的背景色。</summary>
+        /// <summary>Background color of the map.</summary>
         public string Background { get; set; } = "#F5FFEE";
-        /// <summary>地图注释，对应 <c>comment</c> 属性，游戏把它当作这张图的 Meta。</summary>
+        /// <summary>Map comment, mapped to the <c>comment</c> attribute; the game uses it as this map's Meta.</summary>
         public string Comment { get; set; } = "";
 
-        /// <summary>地图脚本：原版 .cmd 事件脚本语言的原文。安装时写成 m2d/&lt;key&gt;.cmd，游戏进图时读取；空串表示没有脚本，安装时会删掉自己写过的那份。</summary>
+        /// <summary>Map script: source in the vanilla .cmd event script language. Written to m2d/&lt;key&gt;.cmd on install and read when the game enters the map; an empty string means no script, and install deletes the copy it wrote earlier.</summary>
         public string Script { get; set; } = "";
-        /// <summary>TMAP 头部 CSP 的期望数量。</summary>
+        /// <summary>Expected number of CSPs in the TMAP header.</summary>
         public int CspExpectedCount { get; set; }
-        /// <summary>TMAP 头部 CSP 的 key 列表，对应 <c>csp</c> 下 <c>key</c> 元素的 <c>value</c> 属性。</summary>
+        /// <summary>CSP keys in the TMAP header, mapped to the <c>value</c> attribute of <c>key</c> elements under <c>csp</c>.</summary>
         public List<string> CspKeys { get; } = new List<string>();
-        /// <summary>TMAP 头部的编辑器附加字符串，对应 <c>editorAdditional</c> 下 <c>value</c> 的 <c>text</c> 属性。</summary>
+        /// <summary>Editor extra strings in the TMAP header, mapped to the <c>text</c> attribute of <c>value</c> under <c>editorAdditional</c>.</summary>
         public List<string> EditorAdditional { get; } = new List<string>();
-        /// <summary>TMAP 头部的网格矩形列表，对应 <c>meshRects</c> 元素，最多 255 个。</summary>
+        /// <summary>Mesh rectangles in the TMAP header, mapped to the <c>meshRects</c> element; at most 255.</summary>
         public List<CmapMeshRect> MeshRects { get; } = new List<CmapMeshRect>();
-        /// <summary>图层列表，从底层到顶层。</summary>
+        /// <summary>Layers, from bottom to top.</summary>
         public List<CmapLayer> Layers { get; } = new List<CmapLayer>();
 
-        /// <summary>创建一个空文档，只有一个名为 <c>main</c> 的主层。</summary>
+        /// <summary>Creates an empty document with a single main layer named <c>main</c>.</summary>
         public static CmapDocument CreateDefault(string key = "new_map")
         {
             var document = new CmapDocument { Key = key };
@@ -51,7 +51,7 @@ namespace CradleLoader.Map.Authoring
             return document;
         }
 
-        /// <summary>解析 .cmap 的 XML 文本，并做完整校验。</summary>
+        /// <summary>Parses .cmap XML text and fully validates it.</summary>
         public static CmapDocument Parse(string xml, string sourceName = ".cmap")
         {
             if (string.IsNullOrWhiteSpace(xml))
@@ -79,7 +79,7 @@ namespace CradleLoader.Map.Authoring
             }
         }
 
-        /// <summary>从 UTF-8 文件读取并解析 .cmap，规则同 <see cref="Parse"/>。</summary>
+        /// <summary>Reads and parses a .cmap from a UTF-8 file, with the same rules as <see cref="Parse"/>.</summary>
         public static CmapDocument Load(string path)
         {
             if (string.IsNullOrWhiteSpace(path))
@@ -87,7 +87,7 @@ namespace CradleLoader.Map.Authoring
             return Parse(File.ReadAllText(path, Encoding.UTF8), path);
         }
 
-        /// <summary>把文档转成 .cmap 的 XML 文本，末尾带换行。</summary>
+        /// <summary>Turns the document into .cmap XML text, ending with a newline.</summary>
         public string ToXml()
         {
             Validate();
@@ -216,10 +216,10 @@ namespace CradleLoader.Map.Authoring
                 .ToString(SaveOptions.None) + Environment.NewLine;
         }
 
-        /// <summary>把文档保存到文件（UTF-8，无 BOM）。</summary>
+        /// <summary>Saves the document to a file (UTF-8, no BOM).</summary>
         public void Save(string path)
         {
-            // 先写临时文件再换过去：写到一半出错时旧文件还完整，不会被截断。
+            // Write a temporary file first and swap it in: if writing fails halfway, the old file stays intact instead of being truncated.
             string temp = path + ".tmp";
             File.WriteAllText(temp, ToXml(), new UTF8Encoding(false));
             if (File.Exists(path))
@@ -232,7 +232,7 @@ namespace CradleLoader.Map.Authoring
             }
         }
 
-        /// <summary>检查文档是否合法（版本、key、尺寸、颜色、图层、元素、关节引用等）。</summary>
+        /// <summary>Checks whether the document is valid (version, key, size, colors, layers, elements, joint references, etc.).</summary>
         public void Validate()
         {
             if (Version != CurrentVersion)
@@ -417,7 +417,7 @@ namespace CradleLoader.Map.Authoring
                 throw new CmapFormatException(what + " exceeds 65535 UTF-8 bytes.");
         }
 
-        /// <summary>把颜色规范成大写的 <c>#RRGGBB</c> 或 <c>#RRGGBBAA</c>，<c>#</c> 可省略，两端空白会被去掉。</summary>
+        /// <summary>Normalizes a color to uppercase <c>#RRGGBB</c> or <c>#RRGGBBAA</c>; <c>#</c> is optional and surrounding whitespace is trimmed.</summary>
         public static string NormalizeColor(string value)
         {
             string text = (value ?? "").Trim();
@@ -514,7 +514,7 @@ namespace CradleLoader.Map.Authoring
                         Key = String(node, "key", ""),
                         Width = Float(node, "width", 1),
                         Height = Float(node, "height", 1),
-                        // 省略时取 -1（矩形中心），和编辑器新建标记点时的值一样；存盘时总会写出。
+                        // Defaults to -1 (rectangle center) when omitted, the same value the editor uses for new markers; always written on save.
                         FocusX = Float(node, "focusX", -1),
                         FocusY = Float(node, "focusY", -1),
                         Command = String(node, "command", ""),
@@ -622,8 +622,8 @@ namespace CradleLoader.Map.Authoring
         {
             string text = value.ToString("0.#########", CultureInfo.InvariantCulture);
 
-            // 绝对值小于约 5e-10 的值按这个格式写成 "0"，读回来变成 0，visualWidth 这类要求大于 0 的值下次就打不开了；
-            // 这种值改用 "R"（科学计数法；Float、AddFloatList 按 NumberStyles.Float 读，认指数）。
+            // Values with absolute value below about 5e-10 are written as "0" in this format and read back as 0, so values required to be above 0, like visualWidth, would fail to open next time;
+            // such values use "R" instead (scientific notation; Float and AddFloatList read with NumberStyles.Float, which accepts exponents).
             return value != 0 && float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture) == 0
                 ? value.ToString("R", CultureInfo.InvariantCulture)
                 : text;
@@ -656,180 +656,180 @@ namespace CradleLoader.Map.Authoring
         }
     }
 
-    /// <summary>一个图层，对应 .cmap 的 <c>layer</c> 元素。</summary>
+    /// <summary>A layer, mapped to the <c>layer</c> element in .cmap.</summary>
     public sealed class CmapLayer
     {
-        /// <summary>图层的名字。</summary>
+        /// <summary>Layer name.</summary>
         public string Name { get; set; } = "layer";
-        /// <summary>图层是否为主层。</summary>
+        /// <summary>Whether this is the main layer.</summary>
         public bool IsKeyLayer { get; set; }
-        /// <summary>图层的颜色。</summary>
+        /// <summary>Layer color.</summary>
         public string Color { get; set; } = "#7F7F7F";
-        /// <summary>图层的注释。</summary>
+        /// <summary>Layer comment.</summary>
         public string Comment { get; set; } = "";
-        /// <summary>图层里的元素，按文件中的先后顺序排列。</summary>
+        /// <summary>Elements in the layer, in file order.</summary>
         public List<CmapElement> Elements { get; } = new List<CmapElement>();
     }
 
-    /// <summary>元素种类，决定 .cmap 里的元素名（如 <c>chip</c>）和 <see cref="CmapElement"/> 的哪些字段有效。</summary>
+    /// <summary>Element kind; decides the element name in .cmap (such as <c>chip</c>) and which fields of <see cref="CmapElement"/> apply.</summary>
     public enum CmapElementKind
     {
-        /// <summary>图块，对应 <c>chip</c> 元素。</summary>
+        /// <summary>Chip, mapped to the <c>chip</c> element.</summary>
         Chip,
-        /// <summary>装饰图，对应 <c>picture</c> 元素。</summary>
+        /// <summary>Picture, mapped to the <c>picture</c> element.</summary>
         Picture,
-        /// <summary>标记点，对应 <c>labelPoint</c> 元素，写入 TMAP 的 LP 项。</summary>
+        /// <summary>Marker, mapped to the <c>labelPoint</c> element; written as a TMAP LP entry.</summary>
         LabelPoint,
-        /// <summary>渐变，对应 <c>gradation</c> 元素，写入 TMAP 的 GRD 项。</summary>
+        /// <summary>Gradation, mapped to the <c>gradation</c> element; written as a TMAP GRD entry.</summary>
         Gradation,
-        /// <summary>子地图，对应 <c>subMap</c> 元素，写入 TMAP 的 SM 项。</summary>
+        /// <summary>Sub-map, mapped to the <c>subMap</c> element; written as a TMAP SM entry.</summary>
         SubMap,
-        /// <summary>关节，对应 <c>joint</c> 元素。</summary>
+        /// <summary>Joint, mapped to the <c>joint</c> element.</summary>
         Joint,
     }
 
-    /// <summary>图层里的一个元素。</summary>
+    /// <summary>An element in a layer.</summary>
     public sealed class CmapElement
     {
-        /// <summary>元素种类，决定下面哪些字段有效。</summary>
+        /// <summary>Element kind, which decides which of the fields below apply.</summary>
         public CmapElementKind Kind { get; set; }
-        /// <summary>元素编号，对应 <c>id</c> 属性，同一张地图里唯一；空串表示没有编号。</summary>
+        /// <summary>Element id, mapped to the <c>id</c> attribute, unique within a map; an empty string means no id.</summary>
         public string Id { get; set; } = "";
-        /// <summary>元素的图像来源。</summary>
+        /// <summary>Image source of the element.</summary>
         public string Image { get; set; } = "";
-        /// <summary>元素的 X 坐标，对应 <c>x</c> 属性，单位格。</summary>
+        /// <summary>Element X, mapped to the <c>x</c> attribute, in tiles.</summary>
         public float X { get; set; }
-        /// <summary>元素的 Y 坐标，对应 <c>y</c> 属性，单位格。</summary>
+        /// <summary>Element Y, mapped to the <c>y</c> attribute, in tiles.</summary>
         public float Y { get; set; }
-        /// <summary>元素的旋转量，对应 <c>rotation</c> 属性。</summary>
+        /// <summary>Element rotation, mapped to the <c>rotation</c> attribute.</summary>
         public int Rotation { get; set; }
-        /// <summary>元素是否翻转，对应 <c>flip</c> 属性。</summary>
+        /// <summary>Whether the element is flipped, mapped to the <c>flip</c> attribute.</summary>
         public bool Flip { get; set; }
-        /// <summary>元素的不透明度，对应 <c>opacity</c> 属性，取值 0 到 100，缺省 100。</summary>
+        /// <summary>Element opacity, mapped to the <c>opacity</c> attribute, 0 to 100; defaults to 100.</summary>
         public int Opacity { get; set; } = 100;
-        /// <summary>元素的图案编号，对应 <c>pattern</c> 属性（为 0 时不写出），见 <see cref="MapElementDraft.PatternId"/>。</summary>
+        /// <summary>Element pattern number, mapped to the <c>pattern</c> attribute (not written when 0); see <see cref="MapElementDraft.PatternId"/>.</summary>
         public uint PatternId { get; set; }
 
-        // LP 和 GRD 共用 Key、Width、Height；FocusX/FocusY、Command、Comment 只有 LP 用。
-        /// <summary>标记点或渐变的 key。</summary>
+        // LP and GRD share Key, Width and Height; FocusX/FocusY, Command and Comment are LP only.
+        /// <summary>Key of the marker or gradation.</summary>
         public string Key { get; set; } = "";
-        /// <summary>元素的宽度，对应 <c>width</c> 属性，单位格，不能为负，缺省 1。</summary>
+        /// <summary>Element width, mapped to the <c>width</c> attribute, in tiles, not negative; defaults to 1.</summary>
         public float Width { get; set; } = 1;
-        /// <summary>元素的高度，对应 <c>height</c> 属性，单位格，不能为负，缺省 1。</summary>
+        /// <summary>Element height, mapped to the <c>height</c> attribute, in tiles, not negative; defaults to 1.</summary>
         public float Height { get; set; } = 1;
-        /// <summary>标记点焦点的 X 坐标，对应 <c>focusX</c> 属性，含义同 <see cref="FocusY"/>。</summary>
+        /// <summary>X of the marker's focus, mapped to the <c>focusX</c> attribute; same meaning as <see cref="FocusY"/>.</summary>
         public float FocusX { get; set; }
-        /// <summary>标记点焦点的 Y 坐标。</summary>
+        /// <summary>Y of the marker's focus.</summary>
         public float FocusY { get; set; }
-        /// <summary>标记点的命令，对应 <c>command</c> 属性，最多 65535 字节（UTF-8）。</summary>
+        /// <summary>Marker command, mapped to the <c>command</c> attribute; at most 65535 bytes (UTF-8).</summary>
         public string Command { get; set; } = "";
-        /// <summary>标记点的注释，对应 <c>comment</c> 属性，最多 65535 字节（UTF-8）。</summary>
+        /// <summary>Marker comment, mapped to the <c>comment</c> attribute; at most 65535 bytes (UTF-8).</summary>
         public string Comment { get; set; } = "";
 
-        // GRD 用的字段（Order 同时给 SM 用）。
-        /// <summary>元素的绘制顺序，对应 <c>order</c> 属性。</summary>
+        // Fields used by GRD (Order is also used by SM).
+        /// <summary>Element draw order, mapped to the <c>order</c> attribute.</summary>
         public int Order { get; set; }
-        /// <summary>渐变的方向，对应 <c>direction</c> 属性，取值 0 到 13，见 <see cref="MapGradationDirection"/>。</summary>
+        /// <summary>Gradation direction, mapped to the <c>direction</c> attribute, 0 to 13; see <see cref="MapGradationDirection"/>.</summary>
         public int Direction { get; set; }
-        /// <summary>渐变的起始颜色，对应 <c>startColor</c> 属性，缺省 <c>#FFFFFFFF</c>。</summary>
+        /// <summary>Gradation start color, mapped to the <c>startColor</c> attribute; defaults to <c>#FFFFFFFF</c>.</summary>
         public string StartColor { get; set; } = "#FFFFFFFF";
-        /// <summary>渐变的结束颜色，对应 <c>endColor</c> 属性，缺省 <c>#FFFFFF00</c>。</summary>
+        /// <summary>Gradation end color, mapped to the <c>endColor</c> attribute; defaults to <c>#FFFFFF00</c>.</summary>
         public string EndColor { get; set; } = "#FFFFFF00";
-        /// <summary>切片渐变的列数。</summary>
+        /// <summary>Number of columns of a sliced gradation.</summary>
         public int SlicerColumns { get; set; }
-        /// <summary>切片渐变的行数。</summary>
+        /// <summary>Number of rows of a sliced gradation.</summary>
         public int SlicerRows { get; set; }
-        /// <summary>切片的内部 X 分界。</summary>
+        /// <summary>Inner X boundaries of the slices.</summary>
         public List<float> InternalX { get; } = new List<float>();
-        /// <summary>切片的内部 Y 分界。</summary>
+        /// <summary>Inner Y boundaries of the slices.</summary>
         public List<float> InternalY { get; } = new List<float>();
-        /// <summary>切片各格的取值。</summary>
+        /// <summary>Values of each slice cell.</summary>
         public List<float> Levels { get; } = new List<float>();
 
-        // SM 用的字段。
-        /// <summary>子地图的目标地图 key，对应 <c>target</c> 属性。</summary>
+        // Fields used by SM.
+        /// <summary>Target map key of the sub-map, mapped to the <c>target</c> attribute.</summary>
         public string TargetMap { get; set; } = "";
-        /// <summary>子地图的 X 基准。</summary>
+        /// <summary>Sub-map X base.</summary>
         public float BaseX { get; set; }
-        /// <summary>子地图的 Y 基准。</summary>
+        /// <summary>Sub-map Y base.</summary>
         public float BaseY { get; set; }
-        /// <summary>子地图 X 方向的缩放。</summary>
+        /// <summary>Sub-map X scale.</summary>
         public float ScaleX { get; set; } = 1;
-        /// <summary>子地图 Y 方向的缩放。</summary>
+        /// <summary>Sub-map Y scale.</summary>
         public float ScaleY { get; set; } = 1;
-        /// <summary>子地图 X 方向的滚动量。</summary>
+        /// <summary>Sub-map X scroll.</summary>
         public float ScrollX { get; set; }
-        /// <summary>子地图 Y 方向的滚动量。</summary>
+        /// <summary>Sub-map Y scroll.</summary>
         public float ScrollY { get; set; }
-        /// <summary>子地图横向铺几份，对应 <c>repeatX</c> 属性，只有子地图用。</summary>
+        /// <summary>How many copies of the sub-map are tiled horizontally, mapped to the <c>repeatX</c> attribute; sub-maps only.</summary>
         public int RepeatX { get; set; }
-        /// <summary>子地图纵向铺几份，对应 <c>repeatY</c> 属性，只有子地图用。</summary>
+        /// <summary>How many copies of the sub-map are tiled vertically, mapped to the <c>repeatY</c> attribute; sub-maps only.</summary>
         public int RepeatY { get; set; }
-        /// <summary>横向相邻两份的间距，对应 <c>intervalX</c> 属性，只有子地图用。</summary>
+        /// <summary>Spacing between horizontally adjacent copies, mapped to the <c>intervalX</c> attribute; sub-maps only.</summary>
         public float IntervalX { get; set; }
-        /// <summary>纵向相邻两份的间距，对应 <c>intervalY</c> 属性，只有子地图用。</summary>
+        /// <summary>Spacing between vertically adjacent copies, mapped to the <c>intervalY</c> attribute; sub-maps only.</summary>
         public float IntervalY { get; set; }
-        /// <summary>子地图的相机长度。</summary>
+        /// <summary>Sub-map camera length.</summary>
         public float CameraLength { get; set; }
 
-        // JOINT 用的字段。
-        /// <summary>关节线的粗细。</summary>
+        // Fields used by JOINT.
+        /// <summary>Joint line thickness.</summary>
         public int Thickness { get; set; } = 1;
-        /// <summary>关节上的点，对应 <c>point</c> 子元素，每条关节最多 255 个。</summary>
+        /// <summary>Points on the joint, mapped to <c>point</c> child elements; at most 255 per joint.</summary>
         public List<CmapJointPoint> Points { get; } = new List<CmapJointPoint>();
 
-        /// <summary>编辑器里显示的宽。单位格，对应 <c>visualWidth</c> 属性，必须大于 0；只供无素材编辑器显示，TMAP 中的实际尺寸仍由 image 指向的芯片定义决定。</summary>
+        /// <summary>Width shown in the editor, in tiles, mapped to the <c>visualWidth</c> attribute; must be greater than 0. Only for display in the editor without game assets; the actual size in TMAP is still decided by the chip definition that image points to.</summary>
         public float VisualWidth { get; set; } = 1;
-        /// <summary>编辑器里显示的高。</summary>
+        /// <summary>Height shown in the editor.</summary>
         public float VisualHeight { get; set; } = 1;
-        /// <summary>元素的颜色。</summary>
+        /// <summary>Element color.</summary>
         public string Color { get; set; } = "#5B6477";
-        /// <summary>编辑器里显示的标签文字，对应 <c>label</c> 属性，不写入 TMAP。</summary>
+        /// <summary>Label text shown in the editor, mapped to the <c>label</c> attribute; not written to TMAP.</summary>
         public string Label { get; set; } = "";
     }
 
-    /// <summary>TMAP 头部的网格矩形，对应 <c>meshRects</c> 下的 <c>rect</c> 元素。</summary>
+    /// <summary>A mesh rectangle in the TMAP header, mapped to the <c>rect</c> element under <c>meshRects</c>.</summary>
     public sealed class CmapMeshRect
     {
-        /// <summary>网格矩形的编号。</summary>
+        /// <summary>Mesh rectangle index.</summary>
         public int Index { get; set; }
-        /// <summary>网格矩形的 X 坐标。</summary>
+        /// <summary>Mesh rectangle X.</summary>
         public float X { get; set; }
-        /// <summary>网格矩形的 Y 坐标。</summary>
+        /// <summary>Mesh rectangle Y.</summary>
         public float Y { get; set; }
-        /// <summary>网格矩形的宽。</summary>
+        /// <summary>Mesh rectangle width.</summary>
         public float Width { get; set; }
-        /// <summary>网格矩形的高。</summary>
+        /// <summary>Mesh rectangle height.</summary>
         public float Height { get; set; }
     }
 
-    /// <summary>关节上的一个点，对应 <c>joint</c> 下的 <c>point</c> 元素。</summary>
+    /// <summary>A point on a joint, mapped to the <c>point</c> element under <c>joint</c>.</summary>
     public sealed class CmapJointPoint
     {
-        /// <summary>关节点的 X 坐标。</summary>
+        /// <summary>X of the joint point.</summary>
         public float X { get; set; }
-        /// <summary>关节点的 Y 坐标。</summary>
+        /// <summary>Y of the joint point.</summary>
         public float Y { get; set; }
-        /// <summary>绑定的图块或装饰图的 id，对应 <c>chip</c> 属性；空串表示不绑定。</summary>
+        /// <summary>Id of the bound chip or picture, mapped to the <c>chip</c> attribute; an empty string means not bound.</summary>
         public string ChipId { get; set; } = "";
     }
 
     /// <summary>
-    /// image 串里的模组图片：<c>res:</c> 加相对模组素材目录（模组包的 <c>Res/</c>，项目里的 <c>Res\</c>）的路径，如 <c>res:MapImages/sign.png</c>。
-    /// 只能当 picture 放；支持 .png、.jpg、.jpeg。
+    /// Mod image in an image string: <c>res:</c> plus a path relative to the mod resource folder (<c>Res/</c> in the mod package, <c>Res\</c> in the project), e.g. <c>res:MapImages/sign.png</c>.
+    /// Only usable as a picture; supports .png, .jpg, .jpeg.
     /// </summary>
     public static class CmapImageSource
     {
         public const string ModPrefix = "res:";
 
-        /// <summary>宽高上限（像素）。图片要放进原版的芯片图集，太大会把图集撑得很大。</summary>
+        /// <summary>Maximum width/height (pixels). Images go into the vanilla chip atlas, and large ones would make the atlas very large.</summary>
         public const int MaxModImageSize = 2048;
 
         private static readonly string[] Extensions = { ".png", ".jpg", ".jpeg" };
 
         public static bool IsModImage(string image) => image != null && image.StartsWith(ModPrefix, StringComparison.Ordinal);
 
-        /// <summary>取出 <c>res:</c> 后的相对路径，分隔符统一成 '/'。不合规（空、绝对路径、含 ..、扩展名不对等）时返回 false，<paramref name="error"/> 是原因。</summary>
+        /// <summary>Gets the relative path after <c>res:</c>, with separators normalized to '/'. Returns false when invalid (empty, absolute path, contains .., wrong extension, etc.), with the reason in <paramref name="error"/>.</summary>
         public static bool TryGetModPath(string image, out string path, out string error)
         {
             path = "";

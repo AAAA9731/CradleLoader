@@ -4,8 +4,8 @@ using nel;
 namespace CradleLoader.Magic.Game.Patch
 {
     /// <summary>
-    /// 在 <c>reloadKindDataScript</c> 返回后注入自定义 <c>MKind</c>，此时原字典已填好。
-    /// 该方法已加载时直接返回，所以 Postfix 可能重复触发，注入本身是幂等的。
+    /// Injects custom <c>MKind</c> after <c>reloadKindDataScript</c> returns, when the original dictionary is filled.
+    /// The method returns early when already loaded, so the Postfix may fire repeatedly; the injection is idempotent.
     /// </summary>
     [HarmonyPatch(typeof(MKind), nameof(MKind.reloadKindDataScript))]
     internal static class Patch_MKind_reloadKindDataScript

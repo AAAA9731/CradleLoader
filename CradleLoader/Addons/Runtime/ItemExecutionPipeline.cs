@@ -49,7 +49,7 @@ namespace CradleLoader.Addons.Runtime
         public void Dispose() => Lifetime.Dispose();
     }
 
-    /// <summary>Before → 原行为 → After。每个 Overlay 独立隔离，顺序由 priority/id 决定。</summary>
+    /// <summary>Before → original behavior → After. Each Overlay is isolated; order is decided by priority/id.</summary>
     internal sealed class ItemExecutionPipeline : IDisposable
     {
         private readonly AddonCatalog catalog;
@@ -79,7 +79,7 @@ namespace CradleLoader.Addons.Runtime
             return result;
         }
 
-        /// <summary>只执行 OnUse，不调 Overlay：用了原版效果的扩展物品在原版 Use 成功后调，Overlay 由 BeginNative/CompleteNative 包住整次使用。</summary>
+        /// <summary>Runs only OnUse, without Overlays: called after a successful vanilla Use for extended items that use a vanilla effect; Overlays are wrapped around the whole use by BeginNative/CompleteNative.</summary>
         internal ItemUseResult RunBehavior(string itemId, int grade)
         {
             ThrowIfDisposed();
@@ -96,7 +96,7 @@ namespace CradleLoader.Addons.Runtime
                     return ItemUseResult.Rejected;
                 }
 
-                // 手雷、食物的行为不是 IItemBehavior（OnExplode、OnEat），这种物品被"使用"时什么也不做。
+                // Grenade and food behaviors are not IItemBehavior (OnExplode, OnEat); "using" such an item does nothing.
                 if (!(catalog.CreateBehavior(registration.Item) is IItemBehavior behavior))
                 {
                     return ItemUseResult.Rejected;

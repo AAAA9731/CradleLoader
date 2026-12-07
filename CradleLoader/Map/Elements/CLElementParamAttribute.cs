@@ -4,23 +4,23 @@ using System;
 namespace CradleLoader.Map.Elements
 {
     /// <summary>
-    /// 标在 <see cref="MapElement"/> 子类的公开实例属性上，进图前用标记点说明（META）里同名键的值填入。
-    /// 支持 <c>string</c>、<c>int</c>、<c>float</c>、<c>bool</c>、枚举。转换失败时记警告，保留属性原有的值。
+    /// Put on a public instance property of a <see cref="MapElement"/> subclass; before entering the map it is filled with the value of the same-named key in the marker description (META).
+    /// Supports <c>string</c>, <c>int</c>, <c>float</c>, <c>bool</c> and enums. On conversion failure a warning is logged and the property keeps its value.
     /// </summary>
     [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = false)]
     public sealed class CLElementParamAttribute : Attribute
     {
-        /// <summary>创建一个参数特性，指定要读取的标记点说明键名。</summary>
-        /// <param name="key">标记点说明里的键名。</param>
+        /// <summary>Creates a parameter attribute naming the marker description key to read.</summary>
+        /// <param name="key">Key name in the marker description.</param>
         public CLElementParamAttribute(string key)
         {
             Key = key;
         }
 
-        /// <summary>标记点说明里的键名。</summary>
+        /// <summary>Key name in the marker description.</summary>
         public string Key { get; }
 
-        /// <summary>编辑器参数表单里显示的说明。</summary>
+        /// <summary>Description shown in the editor's parameter form.</summary>
         public string? Description { get; set; }
     }
 }

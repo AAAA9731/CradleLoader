@@ -8,25 +8,25 @@ using System.Runtime.CompilerServices;
 
 namespace CradleLoader.Map
 {
-    /// <summary>CradleLoader 自定义地图能力的统一入口。</summary>
+    /// <summary>Entry point of CradleLoader's custom map features.</summary>
     public static class MapAPI
     {
-        /// <summary>取得当前打开的地图；没有打开的图（标题画面、尚未进游戏等）时返回 <c>null</c>。</summary>
+        /// <summary>Gets the currently open map; <c>null</c> when no map is open (title screen, not in game yet, etc.).</summary>
         public static LiveMap Current => MapRuntime.GetCurrent();
 
-        /// <summary>把草稿编译成地图写盘，并通过原版的异步加载切换过去。key 在本局已存在时抛 <see cref="InvalidOperationException"/>。须在主线程、进入游戏世界后调用，进度看返回的 <see cref="MapTransition"/>。</summary>
+        /// <summary>Compiles the draft into a map, writes it to disk, and switches to it through vanilla async loading. Throws <see cref="InvalidOperationException"/> if the key already exists in this session. Must be called on the main thread after entering the game world; track progress through the returned <see cref="MapTransition"/>.</summary>
         public static MapTransition CreateAndEnter(MapDraft draft)
             => MapRuntime.CreateAndEnter(draft);
 
-        /// <summary>解析 .cmap XML 文本，得到可修改的 <see cref="CmapDocument"/>。格式不对时抛 <see cref="CmapFormatException"/>，<paramref name="sourceName"/> 只用在错误信息里。</summary>
+        /// <summary>Parses .cmap XML text into an editable <see cref="CmapDocument"/>. Throws <see cref="CmapFormatException"/> on bad format; <paramref name="sourceName"/> is only used in error messages.</summary>
         public static CmapDocument ParseCmap(string xml, string sourceName = ".cmap")
             => CmapDocument.Parse(xml, sourceName);
 
-        /// <summary>编译 .cmap 写盘并进入这张图；同 key 再次调用会重新安装后进入。<paramref name="ownerType"/> 所在程序集是这张图的所有者，key 已属于别的程序集或正在加载时抛 <see cref="InvalidOperationException"/>。须在主线程、进入游戏世界后调用。</summary>
+        /// <summary>Compiles the .cmap, writes it to disk and enters the map; calling again with the same key reinstalls and enters it. The assembly of <paramref name="ownerType"/> owns the map; throws <see cref="InvalidOperationException"/> when the key belongs to another assembly or is loading. Must be called on the main thread after entering the game world.</summary>
         public static MapTransition LoadAndEnterCmap(CmapDocument document, Type ownerType)
             => MapRuntime.LoadAndEnterCmap(document, ownerType, document?.ToXml());
 
-        /// <summary>解析 .cmap XML 文本后按 <see cref="LoadAndEnterCmap(CmapDocument, Type)"/> 进入。XML 不合法时抛 <see cref="CmapFormatException"/>。</summary>
+        /// <summary>Parses .cmap XML text and enters it as in <see cref="LoadAndEnterCmap(CmapDocument, Type)"/>. Throws <see cref="CmapFormatException"/> if the XML is invalid.</summary>
         public static MapTransition LoadAndEnterCmap(string xml, Type ownerType, string sourceName = ".cmap")
         {
             CmapDocument document = CmapDocument.Parse(xml, sourceName);
@@ -34,8 +34,8 @@ namespace CradleLoader.Map
         }
 
         /// <summary>
-        /// 按游戏地图 ID 导出一张完整场景 PNG。若目标不是当前地图，默认先走游戏原生异步转场；
-        /// 操作返回后通过 <see cref="MapPngExport.Status"/> 或 <see cref="MapPngExport.Finished"/> 观察结果。
+        /// Exports a full scene PNG by game map ID. If the target is not the current map, the game's own async transition is used first by default;
+        /// after the call returns, watch the result through <see cref="MapPngExport.Status"/> or <see cref="MapPngExport.Finished"/>.
         /// </summary>
         public static MapPngExport ExportMapPng(
             string mapId,
@@ -43,34 +43,34 @@ namespace CradleLoader.Map
             MapPngExportOptions options = null)
             => MapPngExportRuntime.Start(mapId, outputPath, options);
 
-        /// <summary>用 C# 写地图事件（进图、调查标记点、踩进标记点），和 .cmd 并存。代码登记用 <c>Scripts.On</c>，查看全部登记用 <c>Scripts.Bindings</c>；也可以在静态方法上标 <see cref="CLMapEventAttribute"/>。</summary>
+        /// <summary>Map events written in C# (entering a map, inspecting a marker, stepping onto a marker), alongside .cmd. Register in code with <c>Scripts.On</c> and list all registrations with <c>Scripts.Bindings</c>; or put <see cref="CLMapEventAttribute"/> on a static method.</summary>
         public static class Scripts
         {
-            /// <summary>登记一条代码地图事件，返回的对象 <see cref="IDisposable.Dispose"/> 后撤销。须在主线程调用。登记在下次生成该地图的脚本时生效，即下次进图；已进入的地图不变。</summary>
+            /// <summary>Registers a map event in code; calling <see cref="IDisposable.Dispose"/> on the returned object removes it. Must be called on the main thread. Takes effect the next time the map's script is generated, i.e. the next time the map is entered; a map already entered does not change.</summary>
             [MethodImpl(MethodImplOptions.NoInlining)]
             public static IDisposable On(string mapKey, MapEventTrigger trigger, string lpKey, Action<MapEventContext> handler)
                 => MapScripts.On(mapKey, trigger, lpKey, handler, Assembly.GetCallingAssembly());
 
-            /// <summary>全部登记（特性和代码），调试用。</summary>
+            /// <summary>All registrations (attribute and code), for debugging.</summary>
             public static IReadOnlyList<MapEventBinding> Bindings => MapScripts.Bindings;
         }
 
         /// <summary>
-        /// 用 .cmap 替换游戏里的地图（原版地图或已登记的自定义地图）。替换在读地图本体时生效，不改游戏文件。
-        /// 所有者取调用方程序集。
+        /// Replaces a game map (vanilla or a registered custom map) with a .cmap. The replacement applies when the map body is read; game files are not changed.
+        /// The owner is the calling assembly.
         /// </summary>
         public static class Replace
         {
             /// <summary>
-            /// 用 <paramref name="document"/> 替换地图 <paramref name="key"/>。文档会在登记时复制，之后的修改不影响规则。
-            /// 文档的 <c>Key</c> 与 <paramref name="key"/> 不同时忽略文档的 key 并记一条 Info。须在主线程调用。
-            /// 文档不合法时抛 <see cref="CmapFormatException"/>。
+            /// Replaces map <paramref name="key"/> with <paramref name="document"/>. The document is copied at registration; later changes do not affect the rule.
+            /// When the document's <c>Key</c> differs from <paramref name="key"/>, the document key is ignored and an Info is logged. Must be called on the main thread.
+            /// Throws <see cref="CmapFormatException"/> when the document is invalid.
             /// </summary>
             [MethodImpl(MethodImplOptions.NoInlining)]
             public static MapReplacement Map(string key, CmapDocument document, int priority = 0)
                 => MapReplaceRegistry.Add(key, document, priority, Assembly.GetCallingAssembly());
 
-            /// <summary>解析 <paramref name="cmapXml"/> 后按 <see cref="Map(string, CmapDocument, int)"/> 登记。XML 解析失败时抛 <see cref="CmapFormatException"/>。</summary>
+            /// <summary>Parses <paramref name="cmapXml"/> and registers it as in <see cref="Map(string, CmapDocument, int)"/>. Throws <see cref="CmapFormatException"/> if the XML fails to parse.</summary>
             [MethodImpl(MethodImplOptions.NoInlining)]
             public static MapReplacement Map(string key, string cmapXml, int priority = 0, string sourceName = ".cmap")
             {
@@ -79,7 +79,7 @@ namespace CradleLoader.Map
                 return MapReplaceRegistry.Add(key, document, priority, caller);
             }
 
-            /// <summary>全部登记过的规则，按登记顺序，包括被压住的和已释放的。</summary>
+            /// <summary>All registered rules in registration order, including overridden and released ones.</summary>
             public static IReadOnlyList<MapReplacement> Rules => MapReplaceRegistry.Snapshot();
         }
     }

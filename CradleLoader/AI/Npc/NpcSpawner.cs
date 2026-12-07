@@ -54,7 +54,7 @@ internal static class NpcSpawner
         if (AIActorRegistry.FindNpc(key, request.Map) != null) return Fail($"NPC instance key '{key}' is already in use.");
         if (request.InstanceKey != null) return SpawnWithKey(request, key);
 
-        // 没指定 key：提供者从 request 读 key，所以生成期间临时写进去，结束后还原，同一个请求可以反复用，每次得到新 key。
+        // No key given: providers read the key from the request, so it is written in temporarily during spawning and restored afterwards; the same request can be reused and gets a new key each time.
         request.WithKey(key);
         try
         {
@@ -103,8 +103,8 @@ internal static class NpcSpawner
     }
 
     /// <summary>
-    /// 生成中途失败：已登记的 NPC 从注册表移除并释放，已放入地图的躯体调提供者给的 Despawn。
-    /// 两步各自保护，一步抛异常不影响另一步。
+    /// Spawning failed midway: a registered NPC is removed from the registry and released, and a body already placed on the map is removed with the provider's Despawn.
+    /// Each step is guarded separately, so an exception in one does not affect the other.
     /// </summary>
     static void Rollback(NpcSpawnResult? result, AINpc? npc)
     {

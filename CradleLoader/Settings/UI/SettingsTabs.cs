@@ -8,13 +8,13 @@ using XX;
 namespace CradleLoader.Settings.UI
 {
     /// <summary>
-    /// 0.30 起原版设置界面（<c>UiCFG</c>）按 <c>UiCFG.CATEG</c> 分页。这里集中放 CradleLoader 对分页的接入：
-    /// 所有分类页一次建好以便跨页搜索、原版条目与页内按钮登记进搜索（不匹配时划去）、整页无命中时禁用页签。
-    /// 模组的设置项不进分类页，在模组设置页里（<see cref="ModSettingsPage"/>）。补丁在 <c>Patch_UiCFG_Tabs</c>。
+    /// From 0.30 the game's settings screen (<c>UiCFG</c>) is paged by <c>UiCFG.CATEG</c>. This collects CradleLoader's hooks into the paging:
+    /// all category pages are built at once for cross-page search, the game's entries and in-page buttons are recorded for search (struck through when not matching), and tabs whose page has no match are disabled.
+    /// Mod settings are not on category pages but on the mod settings page (<see cref="ModSettingsPage"/>). The patches are in <c>Patch_UiCFG_Tabs</c>.
     /// </summary>
     internal static class SettingsTabs
     {
-        /// <summary>页内原版按钮的检索名 → 按钮文字的本地化 key；搜索靠这些文字匹配。<c>quit</c> 是游戏内菜单追加在 general 页的"退出游戏"。</summary>
+        /// <summary>Lookup name of an in-page game button → localization key of its text; search matches on these texts. <c>quit</c> is the "Quit Game" button the in-game menu appends to the general page.</summary>
         static readonly KeyValuePair<string, string>[] extraButtons =
         [
             new("stick_sensitivity", "Stick_sensitivity_adjust"),
@@ -25,12 +25,12 @@ namespace CradleLoader.Settings.UI
 
         static readonly Regex markup = new("<[^>]*>", RegexOptions.Compiled);
 
-        /// <summary>当前立着的设置界面；页签锁定、左右切换都只作用于它。</summary>
+        /// <summary>The settings screen currently standing; tab locking and left/right switching only apply to it.</summary>
         internal static UiCFG Current { get; private set; }
 
-        // ================== 构造前后 ==================
+        // ================== Around construction ==================
 
-        /// <summary>构造函数后置：把还没建的分类页全部建好。</summary>
+        /// <summary>Constructor postfix: builds all category pages not built yet.</summary>
         internal static void AfterConstruct(UiCFG cfg)
         {
             Current = cfg;
@@ -44,7 +44,7 @@ namespace CradleLoader.Settings.UI
             }
         }
 
-        /// <summary>界面拆掉时松开引用。</summary>
+        /// <summary>Releases references when the screen is torn down.</summary>
         internal static void Forget(UiCFG cfg)
         {
             if (ReferenceEquals(Current, cfg))
@@ -54,8 +54,8 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// 原版只在第一次切到某页时才建内容；搜索要跨页判断有没有命中，所以构造完就把所有页建好。
-        /// 建页时原版会把 <c>BxOut</c> 的挂载目标切到那一页，建完须还原当前页的可见性。
+        /// The game builds a page's content only the first time it is switched to; search must judge matches across pages, so all pages are built right after construction.
+        /// Building a page switches <c>BxOut</c>'s attach target to that page, so the current page's visibility must be restored afterwards.
         /// </summary>
         static void BuildAllTabs(UiCFG cfg)
         {
@@ -99,9 +99,9 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// 原版 <c>DsnMem.active</c> 只在值变化时才 <c>SetActive</c> 对应的 GameObject。提前建好的页在行管理器里本来就是"未激活"，
-        /// 但建内容（<c>init()</c> 等）会把页的 GameObject 点亮，之后再设一次"未激活"值不变、不会熄灭，
-        /// 结果这些页不参与排版却照样画在面板外。这里把"登记为未激活、GameObject 却亮着"的页统一熄掉，让两边重新一致。
+        /// The game's <c>DsnMem.active</c> only calls <c>SetActive</c> on the GameObject when the value changes. Pages built early are already "inactive" in the row manager,
+        /// but building content (<c>init()</c> etc.) lights up the page's GameObject, and setting "inactive" again does not change the value, so it is not switched off;
+        /// those pages then take no part in layout yet still draw outside the panel. This switches off every page "registered inactive but with its GameObject lit", making both sides agree again.
         /// </summary>
         internal static void HideInactiveTabs(UiCFG cfg)
         {
@@ -121,10 +121,10 @@ namespace CradleLoader.Settings.UI
             }
         }
 
-        // ================== 每页建好之后 ==================
+        // ================== After each page is built ==================
 
         /// <summary>
-        /// <c>createBoxDesignerContentMain</c> 后置：此时原版条目和页内按钮都已画进这一页，把它们登记进搜索。
+        /// Postfix of <c>createBoxDesignerContentMain</c>: the game's entries and in-page buttons are now drawn on this page, so record them for search.
         /// </summary>
         internal static void OnTabContentCreated(UiCFG cfg, Designer tab, UiCFG.CATEG category)
         {
@@ -162,14 +162,14 @@ namespace CradleLoader.Settings.UI
                 item.View = SettingsSearchFilter.Strike(null, button);
             }
 
-            // 搜索进行中才建出来的页（理论上不会发生，所有页在构造时就建好了）要立刻套用当前查询。
+            // A page built only while a search is in progress (should not happen, since all pages are built at construction) must apply the current query right away.
             if (SettingsSearchFilter.HasQuery)
             {
                 SettingsSearchFilter.Refresh();
             }
         }
 
-        /// <summary>原版条目标签的富文本，与原版画标签时取的是同一份。</summary>
+        /// <summary>Rich text of a game entry's label, the same text the game uses when drawing the label.</summary>
         static string MarkupOf(CfgEntry entry)
         {
             using STB stb = TX.PopBld();
@@ -177,7 +177,7 @@ namespace CradleLoader.Settings.UI
             return stb.ToString();
         }
 
-        /// <summary>与原版 <c>fnShowDesc</c> 默认分支取同一份说明：特殊设置先问 CFGSP，其余查 <c>Config_desc_&lt;key&gt;</c>。</summary>
+        /// <summary>The same description as the default branch of the game's <c>fnShowDesc</c>: special settings ask CFGSP first, the rest look up <c>Config_desc_&lt;key&gt;</c>.</summary>
         static string DescriptionOf(CfgEntry entry)
         {
             using STB stb = TX.PopBld();
@@ -191,11 +191,11 @@ namespace CradleLoader.Settings.UI
 
         static string Plain(string text) => string.IsNullOrEmpty(text) ? "" : markup.Replace(text, "");
 
-        // ================== 搜索后的页签状态 ==================
+        // ================== Tab state after search ==================
 
         /// <summary>
-        /// 过滤之后调用：查询中没有任何命中的页签锁定（灰掉、点不动），查询清空全部解锁。
-        /// 当前页被锁时切到第一个可用的页；不经原版的页签回调，以免焦点从搜索框跳走。停在模组设置页时不切，免得把页换掉。
+        /// Called after filtering: tabs with no match for the query are locked (grayed out, unclickable); clearing the query unlocks all.
+        /// If the current page is locked, switches to the first available page without going through the game's tab callback, so focus does not jump away from the search box. Does not switch while on the mod settings page, so that page is not replaced.
         /// </summary>
         internal static void OnFiltered(bool querying)
         {
@@ -222,7 +222,7 @@ namespace CradleLoader.Settings.UI
                 bool locked = querying && !tab.Matched;
                 if (button.isLocked() != locked)
                 {
-                    // no_change_binding：只灰掉，不让原版把按钮整个 hide 掉。
+                    // no_change_binding: only gray out, do not let the game hide the button entirely.
                     button.SetLocked(locked, fine_flag: true, no_change_binding: true);
                 }
             }
@@ -266,7 +266,7 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// <c>ColumnRow.fnSlided</c> 前置：左右键 / LT RT 切页时跳过锁定的页签。返回 false 表示一个可去的页签都没有，原方法不执行。
+        /// Prefix of <c>ColumnRow.fnSlided</c>: left/right keys / LT RT skip locked tabs when switching pages. Returns false when no tab is available, skipping the original method.
         /// </summary>
         internal static bool AdjustSlide(ColumnRow row, ref int move)
         {

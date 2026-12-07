@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace CradleLoader.DevConsole
 {
-    /// <summary>调试窗口里的一页。Available 为 false 时左栏不列出；Draw 在窗口的滚动区里调用，用 GUILayout 画。</summary>
+    /// <summary>A tab in the debug window. Not listed in the left column when Available is false; Draw is called inside the window's scroll area and draws with GUILayout.</summary>
     internal interface IDebugTab
     {
         string Title { get; }
@@ -16,23 +16,23 @@ namespace CradleLoader.DevConsole
 
         void Draw();
 
-        /// <summary>这一页变为可见时调用：切到此页，或控制台打开时它是当前页。</summary>
+        /// <summary>Called when this tab becomes visible: switched to, or it is the current tab when the console opens.</summary>
         void Shown();
 
-        /// <summary>这一页不再可见时调用：切到别页，或控制台关闭。</summary>
+        /// <summary>Called when this tab is no longer visible: switched away from, or the console closes.</summary>
         void Hidden();
     }
 
     /// <summary>
-    /// 随控制台开关的调试窗口：左栏选页，右边画页内容。默认位于控制台面板下方、宽约 60%，标题栏拖动，右下角拖动改大小。
-    /// 由 <see cref="ConsoleView"/> 在控制台开着时的 OnGUI 里调用，GUI.depth 排在控制台之下。
+    /// Debug window that opens and closes with the console: tabs in the left column, tab content on the right. By default below the console panel, about 60% wide; drag the title bar to move, the bottom-right corner to resize.
+    /// Called by <see cref="ConsoleView"/> in OnGUI while the console is open; GUI.depth puts it below the console.
     /// </summary>
     internal static class DebugWindow
     {
-        // 窗口里的文本框起名时用这个前缀（见 NameNext），焦点在它们上面时控制台不抢回键盘。
+        // Prefix for naming text fields in the window (see NameNext); the console does not take the keyboard back while one of them has focus.
         private const string FieldPrefix = "cl_debug_";
         private const int WindowId = 0x434C4442; // CLDB
-        private const int Depth = -1999; // 控制台是 -2000，数值越小越靠前
+        private const int Depth = -1999; // the console is -2000; smaller values are in front
         private const float Margin = 8f;
         private const float TitleHeight = 22f;
         private const float GripSize = 16f;
@@ -55,11 +55,11 @@ namespace CradleLoader.DevConsole
         private static bool placed;
         private static int gripControl;
         private static IDebugTab selected;
-        private static IDebugTab visible; // 当前已通知 Shown 的页
+        private static IDebugTab visible; // tab currently notified as Shown
         private static IDebugTab pendingTab;
         private static string pendingError;
         private static string shownError;
-        // 窗口在控制台之后绘制，OwnsKeyboard 在窗口函数末尾记录；控制台读到的是上一个事件的值。焦点只在点击时变化，晚一个事件可以接受。
+        // The window draws after the console, and OwnsKeyboard is recorded at the end of the window function, so the console reads the previous event's value. Focus only changes on clicks, so one event late is acceptable.
         private static bool ownsKeyboard;
         private static readonly List<Action> later = new List<Action>();
         private static Vector2 tabScroll;
@@ -67,18 +67,18 @@ namespace CradleLoader.DevConsole
         private static GUIStyle tabStyle;
         private static GUIStyle selectedTabStyle;
 
-        /// <summary>窗口当前高度（像素），页面按它排版。</summary>
+        /// <summary>Current window height (pixels); tabs lay out by it.</summary>
         internal static float Height => window.height;
 
-        /// <summary>焦点在窗口的文本框上，控制台不抢键盘。</summary>
+        /// <summary>Focus is on a window text field; the console does not take the keyboard.</summary>
         internal static bool OwnsKeyboard => ownsKeyboard;
 
-        /// <summary>给紧接着要画的文本框起名，<see cref="OwnsKeyboard"/> 靠这个名字判断。</summary>
+        /// <summary>Names the text field about to be drawn; <see cref="OwnsKeyboard"/> checks by this name.</summary>
         internal static void NameNext(string name) => GUI.SetNextControlName(FieldPrefix + name);
 
         /// <summary>
-        /// 排到下一个 Layout 事件（窗口函数开头）再执行。同一帧内各事件要画出相同的控件，
-        /// 所以会改变后续绘制内容的操作，以及所有按钮动作，都经此排队。
+        /// Runs at the next Layout event (start of the window function). Every event in a frame must draw the same controls,
+        /// so operations that change what is drawn next, and all button actions, are queued through this.
         /// </summary>
         internal static void Later(Action action)
         {
@@ -88,7 +88,7 @@ namespace CradleLoader.DevConsole
             }
         }
 
-        /// <summary>控制台关闭时调用：当前页转为不可见，没执行的动作和待切换的页丢弃。</summary>
+        /// <summary>Called when the console closes: the current tab becomes hidden, and pending actions and tab switches are dropped.</summary>
         internal static void Closed()
         {
             SetVisible(null);
@@ -97,7 +97,7 @@ namespace CradleLoader.DevConsole
             ownsKeyboard = false;
         }
 
-        /// <summary>控制台开着时，每次 OnGUI 调用。</summary>
+        /// <summary>Called on every OnGUI while the console is open.</summary>
         internal static void Draw()
         {
             EnsureStyles();
@@ -110,7 +110,7 @@ namespace CradleLoader.DevConsole
             Clamp();
             GUI.depth = Depth;
             Rect moved = GUI.Window(WindowId, window, DrawWindow, "Debug", windowStyle);
-            // 位置取 GUI.Window 的返回值（标题栏拖动）；大小是回调里直接改 window 的。
+            // Position comes from GUI.Window's return value (title bar drag); size is changed on window directly in the callback.
             window = new Rect(moved.x, moved.y, window.width, window.height);
             Clamp();
         }
@@ -119,7 +119,7 @@ namespace CradleLoader.DevConsole
         {
             HandleGrip();
 
-            // 切页和错误状态只在 Layout 里更新，同一帧的各个事件画出的内容才一致。
+            // Tab switches and error state only update in Layout, so every event in a frame draws the same content.
             if (Event.current.type == EventType.Layout)
             {
                 RunLater();
@@ -175,12 +175,12 @@ namespace CradleLoader.DevConsole
                 }
                 catch (ExitGUIException)
                 {
-                    // ExitGUI 的退出信号，不当作错误。
+                    // ExitGUI's exit signal, not an error.
                     throw;
                 }
                 catch (Exception ex)
                 {
-                    // 同一个错误只上报一次；Retry 清掉 pendingError 后再出错会再上报。
+                    // Each error is reported once; after Retry clears pendingError, a new error is reported again.
                     if (pendingError == null)
                     {
                         pendingError = selected.Title + " tab failed: " + ex.Message;
@@ -197,7 +197,7 @@ namespace CradleLoader.DevConsole
             ownsKeyboard = GUI.GetNameOfFocusedControl().StartsWith(FieldPrefix, StringComparison.Ordinal);
         }
 
-        /// <summary>右下角拖动改大小。在页面控件之前处理，所以拖动的事件不会再传给下面的控件。</summary>
+        /// <summary>Resize by dragging the bottom-right corner. Handled before tab controls, so drag events do not reach the controls below.</summary>
         private static void HandleGrip()
         {
             Event e = Event.current;
@@ -227,7 +227,7 @@ namespace CradleLoader.DevConsole
             GUI.Box(grip, GUIContent.none);
         }
 
-        /// <summary>执行 Later 排队的动作；每个单独保护，一个出错不影响其它。</summary>
+        /// <summary>Runs actions queued with Later; each is guarded separately, so one failing does not affect the others.</summary>
         private static void RunLater()
         {
             if (later.Count == 0)
@@ -243,7 +243,7 @@ namespace CradleLoader.DevConsole
             }
         }
 
-        /// <summary>切换可见页：先通知旧页 Hidden，再通知新页 Shown。</summary>
+        /// <summary>Switches the visible tab: notifies the old tab Hidden, then the new tab Shown.</summary>
         private static void SetVisible(IDebugTab tab)
         {
             if (visible == tab)
@@ -283,7 +283,7 @@ namespace CradleLoader.DevConsole
             return new Rect(Margin, top, Mathf.Round(Screen.width * 0.6f), Screen.height - top - Margin);
         }
 
-        /// <summary>大小不超过屏幕，位置保持在屏内。</summary>
+        /// <summary>Keeps the size within the screen and the position on screen.</summary>
         private static void Clamp()
         {
             float maxWidth = Math.Max(1f, Screen.width - Margin * 2f);
@@ -301,7 +301,7 @@ namespace CradleLoader.DevConsole
                 return;
             }
 
-            // 和控制台同一套深色底。
+            // Same dark background as the console.
             Texture2D panel = ConsoleView.Solid(new Color(0.06f, 0.06f, 0.08f, 0.94f));
             windowStyle = new GUIStyle(GUI.skin.window)
             {

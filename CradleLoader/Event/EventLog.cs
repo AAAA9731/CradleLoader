@@ -1,6 +1,6 @@
 namespace CradleLoader.Events
 {
-    /// <summary>内置命令的日志。预读和运行各执行一次，同一句连续出现时只记一次。</summary>
+    /// <summary>Log for built-in commands. Preread and run each execute once; the same message repeated consecutively is logged once.</summary>
     internal static class EventLog
     {
         private const string Tag = "[CradleLoader.Events] ";

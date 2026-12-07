@@ -5,22 +5,22 @@ using UnityEngine;
 
 namespace CradleLoader.Magic.Runtime
 {
-    /// <summary>资源 Id 解析或加载失败时抛出，结束当前施法，不影响其它魔法。</summary>
+    /// <summary>Thrown when a resource Id fails to resolve or load; ends the current cast without affecting other magic.</summary>
     public sealed class MagicResourceException : Exception
     {
-        /// <summary>用说明文字和可选的内层异常新建。</summary>
+        /// <summary>Creates it with a message and an optional inner exception.</summary>
         public MagicResourceException(string message, Exception inner = null) : base(message, inner) { }
     }
 
     /// <summary>
-    /// <c>AttachImage</c> 与动画规格里 <c>resourceId</c> 的解析规则。
+    /// Parsing rules of <c>resourceId</c> in <c>AttachImage</c> and animation specs.
     ///
-    /// 两种写法：
+    /// Two forms:
     /// <list type="bullet">
-    ///   <item><c>"effects/fireball.png"</c>：挂在声明这条魔法的模组名下（程序集简名即 modId）。</item>
-    ///   <item><c>"othermod:shared/spark.png"</c>：显式指定 modId，用于借用别的模组已挂载的资源。</item>
+    ///   <item><c>"effects/fireball.png"</c>: mounted under the mod that declares this magic (the assembly simple name is the modId).</item>
+    ///   <item><c>"othermod:shared/spark.png"</c>: explicit modId, for borrowing resources another mod has mounted.</item>
     /// </list>
-    /// 挂载点、导入设置与缓存都归 CradleLoader.Res，这里只负责拆分和报错。
+    /// Mount points, import settings and caching belong to CradleLoader.Res; this only splits the id and reports errors.
     /// </summary>
     internal static class MagicResourceId
     {
@@ -35,7 +35,7 @@ namespace CradleLoader.Magic.Runtime
 
             try
             {
-                // 没写前缀：自己模组的 Res 目录，单独的命名空间挂一次（同 Map/Internal/MapCustomImages）。带前缀借用别的模组时按原样取。
+                // No prefix: this mod's own Res folder, mounted once under a separate namespace (same as Map/Internal/MapCustomImages). With a prefix borrowing from another mod, taken as is.
                 if (resourceId.IndexOf(':') < 0 && owner != null)
                 {
                     return OwnResources(owner).Texture(path);
@@ -53,7 +53,7 @@ namespace CradleLoader.Magic.Runtime
         static readonly System.Collections.Generic.Dictionary<Assembly, ModResources> ownResources =
             new System.Collections.Generic.Dictionary<Assembly, ModResources>();
 
-        /// <summary>模组自己的 Res 目录（模组包的 Res/），挂在"程序集名#magic"下，不和模组自己 CLAPI.Res.For(...) 的挂载混在一起。</summary>
+        /// <summary>The mod's own Res folder (Res/ of the mod package), mounted under "assembly name#magic", separate from the mod's own CLAPI.Res.For(...) mounts.</summary>
         static ModResources OwnResources(Assembly owner)
         {
             if (!ownResources.TryGetValue(owner, out ModResources result))

@@ -4,8 +4,8 @@ using nel;
 namespace CradleLoader.Settings.UI.Patch
 {
     /// <summary>
-    /// 停在模组设置页时接管设置界面的每帧处理：原版此时按取消键会直接关掉整个设置界面，
-    /// 这里改成先回左侧列表、再回第一页，见 <see cref="ModSettingsPage.Run"/>。
+    /// Takes over the settings screen's per-frame handling while on the mod settings page: the game would close the whole settings screen on the cancel key here;
+    /// instead it first returns to the list on the left, then to the first page; see <see cref="ModSettingsPage.Run"/>.
     /// </summary>
     [HarmonyPatch(typeof(UiCFG), nameof(UiCFG.runBoxDesignerEdit))]
     internal static class Patch_UiCFG_runBoxDesignerEdit

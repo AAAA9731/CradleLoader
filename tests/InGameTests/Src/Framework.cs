@@ -6,14 +6,14 @@ using System.Reflection;
 
 namespace CLTest
 {
-    /// <summary>测试在哪个阶段跑：Startup 在标题画面自动跑；World 等玩家进入游戏世界（读档或新游戏）后跑。</summary>
+    /// <summary>Which stage a test runs in: Startup runs automatically on the title screen; World runs after the player enters the game world (loaded save or new game).</summary>
     public enum Stage
     {
         Startup,
         World,
     }
 
-    /// <summary>标在静态方法上即为一条测试。方法返回 void 或 IEnumerator（协程，yield null 等一个游戏帧，可 yield 另一个 IEnumerator）。</summary>
+    /// <summary>Marks a static method as a test. The method returns void or IEnumerator (a coroutine; yield null waits one game frame, and another IEnumerator can be yielded).</summary>
     [AttributeUsage(AttributeTargets.Method)]
     public sealed class TestAttribute : Attribute
     {
@@ -27,20 +27,20 @@ namespace CLTest
 
         public string Name { get; }
 
-        /// <summary>同阶段内的顺序，小的先跑；相同时按名字。</summary>
+        /// <summary>Order within a stage; smaller runs first, ties are ordered by name.</summary>
         public int Order { get; set; }
 
-        /// <summary>超时帧数（游戏帧）；协程跑超过这么多帧算失败。</summary>
+        /// <summary>Timeout in game frames; a coroutine running longer than this fails.</summary>
         public int TimeoutFrames { get; set; } = 1800;
     }
 
-    /// <summary>断言失败。</summary>
+    /// <summary>Assertion failure.</summary>
     public sealed class TestFailure : Exception
     {
         public TestFailure(string message) : base(message) { }
     }
 
-    /// <summary>前提不满足，跳过（不算失败）。</summary>
+    /// <summary>A precondition is not met; the test is skipped (not counted as a failure).</summary>
     public sealed class TestSkipped : Exception
     {
         public TestSkipped(string message) : base(message) { }
@@ -129,7 +129,7 @@ namespace CLTest
             }
         }
 
-        /// <summary>等到条件成立；超过 <paramref name="maxFrames"/> 帧仍不成立时失败（或 <paramref name="skipOnTimeout"/> 时跳过）。</summary>
+        /// <summary>Waits until the condition holds; fails if it still does not after <paramref name="maxFrames"/> frames (or skips when <paramref name="skipOnTimeout"/>).</summary>
         public static IEnumerator Until(Func<bool> condition, int maxFrames, string what, bool skipOnTimeout = false)
         {
             for (int i = 0; i < maxFrames; i++)
@@ -156,7 +156,7 @@ namespace CLTest
         }
     }
 
-    /// <summary>按阶段找出全部测试，逐条跑（一条跑完再下一条），结果交给回调。</summary>
+    /// <summary>Finds all tests of a stage and runs them one at a time (each finishes before the next), passing results to a callback.</summary>
     internal sealed class TestRunner
     {
         sealed class TestCase
@@ -180,7 +180,7 @@ namespace CLTest
 
         internal int CountOf(Stage stage) => cases.Count(c => c.Attribute.Stage == stage);
 
-        /// <summary>当前正在跑的测试名；没有时为 null。</summary>
+        /// <summary>Name of the test currently running; null when none.</summary>
         internal string Current { get; private set; }
 
         internal IEnumerator Run(Stage stage, Action<TestResult> report)
@@ -253,8 +253,8 @@ namespace CLTest
                     yield break;
                 }
 
-                // 每一步至少等一个游戏帧（原版逻辑帧 IN.totalframe 前进）。开了垂直同步时原版逻辑在 FixedUpdate 里跑，
-                // 高刷新率显示器上渲染帧比逻辑帧多，只数渲染帧会让按帧写的等待和超时提前到期。
+                // Each step waits at least one game frame (vanilla logic frame IN.totalframe advances). With vsync on, vanilla logic runs in FixedUpdate,
+                // so on high-refresh displays there are more render frames than logic frames, and counting render frames would make frame-based waits and timeouts expire early.
                 int frame = XX.IN.totalframe;
                 do
                 {
@@ -285,7 +285,7 @@ namespace CLTest
             }
         }
 
-        /// <summary>中途放弃时让各层协程的 finally 跑掉（恢复游戏状态的代码在那里）。</summary>
+        /// <summary>When giving up midway, lets the finally blocks of every coroutine level run (that is where game state is restored).</summary>
         static void DisposeAll(Stack<IEnumerator> stack)
         {
             while (stack.Count > 0)
@@ -296,7 +296,7 @@ namespace CLTest
                 }
                 catch
                 {
-                    // 清理失败不再追究。
+                    // Cleanup failures are ignored.
                 }
             }
         }

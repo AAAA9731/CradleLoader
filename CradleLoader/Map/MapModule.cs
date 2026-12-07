@@ -2,7 +2,7 @@ using CradleLoader.Map.Internal;
 
 namespace CradleLoader.Map
 {
-    /// <summary>自定义地图：运行时、PNG 导出与调试页。</summary>
+    /// <summary>Custom maps: runtime, PNG export and debug page.</summary>
     internal static class MapModule
     {
         static bool initialized;

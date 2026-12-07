@@ -1,22 +1,22 @@
-// 被 .work/harness/loaderharness 链接编译：只能用基础库（BCL），不能引用游戏和 Unity。
+// Link-compiled by .work/harness/loaderharness: may use only the base class library (BCL), no game or Unity references.
 using System;
 
 namespace CradleLoader.Res
 {
     /// <summary>
-    /// 一个资源的逻辑身份：模组命名空间 + 种类 + 挂载相对路径。
-    /// <see cref="Path"/> 构造时会规范化（斜杠统一、去除多余斜杠、转小写）以避免大小写不同被重复缓存；扩展名可省略，省略时由 <see cref="Mounts.ResourceKindExtensions.CandidateExtensions"/> 按 <see cref="Kind"/> 探测。
+    /// The logical identity of a resource: mod namespace + kind + mount-relative path.
+    /// <see cref="Path"/> is normalized on construction (slashes unified, extra slashes removed, lowercased) so different casing is not cached twice; the extension is optional and, when omitted, is probed by <see cref="Mounts.ResourceKindExtensions.CandidateExtensions"/> according to <see cref="Kind"/>.
     /// </summary>
     public readonly struct ResourceId : IEquatable<ResourceId>
     {
-        /// <summary>所属 <see cref="ModResources"/> 的 <c>modId</c>，区分大小写。</summary>
+        /// <summary>The <c>modId</c> of the owning <see cref="ModResources"/>; case-sensitive.</summary>
         public string ModId { get; }
-        /// <summary>资源种类，决定探测哪些扩展名和得到什么对象。</summary>
+        /// <summary>Resource kind; decides which extensions are probed and what object is produced.</summary>
         public ResourceKind Kind { get; }
-        /// <summary>挂载相对路径，已规范化：反斜杠换成 <c>/</c>、去掉首尾空白和首尾斜杠、合并连续斜杠、转小写。</summary>
+        /// <summary>Mount-relative path, normalized: backslashes become <c>/</c>, surrounding whitespace and slashes trimmed, repeated slashes merged, lowercased.</summary>
         public string Path { get; }
 
-        /// <summary>构造资源身份，<paramref name="path"/> 会被规范化（见 <see cref="Path"/>）。</summary>
+        /// <summary>Builds a resource identity; <paramref name="path"/> is normalized (see <see cref="Path"/>).</summary>
         public ResourceId(string modId, ResourceKind kind, string path)
         {
             if (string.IsNullOrEmpty(modId))

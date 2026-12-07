@@ -14,7 +14,7 @@ public enum CaiNodeKind
     SubTree,
 }
 
-/// <summary>节点来源。<see cref="Vanilla"/> 表示模仿原版敌人或 NPC 的动作，编辑器会标注。</summary>
+/// <summary>Where a node comes from. <see cref="Vanilla"/> means it imitates an action of vanilla enemies or NPCs; the editor marks it.</summary>
 public enum CaiNodeOrigin
 {
     Core,
@@ -22,7 +22,7 @@ public enum CaiNodeOrigin
     Mod,
 }
 
-/// <summary>目录中的一种节点。<see cref="Kind"/> 是大类，<see cref="Group"/> 是编辑器里的细分组。</summary>
+/// <summary>One kind of node in the catalog. <see cref="Kind"/> is the broad category and <see cref="Group"/> the finer group in the editor.</summary>
 public sealed class CaiNodeDescriptor
 {
     public CaiNodeDescriptor(string type, string displayName, CaiNodeKind kind, params CaiPortDescriptor[] ports)
@@ -37,15 +37,15 @@ public sealed class CaiNodeDescriptor
     public string DisplayName { get; }
     public CaiNodeKind Kind { get; }
 
-    /// <summary>细分组：Flow、Timing、Random、Target、Movement、Combat、Utility、Tree、Vanilla。只用于分组显示。</summary>
+    /// <summary>Finer group: Flow, Timing, Random, Target, Movement, Combat, Utility, Tree, Vanilla. Used only for grouping in the display.</summary>
     public string Group { get; set; } = string.Empty;
 
-    /// <summary>一行英文说明，编辑器界面显示。</summary>
+    /// <summary>One-line English description shown in the editor.</summary>
     public string Description { get; set; } = string.Empty;
 
     public CaiNodeOrigin Origin { get; set; } = CaiNodeOrigin.Core;
 
-    /// <summary>补充说明。Vanilla 节点在这里写明对应的原版行为。</summary>
+    /// <summary>Additional notes. Vanilla nodes name the corresponding vanilla behavior here.</summary>
     public string Notes { get; set; } = string.Empty;
 
     public IReadOnlyList<CaiPortDescriptor> Ports { get; }
@@ -66,7 +66,7 @@ public sealed class CaiNodeDescriptor
     }
 }
 
-/// <summary>节点的一个端口。</summary>
+/// <summary>One port of a node.</summary>
 public sealed class CaiPortDescriptor
 {
     public CaiPortDescriptor(string name, string type, bool required = false)
@@ -79,32 +79,32 @@ public sealed class CaiPortDescriptor
     public string Name { get; }
 
     /// <summary>
-    /// 取值类型：string、boolean、integer、number。标量可写成 <c>{behavior.键}</c> 绑定。
-    /// number[] 是数字数组，不接受绑定。
+    /// Value type: string, boolean, integer, number. Scalars can be bound by writing <c>{behavior.key}</c>.
+    /// number[] is an array of numbers and does not accept bindings.
     /// </summary>
     public string Type { get; }
 
     public bool Required { get; }
 
-    /// <summary>一行英文说明。</summary>
+    /// <summary>One-line English description.</summary>
     public string Description { get; set; } = string.Empty;
 
     /// <summary>
-    /// 编辑器新建节点时填入的默认值，类型与 <see cref="Type"/> 对应（double、int、string、bool）。
-    /// 为 null 表示没有默认值。可选端口缺省时用它。数值端口必须有默认值：编译时总会读取（绑定的参数取不到时用它兜底），没有就抛异常。
+    /// Default value filled in when the editor creates the node; its type matches <see cref="Type"/> (double, int, string, bool).
+    /// null means no default. Used when an optional port is omitted. Numeric ports must have a default: compilation always reads it (as the fallback when a bound parameter is unavailable) and throws without one.
     /// </summary>
     public object? DefaultValue { get; set; }
 
-    /// <summary>数值下限（含）。越界报 CAI0217 警告。只适用于标量数值端口。</summary>
+    /// <summary>Minimum value (inclusive). Out of range gives a CAI0217 warning. Applies only to scalar numeric ports.</summary>
     public double? Minimum { get; set; }
 
-    /// <summary>数值上限（含）。规则同 <see cref="Minimum"/>。</summary>
+    /// <summary>Maximum value (inclusive). Same rules as <see cref="Minimum"/>.</summary>
     public double? Maximum { get; set; }
 
-    /// <summary>非空时端口只能取其中一个字符串（CAI0218），且不接受绑定。</summary>
+    /// <summary>When not empty, the port can only take one of these strings (CAI0218) and does not accept bindings.</summary>
     public IReadOnlyList<string> EnumValues { get; set; } = Array.Empty<string>();
 
-    /// <summary>PerChild 为真时数组长度必须等于子节点数（CAI0219），第 i 项对应第 i 个子节点。只用于 number[]。</summary>
+    /// <summary>When PerChild is true the array length must equal the number of children (CAI0219); item i belongs to child i. Only for number[].</summary>
     public bool PerChild { get; set; }
 }
 
@@ -125,7 +125,7 @@ public sealed class CaiNodeCatalog
     public bool TryGet(string type, out CaiNodeDescriptor descriptor)
         => descriptors.TryGetValue(type ?? string.Empty, out descriptor!);
 
-    /// <summary>内置节点目录。每次调用返回新实例。</summary>
+    /// <summary>Built-in node catalog. Each call returns a new instance.</summary>
     public static CaiNodeCatalog CreateBuiltIn()
     {
         var catalog = new CaiNodeCatalog();

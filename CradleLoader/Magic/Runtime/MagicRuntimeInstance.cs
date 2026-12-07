@@ -9,13 +9,13 @@ using CradleLoader.Magic.Definitions;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 一次施法的中间层实例：拥有时钟、同步上下文、等待表、取消源、Context 和作者 Task。生命周期：
+    /// Middle-layer instance of one cast: owns the clock, synchronization context, wait table, cancellation source, Context and author Task. Lifecycle:
     /// <list type="number">
-    ///   <item><see cref="Start"/> 调用一次作者回调。</item>
-    ///   <item>holder 每 Tick 调 <see cref="Tick"/>：推进时钟、完成到期等待、在主线程执行续体。Task 未结束时返回 true；
-    ///         结束（完成、取消或异常）后返回 false，原版实体随之结束。</item>
-    ///   <item>原版实体被外部结束时 <see cref="RequestCancel"/> 取消 Token，交给取消泵继续 Tick 驱动 <c>finally</c>，
-    ///         最后 <see cref="Release"/>。</item>
+    ///   <item><see cref="Start"/> calls the author callback once.</item>
+    ///   <item>The holder calls <see cref="Tick"/> every Tick: advances the clock, completes due waits and runs continuations on the main thread. Returns true while the Task is running;
+    ///         false once it ends (completed, canceled or faulted), and the vanilla entity ends with it.</item>
+    ///   <item>When the vanilla entity is ended externally, <see cref="RequestCancel"/> cancels the Token and the cancellation pump keeps Ticking to drive <c>finally</c>,
+    ///         then <see cref="Release"/>.</item>
     /// </list>
     /// </summary>
     internal sealed class MagicRuntimeInstance
@@ -63,13 +63,13 @@ namespace CradleLoader.Magic.Runtime
 
         internal bool IsStarted => rootTask != null;
 
-        /// <summary>作者 Task 是否已经走完（含取消与异常）。</summary>
+        /// <summary>Whether the author Task has finished (including cancellation and exceptions).</summary>
         internal bool IsFinished => rootTask != null && rootTask.IsCompleted;
 
-        /// <summary>绑定的原版实体是否还是这一次施法的那一个。</summary>
+        /// <summary>Whether the bound vanilla entity is still the one from this cast.</summary>
         internal bool OwnsItem(MagicItem candidate) => ReferenceEquals(candidate, item) && candidate.id == itemId;
 
-        /// <summary>调用一次作者回调。回调同步抛出的异常和 Task 异常一样处理，只结束这一个实例。</summary>
+        /// <summary>Calls the author callback once. Exceptions thrown synchronously by the callback are handled like Task exceptions and end only this instance.</summary>
         internal void Start()
         {
             if (rootTask != null)
@@ -105,7 +105,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>推进一个 Tick。返回 false 表示这次施法已经结束，原版实体可以回收。</summary>
+        /// <summary>Advances one Tick. false means the cast has ended and the vanilla entity can be recycled.</summary>
         internal bool Tick(float deltaFrames)
         {
             if (rootTask == null)
@@ -137,7 +137,7 @@ namespace CradleLoader.Magic.Runtime
             return false;
         }
 
-        /// <summary>请求取消。幂等；重复调用只保留第一个原因。</summary>
+        /// <summary>Requests cancellation. Idempotent; repeated calls keep only the first reason.</summary>
         internal void RequestCancel(string reason)
         {
             if (cancellation.IsCancellationRequested)
@@ -152,14 +152,14 @@ namespace CradleLoader.Magic.Runtime
             }
             catch (ObjectDisposedException)
             {
-                // CTS 已 Dispose（Release 之后）时无需再取消。
+                // No need to cancel once the CTS is disposed (after Release).
             }
         }
 
         /// <summary>
-        /// 最终清理，幂等：取消 Token 和剩余等待，丢弃排队续体，释放这次施法创建的对象与资源租约。
-        /// 取消泵超时后 Task 可能还没结束，也会走到这里。Token 总会被取消，因为正常完成时
-        /// 作者可能已把它交给了别处（后台任务、外部注册）。
+        /// Final cleanup, idempotent: cancels the Token and remaining waits, drops queued continuations, releases objects and resource leases created by this cast.
+        /// Also reached when the cancellation pump times out and the Task may not have ended. The Token is always canceled, because on normal completion
+        /// the author may have handed it elsewhere (background work, external registrations).
         /// </summary>
         internal void Release()
         {
@@ -182,7 +182,7 @@ namespace CradleLoader.Magic.Runtime
             cancellation.Dispose();
         }
 
-        // ==================== 等待 ====================
+        // ==================== Waits ====================
 
         internal ValueTask Wait(MagicWaitKind kind, float targetFrames, Func<bool> predicate, CancellationToken callerToken)
         {
@@ -198,7 +198,7 @@ namespace CradleLoader.Magic.Runtime
 
             var waiter = new MagicWaiter(kind, targetFrames, predicate, callerToken);
 
-            // 等待一般在主线程注册。作者用 ConfigureAwait(false) 时可能从线程池线程注册，所以这里加锁。
+            // Waits are usually registered on the main thread. With ConfigureAwait(false) the author may register from a thread pool thread, so this locks.
             lock (waitGate)
             {
                 waiters.Add(waiter);
@@ -248,7 +248,7 @@ namespace CradleLoader.Magic.Runtime
                 return;
             }
 
-            // 完成动作放在锁外：TrySetResult 会把 await 的续体排进同步上下文，续体里再调用 Wait 时需要这把锁。
+            // Completion runs outside the lock: TrySetResult queues the await continuation into the synchronization context, and a continuation calling Wait needs this lock.
             foreach (MagicWaiter waiter in resolved)
             {
                 if (cancellation.IsCancellationRequested)
@@ -281,7 +281,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        // ==================== 结果与归因 ====================
+        // ==================== Results and attribution ====================
 
         private void ReportOutcomeOnce()
         {

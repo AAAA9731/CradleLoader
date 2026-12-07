@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Map.Internal
 {
-    /// <summary>验证公开草稿是否能被 TMAP v4 无损表达，并返回关键图层索引。</summary>
+    /// <summary>Validates that a public draft can be expressed losslessly in TMAP v4, and returns the key layer indices.</summary>
     internal static class MapDraftValidator
     {
         internal static int Validate(MapDraft draft)
@@ -193,8 +193,8 @@ namespace CradleLoader.Map.Internal
             {
                 return;
             }
-            // 原版编辑器允许 CP 以像素为粒度偏移，也允许装饰芯片跨出地图边界。
-            // 最终 i16 draw 坐标由 TmapWriter 在解析图像 shift 后做精确溢出检查。
+            // The vanilla editor allows CP offsets at pixel granularity, and decoration chips may extend past the map bounds.
+            // TmapWriter does the exact overflow check of the final i16 draw coordinates after resolving the image shift.
         }
 
         static void RequireDimension(int value, string name)

@@ -12,14 +12,14 @@ using CradleLoader.Addons.Runtime;
 namespace CradleLoader.Addons.Adapters
 {
     /// <summary>
-    /// 扩展食物：登记时建一个替身配方（<c>RCP.Recipe</c>）和一份 <c>RecipeDish</c>，挂到物品的 <c>RecipeInfo.DishInfo</c> 上，不加入配方表。
-    /// 饱腹度和效果来自定义；玩家吃下或喝下后调用 <c>IFoodBehavior.OnEat</c>。
+    /// Extended food: registration builds a stand-in recipe (<c>RCP.Recipe</c>) and a <c>RecipeDish</c> attached to the item's <c>RecipeInfo.DishInfo</c>, without adding them to the recipe table.
+    /// Fullness and effects come from the definition; <c>IFoodBehavior.OnEat</c> is called after the player eats or drinks it.
     /// </summary>
     internal static class AliceFoodAdapter
     {
         private const string SynthPrefix = "cl_food_";
 
-        // 扩展食物的保留 recipe_id：最高位为 1，低 30 位是 item key 的 FNV-1a 哈希。原版 dish_id 从 0 递增，到不了这个范围。
+        // Reserved recipe_id of extended food: the top bit is 1 and the low 30 bits are the FNV-1a hash of the item key. Vanilla dish_ids count up from 0 and never reach this range.
         private const uint ReservedBase = 0x40000000u;
 
         private const uint Mask30 = 0x3FFFFFFFu;
@@ -30,15 +30,15 @@ namespace CradleLoader.Addons.Adapters
 
         private static bool collisionReported;
 
-        /// <summary>玩家吃下或喝下扩展食物的次数（不论定义有没有行为）。</summary>
+        /// <summary>Number of times the player ate or drank extended food (whether or not the definition has a behavior).</summary>
         internal static int Eaten { get; private set; }
 
-        /// <summary>登记食物时建的隐藏物品 key（<paramref name="itemKey"/> 是食物的原版 key）。</summary>
+        /// <summary>Key of the hidden item built when registering food (<paramref name="itemKey"/> is the food's vanilla key).</summary>
         internal static string HiddenKeyOf(string itemKey) => "Recipe_" + SynthPrefix + itemKey;
 
         /// <summary>
-        /// 登记扩展食物：建替身配方和菜，设为物品的 RecipeInfo，分类为 FOOD（喝的加 WATER）。
-        /// 同一个 key 再次登记时替换旧的登记，保留 recipe_id。调用方先清掉 Use 数值。
+        /// Registers extended food: builds the stand-in recipe and dish, sets them as the item's RecipeInfo, category FOOD (plus WATER for drinks).
+        /// Registering the same key again replaces the old registration and keeps the recipe_id. The caller clears the Use values first.
         /// </summary>
         internal static void Register(NelItem item, ItemDefinition definition)
         {
@@ -46,7 +46,7 @@ namespace CradleLoader.Addons.Adapters
             string synthKey = SynthPrefix + item.key;
             uint reservedId = entries.TryGetValue(item.key, out Entry old) ? old.ReservedId : AllocateId(item.key);
 
-            // 替身配方不加入 RCP 的配方表，配方书里看不到它。Completion 指向物品本身，显示名取物品名。
+            // The stand-in recipe is not added to RCP's recipe table, so it does not show in the recipe book. Completion points to the item itself, and the display name is the item name.
             var rcp = new RCP.Recipe(synthKey)
             {
                 is_water = food.Drink,
@@ -59,7 +59,7 @@ namespace CradleLoader.Addons.Adapters
             dh.addCostInCreating("<CL>", food.Fullness);
             dh.finalizeDish();
 
-            // 效果等级 -100 到 100 换成 OEffect 的 x（-1 到 1），y 为 1。不调用 finalizeDishEffect，它在 0.29 和 0.30 的签名不同。
+            // Effect levels -100 to 100 become OEffect x (-1 to 1) with y 1. finalizeDishEffect is not called; its signature differs between 0.29 and 0.30.
             foreach (KeyValuePair<string, int> effect in food.Effects)
             {
                 var ef = (RCP.RPI_EFFECT)Enum.Parse(typeof(RCP.RPI_EFFECT), effect.Key);
@@ -74,8 +74,8 @@ namespace CradleLoader.Addons.Adapters
             item.max_grade_enpower = 1f;
             item.max_price_enpower = 1f;
 
-            // 商店结账（NelItemManager.confirmStoreCheckout）和食堂商店（UiLunchStore）会调用 RCP.Recipe.RecipeItem.touchObtainCount()，物品不存在时空引用。
-            // 这里补一个隐藏物品，分类 OTHER，is_recipe 为假。
+            // Store checkout (NelItemManager.confirmStoreCheckout) and the canteen store (UiLunchStore) call RCP.Recipe.RecipeItem.touchObtainCount(), which null-refs when the item does not exist.
+            // So a hidden item is added here, category OTHER, is_recipe false.
             string hiddenKey = HiddenKeyOf(item.key);
             NelItem.CreateItemEntry(hiddenKey, new NelItem(hiddenKey, 0, 0, 1) { category = NelItem.CATEG.OTHER }, ushort.MaxValue, no_error: true);
 
@@ -84,7 +84,7 @@ namespace CradleLoader.Addons.Adapters
             byId[reservedId] = entry;
         }
 
-        /// <summary>物品不是扩展食物时调用，移除登记。</summary>
+        /// <summary>Called when the item is not extended food; removes the registration.</summary>
         internal static void Unregister(string key)
         {
             if (key != null && entries.TryGetValue(key, out Entry entry))
@@ -97,7 +97,7 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>按物品的原版 key 取扩展食物的菜。</summary>
+        /// <summary>Gets the dish of extended food by the item's vanilla key.</summary>
         internal static bool TryGet(string key, out RCP.RecipeDish dish)
         {
             dish = null;
@@ -108,7 +108,7 @@ namespace CradleLoader.Addons.Adapters
             return dish != null;
         }
 
-        /// <summary>菜是当前已登记的扩展食物的菜时返回 true；被替换掉的旧菜不算。</summary>
+        /// <summary>True if the dish belongs to currently registered extended food; replaced old dishes do not count.</summary>
         private static bool TryGetOwner(RCP.RecipeDish dh, out Entry entry)
         {
             entry = null;
@@ -117,13 +117,13 @@ namespace CradleLoader.Addons.Adapters
 
         private static bool TryGetById(uint id, out Entry entry) => byId.TryGetValue(id, out entry);
 
-        /// <summary>胃是玩家的胃（NelItemManager.StmNoel），不是临时胃。</summary>
+        /// <summary>The stomach is the player's (NelItemManager.StmNoel), not a temporary one.</summary>
         private static bool IsPlayerStomach(Stomach stomach) =>
             stomach != null && stomach == (M2DBase.Instance as NelM2DBase)?.IMNG?.StmNoel;
 
         /// <summary>
-        /// 分配保留 id。哈希撞上别的扩展食物时顺延到下一个空位，只报告第一次撞车。
-        /// 存档里存的是 id；撞车的两个食物换了登记顺序，它们的 id 会互换。
+        /// Allocates a reserved id. On a hash collision with other extended food it moves to the next free slot; only the first collision is reported.
+        /// Saves store the id; if two colliding foods swap registration order, their ids swap too.
         /// </summary>
         private static uint AllocateId(string key)
         {
@@ -148,7 +148,7 @@ namespace CradleLoader.Addons.Adapters
         private static bool IsTakenByOther(uint id, string key) =>
             byId.TryGetValue(id, out Entry owner) && owner.Key != key;
 
-        /// <summary>FNV-1a（32 位），取低 30 位。</summary>
+        /// <summary>FNV-1a (32-bit), low 30 bits.</summary>
         private static uint Hash30(string key)
         {
             unchecked
@@ -163,7 +163,7 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>吃下或喝下一份扩展食物：计数，并在定义有行为时调用 OnEat。amount 是吃进胃里的比例（0 到 1）。</summary>
+        /// <summary>Eating or drinking one serving of extended food: counts it and calls OnEat if the definition has a behavior. amount is the share eaten into the stomach (0 to 1).</summary>
         private static void NotifyEaten(Entry entry, float amount)
         {
             Eaten++;
@@ -225,7 +225,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(RCP.RecipeDish), nameof(RCP.RecipeDish.recipe_id), MethodType.Getter)]
         private static class Patch_RecipeDish_RecipeId_Addons
         {
-            // 原版从物品 key 的 __dish_ 后缀取编号，扩展食物取不到有效编号，存档会写错。这里改成保留 id。
+            // The game takes the number from the __dish_ suffix of the item key; extended food has no valid number there and the save would be wrong. Uses the reserved id instead.
             [HarmonyPostfix]
             private static void Postfix(RCP.RecipeDish __instance, ref uint __result)
             {
@@ -239,11 +239,11 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(Stomach.DishInStomach), MethodType.Constructor, new[] { typeof(ByteReader) })]
         private static class Patch_DishInStomach_Ctor_Addons
         {
-            // Dh 是 readonly 字段，C# 不许在构造以外赋值，只能用反射写（读取仍然直接用 __instance.Dh）。
+            // Dh is a readonly field and C# forbids assigning it outside the constructor, so it is written through reflection (reads still use __instance.Dh directly).
             private static readonly FieldInfo DhField = AccessTools.Field(typeof(Stomach.DishInStomach), nameof(Stomach.DishInStomach.Dh));
 
-            // 原版读档时按 recipe_id 查 ODish。扩展食物不在 ODish 里，Dh 会是 null，readBinaryFrom 会丢掉这一条。
-            // 回到 id 的位置读一次，按保留 id 补上 Dh，然后恢复读取位置。
+            // On load the game looks up ODish by recipe_id. Extended food is not in ODish, so Dh would be null and readBinaryFrom would drop the entry.
+            // Go back to the id position and read it once, fill Dh from the reserved id, then restore the read position.
             [HarmonyPrefix]
             private static void Prefix(ByteReader Ba, out ulong __state) => __state = Ba.position;
 
@@ -270,8 +270,8 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(Stomach), nameof(Stomach.addEffect), new[] { typeof(RCP.RecipeDish), typeof(bool), typeof(bool), typeof(bool) })]
         private static class Patch_Stomach_AddEffect_Addons
         {
-            // 只统计玩家在自己的胃里吃（fine_pr_state 为真）的扩展食物。
-            // addEffect 内部会改变 cost，所以在前缀里先算这次吃进去的比例。
+            // Only counts extended food the player eats in their own stomach (fine_pr_state true).
+            // addEffect changes cost internally, so the share eaten this time is computed in the prefix first.
             [HarmonyPrefix]
             private static void Prefix(Stomach __instance, RCP.RecipeDish Dh, bool fine_pr_state, out float __state)
             {

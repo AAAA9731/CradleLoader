@@ -3,9 +3,9 @@ using System;
 namespace CradleLoader.Res
 {
     /// <summary>
-    /// 标在 static 类上，声明该类里 <see cref="CLResourceAttribute"/> 字段的资源从哪个文件夹读取；
-    /// <see cref="Folder"/> 在模组包里相对包的 <c>Res/</c>，在普通 BepInEx 插件里相对 dll 所在目录。只有打了此特性的类会被 <see cref="Runtime.AutoBindScanner"/> 自动绑定；
-    /// 也可以不用特性，改用 <see cref="ModResources.MountDefault"/>/<see cref="ModResources.BindStaticFields(Type)"/> 手动控制。
+    /// Put on a static class to declare which folder its <see cref="CLResourceAttribute"/> fields load from.
+    /// <see cref="Folder"/> is relative to the package's <c>Res/</c> in a mod package, or to the dll's folder in a plain BepInEx plugin. Only classes with this attribute are bound by <see cref="Runtime.AutoBindScanner"/>;
+    /// without the attribute, use <see cref="ModResources.MountDefault"/>/<see cref="ModResources.BindStaticFields(Type)"/> for manual control.
     /// </summary>
     /// <example>
     /// <code>
@@ -20,13 +20,13 @@ namespace CradleLoader.Res
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class CLResourceFolderAttribute : Attribute
     {
-        /// <summary>声明这个类的资源文件夹，<paramref name="folder"/> 的基准目录见 <see cref="Folder"/>。</summary>
+        /// <summary>Declares this class's resource folder; see <see cref="Folder"/> for the base directory of <paramref name="folder"/>.</summary>
         public CLResourceFolderAttribute(string folder)
         {
             Folder = folder;
         }
 
-        /// <summary>模组包里相对包的 <c>Res/</c>；普通 BepInEx 插件里相对 dll 所在目录。</summary>
+        /// <summary>Relative to the package's <c>Res/</c> in a mod package; relative to the dll's folder in a plain BepInEx plugin.</summary>
         public string Folder { get; }
     }
 }

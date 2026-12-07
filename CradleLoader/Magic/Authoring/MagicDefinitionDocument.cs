@@ -8,8 +8,8 @@ using System.Xml.Linq;
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// <c>.cmagic</c> 读不下去时抛这个：XML 坏了、根不是 <c>Magic</c>、有不认识的元素或属性、
-    /// 数值不合法，或格式版本超出范围。
+    /// Thrown when a <c>.cmagic</c> cannot be read: broken XML, a root that is not <c>Magic</c>, unknown elements or attributes,
+    /// invalid values, or a format version out of range.
     /// </summary>
     public sealed class MagicFormatException : Exception
     {
@@ -18,7 +18,7 @@ namespace CradleLoader.Magic.Authoring
         public MagicFormatException(string message, Exception inner) : base(message, inner) { }
     }
 
-    /// <summary>一条自定义静态属性。行顺序即生成的属性顺序。</summary>
+    /// <summary>One custom static property. Row order is the order of the generated properties.</summary>
     public sealed class MagicCustomProperty
     {
         public string Name { get; set; } = string.Empty;
@@ -36,9 +36,9 @@ namespace CradleLoader.Magic.Authoring
     }
 
     /// <summary>
-    /// <c>.cmagic</c> 的内存模型，以及规范 XML 的读写。只依赖 BCL（CradleToolkit 链接这个文件），
-    /// 不引用 Unity、BepInEx、Harmony、原版程序集、Visual Studio 或 WPF。缺属性时取默认值，
-    /// 读不下去时抛 <see cref="MagicFormatException"/>。
+    /// In-memory model of <c>.cmagic</c>, plus reading and writing its canonical XML. Depends only on the BCL (CradleToolkit links this file);
+    /// does not reference Unity, BepInEx, Harmony, the game assemblies, Visual Studio or WPF. Missing attributes take default values;
+    /// throws <see cref="MagicFormatException"/> when the file cannot be read.
     /// </summary>
     public sealed class MagicDefinitionDocument
     {
@@ -47,21 +47,21 @@ namespace CradleLoader.Magic.Authoring
         public const string PropertiesElementName = "Properties";
         public const string PropertyElementName = "Property";
 
-        /// <summary>可选属性未写出时的取值，与原版 <c>MKind</c> 的字段默认值一致。</summary>
+        /// <summary>Values of optional attributes when not written, matching the field defaults of vanilla <c>MKind</c>.</summary>
         public const float DefaultPrepareTime = 14f;
         public const float DefaultManaDrainLock = 5f;
         public const int DefaultProjectilePower = 100;
         public const float DefaultShotgunRatio = 1.5f;
         public const float DefaultSuperArmorTiredTime = 0f;
 
-        /// <summary>模板新建时写入的占位 Id；作者应在定义编辑器里改成模组自己的稳定 Id。</summary>
+        /// <summary>Placeholder Id written by the template; authors should change it to the mod's own stable Id in the definition editor.</summary>
         public const string TemplateId = "local.magic";
 
         public int Version { get; set; } = MagicFormatVersion.Current;
 
         public string Id { get; set; } = string.Empty;
 
-        // ── 显示属性：Name、Description 是纯文本或 &&key 形式的本地化键；Icon 是 Res 图片 id（如 Icons.Fireball），空串为默认图标。
+        // -- Display properties: Name and Description are plain text or &&key localization keys; Icon is a Res image id (e.g. Icons.Fireball), empty for the default icon.
 
         public string Name { get; set; } = string.Empty;
 
@@ -69,7 +69,7 @@ namespace CradleLoader.Magic.Authoring
 
         public string Icon { get; set; } = string.Empty;
 
-        // ── 必需的基本属性：没写时为 0，作者应当填写。
+        // -- Required base properties: 0 when not written; authors should fill them in.
 
         public int MpCost { get; set; }
 
@@ -79,7 +79,7 @@ namespace CradleLoader.Magic.Authoring
 
         public float NeutralCrystalizeRatio { get; set; }
 
-        // ── 可选的基本属性：缺省时取原版 MKind 的字段默认值，但规范写法总是写出。
+        // -- Optional base properties: default to the field defaults of vanilla MKind when missing, but the canonical form always writes them.
 
         public float PrepareTime { get; set; } = DefaultPrepareTime;
 
@@ -93,7 +93,7 @@ namespace CradleLoader.Magic.Authoring
 
         public List<MagicCustomProperty> Properties { get; } = new List<MagicCustomProperty>();
 
-        /// <summary>模板/新建文档：基本数值取原版白箭的值，Name、Description、Icon 为空。</summary>
+        /// <summary>Template/new document: base values from the vanilla White Arrow, Name, Description and Icon empty.</summary>
         public static MagicDefinitionDocument CreateTemplate() => new MagicDefinitionDocument
         {
             Version = MagicFormatVersion.Current,
@@ -109,9 +109,9 @@ namespace CradleLoader.Magic.Authoring
             SuperArmorTiredTime = 10f,
         };
 
-        // ==================== 读 ====================
+        // ==================== Read ====================
 
-        /// <summary>解析 <c>.cmagic</c>。读不下去时抛 <see cref="MagicFormatException"/>。</summary>
+        /// <summary>Parses a <c>.cmagic</c>. Throws <see cref="MagicFormatException"/> when it cannot be read.</summary>
         public static MagicDefinitionDocument Parse(string xml)
         {
             XDocument xdoc;
@@ -304,11 +304,11 @@ namespace CradleLoader.Magic.Authoring
         private static MagicFormatException Unknown(string attributeName, string elementName) =>
             new MagicFormatException("Unknown attribute '" + attributeName + "' on <" + elementName + ">.");
 
-        // ==================== 写 ====================
+        // ==================== Write ====================
 
         /// <summary>
-        /// 规范 XML：根属性、<c>Base</c>、<c>Properties</c> 的顺序固定，缩进两空格，换行 CRLF。
-        /// Version 与全部基本数值都会写出，之后改默认值不影响已有文件。
+        /// Canonical XML: fixed order of root attributes, <c>Base</c> and <c>Properties</c>, two-space indent, CRLF line endings.
+        /// Version and all base values are always written, so later default changes do not affect existing files.
         /// </summary>
         public string ToXml()
         {
@@ -356,7 +356,7 @@ namespace CradleLoader.Magic.Authoring
             return text.ToString();
         }
 
-        /// <summary>XML 属性值转义。只转义会破坏属性语法或读回后不等价的字符。</summary>
+        /// <summary>Escapes an XML attribute value. Only escapes characters that would break attribute syntax or not read back equal.</summary>
         private static string Escape(string value)
         {
             if (string.IsNullOrEmpty(value))

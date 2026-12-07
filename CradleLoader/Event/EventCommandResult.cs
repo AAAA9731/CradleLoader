@@ -1,18 +1,18 @@
 namespace CradleLoader.Events
 {
-    /// <summary>事件命令处理器的返回值，决定脚本接下来怎么走。</summary>
+    /// <summary>Return value of an event command handler; decides how the script continues.</summary>
     public enum EventCommandResult
     {
-        /// <summary>命令已处理，脚本继续下一行。</summary>
+        /// <summary>The command was handled; the script moves to the next line.</summary>
         Done,
 
-        /// <summary>不认这条命令，交回原版处理（原版也不认时按未知命令报错）。</summary>
+        /// <summary>The command is not recognized and goes back to vanilla (if vanilla does not recognize it either, it is reported as an unknown command).</summary>
         NotHandled,
 
-        /// <summary>脚本停在这一行，之后反复再调处理器（大约每帧一次，第一次重试可能和首次执行在同一帧），直到返回 Wait 以外的结果；要按时间等，自己记时间或帧数。等待中的结果只用于结束等待：Error 仍记日志，NotHandled 不再交回原版。</summary>
+        /// <summary>The script stays on this line and the handler is called again repeatedly (about once per frame; the first retry may be in the same frame as the first run) until it returns something other than Wait; to wait for a time, track the time or frame count yourself. While waiting, results only end the wait: Error is still logged, NotHandled no longer goes back to vanilla.</summary>
         Wait,
 
-        /// <summary>处理失败：记一条带命令名和参数的错误日志，脚本继续下一行。</summary>
+        /// <summary>Handling failed: logs an error with the command name and arguments, and the script moves to the next line.</summary>
         Error,
     }
 }

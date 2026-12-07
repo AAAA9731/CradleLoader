@@ -7,7 +7,7 @@ using nel;
 
 namespace CradleLoader.DevConsole
 {
-    /// <summary>命令参数里的游戏对象：物品按 key、Addons id 或名字找；补全用的候选。</summary>
+    /// <summary>Game objects in command arguments: items are found by key, Addons id or name; completion candidates.</summary>
     internal static class GameTargets
     {
         internal static NelItem Item(string text)
@@ -60,7 +60,7 @@ namespace CradleLoader.DevConsole
                 + string.Join(", ", partial.Take(8).Select(x => x.key)) + (partial.Count > 8 ? ", …" : "") + ". Use the key.");
         }
 
-        /// <summary>Addons 的物品、插件、技能 id 对应的原版物品 key（插件是插件物品，技能是技能书）；不是 Addons id 时为 null。</summary>
+        /// <summary>Vanilla item key for an Addons item, plugin or skill id (plugins map to the plugin item, skills to the skill book); null when not an Addons id.</summary>
         internal static string AddonItemKey(string id) =>
             AliceItemCatalogAdapter.NativeKeyOfAddonId(CLAddonsAPI.Catalog, id);
 

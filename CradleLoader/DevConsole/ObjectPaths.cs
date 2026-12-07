@@ -7,7 +7,7 @@ using System.Text;
 
 namespace CradleLoader.DevConsole
 {
-    /// <summary>call 调到 void 方法时的返回值，显示为 (done)。</summary>
+    /// <summary>Return value when call invokes a void method, shown as (done).</summary>
     internal sealed class VoidResult
     {
         internal static readonly VoidResult Instance = new VoidResult();
@@ -16,9 +16,9 @@ namespace CradleLoader.DevConsole
     }
 
     /// <summary>
-    /// get/set/call/members 用的路径：类型名（全名或短名，如 <c>nel.MTR</c>、<c>MTR</c>），后面接 <c>.成员</c> 和 <c>[下标]</c>，
-    /// 例如 <c>MTR.AItemIcon.Length</c>、<c>NelItem.OData["mtr_noel_tooth"].price</c>。<c>_</c> 是上一条 get/call 的结果。
-    /// 公开和非公开成员都能访问。改的是结构体（Vector3 之类）的成员时，改完的值沿路径写回去。
+    /// Paths used by get/set/call/members: a type name (full or short, e.g. <c>nel.MTR</c>, <c>MTR</c>) followed by <c>.member</c> and <c>[index]</c>,
+    /// e.g. <c>MTR.AItemIcon.Length</c>, <c>NelItem.OData["mtr_noel_tooth"].price</c>. <c>_</c> is the result of the last get/call.
+    /// Both public and non-public members are accessible. When changing a member of a struct (Vector3 etc.), the changed value is written back along the path.
     /// </summary>
     internal static class ObjectPaths
     {
@@ -28,10 +28,10 @@ namespace CradleLoader.DevConsole
         private static Dictionary<string, List<Type>> byName;
         private static Dictionary<string, Type> byFullName;
 
-        /// <summary>上一条 get/call 的结果，路径里写 <c>_</c> 取用。</summary>
+        /// <summary>Result of the last get/call, used by writing <c>_</c> in a path.</summary>
         internal static object Last { get; set; }
 
-        /// <summary>路径走到的位置：一个值（实例）或一个类型（还没取任何成员，只能接静态成员）。</summary>
+        /// <summary>Where the path has reached: a value (instance) or a type (no member taken yet, only static members can follow).</summary>
         private readonly struct Place
         {
             internal Place(object value, Type type, bool isType)
@@ -47,11 +47,11 @@ namespace CradleLoader.DevConsole
 
             internal bool IsType { get; }
 
-            /// <summary>装箱的结构体：改它的成员改的是这个箱子，要写回取到它的地方。</summary>
+            /// <summary>A boxed struct: changing its members changes this box, which must be written back to where it came from.</summary>
             internal bool IsBoxedStruct => !IsType && Value != null && Type.IsValueType;
         }
 
-        /// <summary>路径上的一步：从 Owner 经 Segment 取到 Result。</summary>
+        /// <summary>One step on the path: from Owner via Segment to Result.</summary>
         private readonly struct Step
         {
             internal Step(Place owner, string segment, Place result)
@@ -132,7 +132,7 @@ namespace CradleLoader.DevConsole
                 throw new ConsoleUsageException("No method '" + name + "' on " + owner.Type.Name + ".");
             }
 
-            // 只看参数个数对得上、转换都成功的重载，取分最高的（见 TryBind）：string/object 计 1 分，其它类型计 2 分。
+            // Only overloads with a matching argument count and all conversions succeeding are considered; the highest score wins (see TryBind): string/object score 1, other types 2.
             Exception lastError = null;
             bool skippedByRef = false;
             MethodInfo best = null;
@@ -186,7 +186,7 @@ namespace CradleLoader.DevConsole
             return result;
         }
 
-        /// <summary>按方法参数转换命令行参数；最后一个参数是 params 数组时收下剩余的全部。score 越高越具体。</summary>
+        /// <summary>Converts command-line arguments by method parameter; a final params array takes all the rest. Higher score means more specific.</summary>
         private static bool TryBind(MethodInfo method, string[] args, out object[] values, out int score, out Exception error)
         {
             ParameterInfo[] parameters = method.GetParameters();
@@ -242,7 +242,7 @@ namespace CradleLoader.DevConsole
 
         private static int Specificity(Type type) => type == typeof(string) || type == typeof(object) ? 1 : 2;
 
-        /// <summary>参数的默认值；Mono 有时把枚举默认值报成底层整数，转回枚举。</summary>
+        /// <summary>Default value of a parameter; Mono sometimes reports enum defaults as the underlying integer, so convert back to the enum.</summary>
         private static object DefaultValueOf(ParameterInfo parameter)
         {
             object value = parameter.DefaultValue;
@@ -255,7 +255,7 @@ namespace CradleLoader.DevConsole
             return value != null && type.IsEnum && !type.IsInstanceOfType(value) ? Enum.ToObject(type, value) : value;
         }
 
-        /// <summary>列出类型或值上的字段、属性、方法（名字里含 filter 的），含基类的。</summary>
+        /// <summary>Lists fields, properties and methods on a type or value (names containing filter), including inherited ones.</summary>
         internal static string Members(string path, string filter)
         {
             Place place = Resolve(Parse(path), path).Final;
@@ -292,7 +292,7 @@ namespace CradleLoader.DevConsole
                 + (lines.Count > 200 ? "\n  … " + (lines.Count - 200) + " more; add a filter" : "");
         }
 
-        /// <summary>全名里含 text（不分大小写）的类型，短名与 text 相同的排前面。</summary>
+        /// <summary>Types whose full name contains text (case-insensitive); those whose short name equals text come first.</summary>
         internal static IEnumerable<Type> FindTypes(string text)
         {
             EnsureTypes();
@@ -303,8 +303,8 @@ namespace CradleLoader.DevConsole
         }
 
         /// <summary>
-        /// 补全：没有点时给类型短名，有点时解析前面的部分，给它的成员（含基类的）。
-        /// 解析前面的部分会读一遍那些字段和属性（属性的 getter 会执行）。
+        /// Completion: without a dot gives type short names; with a dot resolves the part before it and gives its members (including inherited ones).
+        /// Resolving the part before reads those fields and properties (property getters run).
         /// </summary>
         internal static IEnumerable<string> Complete(string prefix)
         {
@@ -327,7 +327,7 @@ namespace CradleLoader.DevConsole
             }
             catch (Exception)
             {
-                // 前面可能还只是命名空间：给出这个命名空间下的类型。
+                // The part before may still be just a namespace: give the types in that namespace.
                 EnsureTypes();
                 return byFullName.Keys.Where(n => n.StartsWith(parentPath + ".", StringComparison.Ordinal) && n.IndexOf('.', parentPath.Length + 1) < 0)
                     .Select(n => n + ".")
@@ -358,9 +358,9 @@ namespace CradleLoader.DevConsole
             ConsoleValues.TypeName(method.ReturnType) + " " + method.Name + "(" + string.Join(", ", method.GetParameters().Select(p =>
                 (p.IsDefined(typeof(ParamArrayAttribute), false) ? "params " : "") + ConsoleValues.TypeName(p.ParameterType) + " " + p.Name + (p.IsOptional ? "?" : ""))) + ")";
 
-        // 路径解析
+        // Path resolution
 
-        /// <summary>按 <c>.</c> 和 <c>[...]</c> 拆段；下标段保留方括号。</summary>
+        /// <summary>Splits on <c>.</c> and <c>[...]</c>; index segments keep their brackets.</summary>
         private static List<string> Parse(string path)
         {
             var segments = new List<string>();
@@ -435,7 +435,7 @@ namespace CradleLoader.DevConsole
             }
             else
             {
-                // 类型名可能带命名空间和嵌套，取能对上类型的最长前缀。短名有歧义时先记下错误，更长的前缀对上了就不报。
+                // Type names may include namespaces and nesting, so take the longest prefix that matches a type. An ambiguous short name records an error first, which is dropped if a longer prefix matches.
                 Type type = null;
                 ConsoleUsageException ambiguity = null;
                 start = 0;
@@ -484,7 +484,7 @@ namespace CradleLoader.DevConsole
             return chain;
         }
 
-        /// <summary>链的末端是装箱的结构体时，把改过的箱子一级级写回去，直到遇到引用类型或类型本身。</summary>
+        /// <summary>When the end of the chain is a boxed struct, writes the changed boxes back level by level until reaching a reference type or the type itself.</summary>
         private static void WriteBack(Chain chain)
         {
             Place current = chain.Final;
@@ -514,7 +514,7 @@ namespace CradleLoader.DevConsole
                     return getter.Invoke(getter.IsStatic ? null : owner.Value, null);
             }
 
-            // 无参且有返回值的方法也能不带括号读（如 x.ToString），有参数的用 call。
+            // Parameterless methods with a return value can also be read without parentheses (e.g. x.ToString); use call for ones with arguments.
             MethodInfo method = Methods(owner, segment).FirstOrDefault(m => m.GetParameters().Length == 0 && m.ReturnType != typeof(void) && !m.ContainsGenericParameters);
             if (method != null)
             {
@@ -524,7 +524,7 @@ namespace CradleLoader.DevConsole
             throw new ConsoleUsageException("No member '" + segment + "' on " + owner.Type.FullName + (owner.IsType ? " (static)" : "") + ". Try members.");
         }
 
-        /// <summary>给字段、属性或下标赋值；<paramref name="valueFor"/> 按目标类型给出值。</summary>
+        /// <summary>Assigns a field, property or indexer; <paramref name="valueFor"/> gives the value for the target type.</summary>
         private static void Assign(Place owner, string segment, Func<Type, object> valueFor)
         {
             if (IsIndex(segment))
@@ -634,14 +634,14 @@ namespace CradleLoader.DevConsole
             indexer.SetValue(target, valueFor(indexer.PropertyType), new[] { index });
         }
 
-        /// <summary>IList&lt;T&gt; 的 T；不是泛型列表时为 object。</summary>
+        /// <summary>The T of IList&lt;T&gt;; object when not a generic list.</summary>
         private static Type ElementTypeOf(Type listType)
         {
             Type generic = listType.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IList<>));
             return generic?.GetGenericArguments()[0] ?? typeof(object);
         }
 
-        /// <summary>单参数的 indexer：按反射返回的顺序，取第一个能接收这个键的。</summary>
+        /// <summary>Single-argument indexer: in reflection order, the first one that accepts this key.</summary>
         private static (PropertyInfo Indexer, object Key) Indexer(Type type, string key)
         {
             string text = Unquote(key);
@@ -690,7 +690,7 @@ namespace CradleLoader.DevConsole
         private static string Unquote(string text) =>
             text.Length >= 2 && text[0] == '"' && text[text.Length - 1] == '"' ? text.Substring(1, text.Length - 2) : text;
 
-        // 类型查找
+        // Type lookup
 
         private static Type FindType(string name, bool allowShortName)
         {
@@ -710,7 +710,7 @@ namespace CradleLoader.DevConsole
                 return candidates[0];
             }
 
-            // 短名撞车：按 Rank 取优先级最高的（游戏程序集优先，其次 CradleLoader）；同一优先级还撞名就报错，让玩家写全名。
+            // Short name clash: take the highest Rank (game assemblies first, then CradleLoader); a clash at the same rank is an error, so the player writes the full name.
             Type preferred = candidates.OrderBy(Rank).First();
             if (candidates.Count(t => Rank(t) == Rank(preferred)) > 1)
             {
@@ -776,7 +776,7 @@ namespace CradleLoader.DevConsole
                         full[fullName] = type;
                     }
 
-                    // 嵌套类型的短名用"外层.内层"，如 ENHA.Enhancer。
+                    // Short names of nested types use "Outer.Inner", e.g. ENHA.Enhancer.
                     string shortName = type.DeclaringType != null && type.Namespace != null && fullName.StartsWith(type.Namespace + ".", StringComparison.Ordinal)
                         ? fullName.Substring(type.Namespace.Length + 1)
                         : type.DeclaringType != null ? fullName : type.Name;
@@ -789,7 +789,7 @@ namespace CradleLoader.DevConsole
                 }
             }
 
-            // mscorlib（typeof(object) 所在程序集）里 System 命名空间的公开类型也按短名找；短名已有的不覆盖。
+            // Public types in the System namespace of mscorlib (the assembly of typeof(object)) are also found by short name; existing short names are not overridden.
             foreach (Type type in typeof(object).Assembly.GetTypes().Where(t => t.IsPublic && t.Namespace == "System"))
             {
                 full[type.FullName] = type;

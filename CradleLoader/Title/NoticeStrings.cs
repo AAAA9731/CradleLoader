@@ -4,8 +4,8 @@ using CradleLoader.Infra;
 namespace CradleLoader.Title
 {
     /// <summary>
-    /// 标题画面告知页的内置文案。写法见 <see cref="BuiltinTexts"/>；告知页只查文案表（见 <see cref="TitleNotice"/>），
-    /// 本地化机制自身出问题时也能显示，模组环境提示页还能按页内选的语言取文案。
+    /// Built-in text of the title-screen notices. Format: see <see cref="BuiltinTexts"/>. Notices look up only this string table (see <see cref="TitleNotice"/>),
+    /// so they still show when localization itself is broken, and the modded-environment notice can fetch text in the language chosen on the page.
     /// </summary>
     internal static class NoticeStrings
     {
@@ -38,7 +38,7 @@ namespace CradleLoader.Title
         internal const string WarningSelfLabel = "&&cl_notice_warning_self_label";
         internal const string WarningHint = "&&cl_notice_warning_hint";
 
-        /// <summary>登记本表文案，由 <see cref="BuiltinTexts.RegisterAll"/> 调用。</summary>
+        /// <summary>Registers this table's strings; called by <see cref="BuiltinTexts.RegisterAll"/>.</summary>
         internal static void Register(LocalizationAPI loc)
         {
             loc.Register(SeeLog, "Details: BepInEx/LogOutput.log",
@@ -46,7 +46,7 @@ namespace CradleLoader.Title
                 zhTc: "詳細內容請見 BepInEx/LogOutput.log",
                 ja: "詳細は BepInEx/LogOutput.log を参照してください");
 
-            // ---------- 本次运行出现的错误 ----------
+            // ---------- Errors in this run ----------
             loc.Register(ErrorHeading, "Errors This Run",
                 zh: "本次运行出现的错误",
                 zhTc: "本次執行發生的錯誤",
@@ -68,7 +68,7 @@ namespace CradleLoader.Title
                 zhTc: $"{KeyHint.Submit} 確認",
                 ja: $"{KeyHint.Submit} 決定");
 
-            // ---------- 模组加载失败（每行 {0} 是模组名，{1} 是原因；原因里的 {0} 是涉及的另一个模组或插件） ----------
+            // ---------- Mod load failures (in each row {0} is the mod name, {1} the reason; {0} in a reason is the other mod or plugin involved) ----------
             loc.Register(ModLoadHeading, "These Mods Failed to Load",
                 zh: "以下模组加载失败",
                 zhTc: "以下模組載入失敗",
@@ -118,7 +118,7 @@ namespace CradleLoader.Title
                 zhTc: "未被 BepInEx 載入",
                 ja: "BepInEx に読み込まれませんでした");
 
-            // ---------- 模组环境提示（正文里的 {0} 是问题反馈地址） ----------
+            // ---------- Modded-environment notice ({0} in the body is the issue report URL) ----------
             loc.Register(WarningHeading, "MODDED GAME NOTICE",
                 zh: "模组环境提示",
                 zhTc: "模組環境提示",
@@ -154,7 +154,7 @@ namespace CradleLoader.Title
                 zhTc: "我已了解",
                 ja: "了解しました");
 
-            // 语言切换按钮上显示的语言名，照惯例用它自己的语言写。
+            // Language names on the language buttons, written in their own language by convention.
             loc.Register(WarningSelfLabel, "English",
                 zh: "简体中文",
                 zhTc: "繁體中文",

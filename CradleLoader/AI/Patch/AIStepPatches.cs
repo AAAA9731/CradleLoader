@@ -11,20 +11,20 @@ using nel;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 行为树的步进入口：挂在每个宿主类型声明的 <c>runPre</c> 后缀上，步进量取宿主自己的 TS（<c>M2Mover.TS</c>）。
-/// 只在运行时类型链上最派生的、挂了补丁的 <c>runPre</c> 返回时步进：子类 runPre 调 <c>base.runPre()</c> 时，
-/// 基类后缀先于子类的状态机返回，跳过它，行为树在宿主本帧的状态机之后才步进。
-/// 原版 <c>Map2d.mvRunPre</c> 逐个调用 runPre；宿主 TS 为 0（暂停）时 <see cref="AIActor"/> 不步进，所以暂停、慢动作与原版一致。
+/// Step entry of behavior trees: a postfix on the <c>runPre</c> declared by each host type; the step amount is the host's own TS (<c>M2Mover.TS</c>).
+/// Steps only when the most derived patched <c>runPre</c> in the runtime type chain returns: when a subclass runPre calls <c>base.runPre()</c>,
+/// the base postfix returns before the subclass state machine and is skipped, so the tree steps after the host's state machine for the frame.
+/// The game's <c>Map2d.mvRunPre</c> calls runPre one by one; with host TS 0 (paused) <see cref="AIActor"/> does not step, so pause and slow motion match vanilla.
 /// </summary>
 internal static class AIStepPatches
 {
     static long pass;
     static bool applied;
 
-    /// <summary>挂了 runPre 后缀成功的类型。</summary>
+    /// <summary>Types whose runPre postfix was patched successfully.</summary>
     static readonly HashSet<Type> patchedRunPre = new HashSet<Type>();
 
-    /// <summary>运行时类型 → 步进用的 runPre 所属类型（沿基类链找到的第一个挂了补丁的），没有则为 null。</summary>
+    /// <summary>Runtime type → type owning the runPre used for stepping (the first patched one up the base chain), or null.</summary>
     static readonly Dictionary<Type, Type?> owners = new Dictionary<Type, Type?>();
 
     internal static void Apply()
@@ -36,8 +36,8 @@ internal static class AIStepPatches
         harmony.Patch(AccessTools.Method(typeof(Map2d), nameof(Map2d.mvRunPre)), prefix: new HarmonyMethod(typeof(AIStepPatches), nameof(BeginPass)));
 
         var postfix = new HarmonyMethod(typeof(AIStepPatches), nameof(AfterRunPre));
-        // 子类可能重写 runPre 且不调 base，所以每个声明了 runPre 的宿主类型都单独挂。
-        // 加载器自己的宿主类型如果重写了 runPre，也要挂。同一次 mvRunPre 内的重复进入由 pass 计数去掉（见 AIActor.StepFromHost）。
+        // Subclasses may override runPre without calling base, so every host type that declares runPre is patched separately.
+        // The loader's own host types that override runPre must be patched too. Re-entry within one mvRunPre is filtered by the pass counter (see AIActor.StepFromHost).
         Assembly[] assemblies =
         {
             typeof(M2Attackable).Assembly, typeof(M2EventItem).Assembly, typeof(NelEnemy).Assembly,
@@ -65,7 +65,7 @@ internal static class AIStepPatches
 
     static MethodInfo? FindRunPre(Type type)
     {
-        // 抽象类型不能跳过：M2Attackable、NelEnemy 都是抽象的，没重写 runPre 的子类走的就是它们的。
+        // Abstract types cannot be skipped: M2Attackable and NelEnemy are abstract, and subclasses that do not override runPre use theirs.
         if (type.ContainsGenericParameters) return null;
         foreach (MethodInfo method in type.GetMethods(BindingFlags.Instance | BindingFlags.Public |
                                                       BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
@@ -90,7 +90,7 @@ internal static class AIStepPatches
         }
     }
 
-    /// <summary>当前这次 runPre 返回的是不是运行时类型链上最派生的那个挂了补丁的 runPre。</summary>
+    /// <summary>Whether this runPre return is the most derived patched runPre in the runtime type chain.</summary>
     static bool IsOwnerRunPre(M2Mover host, MethodBase originalMethod)
     {
         Type runtime = host.GetType();

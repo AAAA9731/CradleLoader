@@ -6,13 +6,13 @@ using System.Reflection;
 namespace CradleLoader.Errors
 {
     /// <summary>
-    /// 本局的错误记录：每类错误一条，重复发生只计数，日志里只在第 1、10、100……次各写一笔。
-    /// 异常按"异常类型 + 上下文 + 抛出位置"分类；内容错误（<see cref="ReportContent"/>）按"所属模组 + 消息"分类。
-    /// 标题画面的错误告知页和控制台 <c>errors</c> 从这里取数据。线程安全。
+    /// Errors recorded this session: one entry per kind of error; repeats are only counted, and the log gets a line only on the 1st, 10th, 100th... occurrence.
+    /// Exceptions are grouped by "exception type + context + throw site"; content errors (<see cref="ReportContent"/>) by "owning mod + message".
+    /// The title screen's error notice page and the console command <c>errors</c> read from here. Thread-safe.
     /// </summary>
     internal static class ErrorLog
     {
-        /// <summary>一类错误。</summary>
+        /// <summary>One kind of error.</summary>
         internal sealed class Entry
         {
             internal Entry(string type, string context, string message, string site, string owner)
@@ -24,32 +24,32 @@ namespace CradleLoader.Errors
                 Owner = owner;
             }
 
-            /// <summary>异常类型短名，如 <c>NullReferenceException</c>；内容错误为 <see cref="ContentType"/>。</summary>
+            /// <summary>Short exception type name, such as <c>NullReferenceException</c>; <see cref="ContentType"/> for content errors.</summary>
             internal string Type { get; }
 
-            /// <summary>上报时给的上下文；全局兜底抓到的和内容错误没有，为 null。</summary>
+            /// <summary>Context given when reporting; null for errors caught by the global catch-all and for content errors.</summary>
             internal string Context { get; }
 
-            /// <summary>第一次发生时的异常消息；内容错误就是那条消息。</summary>
+            /// <summary>Exception message from the first occurrence; for content errors, the message itself.</summary>
             internal string Message { get; }
 
-            /// <summary>最内层异常的抛出方法（<c>类型.方法</c>）；内容错误和取不到时为 null。</summary>
+            /// <summary>Method that threw the innermost exception (<c>Type.Method</c>); null for content errors or when unavailable.</summary>
             internal string Site { get; }
 
-            /// <summary>所属模组的名字（模组包名或插件名）；判断不出来时为 null。</summary>
+            /// <summary>Name of the owning mod (mod package name or plugin name); null when it cannot be determined.</summary>
             internal string Owner { get; }
 
-            /// <summary>累计次数。</summary>
+            /// <summary>Total count.</summary>
             internal int Count { get; set; }
         }
 
-        /// <summary>内容错误的 <see cref="Entry.Type"/>。</summary>
+        /// <summary><see cref="Entry.Type"/> of content errors.</summary>
         internal const string ContentType = "Content";
 
-        /// <summary>告知页和 <c>errors</c> 最多列多少类；之后的新类别照常去重、计数、写日志，只是不列出来。</summary>
+        /// <summary>Most kinds the notice page and <c>errors</c> list; new kinds after that are still deduplicated, counted and logged, just not listed.</summary>
         const int MaxEntries = 64;
 
-        /// <summary>去重表最多记多少类，防止异常风暴吃光内存；超过以后的新类别不再去重，每次只写一行不带堆栈的日志。</summary>
+        /// <summary>Most kinds the dedup table holds, so an exception storm cannot exhaust memory; new kinds beyond that are not deduplicated and each occurrence logs one line without a stack trace.</summary>
         const int MaxTracked = 4096;
 
         static readonly object gate = new();
@@ -57,11 +57,11 @@ namespace CradleLoader.Errors
         static readonly Dictionary<string, Entry> byKey = new(StringComparer.Ordinal);
         static int unlisted;
 
-        /// <summary>防重入：记录过程中自己打的日志、自己抛的异常不能绕回来再记一条。</summary>
+        /// <summary>Reentrancy guard: logs written and exceptions thrown while recording must not loop back and be recorded again.</summary>
         [ThreadStatic]
         static bool inside;
 
-        /// <summary>本局已记、要列出来的错误类别，按首次出现顺序，最多 <see cref="MaxEntries"/> 类。</summary>
+        /// <summary>Error kinds recorded this session that are listed, in order of first occurrence, at most <see cref="MaxEntries"/>.</summary>
         internal static Entry[] Entries
         {
             get
@@ -73,7 +73,7 @@ namespace CradleLoader.Errors
             }
         }
 
-        /// <summary>记下了但因为超过 <see cref="MaxEntries"/> 没列出来的类别数。</summary>
+        /// <summary>Number of kinds recorded but not listed because they exceeded <see cref="MaxEntries"/>.</summary>
         internal static int Unlisted
         {
             get
@@ -86,8 +86,8 @@ namespace CradleLoader.Errors
         }
 
         /// <summary>
-        /// 记一次异常。<paramref name="alreadyLogged"/> 为真表示别的插件已经把它写进了日志，这里只记不写。
-        /// <paramref name="owner"/> 是已知的所属模组名；为 null 时从调用栈里找第一个属于模组的方法。
+        /// Records one exception. When <paramref name="alreadyLogged"/> is true another plugin already wrote it to the log, so it is recorded but not written.
+        /// <paramref name="owner"/> is the known owning mod name; when null, the first method on the call stack that belongs to a mod is used.
         /// </summary>
         internal static void Report(Exception exception, string context, bool alreadyLogged = false, string owner = null)
         {
@@ -123,7 +123,7 @@ namespace CradleLoader.Errors
             }
             catch (Exception)
             {
-                // 记录本身出错只能放弃，不能再往外抛。
+                // If recording itself fails, give up; never throw further.
             }
             finally
             {
@@ -132,9 +132,9 @@ namespace CradleLoader.Errors
         }
 
         /// <summary>
-        /// 记一条内容错误：加载器读模组内容（地图、资源、设置声明、事件命令登记……）时发现、要作者改内容才能好的问题，没有异常对象。
-        /// <paramref name="message"/> 原样写进日志（第 1、10、100……次），同一模组的同一条消息只算一类。
-        /// <paramref name="owner"/> 是所属模组名（或程序集名），不知道时传 null。
+        /// Records a content error: a problem the loader finds while reading mod content (maps, resources, setting declarations, event command registrations...) that the author must fix; there is no exception object.
+        /// <paramref name="message"/> is written to the log as is (on the 1st, 10th, 100th... occurrence); the same message from the same mod counts as one kind.
+        /// <paramref name="owner"/> is the owning mod name (or assembly name); pass null if unknown.
         /// </summary>
         internal static void ReportContent(string owner, string message)
         {
@@ -158,7 +158,7 @@ namespace CradleLoader.Errors
             }
             catch (Exception)
             {
-                // 同 Report。
+                // Same as Report.
             }
             finally
             {
@@ -166,12 +166,12 @@ namespace CradleLoader.Errors
             }
         }
 
-        /// <summary><see cref="Record"/> 的计数结果：去重表满了，这一类没有记下。</summary>
+        /// <summary>Count result of <see cref="Record"/>: the dedup table is full and this kind was not recorded.</summary>
         const int Untracked = -1;
 
         /// <summary>
-        /// 同类就加一次计数；新类别建一条（所属模组在这里才去算，重复发生的不再翻调用栈）。
-        /// 返回这一类的记录，<paramref name="count"/> 是累计次数；去重表满了时返回 null，次数为 <see cref="Untracked"/>。
+        /// Increments the count for a known kind; creates an entry for a new kind (the owning mod is computed only here, so repeats do not walk the call stack again).
+        /// Returns the entry for this kind with the total in <paramref name="count"/>; when the dedup table is full, returns null and the count is <see cref="Untracked"/>.
         /// </summary>
         static Entry Record(string key, string type, string context, string message, string site, string owner, Exception exception, out int count)
         {
@@ -193,7 +193,7 @@ namespace CradleLoader.Errors
             owner ??= OwnerOf(exception);
             lock (gate)
             {
-                // 锁外算归属期间别的线程可能已经建了同一类。
+                // Another thread may have created the same kind while ownership was computed outside the lock.
                 if (byKey.TryGetValue(key, out Entry known))
                 {
                     count = ++known.Count;
@@ -235,7 +235,7 @@ namespace CradleLoader.Errors
             return false;
         }
 
-        /// <summary>最内层异常的抛出方法，用来区分同类型、同上下文但出自不同地方的错误。</summary>
+        /// <summary>Method that threw the innermost exception; distinguishes errors of the same type and context that come from different places.</summary>
         static string ThrowSite(Exception exception)
         {
             MethodBase method = new StackTrace(exception.GetBaseException(), false).GetFrame(0)?.GetMethod();
@@ -243,8 +243,8 @@ namespace CradleLoader.Errors
         }
 
         /// <summary>
-        /// 异常属于哪个模组：从最内层异常起，沿调用栈找第一个属于模组（不是 CradleLoader 自己）的方法。
-        /// 只在新类别第一次出现时调用。找不到或出错时为 null。
+        /// Which mod an exception belongs to: starting from the innermost exception, finds the first method on the call stack that belongs to a mod (not CradleLoader itself).
+        /// Called only when a new kind first occurs. Null when not found or on error.
         /// </summary>
         static string OwnerOf(Exception exception)
         {
@@ -282,7 +282,7 @@ namespace CradleLoader.Errors
             }
             catch (Exception)
             {
-                // 归属只是附加信息，取不到就算了。
+                // Ownership is extra information; give up if it cannot be determined.
             }
 
             return null;

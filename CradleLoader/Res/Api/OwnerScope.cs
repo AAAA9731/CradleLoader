@@ -7,12 +7,12 @@ using UnityEngine;
 namespace CradleLoader.Res
 {
     /// <summary>
-    /// "拿了不还"入口：按路径去重，不用手动 Dispose，生命周期与所属 <see cref="ModResources"/> 绑定，用 <see cref="ReleaseAll"/> 一起释放。
-    /// 找不到/加载失败时的行为由 <see cref="Settings.CLSettings.ResStrictMode"/> 控制：开启抛异常，关闭则记录错误日志并返回占位对象（不影响参数错误之类的用法错误照常抛出）。
+    /// Load-and-keep entry point: deduplicated by path, no manual Dispose; lifetime tied to the owning <see cref="ModResources"/>; <see cref="ReleaseAll"/> releases everything.
+    /// Behavior on not-found/load failure is controlled by <see cref="Settings.CLSettings.ResStrictMode"/>: on, it throws; off, it logs an error and returns a placeholder object (usage errors such as bad arguments still throw).
     /// </summary>
     public sealed class OwnerScope
     {
-        /// <summary>占位纹理和占位音频共用的名字；图标图集靠它认出占位纹理，按"没加载"处理，而不是当成真图标。</summary>
+        /// <summary>Name shared by the placeholder texture and placeholder audio; the icon atlas uses it to recognize the placeholder texture and treat it as "not loaded" rather than a real icon.</summary>
         internal const string PlaceholderName = "CLRes_Placeholder";
 
         private readonly ModResources owner;
@@ -24,37 +24,37 @@ namespace CradleLoader.Res
             this.owner = owner;
         }
 
-        /// <summary>取原始字节，<paramref name="path"/> 必须自带扩展名。</summary>
+        /// <summary>Gets raw bytes; <paramref name="path"/> must include its extension.</summary>
         public byte[] Bytes(string path) => Get(
             new ResourceId(owner.ModId, ResourceKind.Bytes, path),
             () => owner.Bytes(path),
             () => (Array.Empty<byte>(), (IDisposable)null));
 
-        /// <summary>取 <c>.png</c>/<c>.jpg</c> 为 <see cref="Texture2D"/>，规则同 <see cref="ModResources.Texture"/>。</summary>
+        /// <summary>Gets a <c>.png</c>/<c>.jpg</c> as a <see cref="Texture2D"/>; same rules as <see cref="ModResources.Texture"/>.</summary>
         public Texture2D Texture(string path) => Get(
             new ResourceId(owner.ModId, ResourceKind.Texture, path),
             () => owner.Texture(path),
             CreatePlaceholderTexture);
 
-        /// <summary>取图像并包成 <c>XX.MImage</c>，规则同 <see cref="ModResources.Image"/>。</summary>
+        /// <summary>Gets an image wrapped as <c>XX.MImage</c>; same rules as <see cref="ModResources.Image"/>.</summary>
         public XX.MImage Image(string path) => Get(
             new ResourceId(owner.ModId, ResourceKind.Image, path),
             () => owner.Image(path),
             CreatePlaceholderImage);
 
-        /// <summary>找不到/解码失败时的占位是一段极短的静音 <see cref="AudioClip"/>。</summary>
+        /// <summary>The placeholder for not-found/decode failure is a very short silent <see cref="AudioClip"/>.</summary>
         public AudioClip Audio(string path) => Get(
             new ResourceId(owner.ModId, ResourceKind.Audio, path),
             () => owner.Audio(path),
             CreatePlaceholderAudio);
 
-        /// <summary>找不到时的占位是 <see cref="VideoHandle.AbsolutePath"/> 为 <c>null</c> 的 <see cref="VideoHandle"/>。</summary>
+        /// <summary>The placeholder when not found is a <see cref="VideoHandle"/> whose <see cref="VideoHandle.AbsolutePath"/> is <c>null</c>.</summary>
         public VideoHandle Video(string path) => Get(
             new ResourceId(owner.ModId, ResourceKind.Video, path),
             () => owner.Video(path),
             () => (new VideoHandle(null), (IDisposable)null));
 
-        /// <summary>找不到文件/读取失败时返回一个立即 <c>Faulted</c> 的占位句柄（PXLS 没有占位角色，与 <see cref="Texture"/>/<see cref="Image"/> 的占位纹理不同）。</summary>
+        /// <summary>On file not found/read failure returns a placeholder handle that is immediately <c>Faulted</c> (PXLS has no placeholder character, unlike the placeholder texture of <see cref="Texture"/>/<see cref="Image"/>).</summary>
         public PxlsCharacterHandle Pxls(string path, PxlsImportSettings over = null)
         {
             ResourceId id = new ResourceId(owner.ModId, ResourceKind.Pxls, path);
@@ -93,7 +93,7 @@ namespace CradleLoader.Res
             }
         }
 
-        /// <summary>释放这个作用域持有的全部资源。</summary>
+        /// <summary>Releases every resource held by this scope.</summary>
         public void ReleaseAll()
         {
             foreach ((object _, IDisposable cleanup) in held.Values)

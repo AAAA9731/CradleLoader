@@ -1,6 +1,6 @@
 namespace CradleLoader.Events
 {
-    /// <summary>事件命令模块的启动入口，由 <c>Plugin.Start</c> 调用。</summary>
+    /// <summary>Startup entry of the event command module, called by <c>Plugin.Start</c>.</summary>
     internal static class EventModule
     {
         internal static void Initialize()

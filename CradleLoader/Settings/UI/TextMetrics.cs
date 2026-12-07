@@ -3,13 +3,13 @@ using XX;
 namespace CradleLoader.Settings.UI
 {
     /// <summary>
-    /// 文本块的实测尺寸；需要通过 Publicizer 访问 <c>FillBlock</c> 的私有字段 <c>Tm</c>。
+    /// Measured size of a text block; needs the Publicizer to access <c>FillBlock</c>'s private field <c>Tm</c>.
     /// </summary>
     internal static class TextMetrics
     {
         /// <summary>
-        /// 文本实际占用的高度（像素，含上下留白），文案为空时返回 0。用 <c>Tm.get_sheight_px()</c> 而非公开的
-        /// <c>FillBlock.get_sheight_px()</c>，因为后者对固定高度的块总返回固定值。
+        /// Actual height taken by the text (pixels, including top and bottom padding); 0 for empty text. Uses <c>Tm.get_sheight_px()</c> rather than the public
+        /// <c>FillBlock.get_sheight_px()</c> because the latter always returns the fixed value for fixed-height blocks.
         /// </summary>
         internal static float TextHeightOf(FillBlock block)
         {

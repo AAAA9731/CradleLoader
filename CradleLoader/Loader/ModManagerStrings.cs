@@ -3,33 +3,33 @@ using CradleLoader.Localization;
 namespace CradleLoader.Loader
 {
     /// <summary>
-    /// 模组管理页（<see cref="CLManagementUI"/>、<see cref="ModManagerViewModel"/>，界面是 <c>ModManager.cui</c>）全部界面文案的内置翻译。写法见 <see cref="BuiltinTexts"/>。
-    /// 走内置表而非 <c>.clang</c>，确保玩家在此关闭出问题的模组时该页文案不会被那个模组顶掉。
+    /// Built-in translations of all UI text of the mod manager page (<see cref="CLManagementUI"/>, <see cref="ModManagerViewModel"/>; the UI is <c>ModManager.cui</c>). Format: see <see cref="BuiltinTexts"/>.
+    /// Uses the built-in table rather than <c>.clang</c>, so a broken mod the player is disabling here cannot override this page's text.
     /// </summary>
     internal static class ModManagerStrings
     {
-        // ---- 页面骨架 ----
+        // ---- Page skeleton ----
         internal const string Title = "&&cl_manager_title";
         internal const string SectionMods = "&&cl_manager_section_mods";
         internal const string Empty = "&&cl_manager_empty";
         internal const string RowFailed = "&&cl_manager_row_failed";
         internal const string RowProblem = "&&cl_manager_row_problem";
 
-        /// <summary>列表底部那行"有 N 项没应用"的提醒，<c>{0}</c> 是条数。</summary>
+        /// <summary>Reminder row at the bottom of the list, "N changes not applied"; <c>{0}</c> is the count.</summary>
         internal const string PendingNote = "&&cl_manager_pending_note";
 
-        // ---- 底部确定/取消按钮条 ----
+        // ---- Bottom OK/Cancel button bar ----
         internal const string CmdSubmit = "&&cl_manager_cmd_submit";
         internal const string CmdCancel = "&&cl_manager_cmd_cancel";
         internal const string CmdBack = "&&cl_manager_cmd_back";
 
-        // ---- 重启确认窗 ----
-        /// <summary>确认窗正文，<c>{0}</c> 是待应用的条数。</summary>
+        // ---- Restart confirm dialog ----
+        /// <summary>Confirm dialog body; <c>{0}</c> is the number of pending changes.</summary>
         internal const string PromptMessage = "&&cl_manager_prompt_message";
         internal const string PromptConfirm = "&&cl_manager_prompt_confirm";
         internal const string PromptCancel = "&&cl_manager_prompt_cancel";
 
-        // ---- 右侧详情浮窗 ----
+        // ---- Detail popup on the right ----
         internal const string DetailAuthor = "&&cl_manager_detail_author";
         internal const string DetailDescription = "&&cl_manager_detail_description";
         internal const string DetailUrl = "&&cl_manager_detail_url";
@@ -39,30 +39,30 @@ namespace CradleLoader.Loader
         internal const string DetailProblem = "&&cl_manager_detail_problem";
         internal const string DetailFailed = "&&cl_manager_detail_failed";
 
-        // ---- 从 zip 安装、打开 Mods 文件夹 ----
+        // ---- Install from zip, open Mods folder ----
         internal const string InstallZip = "&&cl_manager_install_zip";
         internal const string InstallZipDetail = "&&cl_manager_install_zip_detail";
         internal const string OpenMods = "&&cl_manager_open_mods";
         internal const string OpenModsDetail = "&&cl_manager_open_mods_detail";
 
-        /// <summary>选文件对话框的标题和过滤器说明。</summary>
+        /// <summary>Title and filter description of the file picker dialog.</summary>
         internal const string DialogTitle = "&&cl_manager_dialog_title";
         internal const string DialogFilter = "&&cl_manager_dialog_filter";
 
-        /// <summary>按钮下面那行状态（单行，不换行）：装好了几个，<c>{0}</c> 是个数。</summary>
+        /// <summary>Status line under the buttons (single line, no wrapping): number installed; <c>{0}</c> is the count.</summary>
         internal const string StatusInstalled = "&&cl_manager_status_installed";
 
-        /// <summary>状态行：有没装上的，<c>{0}</c> 是个数。</summary>
+        /// <summary>Status line: some were not installed; <c>{0}</c> is the count.</summary>
         internal const string StatusInstallFailed = "&&cl_manager_status_install_failed";
         internal const string StatusNotWindows = "&&cl_manager_status_not_windows";
 
-        /// <summary>状态行：选文件的窗口打不开，<c>{0}</c> 是原因。</summary>
+        /// <summary>Status line: the file picker could not open; <c>{0}</c> is the reason.</summary>
         internal const string StatusDialogFailed = "&&cl_manager_status_dialog_failed";
 
-        /// <summary>状态行：Mods 文件夹打不开，<c>{0}</c> 是原因。</summary>
+        /// <summary>Status line: the Mods folder could not open; <c>{0}</c> is the reason.</summary>
         internal const string StatusOpenFailed = "&&cl_manager_status_open_failed";
 
-        // ---- zip 里没装的项（ZipNoteKind 各值），{0} 是 Subject，{1} 是 Detail ----
+        // ---- Items in the zip not installed (ZipNoteKind values); {0} is Subject, {1} is Detail ----
         internal const string NoteNotAZip = "&&cl_manager_note_not_zip";
         internal const string NoteNoPackage = "&&cl_manager_note_no_package";
         internal const string NoteLoaderFiles = "&&cl_manager_note_loader_files";
@@ -73,35 +73,35 @@ namespace CradleLoader.Loader
         internal const string NoteUnsafePath = "&&cl_manager_note_unsafe_path";
         internal const string NoteTooLarge = "&&cl_manager_note_too_large";
 
-        // ---- 安装确认框、结果提示框 ----
-        /// <summary>确认框第一行，<c>{0}</c> 是包数。</summary>
+        // ---- Install confirm dialog, result dialog ----
+        /// <summary>First line of the confirm dialog; <c>{0}</c> is the package count.</summary>
         internal const string InstallPromptTitle = "&&cl_manager_install_prompt_title";
         internal const string InstallActionNew = "&&cl_manager_install_action_new";
 
-        /// <summary><c>{0}</c> 是旧版本号。</summary>
+        /// <summary><c>{0}</c> is the old version.</summary>
         internal const string InstallActionUpdate = "&&cl_manager_install_action_update";
         internal const string InstallActionReinstall = "&&cl_manager_install_action_reinstall";
 
-        /// <summary><c>{0}</c> 是旧版本号。</summary>
+        /// <summary><c>{0}</c> is the old version.</summary>
         internal const string InstallActionDowngrade = "&&cl_manager_install_action_downgrade";
         internal const string InstallWarnCode = "&&cl_manager_install_warn_code";
 
-        /// <summary><c>{0}</c> 是缺的依赖，用"、"或", "连起来。</summary>
+        /// <summary><c>{0}</c> is the missing dependencies, joined with the localized list separator.</summary>
         internal const string InstallWarnMissing = "&&cl_manager_install_warn_missing";
-        /// <summary><c>{0}</c> 是依赖（<c>Id (范围)</c>），<c>{1}</c> 是已装的版本。</summary>
+        /// <summary><c>{0}</c> is the dependency (<c>Id (range)</c>), <c>{1}</c> the installed version.</summary>
         internal const string InstallWarnOutdated = "&&cl_manager_install_warn_outdated";
         internal const string InstallWarnConflict = "&&cl_manager_install_warn_conflict";
 
-        /// <summary><c>{0}</c> 是要删的旧包文件名。</summary>
+        /// <summary><c>{0}</c> is the file name of the old package to delete.</summary>
         internal const string InstallWarnReplaces = "&&cl_manager_install_warn_replaces";
 
-        /// <summary>没装的项前面的标签。</summary>
+        /// <summary>Label in front of items not installed.</summary>
         internal const string InstallSkipped = "&&cl_manager_install_skipped";
 
-        /// <summary>放不下时的最后一行，<c>{0}</c> 是还有几行。</summary>
+        /// <summary>Last line when the rest does not fit; <c>{0}</c> is the number of remaining lines.</summary>
         internal const string InstallMore = "&&cl_manager_install_more";
 
-        /// <summary>警告行被截掉时，在最后一行前补的汇总（计数为 0 的不写）；<c>{0}</c> 是个数。</summary>
+        /// <summary>Summary added before the last line when warning lines are cut (counts of 0 are omitted); <c>{0}</c> is the count.</summary>
         internal const string InstallSummaryCode = "&&cl_manager_install_summary_code";
         internal const string InstallSummaryReplaces = "&&cl_manager_install_summary_replaces";
         internal const string InstallSummaryMissing = "&&cl_manager_install_summary_missing";
@@ -110,34 +110,34 @@ namespace CradleLoader.Loader
         internal const string InstallConfirm = "&&cl_manager_install_confirm";
         internal const string InstallCancel = "&&cl_manager_install_cancel";
 
-        /// <summary>整个 zip 一个包都装不了时提示框的第一行，<c>{0}</c> 是文件名。</summary>
+        /// <summary>First line of the dialog when no package in the zip can be installed; <c>{0}</c> is the file name.</summary>
         internal const string InstallNothing = "&&cl_manager_install_nothing";
 
-        /// <summary>装完有出错时提示框的第一行。</summary>
+        /// <summary>First line of the dialog when installing had errors.</summary>
         internal const string InstallResultErrors = "&&cl_manager_install_result_errors";
 
-        /// <summary>提示框里没装上的包，<c>{0}</c> 是包名，<c>{1}</c> 是原因。</summary>
+        /// <summary>A package not installed, in the dialog; <c>{0}</c> is the package name, <c>{1}</c> the reason.</summary>
         internal const string InstallFailedLine = "&&cl_manager_install_failed_line";
 
-        /// <summary>提示框里删不掉的旧包，<c>{0}</c> 是文件名，<c>{1}</c> 是原因。</summary>
+        /// <summary>An old package that could not be deleted, in the dialog; <c>{0}</c> is the file name, <c>{1}</c> the reason.</summary>
         internal const string InstallNotRemovedLine = "&&cl_manager_install_not_removed_line";
 
-        // ---- 本次从 zip 装的行、被替换的行 ----
+        // ---- Rows installed from zip this run, replaced rows ----
         internal const string InstalledNew = "&&cl_manager_installed_new";
 
-        /// <summary><c>{0}</c> 是旧版本号。</summary>
+        /// <summary><c>{0}</c> is the old version.</summary>
         internal const string InstalledUpdate = "&&cl_manager_installed_update";
         internal const string InstalledReinstall = "&&cl_manager_installed_reinstall";
 
-        /// <summary><c>{0}</c> 是旧版本号。</summary>
+        /// <summary><c>{0}</c> is the old version.</summary>
         internal const string InstalledDowngrade = "&&cl_manager_installed_downgrade";
 
-        /// <summary>详情里删掉的旧包，后面接文件名。</summary>
+        /// <summary>Old package deleted, in the details; followed by the file name.</summary>
         internal const string DetailRemoved = "&&cl_manager_detail_removed";
         internal const string RowReplaced = "&&cl_manager_row_replaced";
         internal const string DetailReplaced = "&&cl_manager_detail_replaced";
 
-        // ---- BepInEx 插件 ----
+        // ---- BepInEx plugins ----
         internal const string SectionPlugins = "&&cl_manager_section_plugins";
         internal const string PluginsNote = "&&cl_manager_plugins_note";
         internal const string PluginsEmpty = "&&cl_manager_plugins_empty";
@@ -146,16 +146,16 @@ namespace CradleLoader.Loader
         internal const string PluginDetailLoaded = "&&cl_manager_plugin_detail_loaded";
         internal const string PluginDetailNotLoaded = "&&cl_manager_plugin_detail_not_loaded";
 
-        /// <summary><c>{0}</c> 是依赖它的插件和模组。</summary>
+        /// <summary><c>{0}</c> is the plugins and mods that depend on it.</summary>
         internal const string PluginDetailDependents = "&&cl_manager_plugin_detail_dependents";
 
-        /// <summary>要禁用时的警告，<c>{0}</c> 同上。</summary>
+        /// <summary>Warning when disabling; <c>{0}</c> as above.</summary>
         internal const string PluginDetailDependentsWarn = "&&cl_manager_plugin_detail_dependents_warn";
 
-        /// <summary>重启确认框里，有从 zip 装的包时追加的一行。</summary>
+        /// <summary>Extra line in the restart confirm dialog when packages were installed from zip.</summary>
         internal const string PromptInstalledNote = "&&cl_manager_prompt_installed_note";
 
-        /// <summary>登记本表文案，由 <see cref="BuiltinTexts.RegisterAll"/> 调用。</summary>
+        /// <summary>Registers this table's strings; called by <see cref="BuiltinTexts.RegisterAll"/>.</summary>
         internal static void Register(LocalizationAPI loc)
         {
             loc.Register(Title, "CradleLoader Mod Manager",
@@ -173,7 +173,7 @@ namespace CradleLoader.Loader
                 zhTc: "（未偵測到）",
                 ja: "（検出されませんでした）");
 
-            // 前导两个空格是排版所需，翻译时请保留。
+            // The two leading spaces are needed for layout; keep them in translations.
             loc.Register(RowFailed, "  (failed)",
                 zh: "  (操作失败)",
                 zhTc: "  (操作失敗)",
@@ -184,7 +184,7 @@ namespace CradleLoader.Loader
                 zhTc: "  (未載入)",
                 ja: "  (未読み込み)");
 
-            // 不自动换行、高度固定，各语言译文都须压在一行内（面板宽约 460px）。
+            // No wrapping and fixed height: every translation must fit on one line (the panel is about 460px wide).
             loc.Register(PendingNote,
                 "*  {0} change(s) pending — OK applies them on restart, Cancel discards them.",
                 zh: "*  有 {0} 项修改尚未应用（确定后重启生效，取消则全部放弃）",
@@ -206,7 +206,7 @@ namespace CradleLoader.Loader
                 zhTc: "返回",
                 ja: "戻る");
 
-            // 确认框（CuiDialog）窗口高 300、正文区 170，按此处最长译文定的，大幅加长需同步调整。
+            // The confirm dialog (CuiDialog) is 300 high with a 170 body area, sized for the longest translation here; much longer text needs matching adjustments.
             loc.Register(PromptMessage,
                 "{0} change(s) wait for a restart (mods enabled/disabled or installed, plugins enabled/disabled).\n"
                 + "They cannot be applied while the game is running.\n\n"

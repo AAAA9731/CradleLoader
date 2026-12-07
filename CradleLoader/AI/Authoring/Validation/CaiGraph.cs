@@ -5,18 +5,18 @@ using System.Collections.Generic;
 namespace CradleLoader.AI.Authoring;
 
 /// <summary>
-/// 以字符串为节点的图工具。校验里有两处需要查环——树内的父子边与树之间的 SubTree 引用边，
-/// 两者曾各自写了一份等价的深度优先查环，这里合并成一份。
+/// Graph helpers with string nodes. Validation looks for cycles in two places: parent-child edges within a tree and SubTree reference edges between trees;
+/// the two used to have separate equivalent depth-first cycle checks, merged into one here.
 /// </summary>
 static class CaiGraph
 {
     /// <summary>
-    /// 依次从 <paramref name="roots"/> 出发做深度优先遍历，找到第一个能走出环的起点。
-    /// 已判定无环的节点在多个起点之间共享，因此整体是线性的。
+    /// Runs a depth-first traversal from each of <paramref name="roots"/> in turn and finds the first start that reaches a cycle.
+    /// Nodes already known to be acyclic are shared across starts, so the whole run is linear.
     /// </summary>
-    /// <param name="roots">遍历的起点，按顺序逐个试。</param>
-    /// <param name="childrenOf">给出某个节点的出边；未知节点应返回空序列。</param>
-    /// <param name="cycleAt">找到环时，是发现该环的那个起点；否则为空串。</param>
+    /// <param name="roots">Start nodes, tried one by one in order.</param>
+    /// <param name="childrenOf">Gives the outgoing edges of a node; unknown nodes should return an empty sequence.</param>
+    /// <param name="cycleAt">When a cycle is found, the start that found it; otherwise an empty string.</param>
     internal static bool TryFindCycle(IEnumerable<string> roots, Func<string, IEnumerable<string>> childrenOf,
         out string cycleAt)
     {

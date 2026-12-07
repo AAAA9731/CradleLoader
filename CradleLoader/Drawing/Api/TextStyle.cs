@@ -2,62 +2,62 @@ using System;
 
 namespace CradleLoader.Drawing
 {
-    /// <summary>水平对齐，语义与文本锚点在 <see cref="DrawContext.DrawText"/> 传入位置上的对齐方式一致。</summary>
+    /// <summary>Horizontal alignment; same meaning as how the text anchor aligns to the position passed to <see cref="DrawContext.DrawText"/>.</summary>
     public enum TextHorizontalAlign
     {
-        /// <summary>文本左端对齐绘制位置。</summary>
+        /// <summary>Text's left end aligns to the draw position.</summary>
         Left,
-        /// <summary>文本水平居中于绘制位置。</summary>
+        /// <summary>Text is horizontally centered on the draw position.</summary>
         Center,
-        /// <summary>文本右端对齐绘制位置。</summary>
+        /// <summary>Text's right end aligns to the draw position.</summary>
         Right,
     }
 
-    /// <summary>垂直对齐。</summary>
+    /// <summary>Vertical alignment.</summary>
     public enum TextVerticalAlign
     {
-        /// <summary>文本块上边对齐绘制位置。</summary>
+        /// <summary>Top of the text block aligns to the draw position.</summary>
         Top,
-        /// <summary>文本块垂直居中于绘制位置。</summary>
+        /// <summary>Text block is vertically centered on the draw position.</summary>
         Middle,
-        /// <summary>文本块下边对齐绘制位置。</summary>
+        /// <summary>Bottom of the text block aligns to the draw position.</summary>
         Bottom,
     }
 
     /// <summary>
-    /// 文本样式。Drawing 只接受已求值的字面量文本（见 <see cref="DrawContext.DrawText"/>），不接收本地化键；
-    /// 语言切换后由调用方重新取文案并调用 <c>DrawNode.Invalidate()</c>。
+    /// Text style. Drawing accepts only already-evaluated literal text (see <see cref="DrawContext.DrawText"/>), not localization keys;
+    /// after a language change the caller fetches the strings again and calls <c>DrawNode.Invalidate()</c>.
     /// </summary>
     public sealed class TextStyle : IEquatable<TextStyle>
     {
-        /// <summary>字号，传给原版 <c>TextRenderer.Size</c>，缺省 22。</summary>
+        /// <summary>Font size, passed to the game's <c>TextRenderer.Size</c>; defaults to 22.</summary>
         public float FontSize { get; set; } = 22f;
 
-        /// <summary>0xAARRGGBB。</summary>
+        /// <summary>0xAARRGGBB.</summary>
         public uint ColorArgb { get; set; } = 0xFFFFFFFFu;
 
-        /// <summary>字符描边颜色；<c>null</c> 表示不描边。</summary>
+        /// <summary>Glyph outline color; <c>null</c> means no outline.</summary>
         public uint? BorderColorArgb { get; set; }
 
-        /// <summary>文本相对绘制位置的水平对齐，缺省 <see cref="TextHorizontalAlign.Left"/>。</summary>
+        /// <summary>Horizontal alignment of the text relative to the draw position; defaults to <see cref="TextHorizontalAlign.Left"/>.</summary>
         public TextHorizontalAlign HorizontalAlign { get; set; } = TextHorizontalAlign.Left;
 
-        /// <summary>文本块相对绘制位置的垂直对齐，缺省 <see cref="TextVerticalAlign.Top"/>。</summary>
+        /// <summary>Vertical alignment of the text block relative to the draw position; defaults to <see cref="TextVerticalAlign.Top"/>.</summary>
         public TextVerticalAlign VerticalAlign { get; set; } = TextVerticalAlign.Top;
 
-        /// <summary>是否粗体，缺省 <c>false</c>。</summary>
+        /// <summary>Whether bold; defaults to <c>false</c>.</summary>
         public bool Bold { get; set; }
 
-        /// <summary>是否斜体，缺省 <c>false</c>。</summary>
+        /// <summary>Whether italic; defaults to <c>false</c>.</summary>
         public bool Italic { get; set; }
 
-        /// <summary>行距，按字号的倍数，和原版 <c>TextRenderer.LineSpacing</c> 同一含义；缺省 1.5 与原版一致。</summary>
+        /// <summary>Line spacing as a multiple of font size, same meaning as the game's <c>TextRenderer.LineSpacing</c>; the default 1.5 matches the game.</summary>
         public float LineSpacing { get; set; } = 1.5f;
 
-        /// <summary>字距，按字形宽度的倍数，和原版 <c>TextRenderer.LetterSpacing</c> 同一含义；缺省 1.05 与原版一致，1 是字挨字。</summary>
+        /// <summary>Letter spacing as a multiple of glyph width, same meaning as the game's <c>TextRenderer.LetterSpacing</c>; the default 1.05 matches the game, and 1 means glyphs touch.</summary>
         public float LetterSpacing { get; set; } = 1.05f;
 
-        /// <summary>复制一份全部字段相同的新样式。</summary>
+        /// <summary>Creates a new style with all fields copied.</summary>
         public TextStyle Clone() => new TextStyle
         {
             FontSize = FontSize,
@@ -109,20 +109,20 @@ namespace CradleLoader.Drawing
         }
     }
 
-    /// <summary>一次 <c>DrawingAPI.MeasureText</c> 的结果，单位是像素，与绘制命令同一套单位。</summary>
+    /// <summary>Result of one <c>DrawingAPI.MeasureText</c>, in pixels, the same unit as draw commands.</summary>
     public readonly struct TextMeasurement : IEquatable<TextMeasurement>
     {
-        /// <summary>用宽高构造一个结果，单位像素；一般由 <c>DrawingAPI.MeasureText</c> 返回，不用自己构造。</summary>
+        /// <summary>Creates a result from width and height in pixels; normally returned by <c>DrawingAPI.MeasureText</c>, no need to construct it yourself.</summary>
         public TextMeasurement(float width, float height)
         {
             Width = width;
             Height = height;
         }
 
-        /// <summary>排版后的宽，单位像素（原版 <c>TextRenderer.get_swidth_px</c>）。</summary>
+        /// <summary>Laid-out width in pixels (the game's <c>TextRenderer.get_swidth_px</c>).</summary>
         public float Width { get; }
 
-        /// <summary>排版后的高，单位像素（原版 <c>TextRenderer.get_sheight_px</c>）。</summary>
+        /// <summary>Laid-out height in pixels (the game's <c>TextRenderer.get_sheight_px</c>).</summary>
         public float Height { get; }
 
         public bool Equals(TextMeasurement other) => Width.Equals(other.Width) && Height.Equals(other.Height);

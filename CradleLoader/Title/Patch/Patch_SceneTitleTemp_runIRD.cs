@@ -5,8 +5,8 @@ using UnityEngine;
 namespace CradleLoader.Title.Patch
 {
     /// <summary>
-    /// 标题界面每帧驱动入口：推进按钮窗口的淡入动画、侦测其关闭并转发取消键；每帧重新应用顶部按钮居中修正
-    /// （内部布局重算无独立挂载点会冲掉该修正，故逐帧重新断言，CenterTopRow 本身开销可忽略）。
+    /// Per-frame title screen driver: advances the window button's fade-in, detects its closing and forwards the cancel key; reapplies the top button centering fix every frame
+    /// (internal layout recalculation has no separate hook point and wipes the fix, so it is reasserted each frame; CenterTopRow is cheap).
     /// </summary>
     [HarmonyPatch(typeof(SceneTitleTemp), nameof(SceneTitleTemp.runIRD))]
     internal static class Patch_SceneTitleTemp_runIRD
@@ -16,11 +16,11 @@ namespace CradleLoader.Title.Patch
         {
             TitleMenuLayout.CenterTopRow(__instance);
 
-            // 标题告知页（见 TitleOverlays）的淡入，须放在下面的 return 之前才能生效。
+            // Fade-in of title notices (see TitleOverlays); must come before the return below to take effect.
             TitleOverlays.AdvanceFade(Time.deltaTime);
 
-            // 告知页显示期间压住语言切换行/外链按钮/底部按键提示；必须放在 Postfix 里，
-            // 因为原版 runIRD 每帧都会重写这些 alpha，只有跑在它之后写的值才是最终值。
+            // While a notice is shown, suppress the language row, external link buttons and bottom key hints; this must be in the Postfix,
+            // because vanilla runIRD rewrites these alphas every frame and only values written after it stick.
             TitleChrome.Apply(__instance, TitleOverlays.IsShowing);
 
             MainMenuAPI mainMenu = CLAPI.MainMenu;
@@ -31,7 +31,7 @@ namespace CradleLoader.Title.Patch
 
             TitleCommandBar.AdvanceFade(__instance, Time.deltaTime);
 
-            // 跑在原版 runIRD 之后：本帧的取消键原版已经看过（哨兵状态下它不处理），不会一键两用。
+            // Runs after vanilla runIRD: vanilla has already seen this frame's cancel key (it ignores it in the sentinel state), so one press is not used twice.
             mainMenu.PollOpenWindow();
         }
     }

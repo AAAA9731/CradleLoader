@@ -5,13 +5,13 @@ using CradleLoader.Settings;
 namespace CradleLoader.Settings.UI.Patch
 {
     /// <summary>
-    /// 设置界面收起时清掉搜索查询、还原被过滤的行，标题画面顺带收起搜索框窗口。
-    /// 去按键设置页也会经过这里并清空搜索，回来时由 <see cref="Patch_UiCFG_resume"/> 重建。
+    /// When the settings screen closes, clears the search query and restores filtered rows; on the title screen it also hides the search box window.
+    /// Going to the key config page also passes here and clears the search; <see cref="Patch_UiCFG_resume"/> rebuilds it on return.
     /// </summary>
     [HarmonyPatch(typeof(UiCFG), nameof(UiCFG.deactivateDesigner))]
     internal static class Patch_UiCFG_deactivateDesigner
     {
-        /// <summary>停在模组设置页时先退回第一页，原版随后记下的"上次选中"才落在第一页上。</summary>
+        /// <summary>While on the mod settings page, returns to the first page first, so the "last selected" the game records afterwards lands on the first page.</summary>
         static void Prefix(UiCFG __instance) => ModSettingsPage.BeforeDeactivate(__instance);
 
         static void Postfix(UiCFG __instance)

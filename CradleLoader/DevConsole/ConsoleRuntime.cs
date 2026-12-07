@@ -7,40 +7,40 @@ using UnityEngine.InputSystem;
 
 namespace CradleLoader.DevConsole
 {
-    /// <summary>呼出控制台的热键（设置里选）。</summary>
+    /// <summary>Hotkey that opens the console (chosen in settings).</summary>
     public enum ConsoleHotkey
     {
-        /// <summary>反引号键（<c>`</c>），默认的呼出热键。</summary>
+        /// <summary>Backquote key (<c>`</c>), the default hotkey.</summary>
         BackQuote,
-        /// <summary>F1 键，可作为呼出热键。</summary>
+        /// <summary>F1 key, usable as the hotkey.</summary>
         F1,
-        /// <summary>F2 键，可作为呼出热键。</summary>
+        /// <summary>F2 key, usable as the hotkey.</summary>
         F2,
-        /// <summary>F3 键，可作为呼出热键。</summary>
+        /// <summary>F3 key, usable as the hotkey.</summary>
         F3,
-        /// <summary>F4 键，可作为呼出热键。</summary>
+        /// <summary>F4 key, usable as the hotkey.</summary>
         F4,
-        /// <summary>F5 键，可作为呼出热键。</summary>
+        /// <summary>F5 key, usable as the hotkey.</summary>
         F5,
-        /// <summary>F6 键，可作为呼出热键。</summary>
+        /// <summary>F6 key, usable as the hotkey.</summary>
         F6,
-        /// <summary>F7 键，可作为呼出热键。</summary>
+        /// <summary>F7 key, usable as the hotkey.</summary>
         F7,
-        /// <summary>F8 键，可作为呼出热键。</summary>
+        /// <summary>F8 key, usable as the hotkey.</summary>
         F8,
-        /// <summary>F9 键，可作为呼出热键。</summary>
+        /// <summary>F9 key, usable as the hotkey.</summary>
         F9,
-        /// <summary>F10 键，可作为呼出热键。</summary>
+        /// <summary>F10 key, usable as the hotkey.</summary>
         F10,
-        /// <summary>F11 键，可作为呼出热键。</summary>
+        /// <summary>F11 key, usable as the hotkey.</summary>
         F11,
-        /// <summary>F12 键，可作为呼出热键。</summary>
+        /// <summary>F12 key, usable as the hotkey.</summary>
         F12,
-        /// <summary>Insert 键，可作为呼出热键。</summary>
+        /// <summary>Insert key, usable as the hotkey.</summary>
         Insert,
     }
 
-    /// <summary>按设置开关控制台：建宿主对象、挂热键、转发日志。设置载入和每次改动时调 <see cref="Apply"/>。</summary>
+    /// <summary>Turns the console on or off per the settings: creates the host object, hooks the hotkey, forwards logs. Call <see cref="Apply"/> when settings load and on every change.</summary>
     internal static class ConsoleRuntime
     {
         private static GameObject host;
@@ -73,14 +73,14 @@ namespace CradleLoader.DevConsole
             }
         }
 
-        /// <summary>命令返回 IEnumerator 时在宿主上当协程跑，异常打进控制台。</summary>
+        /// <summary>When a command returns an IEnumerator, runs it as a coroutine on the host and prints exceptions to the console.</summary>
         internal static void Run(IEnumerator routine, string name)
         {
             EnsureHost();
             behaviour.StartCoroutine(Guard(routine, name));
         }
 
-        /// <summary>把协程包一层：跑的时候抛的异常打进控制台，不再往外抛（脚本里嵌套的协程也用它）。</summary>
+        /// <summary>Wraps a coroutine: exceptions thrown while it runs are printed to the console instead of propagating (also used for nested coroutines in scripts).</summary>
         internal static IEnumerator Guard(IEnumerator routine, string name)
         {
             while (true)
@@ -124,7 +124,7 @@ namespace CradleLoader.DevConsole
             _ => Key.F1 + (key - ConsoleHotkey.F1),
         };
 
-        /// <summary>界面里认关闭键用 IMGUI 的键码。</summary>
+        /// <summary>IMGUI key code the UI uses to recognize the close key.</summary>
         internal static KeyCode KeyCodeOf(ConsoleHotkey key) => key switch
         {
             ConsoleHotkey.BackQuote => KeyCode.BackQuote,
@@ -136,7 +136,7 @@ namespace CradleLoader.DevConsole
         {
             private void Update() => ConsoleView.Tick();
 
-            // 调试窗口的页用 GUILayout，所以这里保留默认的布局遍历（不要设 useGUILayout = false）。
+            // Debug window tabs use GUILayout, so the default layout pass stays on here (do not set useGUILayout = false).
             private void OnGUI() => ConsoleView.Draw();
         }
     }

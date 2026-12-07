@@ -6,8 +6,8 @@ using CradleLoader.API;
 namespace CradleLoader.Map.Internal
 {
     /// <summary>
-    /// 单任务的导图队列：进图、加载被放弃、世界卸载、当前地图被换走都由游戏事件推进；
-    /// 进图后按帧数预热，实际 GPU 捕获在 LateUpdate 执行。
+    /// Single-task map export queue: entering the map, abandoned loads, world unload and the current map being replaced are all driven by game events;
+    /// after entering, warms up for a number of frames; the actual GPU capture runs in LateUpdate.
     /// </summary>
     internal static class MapPngExportRuntime
     {
@@ -100,8 +100,8 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 当前地图变了。<c>MapChanged</c> 是在原版切图流程中间同步发的，这里排到 CradleLoader 的下一次每帧派发再看
-        /// （那时 <c>changeMap</c> 已跑完）：先判已经在预热的导出是否失效，打开了新图时再看目标是否成了当前地图。
+        /// The current map changed. <c>MapChanged</c> fires synchronously in the middle of the vanilla map change, so this is checked on CradleLoader's next per-frame dispatch
+        /// (when <c>changeMap</c> has finished): first whether an export already warming up is invalidated, then, if a new map opened, whether the target became the current map.
         /// </summary>
         static void OnMapChanged(object sender, MapChangedEventArgs data)
         {
@@ -116,7 +116,7 @@ namespace CradleLoader.Map.Internal
             });
         }
 
-        /// <summary>游戏打开了一张地图：目标成了当前地图就开始预热。</summary>
+        /// <summary>The game opened a map: once the target is the current map, warm-up starts.</summary>
         static void CheckMapOpened()
         {
             Request request = active;
@@ -124,7 +124,7 @@ namespace CradleLoader.Map.Internal
             if (ReferenceEquals(request.Owner.curMap, request.Target)) BeginWarmup(request);
         }
 
-        /// <summary>当前地图换了：已经在目标图上预热、还没拍的导出就此失败。</summary>
+        /// <summary>The current map changed: an export warming up on the target map and not yet captured fails.</summary>
         static void CheckMapChanged()
         {
             Request request = active;
@@ -133,7 +133,7 @@ namespace CradleLoader.Map.Internal
                 Fail(request, new InvalidOperationException("The active map changed before PNG capture began."));
         }
 
-        /// <summary>由 <c>M2DBase.loadMapAsyncFinalize</c> 的补丁在加载队列清空时调用：原版这次没进目标图，就是放弃了它。</summary>
+        /// <summary>Called by the <c>M2DBase.loadMapAsyncFinalize</c> patch when the load queue empties: if vanilla did not enter the target map this time, it abandoned it.</summary>
         internal static void OnLoadingFinished(M2DBase owner, Map2d entered)
         {
             Request request = active;
@@ -145,7 +145,7 @@ namespace CradleLoader.Map.Internal
                 $"The game stopped loading '{request.Target.key}' before entering it."));
         }
 
-        /// <summary>由 <c>NelM2DBase.destruct</c> 的补丁调用：世界要卸载了。</summary>
+        /// <summary>Called by the <c>NelM2DBase.destruct</c> patch: the world is unloading.</summary>
         internal static void OnWorldDestructing(M2DBase owner)
         {
             Request request = active;
@@ -153,7 +153,7 @@ namespace CradleLoader.Map.Internal
             Fail(request, new InvalidOperationException("The game world was unloaded during PNG export."));
         }
 
-        /// <summary>进图后按帧数预热，让原版把场景画稳再拍。这是按帧计数的等待，不探测任何状态。</summary>
+        /// <summary>After entering the map, warms up for a number of frames so vanilla renders the scene stably before capture. A frame-count wait that probes no state.</summary>
         internal static void Update()
         {
             Request request = active;

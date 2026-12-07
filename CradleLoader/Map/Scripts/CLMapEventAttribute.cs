@@ -4,8 +4,8 @@ using System;
 namespace CradleLoader.Map.Scripts
 {
     /// <summary>
-    /// 标在模组的 <c>public static</c> 方法上，签名为 <c>void Name(MapEventContext e)</c>，启动时登记为地图事件。
-    /// 同一方法可以标多次。签名不对、地图 key 为空、标记点与触发方式不匹配的，记错误日志并跳过。
+    /// Put on a mod's <c>public static</c> method with the signature <c>void Name(MapEventContext e)</c> to register it as a map event at startup.
+    /// The same method can carry several. Wrong signatures, empty map keys, and markers that do not match the trigger log an error and are skipped.
     /// </summary>
     /// <example>
     /// <code>
@@ -19,10 +19,10 @@ namespace CradleLoader.Map.Scripts
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
     public sealed class CLMapEventAttribute : Attribute
     {
-        /// <summary>登记一条地图事件。<paramref name="lpKey"/> 对 <see cref="MapEventTrigger.Enter"/> 必须为空，对 Check 和 Stand 必填。</summary>
-        /// <param name="mapKey">地图 key，即 <c>m2d/&lt;key&gt;.cmd</c> 与 <c>.tmap</c> 的文件名（不含扩展名）。</param>
-        /// <param name="trigger">触发方式。</param>
-        /// <param name="lpKey">标记点 key，可写成 <c>层名..key</c>。</param>
+        /// <summary>Registers a map event. <paramref name="lpKey"/> must be empty for <see cref="MapEventTrigger.Enter"/> and is required for Check and Stand.</summary>
+        /// <param name="mapKey">Map key, i.e. the file name of <c>m2d/&lt;key&gt;.cmd</c> and <c>.tmap</c> (without extension).</param>
+        /// <param name="trigger">Trigger.</param>
+        /// <param name="lpKey">Marker key; can be written as <c>layerName..key</c>.</param>
         public CLMapEventAttribute(string mapKey, MapEventTrigger trigger, string? lpKey = null)
         {
             MapKey = mapKey;
@@ -30,16 +30,16 @@ namespace CradleLoader.Map.Scripts
             LpKey = lpKey;
         }
 
-        /// <summary>地图 key。</summary>
+        /// <summary>Map key.</summary>
         public string MapKey { get; }
 
-        /// <summary>触发方式。</summary>
+        /// <summary>Trigger.</summary>
         public MapEventTrigger Trigger { get; }
 
-        /// <summary>标记点 key；<see cref="MapEventTrigger.Enter"/> 时为 null。</summary>
+        /// <summary>Marker key; null for <see cref="MapEventTrigger.Enter"/>.</summary>
         public string? LpKey { get; }
 
-        /// <summary>调查提示文字的 key（原版 <c>%CHECK_DESC</c>）。只对 <see cref="MapEventTrigger.Check"/> 有效，为空时不写。</summary>
+        /// <summary>Key of the inspect hint text (vanilla <c>%CHECK_DESC</c>). Only for <see cref="MapEventTrigger.Check"/>; not written when empty.</summary>
         public string? CheckDescription { get; set; }
     }
 }

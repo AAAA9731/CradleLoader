@@ -12,17 +12,17 @@ using XX;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 阵营覆盖的挂接点。
+/// Hook points for faction overrides.
 /// <list type="bullet">
-/// <item><c>can_hit(M2Ray)</c> 后缀：否决敌对关系之外的命中（<see cref="AiFactions.Vetoes"/>）。</item>
-/// <item><c>getHitType(M2Ray)</c> 后缀：有阵营覆盖的躯体按阵营换算被打类型（非玩家类躯体一律用 EN 位挨打）；补了 EN 位的射线对没覆盖的目标去掉 EN 位。</item>
-/// <item><c>M2Ray.Cast</c> 前缀与收尾：场上有原版敌人本来打不到的己方躯体时，给只有 PR 位的射线临时补上 EN 位（见 <see cref="BeforeCast"/>）。</item>
-/// <item><c>NelEnemy.mg_hit</c> 后缀：有阵营覆盖的攻击方按阵营换算射线朝向的一侧。</item>
-/// <item><c>EnemyMeshDrawer.BasicColorInit</c> 与 <c>EnemyAnimatorPxl.clearBaseMd</c> 后缀：乘上色调。</item>
-/// <item><c>EnemyMeshDrawer.setBorderColor</c> 后缀：换光晕颜色。</item>
-/// <item><c>NAI.SearchPlayerDefaultS</c> 后缀：没有覆盖的原版敌人也会去打与它敌对的己方魔物。</item>
+/// <item><c>can_hit(M2Ray)</c> postfix: vetoes hits outside hostile relations (<see cref="AiFactions.Vetoes"/>).</item>
+/// <item><c>getHitType(M2Ray)</c> postfix: bodies with a faction override convert their hit type by faction (non-player bodies always take hits on the EN bit); rays with an added EN bit drop it for targets without an override.</item>
+/// <item><c>M2Ray.Cast</c> prefix and finalizer: when the field has allied bodies vanilla enemies could not hit otherwise, rays with only the PR bit temporarily get the EN bit (see <see cref="BeforeCast"/>).</item>
+/// <item><c>NelEnemy.mg_hit</c> postfix: attackers with a faction override convert the side their rays face by faction.</item>
+/// <item><c>EnemyMeshDrawer.BasicColorInit</c> and <c>EnemyAnimatorPxl.clearBaseMd</c> postfixes: multiply in the tint.</item>
+/// <item><c>EnemyMeshDrawer.setBorderColor</c> postfix: changes the aura color.</item>
+/// <item><c>NAI.SearchPlayerDefaultS</c> postfix: vanilla enemies without an override also attack allied monsters hostile to them.</item>
 /// </list>
-/// <c>can_hit</c> 与 <c>getHitType</c> 是虚方法，按声明逐个挂。没有任何覆盖时各补丁直接返回。
+/// <c>can_hit</c> and <c>getHitType</c> are virtual, so each declaration is patched separately. With no overrides at all, every patch returns immediately.
 /// </summary>
 internal static class AIFactionPatches
 {
@@ -51,7 +51,7 @@ internal static class AIFactionPatches
                 }
                 else if (typeof(IM2RayHitAble).IsAssignableFrom(type))
                 {
-                    // 可破坏的墙、路障、魔草等：只为补了 EN 位的射线去掉 EN 位，原版判定不变。
+                    // Breakable walls, barricades, magic grass, etc.: only drop the EN bit for rays that had it added; vanilla checks are unchanged.
                     PatchDeclared(harmony, type, nameof(IM2RayHitAble.getHitType), typeof(HITTYPE), otherHitType);
                 }
             }
@@ -68,16 +68,16 @@ internal static class AIFactionPatches
                 postfix: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterBasicColorInit)));
             harmony.Patch(AccessTools.Method(typeof(EnemyAnimatorPxl), nameof(EnemyAnimatorPxl.clearBaseMd), Type.EmptyTypes),
                 postfix: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterClearBaseMd)));
-            // 原版敌人的默认搜索只看玩家侧（M2AttackableP）；场上有阵营覆盖的躯体（己方魔物等）时，把与它敌对的也算进候选。
+            // The vanilla enemy's default search only looks at the player side (M2AttackableP); when the field has bodies with a faction override (allied monsters etc.), the ones hostile to it are candidates too.
             harmony.Patch(AccessTools.Method(typeof(NAI), nameof(NAI.SearchPlayerDefaultS)),
                 postfix: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterSearchPlayerDefault)));
-            // 基类实现：EnemyAnimatorPxl 的重写先调 base 再改透明度，挂在基类上两条路都经过。
+            // Base implementation: EnemyAnimatorPxl's override calls base first and then changes alpha, so patching the base covers both paths.
             harmony.Patch(AccessTools.Method(typeof(EnemyMeshDrawer), nameof(EnemyMeshDrawer.setBorderColor), new[] { typeof(C32) }),
                 postfix: new HarmonyMethod(typeof(AIFactionPatches), nameof(AfterSetBorderColor)));
         }, "applying AI faction patches");
     }
 
-    /// <summary>只挂本类型自己声明的方法。签名不符（如重载）或抽象方法跳过。</summary>
+    /// <summary>Patches only methods declared by this type itself. Skips mismatched signatures (such as overloads) and abstract methods.</summary>
     static void PatchDeclared(Harmony harmony, Type type, string name, Type returnType, HarmonyMethod postfix)
     {
         MethodInfo? method = type.GetMethod(name,
@@ -100,13 +100,13 @@ internal static class AIFactionPatches
         if (AiFactions.Vetoes(Ray?.Caster, __instance)) __result = RAYHIT.NONE;
     }
 
-    // 正在 Cast 的射线和这次有没有补 EN 位（Cast 只在主线程跑；里面再 Cast 时压栈，收尾时弹出）。
+    // The ray being Cast and whether this Cast added the EN bit (Cast runs only on the main thread; nested Casts push onto the stack and the finalizer pops).
     static readonly Stack<(M2Ray Ray, bool Added)> casts = new Stack<(M2Ray Ray, bool Added)>();
 
     /// <summary>
-    /// 原版射线命中目标分两支：PR 支只认 <see cref="M2AttackableP"/>，EN 支要射线带 EN 位。原版敌人的射线只有 PR 位，
-    /// 所以覆盖成玩家侧的原版敌人（己方魔物）它永远打不到。场上有这类躯体时给这种射线临时补 EN 位；
-    /// 没覆盖的目标在 <see cref="StripAugmentedEn"/> 里去掉 EN 位，原版敌人互相打不到、可破坏物照旧，打不打己方躯体由 can_hit 的阵营否决决定。
+    /// Vanilla rays hit targets on two branches: the PR branch only accepts <see cref="M2AttackableP"/>, the EN branch needs the EN bit on the ray. Vanilla enemy rays have only the PR bit,
+    /// so a vanilla enemy overridden to the player side (an allied monster) can never be hit by them. When such bodies are on the field these rays temporarily get the EN bit;
+    /// targets without an override drop it in <see cref="StripAugmentedEn"/>, so vanilla enemies still cannot hit each other, breakables behave as before, and whether allied bodies get hit is decided by the can_hit faction veto.
     /// </summary>
     static void BeforeCast(M2Ray __instance)
     {
@@ -130,15 +130,15 @@ internal static class AIFactionPatches
 
     static bool IsAugmented(M2Ray? ray) => ray != null && casts.Count > 0 && casts.Peek().Added && ReferenceEquals(casts.Peek().Ray, ray);
 
-    /// <summary>补了 EN 位的射线：没覆盖的目标只该按原版的 PR 支（或带 WALL 的路障支，不看射线的 EN 位）被打，去掉 EN 位。</summary>
+    /// <summary>Rays with an added EN bit: targets without an override should only be hit through the vanilla PR branch (or the barricade branch with WALL, which ignores the ray's EN bit), so the EN bit is dropped.</summary>
     static void StripAugmentedEn(M2Ray? ray, ref HITTYPE result)
     {
         if ((result & HITTYPE.EN) != 0 && (result & HITTYPE.WALL) == 0 && IsAugmented(ray)) result &= ~HITTYPE.EN;
     }
 
     /// <summary>
-    /// 只换 PR、EN 两位，WALL 等其它位保留。原值两位都为 0（如 NONE）时不改，躯体仍不可被打。
-    /// 非玩家类躯体（不是 <see cref="M2AttackableP"/>）靠 PR 位挨不了打，只要有一侧会打它就给 EN 位，哪一侧真能打由 can_hit 的阵营否决决定。
+    /// Only the PR and EN bits change; WALL and other bits are kept. If both bits were 0 (such as NONE) nothing changes and the body still cannot be hit.
+    /// Non-player bodies (not <see cref="M2AttackableP"/>) cannot be hit through the PR bit, so they get the EN bit whenever any side would attack them; which side can actually hit is decided by the can_hit faction veto.
     /// </summary>
     static void AfterGetHitType(M2Attackable __instance, M2Ray __0, ref HITTYPE __result)
     {
@@ -171,8 +171,8 @@ internal static class AIFactionPatches
     }
 
     /// <summary>
-    /// 原版默认搜索之后：没有覆盖的敌人也会盯上与它敌对的、有覆盖的躯体（比如己方魔物），感知规则和原版一样（getSeachPrPow 越小越先）。
-    /// 有覆盖的敌人走 <see cref="AiFactions.FindHostileTarget"/>，这里不管；没有任何覆盖时直接返回。
+    /// After the vanilla default search: enemies without an override also lock onto bodies with an override that are hostile to them (such as allied monsters), with the same perception rules as vanilla (lower getSeachPrPow first).
+    /// Enemies with an override use <see cref="AiFactions.FindHostileTarget"/> and are not handled here; returns immediately when there are no overrides at all.
     /// </summary>
     static void AfterSearchPlayerDefault(NelEnemy En, float fix_awake_length, float nearcheck_thresh, float mpf_front,
         float len_add_switching, float len_add_switching_od, ref M2Attackable __result)
@@ -217,7 +217,7 @@ internal static class AIFactionPatches
         if (normal != null) normal.Col = AiFactions.Tinted(normal.Col, tint);
     }
 
-    /// <summary>原版敌人的绘制器（<see cref="EnemyAnimatorBase"/>）持有 <c>Mv</c>；其它 <see cref="EnemyMeshDrawer"/> 子类不换色。</summary>
+    /// <summary>The vanilla enemy drawer (<see cref="EnemyAnimatorBase"/>) holds <c>Mv</c>; other <see cref="EnemyMeshDrawer"/> subclasses are not recolored.</summary>
     static NelEnemy? OwnerOf(EnemyMeshDrawer drawer)
         => drawer is EnemyAnimatorBase animator ? animator.Mv : null;
 }

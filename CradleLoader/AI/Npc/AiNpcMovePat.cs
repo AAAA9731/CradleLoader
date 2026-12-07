@@ -4,8 +4,8 @@ using m2d;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 行为树接管原版 NPC 时安装的移动模式。自己不移动，速度由行为树经 SetVelocity 写入。
-/// 挂着它时，事件脚本的 MovePat 命令被 <see cref="Patch_MovePat_CreateMovePattern"/> 挡住。
+/// Move pattern installed when a behavior tree takes over a vanilla NPC. It does not move by itself; the behavior tree writes the velocity through SetVelocity.
+/// While it is installed, MovePat commands from event scripts are blocked by <see cref="Patch_MovePat_CreateMovePattern"/>.
 /// </summary>
 internal sealed class AiNpcMovePat : M2MovePat
 {

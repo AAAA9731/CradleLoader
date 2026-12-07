@@ -3,13 +3,13 @@ using evt;
 namespace CradleLoader.Events
 {
     /// <summary>
-    /// 命令返回 <see cref="EventCommandResult.Wait"/> 时挂到 <c>EV.initWaitFn</c> 上：原版事件循环每轮再调一次处理器（第一轮可能和首次执行在同一帧），直到结果不是 Wait。
+    /// Attached to <c>EV.initWaitFn</c> when a command returns <see cref="EventCommandResult.Wait"/>: the game's event loop calls the handler again each round (the first round may be in the same frame as the first run) until the result is not Wait.
     /// </summary>
     internal sealed class ModCommandWait : IEventWaitListener
     {
         private readonly EventCommand command;
         private readonly string[] args;
-        // 命令所在的事件和行号，在构造时记下：等待中的重试报错时还能指到原来那一行。
+        // Event and line number of the command, captured at construction so retry errors while waiting still point to the original line.
         private readonly string where;
 
         internal ModCommandWait(EventCommand command, string[] args, string where)
@@ -21,7 +21,7 @@ namespace CradleLoader.Events
 
         public bool EvtWait(bool is_first = false)
         {
-            // EV.initWaitFn 会立即以 is_first=true 调用一次，此时命令已在 EvtRead 里执行过，这里直接保持等待。
+            // EV.initWaitFn calls once immediately with is_first=true; the command already ran in EvtRead, so just keep waiting here.
             if (is_first)
             {
                 return true;

@@ -2,14 +2,14 @@ using System;
 
 namespace CradleLoader.Drawing
 {
-    /// <summary>Drawing 的公共入口：创建 Surface、量文本，以及只读的调试统计。</summary>
+    /// <summary>Public entry point of Drawing: creates Surfaces, measures text, and exposes read-only debug statistics.</summary>
     public static class DrawingAPI
     {
-        /// <summary>按 <paramref name="options"/> 创建一个 Surface，用完要 <c>Dispose()</c>（或交给 <see cref="DrawingSurfaceOptions.Lifetime"/> 自动释放）。</summary>
+        /// <summary>Creates a Surface from <paramref name="options"/>; <c>Dispose()</c> it when done (or let <see cref="DrawingSurfaceOptions.Lifetime"/> release it automatically).</summary>
         public static DrawingSurface CreateSurface(DrawingSurfaceOptions options)
             => new DrawingSurface(options ?? throw new ArgumentNullException(nameof(options)));
 
-        /// <summary>按 <paramref name="style"/> 量一段文本排版后的宽高，单位像素。<paramref name="text"/> 必须是已求值的字面量文本，为空时返回 0×0。游戏资源尚未就绪时抛 <see cref="InvalidOperationException"/>。</summary>
+        /// <summary>Measures the laid-out width and height of text with <paramref name="style"/>, in pixels. <paramref name="text"/> must be already-evaluated literal text; returns 0×0 when empty. Throws <see cref="InvalidOperationException"/> before game assets are ready.</summary>
         public static TextMeasurement MeasureText(string text, TextStyle style)
         {
             if (style == null)
@@ -25,12 +25,12 @@ namespace CradleLoader.Drawing
             return Internal.TextMeasurementService.Measure(text, style);
         }
 
-        /// <summary>当前所有存活 Surface 的调试统计，每次读取都重新汇总一份快照。</summary>
+        /// <summary>Debug statistics of all live Surfaces; each read builds a fresh snapshot.</summary>
         public static DrawingDebugStats DebugStats => Internal.DrawingSurfaceRegistry.GetStats();
     }
 
     /// <summary>
-    /// 全部存活 Surface 的聚合调试统计快照，取快照那一刻的值。
+    /// Snapshot of aggregated debug statistics for all live Surfaces, as of the moment it is taken.
     /// </summary>
     public readonly struct DrawingDebugStats
     {
@@ -47,27 +47,27 @@ namespace CradleLoader.Drawing
             RebuildCount = rebuildCount;
         }
 
-        /// <summary>存活（未释放）的 Surface 数。</summary>
+        /// <summary>Number of live (unreleased) Surfaces.</summary>
         public int SurfaceCount { get; }
 
-        /// <summary>存活节点总数，含隐藏节点。</summary>
+        /// <summary>Total live nodes, including hidden ones.</summary>
         public int NodeCount { get; }
 
-        /// <summary>路径和图片烘焙出的顶点总数，不含文本，含隐藏节点。</summary>
+        /// <summary>Total vertices baked from paths and images, excluding text, including hidden nodes.</summary>
         public int VertexCount { get; }
 
-        /// <summary>路径和图片烘焙出的三角形总数，不含文本，含隐藏节点。</summary>
+        /// <summary>Total triangles baked from paths and images, excluding text, including hidden nodes.</summary>
         public int TriangleCount { get; }
 
-        /// <summary>所有节点里文本段的总数，每次 <c>DrawText</c> 算一段。</summary>
+        /// <summary>Total text runs in all nodes; each <c>DrawText</c> counts as one.</summary>
         public int TextCount { get; }
 
-        /// <summary>当前存活的 Map <c>M2DrawBinder</c> 回调数量（setEDC/setED/setEDT 合计）。</summary>
+        /// <summary>Number of live Map <c>M2DrawBinder</c> callbacks (setEDC/setED/setEDT combined).</summary>
         public int MapCallbackCount { get; }
 
         /// <summary>
-        /// 存活 Surface 自创建以来跑过的节点构建次数之和：<c>DrawingSurface.Add</c> 的首次构建与每次
-        /// <c>DrawNode.Invalidate</c>/<c>DrawingSurface.Invalidate</c> 的重建都算；Surface 释放后它的次数不再计入。
+        /// Sum of node builds run by live Surfaces since creation: both the first build in <c>DrawingSurface.Add</c> and every rebuild from
+        /// <c>DrawNode.Invalidate</c>/<c>DrawingSurface.Invalidate</c> count; a released Surface's count is no longer included.
         /// </summary>
         public int RebuildCount { get; }
     }

@@ -2,17 +2,17 @@ using System;
 
 namespace CradleLoader.Save
 {
-    /// <summary>模组存档数据，从 <see cref="CLAPI.Save"/> 取；数据类用 <see cref="CLSaveDataAttribute"/> 声明。请求原版自动存档用 <c>CLAPI.Game.Save</c>。</summary>
+    /// <summary>Mod save data, from <see cref="CLAPI.Save"/>; data classes are declared with <see cref="CLSaveDataAttribute"/>. To request a vanilla autosave use <c>CLAPI.Game.Save</c>.</summary>
     public sealed class SaveAPI
     {
         internal SaveAPI() { }
 
         /// <summary>
-        /// 取 <typeparamref name="T"/> 在这一局的实例，不会是 <c>null</c>。新游戏和读档都会换成新实例，
-        /// 不要跨局缓存：在 <c>CLAPI.Game.Callbacks.WorldStarted</c> 里重新取，那时数据已经读好。
-        /// 所有插件加载完、CradleLoader 扫描之后才能用；模组包在 <c>OnDataLoaded</c> 里或之后取。
+        /// Gets this run's instance of <typeparamref name="T"/>, never <c>null</c>. New game and load both replace it with a new instance,
+        /// so do not cache it across runs: get it again in <c>CLAPI.Game.Callbacks.WorldStarted</c>, when the data has been read.
+        /// Usable only after all plugins load and CradleLoader has scanned; mod packages get it in <c>OnDataLoaded</c> or later.
         /// </summary>
-        /// <exception cref="InvalidOperationException"><typeparamref name="T"/> 没有登记：没标特性、声明不合格（原因在日志里），或者还没扫描。</exception>
+        /// <exception cref="InvalidOperationException"><typeparamref name="T"/> is not registered: the attribute is missing, the declaration is invalid (reason in the log), or the scan has not run yet.</exception>
         public T Get<T>() where T : class => SaveRuntime.Get<T>();
     }
 }

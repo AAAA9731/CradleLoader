@@ -3,19 +3,19 @@ using CradleLoader.Res.Pxls;
 namespace CradleLoader.Res.Import
 {
     /// <summary>
-    /// PXLS 导入设置，对应旁路 JSON 元数据里的 <c>"pxls"</c> 节；字段默认值即内置默认值。
-    /// 类型公开，因为 <c>ModResources.Pxls(string, PxlsImportSettings)</c> 把它作为代码级覆盖参数暴露给模组作者。
+    /// PXLS import settings, matching the <c>"pxls"</c> section of sidecar JSON metadata; field defaults are the built-in defaults.
+    /// Public because <c>ModResources.Pxls(string, PxlsImportSettings)</c> exposes it to mod authors as a code-level override.
     /// </summary>
     public sealed class PxlsImportSettings
     {
-        /// <summary>每个 Unity 单位对应的像素数，传给原版 <c>PxlsLoader.loadCharacterASync</c>，缺省 64（与原版一致）。</summary>
+        /// <summary>Pixels per Unity unit, passed to the game's <c>PxlsLoader.loadCharacterASync</c>; default 64 (same as the game).</summary>
         public float PixelsPerUnit = 64f;
-        /// <summary>原样传给原版 <c>PxlsLoader.loadCharacterASync</c> 的 <c>autoFlipX</c>，缺省 <c>true</c>。</summary>
+        /// <summary>Passed unchanged as <c>autoFlipX</c> to the game's <c>PxlsLoader.loadCharacterASync</c>; default <c>true</c>.</summary>
         public bool AutoFlipX = true;
-        /// <summary>帧名怎么注册进原版全局帧表，缺省 <see cref="FrameNamePolicy.Prefixed"/>。</summary>
+        /// <summary>How frame names are registered in the game's global frame table; default <see cref="FrameNamePolicy.Prefixed"/>.</summary>
         public FrameNamePolicy FrameNamePolicy = FrameNamePolicy.Prefixed;
 
-        /// <summary><c>null</c> 表示用默认前缀 <c>"&lt;modId&gt;/&lt;path&gt;/"</c>（需解析出资源 path 后才能算出，故不能写成常量）。</summary>
+        /// <summary><c>null</c> uses the default prefix <c>"&lt;modId&gt;/&lt;path&gt;/"</c> (computed from the resolved resource path, so it cannot be a constant).</summary>
         public string FrameNamePrefix = null;
     }
 }

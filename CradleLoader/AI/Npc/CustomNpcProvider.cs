@@ -22,7 +22,7 @@ internal sealed class CustomNpcProvider : INpcBodyProvider
     }
 }
 
-/// <summary>内置 custom.basic 的躯体：一个方块标记，能放魔法（<see cref="CLCasterBody"/>）。</summary>
+/// <summary>Body of the built-in custom.basic: a box marker that can cast magic (<see cref="CLCasterBody"/>).</summary>
 internal sealed class CLNpcBody : CLCasterBody
 {
     static Sprite? markerSprite;

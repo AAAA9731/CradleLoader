@@ -200,7 +200,7 @@ PublishScripts/
 **/[Pp]ackages/*
 # except build/, which is used as an MSBuild target.
 !**/[Pp]ackages/build/
-# 加载器自己的源码目录 Loader/Packages 不是 NuGet 包目录，不能被上面那条吞掉。
+# The loader's own source folder Loader/Packages is not a NuGet packages folder and must not be swallowed by the rule above.
 !/Loader/Packages/*
 # Uncomment if necessary however generally it will be regenerated when needed
 #!**/[Pp]ackages/repositories.config
@@ -363,11 +363,11 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
-# ── CradleLoader ──
-# 本机路径覆盖（游戏安装位置等），见仓库根目录的 CradleLoader.props
+# -- CradleLoader --
+# Local path overrides (game install location etc.); see CradleLoader.props at the repository root
 Directory.Build.props.user
 
-# AI 编码工具的本机状态
+# Local state of AI coding tools
 .claude/
 .codex/
 .codex-work/

@@ -6,7 +6,7 @@ using XX;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 挂在 <see cref="MagicObject"/> 上的静态图片。纹理经 CradleLoader.Res 取得租约（引用计数），句柄释放时归还。
+    /// Static image attached to a <see cref="MagicObject"/>. The texture is leased through CradleLoader.Res (reference counted) and returned when the handle is released.
     /// </summary>
     public sealed class MagicImageHandle : MagicVisualHandle
     {
@@ -30,7 +30,7 @@ namespace CradleLoader.Magic.Runtime
             image = new DrawImage((Texture2D)source.Tx);
         }
 
-        /// <summary>ARGB 染色，默认不染。</summary>
+        /// <summary>ARGB tint; no tint by default.</summary>
         public uint TintArgb
         {
             get => tintArgb;
@@ -41,7 +41,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>一个纹理像素画成多少像素；1 为原尺寸。</summary>
+        /// <summary>How many pixels one texture pixel is drawn as; 1 is original size.</summary>
         public float PixelScale
         {
             get => pixelScale;
@@ -52,7 +52,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>水平翻转。做左右两个朝向时不必准备两张图。</summary>
+        /// <summary>Flips horizontally, so facing left and right does not need two images.</summary>
         public bool FlipX
         {
             get => flipX;
@@ -65,19 +65,19 @@ namespace CradleLoader.Magic.Runtime
 
         internal override float LocalScaleX => flipX ? -1f : 1f;
 
-        /// <summary>原图宽度（像素）。</summary>
+        /// <summary>Width of the source image (pixels).</summary>
         public int PixelWidth => image.PixelWidth;
 
-        /// <summary>原图高度（像素）。</summary>
+        /// <summary>Height of the source image (pixels).</summary>
         public int PixelHeight => image.PixelHeight;
 
-        /// <summary>绘制回调。节点的旋转和缩放由基类写入。</summary>
+        /// <summary>Draw callback. The node's rotation and scale are written by the base class.</summary>
         internal void Draw(DrawContext context)
         {
             float width = image.PixelWidth * pixelScale;
             float height = image.PixelHeight * pixelScale;
 
-            // DrawRect 的 X/Y 是中心点，所以 (0, 0) 即对象原点。
+            // DrawRect X/Y is the center, so (0, 0) is the object origin.
             context.DrawImage(
                 image,
                 new DrawRect(0f, 0f, width, height),

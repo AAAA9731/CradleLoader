@@ -2,7 +2,7 @@ using System;
 
 namespace CradleLoader.Particles.Effects
 {
-    /// <summary>一次单粒子生成请求：坐标、层、寿命与起播偏移。</summary>
+    /// <summary>One single particle spawn request: position, layer, life and start offset.</summary>
     public sealed class ParticleSpawnRequest
     {
         private ParticleSpawnRequest(float x, float y, float z)
@@ -12,25 +12,25 @@ namespace CradleLoader.Particles.Effects
             Z = z;
         }
 
-        /// <summary>在地图坐标 (<paramref name="x"/>, <paramref name="y"/>)（格）生成单粒子的请求。</summary>
+        /// <summary>Request to spawn a single particle at map position (<paramref name="x"/>, <paramref name="y"/>) (tiles).</summary>
         public static ParticleSpawnRequest At(float x, float y, float z = 0f) => new ParticleSpawnRequest(x, y, z);
 
-        /// <summary>生成位置的横坐标，地图坐标（格）。</summary>
+        /// <summary>Spawn X in map coordinates (tiles).</summary>
         public float X { get; }
-        /// <summary>生成位置的纵坐标，地图坐标（格）。</summary>
+        /// <summary>Spawn Y in map coordinates (tiles).</summary>
         public float Y { get; }
-        /// <summary>附加参数，原样传给原版 <c>PtcN</c> 的 <c>_z</c>，含义由粒子模板决定，缺省 0。</summary>
+        /// <summary>Extra argument passed as is to the game's <c>PtcN</c> as <c>_z</c>; its meaning depends on the particle template; 0 by default.</summary>
         public float Z { get; }
-        /// <summary>用 <see cref="WithLife"/> 指定的寿命帧数；<c>null</c> 时按模板的 <c>maxt</c>（向上取整，至少 1）。</summary>
+        /// <summary>Life in frames set with <see cref="WithLife"/>; when <c>null</c>, the template's <c>maxt</c> is used (rounded up, at least 1).</summary>
         public int? LifeFrames { get; private set; }
-        /// <summary>起播偏移，单位帧，原样传给原版 <c>PtcN</c> 的 <c>_saf</c>。</summary>
+        /// <summary>Start offset in frames, passed as is to the game's <c>PtcN</c> as <c>_saf</c>.</summary>
         public int StartOffsetFrames { get; private set; }
-        /// <summary>生成所在的特效层，缺省 <see cref="EffectLayer.World"/>，用 <see cref="OnLayer"/> 改。</summary>
+        /// <summary>Effect layer to spawn on; <see cref="EffectLayer.World"/> by default, change with <see cref="OnLayer"/>.</summary>
         public EffectLayer Layer { get; private set; } = EffectLayer.World;
 
         /// <summary>
-        /// 显式覆盖寿命帧数（至少 1，否则抛 ArgumentOutOfRangeException）。只有模板声明了 <c>time maxt</c>（原版 rep_time）才会生效；
-        /// 不设置时按模板的 <c>maxt</c> 播放。
+        /// Explicitly overrides the life in frames (at least 1, otherwise throws ArgumentOutOfRangeException). Only takes effect when the template declares <c>time maxt</c> (the game's rep_time);
+        /// when not set, the template's <c>maxt</c> is used.
         /// </summary>
         public ParticleSpawnRequest WithLife(int frames)
         {
@@ -40,7 +40,7 @@ namespace CradleLoader.Particles.Effects
             return this;
         }
 
-        /// <summary>延迟 frames 帧起播（不能为负）。与 WithStartAge 共用起播偏移，后调用的覆盖前一个。</summary>
+        /// <summary>Delays the start by frames frames (not negative). Shares the start offset with WithStartAge; the later call wins.</summary>
         public ParticleSpawnRequest WithDelay(int frames)
         {
             if (frames < 0)
@@ -49,7 +49,7 @@ namespace CradleLoader.Particles.Effects
             return this;
         }
 
-        /// <summary>起播时视为已经过去 frames 帧（不能为负）。与 WithDelay 共用起播偏移，后调用的覆盖前一个。</summary>
+        /// <summary>Starts as if frames frames have already passed (not negative). Shares the start offset with WithDelay; the later call wins.</summary>
         public ParticleSpawnRequest WithStartAge(int frames)
         {
             if (frames < 0)
@@ -58,7 +58,7 @@ namespace CradleLoader.Particles.Effects
             return this;
         }
 
-        /// <summary>指定生成在哪个特效层，缺省 <see cref="EffectLayer.World"/>；返回自身以便链式调用。</summary>
+        /// <summary>Sets the effect layer to spawn on; <see cref="EffectLayer.World"/> by default. Returns itself for chaining.</summary>
         public ParticleSpawnRequest OnLayer(EffectLayer layer)
         {
             Layer = layer;

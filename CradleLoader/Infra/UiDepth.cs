@@ -4,44 +4,44 @@ using CradleLoader.Drawing;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// CradleLoader 自建 UI 与 Drawing Screen 平面的 z 值约定。游戏 UI 全在同一个 render queue，
-    /// 按 z 从大到小画（z 越小越靠前，z 相同时先后不确定），没有 Canvas/sortingOrder。标题场景的 z：logo +0.1、
-    /// 常驻文本 0、BxCon -0.125、语言按钮 -0.2、全屏覆盖层 -1 及更前。
+    /// z value conventions for CradleLoader's own UI and Drawing Screen planes. All game UI is in one render queue,
+    /// drawn from larger to smaller z (smaller z is in front; order is undefined for equal z), with no Canvas/sortingOrder. z on the title scene: logo +0.1,
+    /// persistent text 0, BxCon -0.125, language button -0.2, full-screen overlays -1 and further in front.
     /// </summary>
     /// <remarks>
-    /// 从后往前：Drawing <see cref="DrawPlane.Background"/>（-0.05 起）→ 标题按钮 → <see cref="DrawPlane.Hud"/>（-0.3 起）
-    /// → 自建窗口 <see cref="Window"/>（-0.5，同一窗口族里每多一个窗口再往前 0.008）→ <see cref="DrawPlane.Overlay"/>（-0.8 起）→ 全屏覆盖层。
+    /// Back to front: Drawing <see cref="DrawPlane.Background"/> (from -0.05) → title buttons → <see cref="DrawPlane.Hud"/> (from -0.3)
+    /// → own windows <see cref="Window"/> (-0.5, each extra window in the same window family 0.008 further in front) → <see cref="DrawPlane.Overlay"/> (from -0.8) → full-screen overlays.
     /// </remarks>
     internal static class UiDepth
     {
-        /// <summary>CradleLoader 自建窗口（模组管理页、CUI 窗口）在标题场景里的宿主 z；-0.5 盖住常驻 UI 又不越过全屏覆盖层，与原版 <c>UiGMC.BxR</c> 取值一致。</summary>
+        /// <summary>Host z of CradleLoader's own windows (mod manager, CUI windows) on the title scene; -0.5 covers the persistent UI without passing full-screen overlays, the same value as the game's <c>UiGMC.BxR</c>.</summary>
         internal const float Window = -0.5f;
 
-        /// <summary>Drawing Screen <see cref="DrawPlane.Background"/> 平面 z 带的后沿：在常驻文本之前、标题按钮之后。</summary>
+        /// <summary>Back edge of the Drawing Screen <see cref="DrawPlane.Background"/> plane's z band: in front of persistent text, behind title buttons.</summary>
         internal const float ScreenBackground = -0.05f;
 
-        /// <summary>Drawing Screen <see cref="DrawPlane.Hud"/> 平面 z 带的后沿：在标题按钮之前、自建窗口之后。</summary>
+        /// <summary>Back edge of the Drawing Screen <see cref="DrawPlane.Hud"/> plane's z band: in front of title buttons, behind own windows.</summary>
         internal const float ScreenHud = -0.3f;
 
-        /// <summary>Drawing Screen <see cref="DrawPlane.Overlay"/> 平面 z 带的后沿：在自建窗口之前、全屏覆盖层之后。</summary>
+        /// <summary>Back edge of the Drawing Screen <see cref="DrawPlane.Overlay"/> plane's z band: in front of own windows, behind full-screen overlays.</summary>
         internal const float ScreenOverlay = -0.8f;
 
-        /// <summary>每个 Screen 平面 z 带的长度（往前，即 z 减小的方向）；平面上的 Surface 均分这一段。</summary>
+        /// <summary>Length of each Screen plane's z band (forward, i.e. towards smaller z); Surfaces on the plane split it evenly.</summary>
         internal const float ScreenPlaneDepth = 0.05f;
 
-        /// <summary>钉住深度的 Screen Surface（见 <c>DrawingSurface.PinScreenDepth</c>）占的 z 带长度；小于窗口族的窗口间距 0.008。</summary>
+        /// <summary>Length of the z band taken by a Screen Surface with pinned depth (see <c>DrawingSurface.PinScreenDepth</c>); less than the 0.008 window spacing of a window family.</summary>
         internal const float PinnedSurfaceDepth = 0.001f;
 
         /// <summary>
-        /// 确认框（CuiDialog）比 CUI 窗口往前多少：<see cref="Window"/> 往前到 -0.75，还在 <see cref="ScreenOverlay"/> 之后。
-        /// CUI 窗口里画布的叠放、自定义控件都在窗口往前 0.05 以内，盖不过确认框。
+        /// How far in front of CUI windows confirmation dialogs (CuiDialog) are: <see cref="Window"/> forward to -0.75, still behind <see cref="ScreenOverlay"/>.
+        /// Canvas stacking and custom controls in CUI windows stay within 0.05 in front of the window, so they cannot cover the dialog.
         /// </summary>
         internal const float CuiDialogLift = 0.25f;
 
-        /// <summary>CUI 自定义控件的内容比它的占位控件再往前多少，盖住占位控件又不越过叠在上面的下一个窗口。</summary>
+        /// <summary>How far in front of its placeholder control a CUI custom control's content is: covers the placeholder without passing the next window stacked on top.</summary>
         internal const float CustomControlLift = 0.002f;
 
-        /// <summary>Screen 平面 z 带的后沿。</summary>
+        /// <summary>Back edge of a Screen plane's z band.</summary>
         internal static float ScreenPlaneBackZ(DrawPlane plane) => plane switch
         {
             DrawPlane.Background => ScreenBackground,

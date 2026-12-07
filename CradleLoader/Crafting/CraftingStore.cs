@@ -7,12 +7,12 @@ using nel;
 namespace CradleLoader.Crafting
 {
     /// <summary>
-    /// 配方的查询和学会。原版的"学会"就是贵重品栏里有这条配方的配方书，这里照做，不另存一份学会状态，
-    /// 存档、读档、丢书都由原版的贵重品栏处理。
+    /// Recipe queries and learning. In the game "learned" means the recipe's recipe book is in the valuables inventory; this follows suit and keeps no separate learned state,
+    /// so saving, loading and discarding books are all handled by the game's valuables inventory.
     /// </summary>
     internal static class CraftingStore
     {
-        /// <summary>按 key 查原版配方表（原版配方和已装的模组配方都在里面）；表还没建好或查不到返回 null。</summary>
+        /// <summary>Looks up a key in the game's recipe table (holds both vanilla and installed mod recipes); null if the table is not built yet or the key is not found.</summary>
         internal static RCP.Recipe FindRecipe(string key)
         {
             if (string.IsNullOrEmpty(key))
@@ -20,11 +20,11 @@ namespace CradleLoader.Crafting
                 return null;
             }
 
-            // 不用 RCP.Get：表没建好时它会空引用，这里要能安静地答"没有"。
+            // Not RCP.Get: it throws a null reference before the table is built, and this must quietly answer "none".
             return RCP.ARp?.FirstOrDefault(r => r.key == key);
         }
 
-        /// <summary>贵重品栏；世界没开始时为 null。</summary>
+        /// <summary>The valuables inventory; null before the world starts.</summary>
         static ItemStorage Precious => GameSessionRuntime.IsWorldActive ? GameBinding.PreciousStorage : null;
 
         static NelItem BookOf(string key) => NelItem.GetById("Recipe_" + key, no_error: true);
@@ -36,7 +36,7 @@ namespace CradleLoader.Crafting
             return precious != null && book != null && precious.getCount(book) > 0;
         }
 
-        /// <summary>放一本配方书进贵重品栏。与原版 <c>NEL.cs</c> 开局放配方书的写法相同（<c>Add(item, 1, 0)</c>），不弹获得提示。</summary>
+        /// <summary>Puts a recipe book into the valuables inventory. Same as how the game's <c>NEL.cs</c> adds starting recipe books (<c>Add(item, 1, 0)</c>); no pickup notice.</summary>
         internal static bool Unlock(string key)
         {
             ItemStorage precious = Precious;
@@ -55,7 +55,7 @@ namespace CradleLoader.Crafting
             return precious.getCount(book) > 0;
         }
 
-        /// <summary>进世界（新游戏或读档）时，把 <c>Unlock = Start</c> 的配方书补进贵重品栏，已有的不重复放。</summary>
+        /// <summary>On entering the world (new game or load), adds the recipe books of <c>Unlock = Start</c> recipes to the valuables inventory, skipping those already there.</summary>
         internal static void GrantStartRecipes()
         {
             if (Precious == null)

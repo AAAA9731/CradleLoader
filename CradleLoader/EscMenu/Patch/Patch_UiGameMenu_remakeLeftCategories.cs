@@ -8,8 +8,8 @@ using XX;
 namespace CradleLoader.EscMenu.Patch
 {
     /// <summary>
-    /// 在原版左侧分类列表（categ_0..categ_9）之后追加通过 CLAPI.Game.Menu.AddCategory 注册的
-    /// 自定义分类；分类过多时改用固定行高 + 滚动条，而不是无限压缩行高。
+    /// Appends the custom categories registered through CLAPI.Game.Menu.AddCategory after the vanilla left category list (categ_0..categ_9);
+    /// with too many categories, uses a fixed row height + scroll bar instead of shrinking rows without limit.
     /// </summary>
     [HarmonyPatch(typeof(UiGameMenu), nameof(UiGameMenu.remakeLeftCategories))]
     internal static class Patch_UiGameMenu_remakeLeftCategories
@@ -20,14 +20,14 @@ namespace CradleLoader.EscMenu.Patch
             GameMenuCategories.CategoryBox = __instance.BxCategory;
             __instance.BxCategory.use_scroll = GameMenuCategories.ShouldScrollCategories;
 
-            // 强制 Clear()+init() 一次，让刚设置的 use_scroll 在本次重建里就生效。
+            // Force one Clear()+init() so the use_scroll just set takes effect in this rebuild.
             __instance.BxCategory.Clear();
             __instance.BxCategory.init();
         }
 
         /// <summary>
-        /// 追加自定义分类按钮。title 沿用原版 "categ_" + 下标的写法，原版三个回调只按 title 解析整数、不查范围，选中、高亮和状态同步都沿用原版逻辑。
-        /// 显示名在这里求值（可写 <c>&amp;&amp;key</c>）：原版换语言后会重建分类列表（<c>ui_lang</c> 对不上时），自定义分类跟着换。
+        /// Appends custom category buttons. The title follows the vanilla "categ_" + index form; the three vanilla callbacks only parse an integer from the title without range checks, so selection, highlight and state sync use vanilla logic.
+        /// The display name is evaluated here (<c>&amp;&amp;key</c> allowed): vanilla rebuilds the category list after a language change (when <c>ui_lang</c> does not match), so custom categories follow.
         /// </summary>
         [HarmonyPostfix]
         static void Postfix(UiGameMenu __instance)
@@ -57,8 +57,8 @@ namespace CradleLoader.EscMenu.Patch
         }
 
         /// <summary>
-        /// 把行高计算里硬编码的分母 10 换成运行时的 GameMenuCategories.CategoryRowDivisor()，
-        /// 使行高跟随实际注册的分类总数；不改循环上界，原版 0..9 按钮仍由原循环自己建。
+        /// Replaces the hard-coded divisor 10 in the row height calculation with the runtime GameMenuCategories.CategoryRowDivisor(),
+        /// so row height follows the actual number of registered categories; the loop bound is unchanged, and the original loop still builds vanilla buttons 0..9.
         /// </summary>
         [HarmonyTranspiler]
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)

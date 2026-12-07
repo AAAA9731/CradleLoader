@@ -3,9 +3,9 @@ using nel;
 namespace CradleLoader.Magic.Game
 {
     /// <summary>
-    /// 一种自定义魔法在单个 <c>MGContainer</c> 里的 holder，每个容器一个实例，不做全局单例。
-    /// 原版 <c>MGContainer.destruct</c> 会逐个调用 holder 的 <c>destruct</c>，共享实例会让先销毁的地图清掉另一张地图的状态。
-    /// 正式态的运行状态由中间层接管，原版只负责提供和回收 <c>MagicItem</c>。
+    /// Holder of one custom magic kind in a single <c>MGContainer</c>; one instance per container, not a global singleton.
+    /// Vanilla <c>MGContainer.destruct</c> calls <c>destruct</c> on each holder, so a shared instance would let the map destroyed first clear another map's state.
+    /// Active-state runtime is taken over by the middle layer; vanilla only provides and recycles <c>MagicItem</c>.
     /// </summary>
     internal sealed class MagicTaskHolder : MgFDHolder
     {
@@ -21,12 +21,12 @@ namespace CradleLoader.Magic.Game
         public override bool run(MagicItem Mg, float fcnt) => MagicRuntimeHost.Run(registration, Mg, fcnt);
 
         /// <summary>
-        /// 不使用原版绘制通道。表现走 CradleLoader 的 Drawing（Map 空间、地图生命周期），切图时自动回收。
+        /// Does not use the vanilla draw channel. Visuals go through CradleLoader's Drawing (Map space, map lifetime) and are recycled on map change.
         /// </summary>
         public override bool draw(MagicItem Mg, float fcnt) => true;
 
         /// <summary>
-        /// 只装运行委托。绘制委托非空时 <c>MagicItem</c> 会建一个原版 <c>M2DrawBinder</c>，这里用不到。
+        /// Installs only the run delegate. A non-null draw delegate makes <c>MagicItem</c> create a vanilla <c>M2DrawBinder</c>, which is not needed here.
         /// </summary>
         public override MagicItem initFunc(MagicItem Mg)
         {

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace CradleLoader.Res.Mounts
 {
-    /// <summary>记录一次解析尝试探测过的每个候选，找不到时用来生成列出全部尝试过的挂载点/扩展名的诊断信息。</summary>
+    /// <summary>Records every candidate probed by one resolve attempt; on not-found it produces diagnostics listing all mounts/extensions tried.</summary>
     internal sealed class MountProbeLog
     {
         private sealed class MountAttempt
@@ -26,7 +26,7 @@ namespace CradleLoader.Res.Mounts
             attempts.Add(new MountAttempt { RootPath = rootPath, Priority = priority });
         }
 
-        /// <summary>记下一个没能命中的候选相对路径，归到最近一次 <see cref="BeginMount"/> 的挂载点下。</summary>
+        /// <summary>Records a candidate relative path that missed, under the mount of the latest <see cref="BeginMount"/>.</summary>
         internal void RecordMiss(string relativePath)
         {
             attempts[attempts.Count - 1].MissedCandidates.Add(relativePath);
@@ -39,7 +39,7 @@ namespace CradleLoader.Res.Mounts
 
             if (attempts.Count == 0)
             {
-                // 常见原因：在 Mount()/MountDefault() 之前就发起了取用。
+                // Common cause: loading was requested before Mount()/MountDefault().
                 sb.AppendLine("  This mod has not registered any mount points yet -- was a fetch method called before Mount()/MountDefault()?");
                 return sb.ToString();
             }

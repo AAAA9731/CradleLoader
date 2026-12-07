@@ -3,17 +3,17 @@ using System;
 namespace CradleLoader.Content
 {
     /// <summary>
-    /// 扫描插件里标了指定特性的类，逐个实例化后交给回调。只管发现和调用，
-    /// 注册协议由调用方指定的注册器类型（<c>TRegistrar</c>）自己定。
+    /// Scans plugins for classes marked with a given attribute, instantiates each and hands it to a callback. It only discovers and calls;
+    /// the registration protocol is defined by the registrar type the caller specifies (<c>TRegistrar</c>).
     /// </summary>
     internal static class ContentRegistrarScanner
     {
         /// <summary>
-        /// 扫描 <c>CLAPI.Types.InPluginsWith&lt;TAttr&gt;()</c> 找到的类型，逐个实例化（允许非公开构造函数）并转换为
-        /// <typeparamref name="TRegistrar"/>，连同触发扫描的类型一起交给 <paramref name="run"/> 处理（例如据此设置冲突判定用的"当前来源"）。
-        /// 一个类型实例化或处理失败不影响其它类型；默认通过 <see cref="CLAPI.Errors"/> 上报。
+        /// Instantiates each type found by <c>CLAPI.Types.InPluginsWith&lt;TAttr&gt;()</c> (non-public constructors allowed), casts it to
+        /// <typeparamref name="TRegistrar"/> and passes it with the scanned type to <paramref name="run"/> (for example to set the "current source" used for conflict checks).
+        /// A type that fails to instantiate or process does not affect the others; failures are reported through <see cref="CLAPI.Errors"/> by default.
         /// </summary>
-        /// <returns>成功处理的类型数量。</returns>
+        /// <returns>Number of types processed successfully.</returns>
         public static int ScanAndRun<TAttr, TRegistrar>(Action<TRegistrar, Type> run, Action<Exception, Type> onError = null)
             where TAttr : Attribute
             where TRegistrar : class

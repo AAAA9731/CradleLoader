@@ -8,8 +8,8 @@ namespace CradleLoader.AI.Authoring;
 
 public static partial class CaiValidator
 {
-    /// <summary>树表层面的校验：树 id 唯一、节点 id 全局唯一、节点总数上限、mainTree 存在。</summary>
-    /// <returns>id 到树的映射，只含 id 合法且未重复的树；后续的 SubTree 校验以此为准。</returns>
+    /// <summary>Tree table checks: unique tree ids, globally unique node ids, total node limit, and mainTree exists.</summary>
+    /// <returns>Map from id to tree, holding only trees with a valid, unique id; later SubTree checks go by it.</returns>
     static Dictionary<string, CaiTree> ValidateTrees(CaiDocument document, CaiNodeCatalog? catalog,
         List<CaiDiagnostic> result)
     {
@@ -39,7 +39,7 @@ public static partial class CaiValidator
         return trees;
     }
 
-    /// <summary>单棵树的节点图完整性：根存在且无父、每个节点可达、父子边合法、无环，以及节点是否符合目录描述。</summary>
+    /// <summary>Node graph integrity of one tree: the root exists and has no parent, every node is reachable, parent-child edges are valid, no cycles, and nodes match the catalog.</summary>
     static void ValidateTree(CaiTree tree, CaiNodeCatalog? catalog, Dictionary<string, CaiBehaviorParameter> parameters,
         List<CaiDiagnostic> result)
     {
@@ -65,7 +65,7 @@ public static partial class CaiValidator
             result.Add(Error("CAI0215", "The tree contains a cycle.", tree.Id, cycleAt));
     }
 
-    /// <summary>收集节点并检查 id/type 的必填与唯一；id 空白或重复的节点不进入返回的表。</summary>
+    /// <summary>Collects nodes and checks that id/type are present and unique; nodes with a blank or duplicate id are left out of the returned table.</summary>
     static Dictionary<string, CaiNode> CollectNodes(CaiTree tree, List<CaiDiagnostic> result)
     {
         var nodes = new Dictionary<string, CaiNode>(StringComparer.Ordinal);
@@ -83,7 +83,7 @@ public static partial class CaiValidator
         return nodes;
     }
 
-    /// <summary>catalog 为 null 时不查节点类型；有 catalog 时类型不认识才报错。</summary>
+    /// <summary>With a null catalog node types are not checked; with a catalog only unknown types are errors.</summary>
     static CaiNodeDescriptor? ResolveDescriptor(CaiTree tree, CaiNode node, CaiNodeCatalog? catalog,
         List<CaiDiagnostic> result)
     {
@@ -93,7 +93,7 @@ public static partial class CaiValidator
         return null;
     }
 
-    /// <summary>节点与目录描述的一致性：子节点个数是否符合种类，端口是否齐全、认识、类型对得上。</summary>
+    /// <summary>Node vs. catalog consistency: child count fits the kind, and ports are complete, known and of the right type.</summary>
     static void ValidateAgainstDescriptor(CaiTree tree, CaiNode node, CaiNodeDescriptor descriptor,
         Dictionary<string, CaiBehaviorParameter> parameters, List<CaiDiagnostic> result)
     {
@@ -115,7 +115,7 @@ public static partial class CaiValidator
                 ValidatePortValue(tree, node, port, value, parameters, result);
     }
 
-    /// <summary>父子边：子节点必须存在、不能重复、不能有第二个父节点。顺带把父子关系记进 <paramref name="parents"/>。</summary>
+    /// <summary>Parent-child edges: a child must exist, cannot repeat, and cannot have a second parent. Also records parent links in <paramref name="parents"/>.</summary>
     static void ValidateChildren(CaiTree tree, CaiNode node, Dictionary<string, CaiNode> nodes,
         Dictionary<string, string> parents, List<CaiDiagnostic> result)
     {
@@ -130,7 +130,7 @@ public static partial class CaiValidator
         }
     }
 
-    /// <summary>查环时的出边；引用了不存在的子节点已由 CAI0210 报过，这里当作没有出边。</summary>
+    /// <summary>Outgoing edges for the cycle check; references to missing children were already reported as CAI0210 and count as no edge here.</summary>
     static IEnumerable<string> ChildrenOf(Dictionary<string, CaiNode> nodes, string id)
         => nodes.TryGetValue(id, out CaiNode node) ? node.Children : Enumerable.Empty<string>();
 }

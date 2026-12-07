@@ -1,218 +1,218 @@
-﻿CradleLoader 游戏 API 规范｜v5 原版对象与静态事件,,
-"模组拿到的就是原版对象（PR、NelEnemy、M2Attackable、Map2d、ItemStorage、NelItem、UiGameMenu、EvReader、ENHA.Enhancer、PrSkill、StoreManager……），原版一行就能做的事直接调原版。CLAPI.Game 只提供两样：原版没有的""发生了什么""事件（全部是 CLAPI.Game.Callbacks 上的静态事件），以及少数原版做起来麻烦或要绕坑的静态操作。第一列标明所属的静态类。",,
-"调用路径示例：CLAPI.Game.World.CurrentPlayer → PR.get_hp()；CLAPI.Game.Items.Find(key) → CLAPI.Game.Inventory.Main.Add(item, 1, 0)；CLAPI.Game.Enhancers.SetActive(CLAPI.Game.Enhancers.Find(key), true)；CLAPI.Game.Callbacks.EnemyDied += (_, e) => …e.Enemy…",,
+﻿CradleLoader Game API spec | v5 vanilla objects and static events,,
+"Mods get the vanilla objects directly (PR, NelEnemy, M2Attackable, Map2d, ItemStorage, NelItem, UiGameMenu, EvReader, ENHA.Enhancer, PrSkill, StoreManager, ...); anything vanilla does in one line, call vanilla directly. CLAPI.Game provides only two things: ""something happened"" events that vanilla does not have (all static events on CLAPI.Game.Callbacks), and a few static operations that are tedious or full of pitfalls in vanilla. The first column names the static class a member belongs to.",,
+"Example call paths: CLAPI.Game.World.CurrentPlayer → PR.get_hp(); CLAPI.Game.Items.Find(key) → CLAPI.Game.Inventory.Main.Add(item, 1, 0); CLAPI.Game.Enhancers.SetActive(CLAPI.Game.Enhancers.Find(key), true); CLAPI.Game.Callbacks.EnemyDied += (_, e) => …e.Enemy…",,
 ,,
-通用规则｜失败语义、对象有效性与版本,,
-API方法,签名,功能说明
-[通用] 做不到,—,"世界还没建好（标题画面、读档中）、原版拒绝等""做不到""的情况返回 false / null（数值查询返回 0），不抛异常。"
-[通用] 参数错,ArgumentException,空键名、本版本不存在的地图、未定义的枚举值、负数量等参数错误抛 ArgumentException（含 ArgumentNullException、ArgumentOutOfRangeException）。
-[通用] 原版异常,—,原版代码抛出的异常原样抛给调用方，CradleLoader 不拦截、不记日志、不换成返回值。
-[通用] 对象有效性,—,没有 IsValid / 失效异常：返回的就是原版对象。Unity 对象（PR、NelEnemy 等 M2Mover）被销毁后 == null 为真；角色对象由原版对象池复用、Map2d 重新打开时也是同一个对象，跨地图持有时自己订阅 MapChanged / MapClosed / WorldEnded 清理。
-[通用] 跨版本,—,CradleLoader 按游戏版本各编译一份，两份的公开签名完全一致；原版类型的成员在两个版本里可能不同，模组直接引用对应版本的游戏程序集（必要时在 .cmod 的 0.29j/、0.30i/ 目录各放一份）。
-静态 API｜输入、资源、语言,,
-API方法,签名,功能说明
-[静态｜CLAPI.Game.Input] IsHeld,static bool IsHeld(GameInputAction action),判断指定输入动作当前是否正被按下；动作跟随改键设置。
-[静态｜CLAPI.Game.Input] WasPressed,"static bool WasPressed(GameInputAction action, int bufferFrames = 1)",判断指定输入动作是否在本帧或缓冲帧内刚刚按下；bufferFrames 传 1 表示仅严格按下沿。
-[静态｜CLAPI.Game.Input] WasReleased,"static bool WasReleased(GameInputAction action, int heldFrames = 0)",判断指定输入动作是否在本帧刚刚释放；heldFrames 要求按住时长达标，传 0 不限制。
-[静态｜CLAPI.Game.Input] Direction,static Vector2 Direction { get; },当前方向输入合成的向量，X/Y 各取 -1/0/1（Y 向下为正）。
-[静态｜CLAPI.Game.Input] ClearState,"static void ClearState(string key, bool onlyPressDown = true)",清除指定按键的当前状态（原版 IN.clearKeyState）；key 为空抛 ArgumentException。
-[静态｜CLAPI.Game.Assets] IsReady,static bool IsReady { get; },游戏资源（图标、Shader、字体、音频 sheet）是否已全部加载完；此前碰 MTRX.OMI 等会 NullReferenceException。
-[静态｜CLAPI.Game.Assets] WhenReady,static void WhenReady(Action action),资源就绪后执行 action：已就绪时立即执行；否则排队，就绪后在 CradleLoader 的下一次每帧派发里按注册顺序执行，异常记进错误日志。action 为 null 抛 ArgumentNullException。
-[静态｜CLAPI.Game.Localization] CurrentLocale,static string? CurrentLocale { get; },"游戏当前使用的语言区域代码（如 ""_""/""en""/""zh-cn""）；语言表还没加载时为 null。"
-静态 API｜世界,,
-API方法,签名,功能说明
-[静态｜CLAPI.Game.World] CurrentMap,static Map2d? CurrentMap { get; },当前地图；没有加载地图（标题画面、读档中、切图的空档）时为 null。
-[静态｜CLAPI.Game.World] CurrentPlayer,static PR? CurrentPlayer { get; },当前地图上的玩家角色；不在场时为 null。玩家对象跨地图是同一个。
-[静态｜CLAPI.Game.World] ChangeMap,static Map2d? ChangeMap(string mapKey),切换到指定地图并把玩家放到新地图的默认位置（原版转场找不到传送点时的兜底），返回新地图；还没进入游戏世界时返回 null。mapKey 为空或本版本没有该地图抛 ArgumentException。高权限操作，触发事件/淡入淡出/存档时机不受控。
-[静态｜CLAPI.Game.World] HasMap,static bool HasMap(string mapKey),本版本是否存在该地图；不切换、无副作用。还没进入游戏世界时返回 false。
-[静态｜CLAPI.Game.World] IsNight,static bool IsNight { get; },当前是否处于夜晚；日夜控制器还没建好时为 false。
-[静态｜CLAPI.Game.World] HasWeather,static bool HasWeather(GameWeather weather),当前是否正在下指定天气（可同时有多种）；控制器还没建好时为 false。
-[静态｜CLAPI.Game.World] SetWeather,static bool SetWeather(GameWeather weather),"走原版""临时天气""通道强制设置天气并回读确认，Normal 按清除天气处理；控制器还没建好时返回 false，未定义的枚举值抛 ArgumentException。"
-[静态｜CLAPI.Game.World] ClearWeather,static bool ClearWeather(),清除当前天气效果；控制器还没建好时返回 false。
-[静态｜CLAPI.Game.World] DangerLevel,static float DangerLevel { get; },当前危险等级（算敌人强度用的 0–10 浮点尺度）；控制器还没建好时为 0。
-[静态｜CLAPI.Game.World] SetDangerBonus,static bool SetDangerBonus(int value),设置手动附加的危险度（0–45，原版会截断）；控制器还没建好时返回 false，负数抛 ArgumentOutOfRangeException。
-[静态｜CLAPI.Game.World] SetDark,static bool SetDark(bool enabled),开关当前地图的黑暗区域（与原版 DARK_ACTIVATE/DARK_DEACTIVATE 指令同效；0.30 起写强度 1/0）；还没进入游戏世界时返回 false。
-静态 API｜物品、存储、货币、商店,,
-API方法,签名,功能说明
-[静态｜CLAPI.Game.Items] Find,static NelItem? Find(string itemKey),按键名取原版物品定义；本版本没有、或物品表还没建好时返回 null（不写游戏日志）。增减物品直接调 ItemStorage.Add / Reduce。
-[静态｜CLAPI.Game.Inventory] Main,static ItemStorage? Main { get; },主物品栏；物品管理器还没建好时为 null。
-[静态｜CLAPI.Game.Economy] MaxAmount,static uint MaxAmount { get; },单种货币允许持有的最大数量。
-[静态｜CLAPI.Game.Economy] GetAmount,static uint GetAmount(GameCurrency currency),指定货币的当前持有量；未定义的枚举值抛 ArgumentException。
-[静态｜CLAPI.Game.Economy] Add,"static uint Add(GameCurrency currency, int amount)",增加指定货币并返回变动后的余额（超上限部分由原版截断）；amount 为负抛 ArgumentOutOfRangeException。
-[静态｜CLAPI.Game.Economy] Spend,"static bool Spend(GameCurrency currency, int amount)","扣除指定货币；余额不足时一分不扣并返回 false（""付不起""是正常分支）；amount 为负抛 ArgumentOutOfRangeException。"
-[静态｜CLAPI.Game.Stores] Find,static StoreManager? Find(string storeKey),按商店键取原版商店；本版本没有时返回 null（不写游戏日志）。
-静态 API｜插件与技能,,
-API方法,签名,功能说明
-[静态｜CLAPI.Game.Enhancers] Find,static ENHA.Enhancer? Find(string enhancerKey),按键名取原版插件定义；本版本没有、或目录还没读进来时返回 null。
-[静态｜CLAPI.Game.Enhancers] GetAll,static IReadOnlyList<ENHA.Enhancer> GetAll(),全部插件定义，保持原版 ENHA.AEh 顺序；目录还没初始化时返回空列表。
-[静态｜CLAPI.Game.Enhancers] GetItem,static NelItem? GetItem(ENHA.Enhancer enhancer),插件关联的物品定义（key 为 Enhancer_<key>）。
-[静态｜CLAPI.Game.Enhancers] SlotCapacity,static int SlotCapacity { get; },当前存档的插件总槽位（贵重品存储里 enhancer_slot 的数量，现算）；存档未加载时为 0。
-[静态｜CLAPI.Game.Enhancers] UsedSlots,static int UsedSlots { get; },已启用插件占用的槽位（启用项 cost 之和，现算）。
-[静态｜CLAPI.Game.Enhancers] RemainingSlots,static int RemainingSlots { get; },剩余槽位，不小于 0。
-[静态｜CLAPI.Game.Enhancers] IsObtained,static bool IsObtained(ENHA.Enhancer enhancer),当前存档是否已获得该插件（关联物品在强化品存储里）。
-[静态｜CLAPI.Game.Enhancers] IsActive,static bool IsActive(ENHA.Enhancer enhancer),当前存档是否启用该插件（ObtainInfo.top_grade 的 bit 1；bit 0 是收藏）。
-[静态｜CLAPI.Game.Enhancers] GetActivationStatus,static GameEnhancerActivationStatus GetActivationStatus(ENHA.Enhancer enhancer),纯查询：现在能不能启用以及拒绝原因（未获得、槽位不足、战斗边界期间等）；已启用时返回 Active。
-[静态｜CLAPI.Game.Enhancers] Obtain,"static bool Obtain(ENHA.Enhancer enhancer, bool notify = false)",走原版 NelItemManager.getItem 获得插件；已拥有或世界还没建好时返回 false。notify 只控制原版获得通知。
-[静态｜CLAPI.Game.Enhancers] Revoke,static bool Revoke(ENHA.Enhancer enhancer),移除插件：启用中先停用并重算，再只从强化品存储移除；返回状态是否实际变化。
-[静态｜CLAPI.Game.Enhancers] SetActive,"static GameEnhancerActivationStatus SetActive(ENHA.Enhancer enhancer, bool active)",启用/停用插件并跑原版重算（fineEnhancerStorage + resetSkillConnectionWhole），保留收藏位；返回确定结果（Active/Inactive 或拒绝原因）。重算完成后才发 EnhancerChanged。
-[静态｜CLAPI.Game.Skills] Find,static PrSkill? Find(string skillKey),按键名取原版技能定义；本版本没有、或目录还没读进来时返回 null。
-[静态｜CLAPI.Game.Skills] GetAll,static IReadOnlyList<PrSkill> GetAll(),全部技能定义，保持原版目录顺序；目录还没初始化时返回空列表。
-[静态｜CLAPI.Game.Skills] IsObtained,static bool IsObtained(PrSkill skill),"当前存档是否已获得该技能（定义层 visible / first_visible，而非 M2PrSkill.isObtained 的""能否用这类动作""）。"
-[静态｜CLAPI.Game.Skills] GetManipulationCount,static int GetManipulationCount(PrSkill skill),可配置且能存进存档的操作方式数量（最多 6 个）；没有可配置项时为 0。
-[静态｜CLAPI.Game.Skills] Obtain,"static bool Obtain(PrSkill skill, bool enable = true)",获得技能（首次走原版 PrSkill.Obtain）；已获得但 enable 为真时确保启用；随后重算技能连接。返回状态是否实际变化。
-[静态｜CLAPI.Game.Skills] Revoke,static bool Revoke(PrSkill skill),移除技能并清除启用状态（原版 ReleaseObtain）；未获得或 first_visible 技能返回 false。
-[静态｜CLAPI.Game.Skills] SetEnabled,"static bool SetEnabled(PrSkill skill, bool enabled)",启用/禁用技能并重算连接；未获得、已是目标状态、always_enable 技能要求禁用、或原版当前禁止改动时返回 false。启用时补默认操作方式。
-[静态｜CLAPI.Game.Skills] SetManipulationEnabled,"static bool SetManipulationEnabled(PrSkill skill, int option, bool enabled)",修改一个操作方式并重算连接；单选技能会同时关掉其它选项，已启用技能的最后一个选项不许关；状态不允许时返回 false，option 越界抛 ArgumentOutOfRangeException。
-静态 API｜菜单、剧情事件、任务,,
-API方法,签名,功能说明
-[静态｜CLAPI.Game.Menu] IsOpen,static bool IsOpen { get; },游戏菜单当前是否真正激活；排队中的打开请求不算。
-[静态｜CLAPI.Game.Menu] Current,static UiGameMenu? Current { get; },当前激活的原版游戏菜单；没有激活（含打开请求还在排队）时为 null。
-[静态｜CLAPI.Game.Menu] Open,static bool Open(),走原版 menu_open 请求流程打开游戏菜单；请求被接受（含已打开、已在排队）返回 true，世界未就绪或当前状态不允许时返回 false。真正打开以 GameMenuOpened 为准；关闭直接调 UiGameMenu.deactivate()。
-[静态｜CLAPI.Game.Menu] AddCategory,"static int AddCategory(string displayName, Action<UiBoxDesigner> buildContent, Func<bool>? canEnter = null, int insertIndex = -1)",在游戏菜单左侧追加自定义分类（原 CLAPI.GameMenu.AddCategory 并入这里），返回分配到的 CATEG 值（从 12 起）；buildContent 为 null 或插入位置非法抛 ArgumentException。
-[静态｜CLAPI.Game.Events] Start,static EvReader Start(string eventKey),把事件排进事件栈末尾并返回原版事件读取器；当前没有事件在跑时立即开始。真正开始运行以 EventOpened 为准；eventKey 为空抛 ArgumentException。正在运行的事件是 EV.curEv，内容表/跳过设置等直接读写原版 EV。
-[静态｜CLAPI.Game.Events] Change,static EvReader? Change(string eventKey),把事件插到栈顶并结束当前事件让它接着运行；当前事件拒绝关闭时返回 null（新事件仍在栈顶等待）。
-[静态｜CLAPI.Game.Quests] Tracker,static QuestTracker? Tracker { get; },原版任务追踪器；世界还没建好时为 null。推进阶段直接调 Tracker.updateQuest(...)。
-[静态｜CLAPI.Game.Quests] Find,static QuestTracker.Quest? Find(string questKey),按键名取原版任务定义；本版本没有或任务系统还没建好时返回 null（不写游戏日志）。
-[静态｜CLAPI.Game.Quests] GetProgress,"static QuestTracker.QuestProgress? GetProgress(string questKey, bool includeFinished = true)",任务在追踪列表里的进度行；不在进行中列表（includeFinished 为真时也不在已完成列表）时返回 null。
-[静态｜CLAPI.Game.Quests] Remove,"static bool Remove(string questKey, bool alsoFinished = false)",与原版 QuestTracker.remove 同义：总是从进行中列表删，alsoFinished 为真时连已完成列表也删；返回是否真的删掉了东西（删掉时触发 QuestRemoved）。questKey 为空抛 ArgumentException。
-静态 API｜剧情进度与存档,,
-API方法,签名,功能说明
-[静态｜CLAPI.Game.Progress] IsReady,static bool IsReady { get; },全局旗标系统是否已经初始化；读档之前它是空的。
-[静态｜CLAPI.Game.Progress] IsFlagDefined,static bool IsFlagDefined(string key),当前游戏版本是否定义了这个具名全局旗标键名；写入前必须先问它。
-[静态｜CLAPI.Game.Progress] GetFlag,static bool GetFlag(string key),读取具名全局旗标；键名未定义时返回 false。
-[静态｜CLAPI.Game.Progress] SetFlag,"static bool SetFlag(string key, bool value)",写入具名全局旗标并返回是否实际写入；键名未定义时一位都不改（底层是位数组，未定义的键会落到不确定的下标上）。
-[静态｜CLAPI.Game.Progress] IsCounterDefined,static bool IsCounterDefined(string key),当前游戏版本是否定义了这个具名全局计数器键名。
-[静态｜CLAPI.Game.Progress] GetCounter,static uint GetCounter(string key),读取具名全局计数器；键名未定义时返回 0。
-[静态｜CLAPI.Game.Progress] SetCounter,"static bool SetCounter(string key, uint value)",写入具名全局计数器并返回是否实际写入；键名未定义时不做任何事。
-[静态｜CLAPI.Game.Progress] GetStoryFlag,static int GetStoryFlag(string key),读取剧情标记的整数值；键不存在时返回 0。
-[静态｜CLAPI.Game.Progress] SetStoryFlag,"static bool SetStoryFlag(string key, int value)",写入剧情标记并返回是否实际写入；值变化时触发 StoryFlagChanged。value 不在 0–255 时抛 ArgumentOutOfRangeException（原版按字节存，超出的会被夹到边界，这里直接拒绝）。
-[静态｜CLAPI.Game.Progress] SetMainProgress,static bool SetMainProgress(int value),推进主进度（原版 PVV，非绝对方式），返回是否实际写入。
-[静态｜CLAPI.Game.Save] RequestAutosave,static bool RequestAutosave(GameAutosaveMode mode = GameAutosaveMode.Normal),请求一次原版自动存档，写入在调用返回前完成；世界还没建好或原版拒绝时返回 false。Force 模式跳过 canSave 检查，调用方要先确认状态安全。
-静态 API｜音频,,
-API方法,签名,功能说明
-[静态｜CLAPI.Game.Audio] Play,"static SndPlayer? Play(string cue, bool loop = false)",用新建的原版播放器播放音效并返回它；同时在播已达上限（32）或原版没播起来时返回 null。loop 为真时播放器停下（循环音效多半是被 CRI 抢走声部）会自动重播，要停请用 Audio.Stop，直接调播放器自己的 Stop 会被重播。不循环的播完后由 CradleLoader 回收（Dispose），世界卸载时全部回收，之后不要再用。音量直接读写原版 SND.volume 等。
-[静态｜CLAPI.Game.Audio] Stop,"static bool Stop(SndPlayer player)",停掉并回收 Play 返回的播放器，循环音效用它来停；播放器不是 Play 建的或已经回收了，返回 false。
-[静态｜CLAPI.Game.Audio.Bgm] Load,"static bool Load(string timing, string cue)",加载指定背景音乐资源；音频系统还没初始化时返回 false，cue 为空抛 ArgumentException。
-[静态｜CLAPI.Game.Audio.Bgm] Play,static bool Play(),开始播放已加载的背景音乐。
-[静态｜CLAPI.Game.Audio.Bgm] Stop,static bool Stop(),停止当前背景音乐。
-[静态｜CLAPI.Game.Audio.Bgm] FadeIn,static bool FadeIn(float seconds),让当前背景音乐在指定秒数内渐入播放。
-[静态｜CLAPI.Game.Audio.Bgm] FadeOut,static bool FadeOut(float seconds),让当前背景音乐在指定秒数内渐出停止。
-[静态｜CLAPI.Game.Audio.Bgm] Replace,"static bool Replace(string timing, string cue, bool immediate = false)",把当前背景音乐替换为指定曲目；immediate 为真时不做淡入淡出。
-[静态｜CLAPI.Game.Audio.Bgm] IsPlaying,static bool IsPlaying { get; },背景音乐当前是否正在播放。
-[静态｜CLAPI.Game.Audio.Bgm] CurrentTrack,static GameBgmTrack? CurrentTrack { get; },当前前台背景音乐的曲目（Timing、Cue）；没有曲目时为 null。
-回调事件｜C# 静态事件（EventHandler<TData>），+= 订阅、-= 退订,,
-API方法,签名,功能说明
-[静态｜CLAPI.Game.Callbacks] 静态事件,static event EventHandler<TData> 事件名,全部事件都是静态的，sender 恒为 null，负荷字段是原版对象。原来挂在实例上的事件（某个角色挨打、某个存储进出物品……）也是静态的，按负荷里的对象自己过滤。不会自动退订，模组卸载时需自己 -=。
-[静态｜CLAPI.Game.Callbacks] 同步派发,—,事件在原版写入的那一刻、在原版调用栈里当场调用订阅者，负荷里的对象此刻一定还活着。代价是订阅者跑在原版流程中间：不要在回调里做重活，不要在回调里再触发同一类事件；需要等原版流程跑完再做的事，自己排到下一帧。
-[静态｜CLAPI.Game.Callbacks] 异常隔离,—,每个订阅者单独 try/catch，抛出的异常经 CLAPI.Errors.Report 记进错误日志，不影响其它订阅者，也不打断原版流程。
-[静态｜CLAPI.Game.Callbacks] 值变化事件,—,"余额、语言、音量、天气/昼夜/危险度、BGM、重点任务、插件、技能、玩家/敌人状态等""值变化""事件在原版写入方法的最外层退出时比对前后值，变了才发；订阅者在回调里又改了同一项状态时，本轮发布结束后补比一次（最多 8 轮）。新游戏/读档整体重建世界期间的变化不发布：存档里的初值不算一次变化。"
-静态事件｜53 项（CLAPI.Game.Callbacks.事件名）,,
-事件名称,事件类型 / 载荷,触发时机
-[静态事件] WorldStarted,EventHandler<WorldStartedEventArgs>,世界建好后触发：新游戏或读档（含在游戏菜单里读档）都只发这一次，数据（存档、背包、玩家）已经就位，地图随后才打开（见 MapChanged）。
-[静态事件] WorldEnded,EventHandler<WorldEndedEventArgs>,世界卸载前触发：回标题，或在游戏菜单里读档、丢掉当前世界之前。与 WorldStarted 成对出现。
-[静态事件] SaveFailed,EventHandler<SaveFailedEventArgs>,存档读取失败后触发（随后原版会落回新游戏，WorldStarted 的 IsFromSave 为 false）。
-[静态事件] SaveWritten,EventHandler<SaveWrittenEventArgs>,存档文件写入结束后触发，成败看 Succeeded。
-[静态事件] AutosaveCompleted,EventHandler<AutosaveCompletedEventArgs>,自动保存流程结束后触发。
-[静态事件] LocaleChanged,EventHandler<LocaleChangedEventArgs>,游戏语言切换完成后触发。
-[静态事件] ActionPressed,EventHandler<ActionPressedEventArgs>,任一输入动作被按下后触发。
-[静态事件] ActionReleased,EventHandler<ActionReleasedEventArgs>,任一输入动作被释放后触发。
-[静态事件] MapChanged,EventHandler<MapChangedEventArgs>,当前地图变了之后触发。游戏切图分两步：先关旧图（Current 为 null），再打开新图（Previous 为 null），所以切一次图会收到两次；回标题时只有关图那一次。打开那一次发生在原版切图流程中间，玩家可能还没落位。
-[静态事件] MapClosed,EventHandler<MapEventArgs>,任一地图关闭完成后触发（含子地图等非当前地图，按 Map 自己过滤）。
-[静态事件] MapActionInitialized,EventHandler<MapEventArgs>,当前地图的动作逻辑初始化完成后触发（打开后一次，贴图集重建后会再来一次）。
-[静态事件] MapActionClosed,EventHandler<MapEventArgs>,当前地图的动作逻辑关闭后触发（关图时、贴图集重建时）。
-[静态事件] DayNightChanged,EventHandler<DayNightChangedEventArgs>,昼夜状态发生变化后触发。
-[静态事件] NightLevelChanged,EventHandler<NightLevelChangedEventArgs>,夜晚等级发生变化后触发。
-[静态事件] DangerLevelChanged,EventHandler<DangerLevelChangedEventArgs>,危险度发生变化后触发。
-[静态事件] WeatherChanged,EventHandler<WeatherChangedEventArgs>,当前天气组合发生变化后触发。
-[静态事件] EventOpened,EventHandler<StoryEventArgs>,剧情事件通过开场检查、真正开始运行时触发；只是排进事件栈不算。
-[静态事件] EventClosed,EventHandler<StoryEventArgs>,发过 EventOpened 的剧情事件结束后触发。原版正常演完与被停止、被切换走的是同一个出口，分不出来，负荷里不带这个区分。
-[静态事件] GameMenuOpened,EventHandler<GameMenuEventArgs>,游戏菜单打开完成后触发。
-[静态事件] GameMenuClosed,EventHandler<GameMenuEventArgs>,游戏菜单关闭后触发。
-[静态事件] ItemObtained,EventHandler<ItemObtainedEventArgs>,物品被记录为已获得后触发（原版 NelItemManager.getItem）。
-[静态事件] DropCreated,EventHandler<DropCreatedEventArgs>,地图上生成掉落物后触发。
-[静态事件] ItemAdded,EventHandler<InventoryChangedEventArgs>,物品实际加入任一存储后触发（预演不算）；按 Storage 自己过滤。
-[静态事件] ItemRemoved,EventHandler<InventoryChangedEventArgs>,物品实际从任一存储移除后触发；数量按前后差算。
-[静态事件] ItemsTransferred,EventHandler<ItemsTransferredEventArgs>,两个存储之间的物品转移完成后触发。
-[静态事件] StorageCleared,EventHandler<StorageClearedEventArgs>,非空存储被清空后触发；清空前已经是空的、新游戏/读档重建期间、copyFrom/readBinaryFrom 整体覆盖时都不触发。
-[静态事件] ItemUsed,EventHandler<ItemUsedEventArgs>,物品实际被使用后触发（结果码非零）。
-[静态事件] MoneyChanged,EventHandler<MoneyChangedEventArgs>,任一货币余额实际变化后触发。
-[静态事件] QuestStarted,EventHandler<QuestChangedEventArgs>,任务首次进入追踪列表后触发。
-[静态事件] QuestUpdated,EventHandler<QuestChangedEventArgs>,任务阶段实际变化后触发，覆盖原版所有改阶段的路径；收集物不够时原版会把阶段往回调，这时也会触发。
-[静态事件] QuestCompleted,EventHandler<QuestChangedEventArgs>,任务阶段首次达到完成阶段后触发（紧跟在同一次的 QuestUpdated 之后）。
-[静态事件] QuestRemoved,EventHandler<QuestRemovedEventArgs>,任务的进度行确实被移除后触发；什么都没删到时不触发。
-[静态事件] FocusedQuestChanged,EventHandler<FocusedQuestChangedEventArgs>,任务栏顶上的重点任务变化后触发。
-[静态事件] StoryFlagChanged,EventHandler<StoryFlagChangedEventArgs>,剧情旗标值实际变化后触发。
-[静态事件] BgmChanged,EventHandler<BgmChangedEventArgs>,当前背景音乐曲目发生变化后触发。
-[静态事件] BgmPlaybackChanged,EventHandler<BgmPlaybackChangedEventArgs>,背景音乐播放/停止状态变化后触发。播放状态由 CRI 播放器自己推进、没有托管层写入点，在原版每帧的 BGM 更新里读取。
-[静态事件] SoundPlayed,EventHandler<SoundPlayedEventArgs>,经 Audio.Play 播放的音效成功开始播放后触发。
-[静态事件] VolumeChanged,EventHandler<VolumeChangedEventArgs>,任一音量通道数值发生变化后触发。
-[静态事件] DamageApplied,EventHandler<DamageAppliedEventArgs>,玩家或敌人的一次顶层伤害结算（applyDamage）造成实际损失后触发。
-[静态事件] HpDamageApplied,EventHandler<HpDamageAppliedEventArgs>,任一角色实际损失体力值后触发。
-[静态事件] MpDamageApplied,EventHandler<MpDamageAppliedEventArgs>,任一角色实际损失魔力值后触发。
-[静态事件] RecoveryApplied,EventHandler<RecoveryAppliedEventArgs>,任一角色实际恢复体力值或魔力值后触发。
-[静态事件] KnockbackApplied,EventHandler<KnockbackAppliedEventArgs>,玩家或敌人被施加击退速度后触发。
-[静态事件] StatusAdded,EventHandler<StatusChangedEventArgs>,任一角色新增状态效果后触发。
-[静态事件] StatusRefreshed,EventHandler<StatusChangedEventArgs>,任一角色已有的状态效果被刷新后触发。
-[静态事件] StatusRemoved,EventHandler<StatusChangedEventArgs>,任一角色的状态效果被移除后触发。
-[静态事件] PlayerStateChanged,EventHandler<PlayerStateChangedEventArgs>,玩家状态机的状态实际变化后触发。
-[静态事件] PlayerDied,EventHandler<PlayerEventArgs>,玩家进入死亡状态后触发。
-[静态事件] PlayerRevived,EventHandler<PlayerEventArgs>,玩家从死亡状态恢复后触发。
-[静态事件] EnemyStateChanged,EventHandler<EnemyStateChangedEventArgs>,敌人状态机的状态实际变化后触发。
-[静态事件] EnemyDied,EventHandler<EnemyDiedEventArgs>,敌人进入死亡状态后触发。
-[静态事件] EnhancerChanged,EventHandler<EnhancerChangedEventArgs>,插件的获得或启用状态实际变化后触发；派发时原版重算已经完成。
-[静态事件] SkillChanged,EventHandler<SkillChangedEventArgs>,技能的获得、启用或操作方式实际变化后触发；派发时原版技能连接重算已经完成。
-事件负荷｜字段（全部派生自 GameEventArgs，公共字段 int Frame：事件发生时的 Unity 帧号）,,
-负荷类型,字段,说明
-WorldStartedEventArgs,bool IsFromSave,是否读档进来；false 为新游戏（含读档失败后落回的新游戏）。
-WorldEndedEventArgs,—,无额外字段。
-SaveFailedEventArgs,int Slot; string? Reason,存档槽位（未知为 -1）；失败原因（原版没给时为 null）。
-SaveWrittenEventArgs,int Slot; bool Succeeded,存档槽位（未知为 -1）；是否写成。
-AutosaveCompletedEventArgs,bool Succeeded,自动存档是否成功。
-LocaleChangedEventArgs,string? Previous; string Current,切换前后的语言代码。
-ActionPressedEventArgs,GameInputAction Action,被按下的动作。
-ActionReleasedEventArgs,GameInputAction Action; int HeldFrames,被释放的动作；这次按住了多少帧。
-MapChangedEventArgs,Map2d? Previous; Map2d? Current,"变化前后的当前地图；切图时先 (旧图, null) 再 (null, 新图)。"
-MapEventArgs,Map2d Map,MapClosed / MapActionInitialized / MapActionClosed 共用。
-DayNightChangedEventArgs,bool IsNight,变化后是否夜晚。
-NightLevelChangedEventArgs,float Previous; float Current,夜晚等级前后值。
-DangerLevelChangedEventArgs,float Previous; float Current,危险等级前后值。
-WeatherChangedEventArgs,int PreviousBits; int CurrentBits; bool Has(GameWeather),天气位掩码（逐位对应 GameWeather）。
-StoryEventArgs,EvReader Event,EventOpened / EventClosed 共用；事件名是 Event.name。
-GameMenuEventArgs,UiGameMenu Menu,GameMenuOpened / GameMenuClosed 共用；原版菜单对象全局复用同一个。
-ItemObtainedEventArgs,NelItem Item; int Count; int Grade,获得记录的物品、数量、品级。
-DropCreatedEventArgs,NelItemManager.NelItemDrop Drop; NelItem Item; int Count; int Grade; Vector2 Position,原版掉落物对象及其物品、数量、品级、地图坐标。
-InventoryChangedEventArgs,ItemStorage Storage; NelItem Item; int Count; int Grade,ItemAdded / ItemRemoved 共用；Count 是实际进出的数量，永远为正。
-ItemsTransferredEventArgs,ItemStorage Source; ItemStorage Destination,转移的源与目标存储。
-StorageClearedEventArgs,ItemStorage Storage; int NewCapacityRows,被清空的存储；清空后的容量行数。
-ItemUsedEventArgs,NelItem Item; int Grade; int Result,使用的物品、品级、原版 NelItem.Use 的结果码。
-MoneyChangedEventArgs,GameCurrency Currency; uint Previous; uint Current; long Delta,货币种类、前后余额、变化量。
-QuestChangedEventArgs,string QuestKey; QuestTracker.QuestProgress Progress; int PreviousPhase; int CurrentPhase,QuestStarted / QuestUpdated / QuestCompleted 共用；开始时 PreviousPhase 为 -1。
-QuestRemovedEventArgs,string QuestKey; QuestTracker.QuestProgress Progress,被移除的那一行进度（已不在任何列表里）。
-FocusedQuestChangedEventArgs,QuestTracker.QuestProgress? Progress,新的重点任务；被清空时为 null。
-StoryFlagChangedEventArgs,string Key; int Previous; int Current,剧情标记键与前后值。
-BgmChangedEventArgs,GameBgmTrack? Previous; GameBgmTrack? Current,前后曲目；没有曲目时为 null。
-BgmPlaybackChangedEventArgs,bool IsPlaying,变化后是否在播放。
-SoundPlayedEventArgs,string Cue; SndPlayer Player,经 Audio.Play 播放的 cue 与原版播放器。
-VolumeChangedEventArgs,GameVolumeChannel Channel; int Previous; int Current,音量通道（Master/Sfx/Voice/Bgm）与前后值。
-DamageAppliedEventArgs,M2Attackable Target; int HpDealt; int MpDealt,顶层 applyDamage 结算后体力、魔力的实际损失。
-HpDamageAppliedEventArgs,M2Attackable Target; int Amount; int HpAfter,实际扣掉的体力与剩余体力。
-MpDamageAppliedEventArgs,M2Attackable Target; int Amount; int MpAfter,实际扣掉的魔力与剩余魔力。
-RecoveryAppliedEventArgs,M2Attackable Target; int HpRestored; int MpRestored,实际恢复量。
-KnockbackAppliedEventArgs,M2Attackable Target; float Velocity,原版 addKnockbackVelocity 收到的 v0，带符号（正值往右）。
-StatusChangedEventArgs,M2Attackable Target; SER Status,StatusAdded / StatusRefreshed / StatusRemoved 共用；原版状态效果编号。
-PlayerStateChangedEventArgs,PR Player; PR.STATE Previous; PR.STATE Current,玩家状态机前后状态。
-PlayerEventArgs,PR Player,PlayerDied / PlayerRevived 共用。
-EnemyStateChangedEventArgs,NelEnemy Enemy; NelEnemy.STATE Previous; NelEnemy.STATE Current,敌人状态机前后状态。
-EnemyDiedEventArgs,NelEnemy Enemy,进入死亡状态的敌人。
-EnhancerChangedEventArgs,ENHA.Enhancer Enhancer; bool WasObtained; bool IsObtained; bool WasActive; bool IsActive,插件获得/启用状态前后值。
-SkillChangedEventArgs,PrSkill Skill; bool WasObtained; bool IsObtained; bool WasEnabled; bool IsEnabled; byte PreviousManipBits; byte CurrentManipBits,技能获得/启用/操作方式前后值；manip_bits 的 bit 0 是启用位，bit (n+1) 是第 n 个操作方式。
-枚举与值类型,,
-类型,取值,说明
-GameInputAction,"Left, Right, Up, Down, Jump, Run, Check, Menu, Submit, Cancel, TabLeft, TabRight, Add, Remove, ButtonZ, ButtonX, ButtonC, ButtonA, ButtonS, ButtonD, Shift",游戏动作，对应原版按键槽（KEY.mv*），跟随改键设置。
-GameCurrency,"Gold = 0, Crafts = 1, Juice = 2",与原版 CoinStorage.CTYPE 一一对应。
-GameWeather,"Normal, Wind, Thunder, Mist, Drought, MistDense, Plague",与原版 WeatherItem.WEATHER 一一对应但独立定义。
-GameAutosaveMode,"Normal, Bench, Force",原版自动存档的提示样式与安全检查模式。
-GameEnhancerActivationStatus,"Inactive, Active, NotObtained, StorageUnavailable, NotEnoughSlots, RejectedByState, Failed",插件能否启用的查询结果与 SetActive 的确定结果。
-GameVolumeChannel,"Master, Sfx, Voice, Bgm",VolumeChanged 的音量通道。
-GameBgmTrack,string Timing; string Cue,前台背景音乐曲目（原版用 sheet + cue 两个字符串描述，没有对应对象）。
-GameFacing,"Left, Right",角色朝向；AI 模块的公开 API 使用。
+"General rules | failure semantics, object validity and versions",,
+API member,Signature,Description
+[General] Cannot be done,—,"When it ""cannot be done"" (world not built yet: title screen, loading a save; vanilla refuses, etc.), returns false / null (numeric queries return 0) without throwing."
+[General] Bad arguments,ArgumentException,"Bad arguments such as empty keys, maps that do not exist in this version, undefined enum values or negative amounts throw ArgumentException (including ArgumentNullException, ArgumentOutOfRangeException)."
+[General] Vanilla exceptions,—,"Exceptions thrown by vanilla code propagate to the caller unchanged; CradleLoader does not intercept them, log them or turn them into return values."
+[General] Object validity,—,"No IsValid / invalidation exception: what you get is the vanilla object. Unity objects (M2Mover such as PR, NelEnemy) compare == null as true after being destroyed; character objects are reused by vanilla object pools and Map2d is the same object when reopened, so when holding them across maps, subscribe to MapChanged / MapClosed / WorldEnded and clean up yourself."
+[General] Across versions,—,"CradleLoader is built once per game version, and both builds have identical public signatures; members of vanilla types may differ between the two versions, so mods reference the game assemblies of the matching version directly (if needed, put one build each in the 0.29j/ and 0.30i/ folders of the .cmod)."
+"Static API | input, assets, language",,
+API member,Signature,Description
+[Static | CLAPI.Game.Input] IsHeld,static bool IsHeld(GameInputAction action),Whether the given input action is currently held; actions follow the key binding settings.
+[Static | CLAPI.Game.Input] WasPressed,"static bool WasPressed(GameInputAction action, int bufferFrames = 1)",Whether the given input action was just pressed this frame or within the buffer frames; bufferFrames = 1 means the strict press edge only.
+[Static | CLAPI.Game.Input] WasReleased,"static bool WasReleased(GameInputAction action, int heldFrames = 0)","Whether the given input action was just released this frame; heldFrames requires a minimum hold duration, 0 means no limit."
+[Static | CLAPI.Game.Input] Direction,static Vector2 Direction { get; },"Vector built from the current direction input, X/Y each -1/0/1 (Y positive downward)."
+[Static | CLAPI.Game.Input] ClearState,"static void ClearState(string key, bool onlyPressDown = true)",Clears the current state of the given key (vanilla IN.clearKeyState); an empty key throws ArgumentException.
+[Static | CLAPI.Game.Assets] IsReady,static bool IsReady { get; },"Whether game assets (icons, shaders, fonts, audio sheets) have all finished loading; touching MTRX.OMI and the like before that throws NullReferenceException."
+[Static | CLAPI.Game.Assets] WhenReady,static void WhenReady(Action action),"Runs action once assets are ready: immediately if already ready; otherwise queued and run in registration order in CradleLoader's next per-frame dispatch after they are ready, with exceptions going to the error log. A null action throws ArgumentNullException."
+[Static | CLAPI.Game.Localization] CurrentLocale,static string? CurrentLocale { get; },"Locale code the game currently uses (e.g. ""_""/""en""/""zh-cn""); null while the language table is not loaded yet."
+Static API | world,,
+API member,Signature,Description
+[Static | CLAPI.Game.World] CurrentMap,static Map2d? CurrentMap { get; },"Current map; null when no map is loaded (title screen, loading a save, the gap during a map change)."
+[Static | CLAPI.Game.World] CurrentPlayer,static PR? CurrentPlayer { get; },Player character on the current map; null when not present. The player object is the same across maps.
+[Static | CLAPI.Game.World] ChangeMap,static Map2d? ChangeMap(string mapKey),"Changes to the given map, puts the player at the new map's default position (vanilla's fallback when a transition finds no warp point) and returns the new map; returns null before entering the game world. An empty mapKey or a map that does not exist in this version throws ArgumentException. High-privilege operation: timing of events, fades and saves is not controlled."
+[Static | CLAPI.Game.World] HasMap,static bool HasMap(string mapKey),"Whether the map exists in this version; does not change maps, no side effects. Returns false before entering the game world."
+[Static | CLAPI.Game.World] IsNight,static bool IsNight { get; },Whether it is currently night; false while the day/night controller is not built yet.
+[Static | CLAPI.Game.World] HasWeather,static bool HasWeather(GameWeather weather),Whether the given weather is currently active (several can be active at once); false while the controller is not built yet.
+[Static | CLAPI.Game.World] SetWeather,static bool SetWeather(GameWeather weather),"Forces the weather through vanilla's ""temporary weather"" channel and reads it back to confirm; Normal is treated as clearing the weather. Returns false while the controller is not built yet; an undefined enum value throws ArgumentException."
+[Static | CLAPI.Game.World] ClearWeather,static bool ClearWeather(),Clears the current weather effects; returns false while the controller is not built yet.
+[Static | CLAPI.Game.World] DangerLevel,static float DangerLevel { get; },Current danger level (a 0–10 floating-point scale used for enemy strength); 0 while the controller is not built yet.
+[Static | CLAPI.Game.World] SetDangerBonus,static bool SetDangerBonus(int value),"Sets the manually added danger (0–45, vanilla clamps it); returns false while the controller is not built yet, a negative value throws ArgumentOutOfRangeException."
+[Static | CLAPI.Game.World] SetDark,static bool SetDark(bool enabled),Turns the current map's dark areas on or off (same effect as the vanilla DARK_ACTIVATE/DARK_DEACTIVATE commands; from 0.30 writes intensity 1/0); returns false before entering the game world.
+"Static API | items, storage, currency, stores",,
+API member,Signature,Description
+[Static | CLAPI.Game.Items] Find,static NelItem? Find(string itemKey),"Gets a vanilla item definition by key; returns null if it does not exist in this version or the item table is not built yet (nothing is written to the game log). To add or remove items, call ItemStorage.Add / Reduce directly."
+[Static | CLAPI.Game.Inventory] Main,static ItemStorage? Main { get; },Main inventory; null while the item manager is not built yet.
+[Static | CLAPI.Game.Economy] MaxAmount,static uint MaxAmount { get; },Maximum amount of a single currency that can be held.
+[Static | CLAPI.Game.Economy] GetAmount,static uint GetAmount(GameCurrency currency),Current amount of the given currency; an undefined enum value throws ArgumentException.
+[Static | CLAPI.Game.Economy] Add,"static uint Add(GameCurrency currency, int amount)",Adds to the given currency and returns the balance after the change (vanilla clamps anything over the cap); a negative amount throws ArgumentOutOfRangeException.
+[Static | CLAPI.Game.Economy] Spend,"static bool Spend(GameCurrency currency, int amount)","Deducts the given currency; when the balance is insufficient, nothing is deducted and false is returned (""cannot afford"" is a normal branch); a negative amount throws ArgumentOutOfRangeException."
+[Static | CLAPI.Game.Stores] Find,static StoreManager? Find(string storeKey),Gets a vanilla store by store key; returns null if it does not exist in this version (nothing is written to the game log).
+Static API | plugins and skills,,
+API member,Signature,Description
+[Static | CLAPI.Game.Enhancers] Find,static ENHA.Enhancer? Find(string enhancerKey),Gets a vanilla plugin definition by key; returns null if it does not exist in this version or the catalog has not been read yet.
+[Static | CLAPI.Game.Enhancers] GetAll,static IReadOnlyList<ENHA.Enhancer> GetAll(),"All plugin definitions, in vanilla ENHA.AEh order; returns an empty list while the catalog is not initialized."
+[Static | CLAPI.Game.Enhancers] GetItem,static NelItem? GetItem(ENHA.Enhancer enhancer),Item definition associated with the plugin (key Enhancer_<key>).
+[Static | CLAPI.Game.Enhancers] SlotCapacity,static int SlotCapacity { get; },"Total plugin slots of the current save (number of enhancer_slot in the valuables storage, computed on each call); 0 while no save is loaded."
+[Static | CLAPI.Game.Enhancers] UsedSlots,static int UsedSlots { get; },"Slots used by active plugins (sum of the active entries' cost, computed on each call)."
+[Static | CLAPI.Game.Enhancers] RemainingSlots,static int RemainingSlots { get; },"Remaining slots, never below 0."
+[Static | CLAPI.Game.Enhancers] IsObtained,static bool IsObtained(ENHA.Enhancer enhancer),Whether the current save has obtained the plugin (its associated item is in the enhancer storage).
+[Static | CLAPI.Game.Enhancers] IsActive,static bool IsActive(ENHA.Enhancer enhancer),Whether the plugin is active in the current save (bit 1 of ObtainInfo.top_grade; bit 0 is favorite).
+[Static | CLAPI.Game.Enhancers] GetActivationStatus,static GameEnhancerActivationStatus GetActivationStatus(ENHA.Enhancer enhancer),"Pure query: whether it can be activated now, and the reason if not (not obtained, not enough slots, during a battle boundary, etc.); returns Active if already active."
+[Static | CLAPI.Game.Enhancers] Obtain,"static bool Obtain(ENHA.Enhancer enhancer, bool notify = false)",Obtains the plugin through vanilla NelItemManager.getItem; returns false if already owned or the world is not built yet. notify only controls the vanilla obtain notification.
+[Static | CLAPI.Game.Enhancers] Revoke,static bool Revoke(ENHA.Enhancer enhancer),"Removes the plugin: if active, deactivates it and recalculates first, then removes it from the enhancer storage only; returns whether the state actually changed."
+[Static | CLAPI.Game.Enhancers] SetActive,"static GameEnhancerActivationStatus SetActive(ENHA.Enhancer enhancer, bool active)","Activates/deactivates the plugin and runs the vanilla recalculation (fineEnhancerStorage + resetSkillConnectionWhole), keeping the favorite bit; returns the definite result (Active/Inactive or the rejection reason). EnhancerChanged fires only after the recalculation completes."
+[Static | CLAPI.Game.Skills] Find,static PrSkill? Find(string skillKey),Gets a vanilla skill definition by key; returns null if it does not exist in this version or the catalog has not been read yet.
+[Static | CLAPI.Game.Skills] GetAll,static IReadOnlyList<PrSkill> GetAll(),"All skill definitions, in vanilla catalog order; returns an empty list while the catalog is not initialized."
+[Static | CLAPI.Game.Skills] IsObtained,static bool IsObtained(PrSkill skill),"Whether the current save has obtained the skill (definition-level visible / first_visible, not M2PrSkill.isObtained's ""can this kind of action be used"")."
+[Static | CLAPI.Game.Skills] GetManipulationCount,static int GetManipulationCount(PrSkill skill),Number of configurable control types that can be stored in the save (at most 6); 0 when there is nothing configurable.
+[Static | CLAPI.Game.Skills] Obtain,"static bool Obtain(PrSkill skill, bool enable = true)","Obtains the skill (the first time through vanilla PrSkill.Obtain); if already obtained and enable is true, makes sure it is enabled; then recalculates skill connections. Returns whether the state actually changed."
+[Static | CLAPI.Game.Skills] Revoke,static bool Revoke(PrSkill skill),Removes the skill and clears its enabled state (vanilla ReleaseObtain); returns false for skills not obtained or first_visible skills.
+[Static | CLAPI.Game.Skills] SetEnabled,"static bool SetEnabled(PrSkill skill, bool enabled)","Enables/disables the skill and recalculates connections; returns false if not obtained, already in the target state, disabling an always_enable skill, or vanilla currently forbids the change. Enabling fills in the default control type."
+[Static | CLAPI.Game.Skills] SetManipulationEnabled,"static bool SetManipulationEnabled(PrSkill skill, int option, bool enabled)","Changes one control type and recalculates connections; single-choice skills turn the other options off at the same time, and the last option of an enabled skill cannot be turned off; returns false when the state does not allow it, an out-of-range option throws ArgumentOutOfRangeException."
+"Static API | menus, story events, quests",,
+API member,Signature,Description
+[Static | CLAPI.Game.Menu] IsOpen,static bool IsOpen { get; },Whether the game menu is actually active right now; a queued open request does not count.
+[Static | CLAPI.Game.Menu] Current,static UiGameMenu? Current { get; },The currently active vanilla game menu; null when none is active (including while an open request is still queued).
+[Static | CLAPI.Game.Menu] Open,static bool Open(),"Opens the game menu through the vanilla menu_open request flow; returns true when the request is accepted (including already open or already queued), false when the world is not ready or the current state does not allow it. Rely on GameMenuOpened for when it really opens; to close, call UiGameMenu.deactivate() directly."
+[Static | CLAPI.Game.Menu] AddCategory,"static int AddCategory(string displayName, Action<UiBoxDesigner> buildContent, Func<bool>? canEnter = null, int insertIndex = -1)",Appends a custom category on the left side of the game menu (the former CLAPI.GameMenu.AddCategory was merged here) and returns the assigned CATEG value (starting from 12); a null buildContent or an invalid insert position throws ArgumentException.
+[Static | CLAPI.Game.Events] Start,static EvReader Start(string eventKey),"Puts the event at the end of the event stack and returns the vanilla event reader; starts immediately if no event is running. Rely on EventOpened for when it really starts running; an empty eventKey throws ArgumentException. The running event is EV.curEv; read and write content tables, skip settings, etc. on vanilla EV directly."
+[Static | CLAPI.Game.Events] Change,static EvReader? Change(string eventKey),Inserts the event at the top of the stack and ends the current event so that it runs next; returns null if the current event refuses to close (the new event still waits at the top of the stack).
+[Static | CLAPI.Game.Quests] Tracker,static QuestTracker? Tracker { get; },"Vanilla quest tracker; null while the world is not built yet. To advance phases, call Tracker.updateQuest(...) directly."
+[Static | CLAPI.Game.Quests] Find,static QuestTracker.Quest? Find(string questKey),Gets a vanilla quest definition by key; returns null if it does not exist in this version or the quest system is not built yet (nothing is written to the game log).
+[Static | CLAPI.Game.Quests] GetProgress,"static QuestTracker.QuestProgress? GetProgress(string questKey, bool includeFinished = true)",The quest's progress row in the tracker lists; null if it is not in the active list (nor in the finished list when includeFinished is true).
+[Static | CLAPI.Game.Quests] Remove,"static bool Remove(string questKey, bool alsoFinished = false)","Same as vanilla QuestTracker.remove: always removes from the active list, and also from the finished list when alsoFinished is true; returns whether anything was actually removed (QuestRemoved fires when it is). An empty questKey throws ArgumentException."
+Static API | story progress and saving,,
+API member,Signature,Description
+[Static | CLAPI.Game.Progress] IsReady,static bool IsReady { get; },Whether the global flag system has been initialized; it is empty before a save is loaded.
+[Static | CLAPI.Game.Progress] IsFlagDefined,static bool IsFlagDefined(string key),Whether the current game version defines this named global flag key; ask before writing.
+[Static | CLAPI.Game.Progress] GetFlag,static bool GetFlag(string key),Reads a named global flag; returns false for undefined keys.
+[Static | CLAPI.Game.Progress] SetFlag,"static bool SetFlag(string key, bool value)","Writes a named global flag and returns whether it was actually written; for an undefined key no bit is changed (the storage is a bit array, and undefined keys would land on arbitrary indices)."
+[Static | CLAPI.Game.Progress] IsCounterDefined,static bool IsCounterDefined(string key),Whether the current game version defines this named global counter key.
+[Static | CLAPI.Game.Progress] GetCounter,static uint GetCounter(string key),Reads a named global counter; returns 0 for undefined keys.
+[Static | CLAPI.Game.Progress] SetCounter,"static bool SetCounter(string key, uint value)",Writes a named global counter and returns whether it was actually written; does nothing for undefined keys.
+[Static | CLAPI.Game.Progress] GetStoryFlag,static int GetStoryFlag(string key),Reads the integer value of a story flag; returns 0 if the key does not exist.
+[Static | CLAPI.Game.Progress] SetStoryFlag,"static bool SetStoryFlag(string key, int value)",Writes a story flag and returns whether it was actually written; StoryFlagChanged fires when the value changes. A value outside 0–255 throws ArgumentOutOfRangeException (vanilla stores it as a byte and clamps out-of-range values; this rejects them instead).
+[Static | CLAPI.Game.Progress] SetMainProgress,static bool SetMainProgress(int value),"Advances the main progress (vanilla PVV, non-absolute mode); returns whether it was actually written."
+[Static | CLAPI.Game.Save] RequestAutosave,static bool RequestAutosave(GameAutosaveMode mode = GameAutosaveMode.Normal),"Requests one vanilla autosave; the write completes before the call returns. Returns false when the world is not built yet or vanilla refuses. Force mode skips the canSave check, so the caller must make sure the state is safe first."
+Static API | audio,,
+API member,Signature,Description
+[Static | CLAPI.Game.Audio] Play,"static SndPlayer? Play(string cue, bool loop = false)","Plays a sound effect on a newly created vanilla player and returns it; returns null when the number of concurrent sounds has hit the cap (32) or vanilla failed to start it. With loop true, the player is restarted automatically when it stops (a looping sound stopping usually means CRI took its voice); stop it with Audio.Stop, since calling the player's own Stop gets it restarted. Non-looping players are reclaimed (Dispose) by CradleLoader when finished, and all are reclaimed when the world unloads; do not use them afterwards. For volume, read and write vanilla SND.volume etc. directly."
+[Static | CLAPI.Game.Audio] Stop,"static bool Stop(SndPlayer player)",Stops and reclaims a player returned by Play; use it to stop looping sounds. Returns false if the player was not created by Play or has already been reclaimed.
+[Static | CLAPI.Game.Audio.Bgm] Load,"static bool Load(string timing, string cue)","Loads the given background music resource; returns false while the audio system is not initialized, an empty cue throws ArgumentException."
+[Static | CLAPI.Game.Audio.Bgm] Play,static bool Play(),Starts playing the loaded background music.
+[Static | CLAPI.Game.Audio.Bgm] Stop,static bool Stop(),Stops the current background music.
+[Static | CLAPI.Game.Audio.Bgm] FadeIn,static bool FadeIn(float seconds),Fades the current background music in over the given number of seconds.
+[Static | CLAPI.Game.Audio.Bgm] FadeOut,static bool FadeOut(float seconds),Fades the current background music out and stops it over the given number of seconds.
+[Static | CLAPI.Game.Audio.Bgm] Replace,"static bool Replace(string timing, string cue, bool immediate = false)","Replaces the current background music with the given track; with immediate true, no fades are applied."
+[Static | CLAPI.Game.Audio.Bgm] IsPlaying,static bool IsPlaying { get; },Whether background music is currently playing.
+[Static | CLAPI.Game.Audio.Bgm] CurrentTrack,static GameBgmTrack? CurrentTrack { get; },"Track of the current foreground background music (Timing, Cue); null when there is no track."
+"Callback events | C# static events (EventHandler<TData>), += to subscribe, -= to unsubscribe",,
+API member,Signature,Description
+[Static | CLAPI.Game.Callbacks] Static events,static event EventHandler<TData> EventName,"All events are static, sender is always null, and payload fields are vanilla objects. Events that vanilla raises on instances (a character being hit, items going in or out of a storage, ...) are static too; filter by the object in the payload yourself. They are never unsubscribed automatically; mods must -= themselves when unloading."
+[Static | CLAPI.Game.Callbacks] Synchronous dispatch,—,"Subscribers are called right when vanilla writes the value, inside the vanilla call stack, so objects in the payload are guaranteed to be alive at that moment. The cost is that subscribers run in the middle of vanilla logic: do not do heavy work in a callback, and do not trigger the same kind of event again from it; queue work that must wait for vanilla to finish to the next frame yourself."
+[Static | CLAPI.Game.Callbacks] Exception isolation,—,Each subscriber gets its own try/catch; exceptions it throws go to the error log through CLAPI.Errors.Report and affect neither other subscribers nor vanilla logic.
+[Static | CLAPI.Game.Callbacks] Value-changed events,—,"""Value changed"" events for balance, language, volume, weather/day-night/danger, BGM, focused quest, plugins, skills, player/enemy state, etc. compare old and new values when the outermost vanilla write method exits, and fire only if the value changed; if a subscriber changes the same state again in its callback, one more comparison runs after the current round of publishing (at most 8 rounds). Changes made while a new game or a loaded save rebuilds the whole world are not published: initial values from the save do not count as a change."
+Static events | 53 (CLAPI.Game.Callbacks.EventName),,
+Event name,Event type / payload,When it fires
+[Static event] WorldStarted,EventHandler<WorldStartedEventArgs>,"Fires after the world is built: only once for a new game or a loaded save (including loading from the game menu); the data (save, inventory, player) is already in place, and the map opens afterwards (see MapChanged)."
+[Static event] WorldEnded,EventHandler<WorldEndedEventArgs>,"Fires before the world unloads: on returning to the title, or before the current world is discarded when loading a save from the game menu. Paired with WorldStarted."
+[Static event] SaveFailed,EventHandler<SaveFailedEventArgs>,"Fires after a save fails to load (vanilla then falls back to a new game, and WorldStarted's IsFromSave is false)."
+[Static event] SaveWritten,EventHandler<SaveWrittenEventArgs>,Fires after a save file write finishes; check Succeeded for the outcome.
+[Static event] AutosaveCompleted,EventHandler<AutosaveCompletedEventArgs>,Fires after the autosave flow finishes.
+[Static event] LocaleChanged,EventHandler<LocaleChangedEventArgs>,Fires after the game language switch completes.
+[Static event] ActionPressed,EventHandler<ActionPressedEventArgs>,Fires after any input action is pressed.
+[Static event] ActionReleased,EventHandler<ActionReleasedEventArgs>,Fires after any input action is released.
+[Static event] MapChanged,EventHandler<MapChangedEventArgs>,"Fires after the current map changes. The game changes maps in two steps: it closes the old map first (Current is null) and then opens the new map (Previous is null), so one map change is received twice; returning to the title has only the closing one. The opening one happens in the middle of the vanilla map change, and the player may not be in position yet."
+[Static event] MapClosed,EventHandler<MapEventArgs>,Fires after any map finishes closing (including non-current maps such as submaps; filter by Map yourself).
+[Static event] MapActionInitialized,EventHandler<MapEventArgs>,"Fires after the current map's action logic finishes initializing (once after opening, and again after the chip atlas is rebuilt)."
+[Static event] MapActionClosed,EventHandler<MapEventArgs>,"Fires after the current map's action logic closes (when the map closes, when the chip atlas is rebuilt)."
+[Static event] DayNightChanged,EventHandler<DayNightChangedEventArgs>,Fires after the day/night state changes.
+[Static event] NightLevelChanged,EventHandler<NightLevelChangedEventArgs>,Fires after the night level changes.
+[Static event] DangerLevelChanged,EventHandler<DangerLevelChangedEventArgs>,Fires after the danger level changes.
+[Static event] WeatherChanged,EventHandler<WeatherChangedEventArgs>,Fires after the current weather combination changes.
+[Static event] EventOpened,EventHandler<StoryEventArgs>,Fires when a story event passes its opening check and actually starts running; merely being put on the event stack does not count.
+[Static event] EventClosed,EventHandler<StoryEventArgs>,"Fires after a story event that raised EventOpened ends. Vanilla uses the same exit for finishing normally, being stopped and being switched away, so they cannot be told apart and the payload does not carry that distinction."
+[Static event] GameMenuOpened,EventHandler<GameMenuEventArgs>,Fires after the game menu finishes opening.
+[Static event] GameMenuClosed,EventHandler<GameMenuEventArgs>,Fires after the game menu closes.
+[Static event] ItemObtained,EventHandler<ItemObtainedEventArgs>,Fires after an item is recorded as obtained (vanilla NelItemManager.getItem).
+[Static event] DropCreated,EventHandler<DropCreatedEventArgs>,Fires after a drop is created on the map.
+[Static event] ItemAdded,EventHandler<InventoryChangedEventArgs>,Fires after items are actually added to any storage (dry runs do not count); filter by Storage yourself.
+[Static event] ItemRemoved,EventHandler<InventoryChangedEventArgs>,Fires after items are actually removed from any storage; the count is the difference between before and after.
+[Static event] ItemsTransferred,EventHandler<ItemsTransferredEventArgs>,Fires after an item transfer between two storages completes.
+[Static event] StorageCleared,EventHandler<StorageClearedEventArgs>,"Fires after a non-empty storage is cleared; does not fire if it was already empty, during the rebuild for a new game or loaded save, or on whole overwrites by copyFrom/readBinaryFrom."
+[Static event] ItemUsed,EventHandler<ItemUsedEventArgs>,Fires after an item is actually used (non-zero result code).
+[Static event] MoneyChanged,EventHandler<MoneyChangedEventArgs>,Fires after any currency balance actually changes.
+[Static event] QuestStarted,EventHandler<QuestChangedEventArgs>,Fires after a quest enters the tracker list for the first time.
+[Static event] QuestUpdated,EventHandler<QuestChangedEventArgs>,"Fires after a quest phase actually changes, covering every vanilla path that changes phases; it also fires when vanilla moves the phase back because collected items are insufficient."
+[Static event] QuestCompleted,EventHandler<QuestChangedEventArgs>,Fires after a quest phase reaches the completed phase for the first time (right after the QuestUpdated of the same change).
+[Static event] QuestRemoved,EventHandler<QuestRemovedEventArgs>,Fires after a quest's progress row is actually removed; does not fire when nothing was removed.
+[Static event] FocusedQuestChanged,EventHandler<FocusedQuestChangedEventArgs>,Fires after the focused quest at the top of the quest bar changes.
+[Static event] StoryFlagChanged,EventHandler<StoryFlagChangedEventArgs>,Fires after a story flag value actually changes.
+[Static event] BgmChanged,EventHandler<BgmChangedEventArgs>,Fires after the current background music track changes.
+[Static event] BgmPlaybackChanged,EventHandler<BgmPlaybackChangedEventArgs>,"Fires after the background music play/stop state changes. The playback state is advanced by the CRI player itself, with no managed write point, so it is read in vanilla's per-frame BGM update."
+[Static event] SoundPlayed,EventHandler<SoundPlayedEventArgs>,Fires after a sound effect played through Audio.Play successfully starts playing.
+[Static event] VolumeChanged,EventHandler<VolumeChangedEventArgs>,Fires after the value of any volume channel changes.
+[Static event] DamageApplied,EventHandler<DamageAppliedEventArgs>,Fires after a top-level damage resolution (applyDamage) on the player or an enemy causes an actual loss.
+[Static event] HpDamageApplied,EventHandler<HpDamageAppliedEventArgs>,Fires after any character actually loses HP.
+[Static event] MpDamageApplied,EventHandler<MpDamageAppliedEventArgs>,Fires after any character actually loses MP.
+[Static event] RecoveryApplied,EventHandler<RecoveryAppliedEventArgs>,Fires after any character actually recovers HP or MP.
+[Static event] KnockbackApplied,EventHandler<KnockbackAppliedEventArgs>,Fires after a knockback velocity is applied to the player or an enemy.
+[Static event] StatusAdded,EventHandler<StatusChangedEventArgs>,Fires after any character gains a new status effect.
+[Static event] StatusRefreshed,EventHandler<StatusChangedEventArgs>,Fires after an existing status effect on any character is refreshed.
+[Static event] StatusRemoved,EventHandler<StatusChangedEventArgs>,Fires after a status effect is removed from any character.
+[Static event] PlayerStateChanged,EventHandler<PlayerStateChangedEventArgs>,Fires after the player state machine's state actually changes.
+[Static event] PlayerDied,EventHandler<PlayerEventArgs>,Fires after the player enters the dead state.
+[Static event] PlayerRevived,EventHandler<PlayerEventArgs>,Fires after the player recovers from the dead state.
+[Static event] EnemyStateChanged,EventHandler<EnemyStateChangedEventArgs>,Fires after an enemy state machine's state actually changes.
+[Static event] EnemyDied,EventHandler<EnemyDiedEventArgs>,Fires after an enemy enters the dead state.
+[Static event] EnhancerChanged,EventHandler<EnhancerChangedEventArgs>,Fires after a plugin's obtained or active state actually changes; vanilla recalculation has already completed at dispatch.
+[Static event] SkillChanged,EventHandler<SkillChangedEventArgs>,"Fires after a skill's obtained state, enabled state or control types actually change; vanilla skill connection recalculation has already completed at dispatch."
+"Event payloads | fields (all derive from GameEventArgs, with the common field int Frame: the Unity frame number when the event happened)",,
+Payload type,Fields,Description
+WorldStartedEventArgs,bool IsFromSave,Whether entered by loading a save; false for a new game (including the new game vanilla falls back to after a failed load).
+WorldEndedEventArgs,—,No extra fields.
+SaveFailedEventArgs,int Slot; string? Reason,Save slot (-1 if unknown); failure reason (null when vanilla gives none).
+SaveWrittenEventArgs,int Slot; bool Succeeded,Save slot (-1 if unknown); whether the write succeeded.
+AutosaveCompletedEventArgs,bool Succeeded,Whether the autosave succeeded.
+LocaleChangedEventArgs,string? Previous; string Current,Language codes before and after the switch.
+ActionPressedEventArgs,GameInputAction Action,The action that was pressed.
+ActionReleasedEventArgs,GameInputAction Action; int HeldFrames,The action that was released; how many frames it was held this time.
+MapChangedEventArgs,Map2d? Previous; Map2d? Current,"Current map before and after the change; a map change gives (old map, null) first, then (null, new map)."
+MapEventArgs,Map2d Map,Shared by MapClosed / MapActionInitialized / MapActionClosed.
+DayNightChangedEventArgs,bool IsNight,Whether it is night after the change.
+NightLevelChangedEventArgs,float Previous; float Current,Night level before and after.
+DangerLevelChangedEventArgs,float Previous; float Current,Danger level before and after.
+WeatherChangedEventArgs,int PreviousBits; int CurrentBits; bool Has(GameWeather),Weather bit masks (one bit per GameWeather).
+StoryEventArgs,EvReader Event,Shared by EventOpened / EventClosed; the event name is Event.name.
+GameMenuEventArgs,UiGameMenu Menu,Shared by GameMenuOpened / GameMenuClosed; vanilla reuses one menu object globally.
+ItemObtainedEventArgs,NelItem Item; int Count; int Grade,"The item recorded as obtained, count, grade."
+DropCreatedEventArgs,NelItemManager.NelItemDrop Drop; NelItem Item; int Count; int Grade; Vector2 Position,"The vanilla drop object and its item, count, grade, map coordinates."
+InventoryChangedEventArgs,ItemStorage Storage; NelItem Item; int Count; int Grade,"Shared by ItemAdded / ItemRemoved; Count is the amount actually moved in or out, always positive."
+ItemsTransferredEventArgs,ItemStorage Source; ItemStorage Destination,Source and destination storages of the transfer.
+StorageClearedEventArgs,ItemStorage Storage; int NewCapacityRows,The storage that was cleared; capacity rows after clearing.
+ItemUsedEventArgs,NelItem Item; int Grade; int Result,"The item used, grade, the result code of vanilla NelItem.Use."
+MoneyChangedEventArgs,GameCurrency Currency; uint Previous; uint Current; long Delta,"Currency type, balance before and after, change amount."
+QuestChangedEventArgs,string QuestKey; QuestTracker.QuestProgress Progress; int PreviousPhase; int CurrentPhase,Shared by QuestStarted / QuestUpdated / QuestCompleted; PreviousPhase is -1 when starting.
+QuestRemovedEventArgs,string QuestKey; QuestTracker.QuestProgress Progress,The removed progress row (no longer in any list).
+FocusedQuestChangedEventArgs,QuestTracker.QuestProgress? Progress,The new focused quest; null when cleared.
+StoryFlagChangedEventArgs,string Key; int Previous; int Current,Story flag key and values before and after.
+BgmChangedEventArgs,GameBgmTrack? Previous; GameBgmTrack? Current,Tracks before and after; null when there is no track.
+BgmPlaybackChangedEventArgs,bool IsPlaying,Whether it is playing after the change.
+SoundPlayedEventArgs,string Cue; SndPlayer Player,The cue played through Audio.Play and the vanilla player.
+VolumeChangedEventArgs,GameVolumeChannel Channel; int Previous; int Current,Volume channel (Master/Sfx/Voice/Bgm) and values before and after.
+DamageAppliedEventArgs,M2Attackable Target; int HpDealt; int MpDealt,Actual HP and MP lost after top-level applyDamage resolution.
+HpDamageAppliedEventArgs,M2Attackable Target; int Amount; int HpAfter,HP actually deducted and HP remaining.
+MpDamageAppliedEventArgs,M2Attackable Target; int Amount; int MpAfter,MP actually deducted and MP remaining.
+RecoveryAppliedEventArgs,M2Attackable Target; int HpRestored; int MpRestored,Amounts actually recovered.
+KnockbackAppliedEventArgs,M2Attackable Target; float Velocity,"The v0 received by vanilla addKnockbackVelocity, signed (positive is rightward)."
+StatusChangedEventArgs,M2Attackable Target; SER Status,Shared by StatusAdded / StatusRefreshed / StatusRemoved; vanilla status effect ID.
+PlayerStateChangedEventArgs,PR Player; PR.STATE Previous; PR.STATE Current,Player state machine state before and after.
+PlayerEventArgs,PR Player,Shared by PlayerDied / PlayerRevived.
+EnemyStateChangedEventArgs,NelEnemy Enemy; NelEnemy.STATE Previous; NelEnemy.STATE Current,Enemy state machine state before and after.
+EnemyDiedEventArgs,NelEnemy Enemy,The enemy that entered the dead state.
+EnhancerChangedEventArgs,ENHA.Enhancer Enhancer; bool WasObtained; bool IsObtained; bool WasActive; bool IsActive,Plugin obtained/active state before and after.
+SkillChangedEventArgs,PrSkill Skill; bool WasObtained; bool IsObtained; bool WasEnabled; bool IsEnabled; byte PreviousManipBits; byte CurrentManipBits,"Skill obtained/enabled/control type values before and after; bit 0 of manip_bits is the enabled bit, bit (n+1) is the n-th control type."
+Enums and value types,,
+Type,Values,Description
+GameInputAction,"Left, Right, Up, Down, Jump, Run, Check, Menu, Submit, Cancel, TabLeft, TabRight, Add, Remove, ButtonZ, ButtonX, ButtonC, ButtonA, ButtonS, ButtonD, Shift","Game actions, mapped to vanilla key slots (KEY.mv*), following key binding settings."
+GameCurrency,"Gold = 0, Crafts = 1, Juice = 2",Maps one-to-one to vanilla CoinStorage.CTYPE.
+GameWeather,"Normal, Wind, Thunder, Mist, Drought, MistDense, Plague",Maps one-to-one to vanilla WeatherItem.WEATHER but is defined independently.
+GameAutosaveMode,"Normal, Bench, Force",Vanilla autosave notification style and safety check mode.
+GameEnhancerActivationStatus,"Inactive, Active, NotObtained, StorageUnavailable, NotEnoughSlots, RejectedByState, Failed","Result of querying whether a plugin can be activated, and the definite result of SetActive."
+GameVolumeChannel,"Master, Sfx, Voice, Bgm",Volume channels of VolumeChanged.
+GameBgmTrack,string Timing; string Cue,"Foreground background music track (vanilla describes it with two strings, sheet + cue, and has no corresponding object)."
+GameFacing,"Left, Right",Character facing; used by the AI module's public API.

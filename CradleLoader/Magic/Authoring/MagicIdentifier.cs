@@ -4,19 +4,19 @@ using System.Text.RegularExpressions;
 namespace CradleLoader.Magic.Authoring
 {
     /// <summary>
-    /// 名字规则的定义处：类名、命名空间段、自定义属性名与字符串魔法 Id。
-    /// 编辑器、生成器、游戏侧注册期共用同一批正则，不允许各自手写。
+    /// Where the naming rules are defined: class names, namespace segments, custom property names and string magic Ids.
+    /// The editor, the generator and game-side registration share the same regexes; none may hand-write its own.
     /// </summary>
     public static class MagicIdentifier
     {
         private static readonly Regex CSharpIdentifier =
             new Regex(@"^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.CultureInvariant);
 
-        /// <summary>字符串 Id 至少两段，用点分隔；每段本身是合法 C# 标识符。</summary>
+        /// <summary>A string Id has at least two dot-separated segments; each segment is a valid C# identifier.</summary>
         private static readonly Regex MagicId =
             new Regex(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+$", RegexOptions.CultureInvariant);
 
-        /// <summary>C# 关键字。类名、命名空间段、自定义属性名不能是关键字，否则生成的代码编译不过。</summary>
+        /// <summary>C# keywords. Class names, namespace segments and custom property names cannot be keywords, or the generated code does not compile.</summary>
         private static readonly string[] ReservedWords =
         {
             "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked",
@@ -48,11 +48,11 @@ namespace CradleLoader.Magic.Authoring
             return false;
         }
 
-        /// <summary>合法 C# 标识符，且不是关键字。用于类名、自定义属性名。</summary>
+        /// <summary>A valid C# identifier that is not a keyword. Used for class names and custom property names.</summary>
         public static bool IsValidName(string value) =>
             !string.IsNullOrEmpty(value) && CSharpIdentifier.IsMatch(value) && !IsReservedWord(value);
 
-        /// <summary>点分命名空间，每段都要过 <see cref="IsValidName"/>。</summary>
+        /// <summary>Dotted namespace; every segment must pass <see cref="IsValidName"/>.</summary>
         public static bool IsValidNamespace(string value)
         {
             if (string.IsNullOrEmpty(value))
@@ -71,7 +71,7 @@ namespace CradleLoader.Magic.Authoring
             return true;
         }
 
-        /// <summary>字符串魔法 Id：至少两段的点分名，例如 <c>local.magic</c>。</summary>
+        /// <summary>String magic Id: a dotted name with at least two segments, e.g. <c>local.magic</c>.</summary>
         public static bool IsValidMagicId(string value) =>
             !string.IsNullOrEmpty(value) && MagicId.IsMatch(value);
     }

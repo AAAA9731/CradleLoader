@@ -3,13 +3,13 @@ using CradleLoader.Content;
 namespace CradleLoader.Localization
 {
     /// <summary>
-    /// 扫描已加载插件程序集里标了 <see cref="ClangAutoRegistrationAttribute"/> 的类，逐个构造实例并调用
-    /// <see cref="IClangRegistrar.Register"/>，把 <c>.clang</c> 生成的文案登记进文案表。
-    /// 发现＋调用交给 <see cref="ContentRegistrarScanner"/>。
+    /// Scans loaded plugin assemblies for classes marked with <see cref="ClangAutoRegistrationAttribute"/>, constructs each and calls
+    /// <see cref="IClangRegistrar.Register"/>, registering strings generated from <c>.clang</c> in the string table.
+    /// Discovery and invocation are done by <see cref="ContentRegistrarScanner"/>.
     /// </summary>
     internal static class ClangRegistryScanner
     {
-        /// <summary>由 <c>Plugin.Start</c> 调用一次：此时所有插件已完成 Awake，内置文案也早已登记。</summary>
+        /// <summary>Called once by <c>Plugin.Start</c>: all plugins have finished Awake and built-in strings were registered long before.</summary>
         internal static void ScanAll()
         {
             int count = ContentRegistrarScanner.ScanAndRun<ClangAutoRegistrationAttribute, IClangRegistrar>(

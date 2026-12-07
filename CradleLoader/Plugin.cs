@@ -20,11 +20,11 @@ namespace CradleLoader
 
             Logger = base.Logger;
 
-            // 设置要到 Start 才载入，控制台要等那时才开：先把启动期的警告和错误存下来，控制台第一次开时补进去。
+            // Settings only load in Start, so the console can only open then: store startup warnings and errors first and add them when the console first opens.
             DevConsole.ConsoleLog.StartBuffering();
 
-            // 游戏版本与构建目标不一致时什么都不启动：各模块、补丁和每帧泵都可能碰到已改变的游戏成员。
-            // 提示框由另一个组件（GameVersionNotice）绘制；禁用本组件后 Start、Update、LateUpdate 都不会再被调用。
+            // When the game version differs from the build target nothing starts: modules, patches and per-frame pumps could all touch changed game members.
+            // The notice is drawn by another component (GameVersionNotice); once this component is disabled, Start, Update and LateUpdate are no longer called.
             string versionProblem = Infra.GameVersionGuard.Check();
             if (versionProblem != null)
             {
@@ -39,18 +39,18 @@ namespace CradleLoader
                 Logger.LogWarning($"[CradleLoader] Could not verify the game version (built for {Infra.GameVersionGuard.BuiltFor ?? "?"}, running {Infra.GameVersionGuard.Running ?? "?"}).");
             }
 
-            // 全局错误捕获最先装上：后面任何一步失败都能留下记录。
+            // Install global error capture first, so a failure in any later step leaves a record.
             Errors.ErrorCapture.Install();
 
-            // 目录建不出来不该把整个 Awake 掀掉，否则 Unity 不会再调 Start，子系统全部起不来。
+            // Failing to create folders must not sink the whole Awake; otherwise Unity never calls Start and no subsystem comes up.
             CLAPI.Errors.Guard(
                 CLAPI.Paths.EnsureDirectories,
                 "creating the CradleLoader directory structure");
 
-            // 模组包已由预加载器装进 plugins，BepInEx 会在本插件之后加载它们；这里先读状态文件建包列表，模组的 Awake 里就能查到自己的包。
+            // The preloader has installed mod packages into plugins, and BepInEx loads them after this plugin; read the state file now to build the package list, so mods can find their own package in Awake.
             CLAPI.Errors.Guard(Loader.Packages.ModPackageLoader.Install, "installing the mod package loader");
 
-            // 内置文案（核心与各模块的全部文案表）在 Awake 一次登记完，早于一切 .clang，之后任何时候查都查得到。
+            // Built-in strings (all string tables of the core and modules) are registered once in Awake, before any .clang, so they can be looked up at any time afterwards.
             Localization.BuiltinTexts.RegisterAll();
 
             harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
@@ -59,7 +59,7 @@ namespace CradleLoader
             Logger.LogMessage(Logo);
         }
 
-        /// <summary>逐个类应用 Harmony 补丁而非一把 <c>PatchAll()</c>：后者全有全无，一个补丁坏了会连累其它子系统全不起来；逐类应用则坏一个报错跳过，其余照常。</summary>
+        /// <summary>Applies Harmony patches class by class instead of one <c>PatchAll()</c>: the latter is all or nothing, so one broken patch would keep every other subsystem from coming up; class by class, a broken one reports an error and is skipped while the rest work.</summary>
         private void PatchAllIndividually()
         {
             int applied = 0;
@@ -68,7 +68,7 @@ namespace CradleLoader
             {
                 try
                 {
-                    // 没标 [HarmonyPatch] 的类型，Patch() 是空操作。
+                    // For types without [HarmonyPatch], Patch() is a no-op.
                     if (harmony.CreateClassProcessor(type).Patch() != null)
                     {
                         applied++;
@@ -85,8 +85,8 @@ namespace CradleLoader
         }
 
         /// <summary>
-        /// 各模块在这里初始化：此时所有插件都已 Awake，扫描模组内容不会漏。顺序就是依赖关系：最先登记 <c>[CLSaveData]</c>，Magic 的图片要用 Res；
-        /// 设置项最后扫描，所以各模块 Initialize 期间 <c>[CLSetting]</c> 字段还是默认值，要在值载入后做事用 <see cref="Settings.CLSettingGroupAttribute.OnLoaded"/>。
+        /// Modules initialize here: all plugins have run Awake, so scanning mod content misses nothing. The order follows dependencies: <c>[CLSaveData]</c> is registered first, Magic images need Res;
+        /// settings are scanned last, so <c>[CLSetting]</c> fields still hold defaults during each module's Initialize; to act after values load, use <see cref="Settings.CLSettingGroupAttribute.OnLoaded"/>.
         /// </summary>
         private void Start()
         {
@@ -106,11 +106,11 @@ namespace CradleLoader
 
             CLAPI.Errors.Guard(Settings.SettingsAttributeScanner.ScanAll, "scanning [CLSetting] declarations");
 
-            // 全部内容登记完了，最后通知各模组包的入口类。
+            // All content is registered; finally notify each mod package's entry class.
             CLAPI.Errors.Guard(Loader.Packages.ModPackageLoader.NotifyDataLoaded, "notifying mod packages that data is loaded");
         }
 
-        /// <summary>CradleLoader 自己的每帧派发点：先把补丁在游戏里当场入队的回调派发出去，再推进各模块。</summary>
+        /// <summary>CradleLoader's own per-frame dispatch point: first dispatches callbacks that patches queued on the spot in game, then advances each module.</summary>
         private void Update()
         {
             Step(API.GameSessionRuntime.Pump, "GameSessionRuntime.Pump");
@@ -118,7 +118,7 @@ namespace CradleLoader
             Step(Map.MapModule.Update, "Map.Update");
         }
 
-        /// <summary>所有 Update 跑完之后再泵一次，此时读相机位置、角色坐标等"别人算完的结果"才准。</summary>
+        /// <summary>Pumps once more after all Updates have run, when "results others computed" such as camera position and character coordinates are final.</summary>
         private void LateUpdate()
         {
             Step(API.GameSessionRuntime.PumpLate, "GameSessionRuntime.PumpLate");
@@ -127,8 +127,8 @@ namespace CradleLoader
         }
 
         /// <summary>
-        /// 每帧子步骤的异常隔离：一个抛异常只上报，后面的照常执行，不会整帧跳过。
-        /// 传入的都是静态方法组，C# 会缓存委托，每帧不分配。
+        /// Per-frame sub-step exception isolation: one that throws is only reported, the following ones still run, and the frame is not skipped.
+        /// Everything passed in is a static method group, which C# caches as a delegate, so nothing is allocated per frame.
         /// </summary>
         static void Step(Action step, string what)
         {

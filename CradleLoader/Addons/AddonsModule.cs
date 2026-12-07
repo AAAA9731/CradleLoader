@@ -1,9 +1,9 @@
 namespace CradleLoader.Addons
 {
-    /// <summary>自定义物品、插件与技能扩展：扫描模组声明并建目录。</summary>
+    /// <summary>Custom items, plugins and skills: scans mod declarations and builds the catalog.</summary>
     internal static class AddonsModule
     {
-        /// <summary>重复调用无副作用（目录建好后直接返回）。</summary>
+        /// <summary>Calling it again has no side effect (returns immediately once the catalog is built).</summary>
         internal static void Initialize() => AddonRuntime.Initialize(CLAPI.Modules.PluginAssemblies);
     }
 }

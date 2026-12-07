@@ -9,8 +9,8 @@ using UnityEngine;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 阵营表、躯体的阵营覆盖与换色。阵营决定敌对关系，也影响原版命中：HITTYPE 的 PR、EN 两位由 <see cref="SideBits"/> 从阵营换算，
-/// 原版射线的否决由 <see cref="Vetoes"/> 处理。
+/// Faction table, per-body faction overrides and recoloring. Factions decide hostility and also affect vanilla hits: the PR and EN bits of HITTYPE are converted from the faction by <see cref="SideBits"/>,
+/// and vetoing vanilla rays is handled by <see cref="Vetoes"/>.
 /// </summary>
 internal static class AiFactions
 {
@@ -19,8 +19,8 @@ internal static class AiFactions
     internal const string Neutral = "neutral";
 
     /// <summary>
-    /// 覆盖项：阵营、身体色调、光晕颜色、原版搜索委托都为空时删掉。<see cref="Map"/> 为 null 的（玩家，跨图存在）只在躯体 destruct 时删；
-    /// 其余在所在地图关闭时删。<see cref="OriginalSearch"/> 在阵营覆盖期间保存原版的 FD_SearchPlayer，清除覆盖时还原。
+    /// Override entry: removed when faction, body tint, aura color and vanilla search delegate are all empty. Entries with a null <see cref="Map"/> (the player, who exists across maps) are removed only when the body is destructed;
+    /// others when their map closes. <see cref="OriginalSearch"/> keeps the vanilla FD_SearchPlayer while a faction override is in place and is restored when the override is cleared.
     /// </summary>
     internal sealed class Entry
     {
@@ -36,17 +36,17 @@ internal static class AiFactions
     static readonly Dictionary<M2Mover, Entry> entries = new Dictionary<M2Mover, Entry>(new MoverComparer());
     static bool subscribed;
 
-    /// <summary>己方魔物的默认色调（浅蓝）。乘在原版顶点色上。</summary>
+    /// <summary>Default tint of allied monsters (light blue). Multiplied with the vanilla vertex color.</summary>
     internal static Color DefaultTint = new Color(0.6f, 0.85f, 1f, 1f);
 
     /// <summary>
-    /// 己方魔物的默认光晕颜色（蓝）。原版光晕是红的（<c>EnemyMeshDrawer.border_color_default</c>）。
+    /// Default aura color of allied monsters (blue). The vanilla aura is red (<c>EnemyMeshDrawer.border_color_default</c>).
     /// </summary>
     internal static Color DefaultAura = new Color(0.25f, 0.6f, 1f, 1f);
 
     internal static IReadOnlyList<string> Defined => defined;
 
-    /// <summary>有任何覆盖项（阵营、色调、光晕或原版搜索委托）的躯体存在时为真，各热路径据此早退。</summary>
+    /// <summary>True while any body has an override (faction, tint, aura or vanilla search delegate); hot paths return early on it.</summary>
     internal static bool HasEntries => entries.Count > 0;
 
     internal static void Initialize()
@@ -73,7 +73,7 @@ internal static class AiFactions
 
     internal static bool IsDefined(string? id) => id != null && defined.Contains(id);
 
-    /// <summary>阵营 id 的格式：1-64 个 a-z、0-9、'_' 或 '.'。不检查是否已 <see cref="Define"/>。</summary>
+    /// <summary>Faction id format: 1-64 of a-z, 0-9, '_' or '.'. Does not check whether it has been <see cref="Define"/>d.</summary>
     internal static bool IsValidId(string? id)
     {
         if (string.IsNullOrEmpty(id) || id!.Length > 64) return false;
@@ -100,14 +100,14 @@ internal static class AiFactions
         return DefaultRelation(a, b);
     }
 
-    /// <summary>未经 <see cref="SetRelation"/> 修改的两阵营关系：玩家与敌人敌对，其余中立。</summary>
+    /// <summary>Relation of two factions not changed by <see cref="SetRelation"/>: player and enemy are hostile, everything else neutral.</summary>
     static AIFactionRelation DefaultRelation(string a, string b)
         => (a == Player && b == Enemy) || (a == Enemy && b == Player) ? AIFactionRelation.Hostile : AIFactionRelation.Neutral;
 
     static (string, string) Key(string a, string b)
         => string.CompareOrdinal(a, b) <= 0 ? (a, b) : (b, a);
 
-    /// <summary>当前不是默认值的关系，供调试面板列出。</summary>
+    /// <summary>Relations currently not at their default, for the debug panel.</summary>
     internal static List<(string A, string B, AIFactionRelation Relation)> ExplicitRelations()
     {
         var result = new List<(string, string, AIFactionRelation)>();
@@ -125,8 +125,8 @@ internal static class AiFactions
     }
 
     /// <summary>
-    /// 躯体的阵营：覆盖 &gt; 生成时指定的默认阵营（<see cref="AINpc.DefaultFaction"/>）&gt; 玩家侧（<see cref="M2AttackableP"/>）=player
-    /// &gt; 原版敌人（<see cref="NelEnemy"/>）=enemy &gt; neutral。
+    /// A body's faction: override &gt; default faction given at spawn (<see cref="AINpc.DefaultFaction"/>) &gt; player side (<see cref="M2AttackableP"/>) = player
+    /// &gt; vanilla enemy (<see cref="NelEnemy"/>) = enemy &gt; neutral.
     /// </summary>
     internal static string Of(M2Mover? mover)
     {
@@ -139,8 +139,8 @@ internal static class AiFactions
     }
 
     /// <summary>
-    /// <paramref name="map"/> 上有没有覆盖了阵营、又与敌人侧敌对的非玩家类躯体（比如己方魔物）。
-    /// 原版敌人的射线只有 PR 位，打不到这类躯体（PR 分支只认 <see cref="M2AttackableP"/>），要临时补上 EN 位，见 AIFactionPatches。
+    /// Whether <paramref name="map"/> has non-player bodies with a faction override that are hostile to the enemy side (such as allied monsters).
+    /// Vanilla enemy rays have only the PR bit and cannot hit such bodies (the PR branch only accepts <see cref="M2AttackableP"/>), so the EN bit is added temporarily; see AIFactionPatches.
     /// </summary>
     internal static bool HasNonPlayerBodiesHostileToEnemies(Map2d? map)
     {
@@ -156,7 +156,7 @@ internal static class AiFactions
         return false;
     }
 
-    /// <summary>仅取覆盖的阵营；没有覆盖或覆盖已失效时返回 false。</summary>
+    /// <summary>Gets only the overridden faction; returns false if there is no override or it is no longer valid.</summary>
     internal static bool TryGetFaction(M2Mover mover, out string? faction)
     {
         faction = null;
@@ -175,7 +175,7 @@ internal static class AiFactions
         return true;
     }
 
-    /// <summary>光晕颜色；<paramref name="aura"/> 为 null 时恢复原版。下一次画光晕时生效。</summary>
+    /// <summary>Aura color; <paramref name="aura"/> null restores the vanilla one. Takes effect the next time the aura is drawn.</summary>
     internal static void SetAura(M2Mover mover, Color? aura)
     {
         if (mover == null) throw new ArgumentNullException(nameof(mover));
@@ -209,7 +209,7 @@ internal static class AiFactions
         RefreshSearch(mover);
     }
 
-    /// <summary>换色；<paramref name="tint"/> 为 null 或白色时清除。对原版敌人置 need_fine_mesh，下一次绘制时重建网格。</summary>
+    /// <summary>Recolors; <paramref name="tint"/> null or white clears it. Sets need_fine_mesh on vanilla enemies so the mesh is rebuilt on the next draw.</summary>
     internal static void SetTint(M2Mover mover, Color? tint)
     {
         if (mover == null) throw new ArgumentNullException(nameof(mover));
@@ -223,7 +223,7 @@ internal static class AiFactions
         if (mover is NelEnemy enemy && enemy.Anm != null) enemy.Anm.need_fine_mesh = true;
     }
 
-    /// <summary>玩家（<see cref="M2MoverPr"/>）跨图存在，覆盖不随所在地图关闭而删除。</summary>
+    /// <summary>The player (<see cref="M2MoverPr"/>) exists across maps, so its override is not removed when its map closes.</summary>
     static bool SpansMaps(M2Mover mover) => mover is M2MoverPr;
 
     static Entry? EntryOf(M2Mover mover, bool create)
@@ -241,9 +241,9 @@ internal static class AiFactions
     }
 
     /// <summary>
-    /// 原版敌人的 NAI 搜索委托：有阵营覆盖时换成 <see cref="FindHostileTarget"/>，首次替换前的委托存进 <see cref="Entry.OriginalSearch"/>；
-    /// 清除覆盖时还原它，没有存过则还原 <c>SearchPlayerDefault</c>（原版 NAI 在 FD_SearchPlayer 为 null 时也会设成它）。
-    /// NAI 在 <c>NelEnemy.appear</c> 时才创建，在那之前调用无效。
+    /// The NAI search delegate of vanilla enemies: with a faction override it is replaced by <see cref="FindHostileTarget"/>, and the delegate before the first replacement is stored in <see cref="Entry.OriginalSearch"/>;
+    /// clearing the override restores it, or <c>SearchPlayerDefault</c> if none was stored (vanilla NAI also sets that when FD_SearchPlayer is null).
+    /// NAI is created only in <c>NelEnemy.appear</c>; calls before that have no effect.
     /// </summary>
     internal static void RefreshSearch(M2Mover mover)
     {
@@ -271,8 +271,8 @@ internal static class AiFactions
     static bool IsOwnSearch(NAI.FnSearchPlayer? search) => search != null && search.Method.DeclaringType == typeof(AiFactions);
 
     /// <summary>
-    /// 有阵营覆盖的敌人用的搜索：照原版 <c>NAI.SearchPlayerDefaultS</c>，只是候选从玩家侧换成场上所有与它敌对的躯体。
-    /// 感知（醒着的距离、朝向、视线）用原版 <c>NAI.getSeachPrPow</c>，所以己方魔物和原版敌人一样要“看见”才会开打。
+    /// Search used by enemies with a faction override: follows the game's <c>NAI.SearchPlayerDefaultS</c>, but candidates are every body on the field hostile to it instead of the player side.
+    /// Perception (awake distance, facing, line of sight) uses the game's <c>NAI.getSeachPrPow</c>, so allied monsters, like vanilla enemies, only attack after "seeing" a target.
     /// </summary>
     internal static M2Attackable? FindHostileTarget(NelEnemy En, float fix_awake_length)
     {
@@ -282,7 +282,7 @@ internal static class AiFactions
         string self = Of(En);
         M2Attackable? current = ai.AimPr;
         bool keepCurrent = current != null && !current.destructed && RelationOf(self, Of(current)) == AIFactionRelation.Hostile;
-        // 原版：感知距离为 0 时不重新找，沿用当前目标。当前目标不敌对（比如生成时默认指向玩家）就当没有。
+        // Vanilla: with perception distance 0 it does not search again and keeps the current target. A current target that is not hostile (such as the player by default at spawn) counts as none.
         if (ai.awake_length == 0f) return keepCurrent ? current : null;
 
         M2Attackable? best = null;
@@ -301,14 +301,14 @@ internal static class AiFactions
             }
         }
         if (best != null) return best;
-        // 原版：谁都没感知到时，事件敌人或战斗区域已封边的保持原目标，否则放弃（敌人回去睡）。
+        // Vanilla: when nothing is perceived, event enemies or ones in a sealed battle area keep their target; otherwise they give up (the enemy goes back to sleep).
         if (!En.event_enemy_flag && !ai.is_active_border) return null;
         return keepCurrent ? current : null;
     }
 
     /// <summary>
-    /// 射线否决：攻击方与目标至少一方有阵营覆盖，且两者关系不是 Hostile 时为真。只能去掉命中，不能加命中。
-    /// 同为原版侧（都没有覆盖）的两方不受影响。
+    /// Ray veto: true when at least one of attacker and target has a faction override and their relation is not Hostile. It can only remove hits, never add them.
+    /// Two vanilla-side parties (neither with an override) are unaffected.
     /// </summary>
     internal static bool Vetoes(M2Mover? caster, M2Attackable target)
     {
@@ -320,8 +320,8 @@ internal static class AiFactions
     }
 
     /// <summary>
-    /// 阵营对应的两位：PR（bit 1）当且仅当对敌人侧敌对，EN（bit 2）当且仅当对玩家侧敌对。
-    /// 作为被打类型（getHitType）时表示被哪一侧的射线命中；作为攻击方的 mg_hit 时表示它的射线打哪一侧。
+    /// The two bits of a faction: PR (bit 1) iff hostile to the enemy side, EN (bit 2) iff hostile to the player side.
+    /// As a hit type (getHitType) they say which side's rays hit it; as an attacker's mg_hit they say which side its rays hit.
     /// </summary>
     internal static int SideBits(string faction)
     {
@@ -332,7 +332,7 @@ internal static class AiFactions
     }
 
     /// <summary>
-    /// 两个躯体的阵营敌对时为真，用于 AI 节点与 HitTarget 的判断。
+    /// True when the factions of two bodies are hostile; used by AI nodes and the HitTarget check.
     /// </summary>
     internal static bool IsHostile(M2Mover? from, M2Mover? to)
         => from != null && to != null && RelationOf(Of(from), Of(to)) == AIFactionRelation.Hostile;

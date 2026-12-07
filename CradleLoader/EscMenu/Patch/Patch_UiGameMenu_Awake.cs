@@ -4,8 +4,8 @@ using nel.gm;
 namespace CradleLoader.EscMenu.Patch
 {
     /// <summary>
-    /// 游戏菜单的分类缓存数组 AGmcCache 原版按 CATEG 写死 11 格；自定义分类的值由 <see cref="CLAPI.Enums"/> 从 12 起分配，
-    /// 须放大到扩展后的容量，否则 Patch_UiGameMenu_appearCategory 里按 CATEG 下标写入会越界。
+    /// Vanilla hard-codes the game menu's category cache array AGmcCache to 11 slots by CATEG; custom category values are allocated by <see cref="CLAPI.Enums"/> from 12,
+    /// so it must grow to the extended capacity, or writes indexed by CATEG in Patch_UiGameMenu_appearCategory go out of bounds.
     /// </summary>
     [HarmonyPatch(typeof(UiGameMenu), nameof(UiGameMenu.Awake))]
     internal static class Patch_UiGameMenu_Awake

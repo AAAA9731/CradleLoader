@@ -5,7 +5,7 @@ using PixelLiner.PixelLinerLib;
 
 namespace CradleLoader.Save.Patch
 {
-    /// <summary>原版读完存档后，从同一份字节的末尾读模组存档数据。</summary>
+    /// <summary>After the game reads the save, reads mod save data from the end of the same bytes.</summary>
     [HarmonyPatch(typeof(COOK), nameof(COOK.readBinaryContent),
         new[] { typeof(ByteArray), typeof(SVD.sFile), typeof(NelM2DBase) })]
     internal static class Patch_COOK_readBinaryContent
@@ -14,7 +14,7 @@ namespace CradleLoader.Save.Patch
         [HarmonyPriority(Priority.First)]
         static void Postfix(bool __result, ByteArray Ba)
         {
-            // 原版读档失败时 initGameScene 会落回 newGame，那边统一重置。
+            // When the game's load fails, initGameScene falls back to newGame, which resets everything there.
             if (!__result || Ba == null)
             {
                 return;
@@ -22,7 +22,7 @@ namespace CradleLoader.Save.Patch
 
             try
             {
-                // ByteArray 的底层数组通常比有效长度长，按 Length 截。
+                // The ByteArray backing array is usually longer than the valid length, so cut at Length.
                 if (Ba.Length > int.MaxValue)
                 {
                     throw new InvalidOperationException($"The save is {Ba.Length} bytes long, too large to read.");

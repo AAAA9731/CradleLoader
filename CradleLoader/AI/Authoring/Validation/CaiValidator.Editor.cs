@@ -8,8 +8,8 @@ namespace CradleLoader.AI.Authoring;
 public static partial class CaiValidator
 {
     /// <summary>
-    /// 编辑器元数据只影响画布显示，不影响运行时，所以这里都只给 Warning：
-    /// 布局引用了不存在的节点、缩放值非法都只是"会被忽略"。
+    /// Editor metadata only affects the canvas display, not the runtime, so everything here is only a Warning:
+    /// a layout referencing a missing node or an invalid zoom value is just "ignored".
     /// </summary>
     static void ValidateEditor(CaiDocument document, List<CaiDiagnostic> result)
     {

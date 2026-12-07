@@ -1,15 +1,15 @@
 namespace CradleLoader.Map.Scripts
 {
-    /// <summary>地图事件的触发方式，对应原版事件类型行 <c>load</c>、<c>check</c>、<c>stand</c>。</summary>
+    /// <summary>How a map event is triggered, matching the vanilla event type lines <c>load</c>, <c>check</c> and <c>stand</c>.</summary>
     public enum MapEventTrigger
     {
-        /// <summary>每次进图时执行（原版 <c>load</c>）。不需要标记点。</summary>
+        /// <summary>Runs every time the map is entered (vanilla <c>load</c>). No marker needed.</summary>
         Enter,
 
-        /// <summary>按调查键时执行（原版 <c>check</c>）。需要标记点。</summary>
+        /// <summary>Runs when the inspect key is pressed (vanilla <c>check</c>). Needs a marker.</summary>
         Check,
 
-        /// <summary>踩进标记点区域时执行（原版 <c>stand</c>）。需要标记点。</summary>
+        /// <summary>Runs when stepping into the marker's area (vanilla <c>stand</c>). Needs a marker.</summary>
         Stand,
     }
 }

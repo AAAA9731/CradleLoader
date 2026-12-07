@@ -7,9 +7,9 @@ using XX;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 行为树接管的原版 NPC 不接受事件脚本的 MovePat 命令，否则会被改回原版移动模式。
-/// 被挡下的命令（模式名、命令行副本）记下来，停止接管时经 <c>setMovePattern</c> 重放。
-/// 事件里的 MovePat 命令可能在接管之后才执行，不记下来就无法补上。
+/// Vanilla NPCs taken over by a behavior tree do not accept MovePat commands from event scripts, which would switch them back to a vanilla move pattern.
+/// Blocked commands (pattern name, copy of the command line) are recorded and replayed through <c>setMovePattern</c> when the takeover stops.
+/// MovePat commands in events may run after the takeover starts and could not be restored without recording them.
 /// </summary>
 [HarmonyPatch]
 internal static class Patch_MovePat_CreateMovePattern

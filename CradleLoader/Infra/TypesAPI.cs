@@ -6,17 +6,17 @@ using System.Reflection;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 类型扫描，从 <see cref="CLAPI.Types"/> 取。结果按程序集缓存；程序集里有加载失败的类型（<see cref="ReflectionTypeLoadException"/>）时跳过它们，不让整次扫描失败。
-    /// 范围优先用 <see cref="InPlugins"/>；<see cref="InAppDomain"/> 连游戏本体的大程序集一起扫，慢得多。
+    /// Type scanning, from <see cref="CLAPI.Types"/>. Results are cached per assembly; types in an assembly that fail to load (<see cref="ReflectionTypeLoadException"/>) are skipped instead of failing the whole scan.
+    /// Prefer <see cref="InPlugins"/> for scope; <see cref="InAppDomain"/> also scans the game's large assemblies and is much slower.
     /// </summary>
     public sealed class TypesAPI
     {
         internal TypesAPI() { }
 
-        // 程序集一旦加载，它的类型表就不会再变，缓存不存在失效问题。
+        // Once an assembly is loaded its type table never changes, so the cache never needs invalidating.
         readonly Dictionary<Assembly, Type[]> cache = [];
 
-        /// <summary>取一个程序集里所有能加载的类型；加载不了的类型（常因缺可选依赖）被剔除而不让整次扫描失败，结果按程序集缓存。</summary>
+        /// <summary>Gets all loadable types in an assembly; types that cannot load (often missing optional dependencies) are dropped instead of failing the whole scan, and results are cached per assembly.</summary>
         public IReadOnlyList<Type> Of(Assembly assembly)
         {
             if (assembly == null)
@@ -55,7 +55,7 @@ namespace CradleLoader.Infra
             return types;
         }
 
-        /// <summary>BepInEx 已加载插件所在的程序集里的全部类型。绝大多数扫描都该用这个。</summary>
+        /// <summary>All types in the assemblies of plugins BepInEx has loaded. Most scans should use this.</summary>
         public IEnumerable<Type> InPlugins()
         {
             foreach (Assembly assembly in CLAPI.Modules.PluginAssemblies)
@@ -67,7 +67,7 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>整个 AppDomain 里的全部类型，含游戏本体程序集。慢，除非确有必要否则用 <see cref="InPlugins"/>。</summary>
+        /// <summary>All types in the whole AppDomain, including the game's assemblies. Slow; use <see cref="InPlugins"/> unless really needed.</summary>
         public IEnumerable<Type> InAppDomain()
         {
             foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
@@ -79,15 +79,15 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>插件程序集里标了 <typeparamref name="TAttr"/> 的类型，连同该特性实例一起给出。</summary>
+        /// <summary>Types in plugin assemblies marked with <typeparamref name="TAttr"/>, together with the attribute instance.</summary>
         public IEnumerable<(Type Type, TAttr Attribute)> InPluginsWith<TAttr>() where TAttr : Attribute
             => WithAttribute<TAttr>(InPlugins());
 
-        /// <summary>整个 AppDomain 里标了 <typeparamref name="TAttr"/> 的类型。</summary>
+        /// <summary>Types in the whole AppDomain marked with <typeparamref name="TAttr"/>.</summary>
         public IEnumerable<(Type Type, TAttr Attribute)> InAppDomainWith<TAttr>() where TAttr : Attribute
             => WithAttribute<TAttr>(InAppDomain());
 
-        /// <summary>在给定类型集合里挑出标了 <typeparamref name="TAttr"/> 的；读特性本身也可能抛，逐个吞掉并继续，不让一个坏类型掀掉整次扫描。</summary>
+        /// <summary>Picks the types marked with <typeparamref name="TAttr"/> from the given set; reading the attribute itself may throw, so each failure is swallowed and the scan continues, so one bad type cannot sink the whole scan.</summary>
         public IEnumerable<(Type Type, TAttr Attribute)> WithAttribute<TAttr>(IEnumerable<Type> types)
             where TAttr : Attribute
         {

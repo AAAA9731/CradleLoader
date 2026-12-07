@@ -3,21 +3,21 @@ using System;
 namespace CradleLoader.Errors
 {
     /// <summary>
-    /// 错误上报，从 <see cref="CLAPI.Errors"/> 取：主动上报异常，或用 <see cref="Guard(Action, string)"/>
-    /// 包一层调用别人的代码，异常就地上报并吞掉。上报的错误写进日志，并在回到标题画面时列在错误告知页上。
-    /// 不判断错误出自哪个模组：告知页只列异常类型和上下文，追查看日志里的堆栈。
+    /// Error reporting, from <see cref="CLAPI.Errors"/>: report exceptions directly, or wrap calls into other code with <see cref="Guard(Action, string)"/>
+    /// so exceptions are reported and swallowed on the spot. Reported errors go to the log and are listed on the error notice page when returning to the title screen.
+    /// It does not determine which mod an error comes from: the notice page lists only the exception type and context; check the stack trace in the log.
     /// </summary>
     public sealed class ErrorsAPI
     {
         internal ErrorsAPI() { }
 
-        /// <summary>上报一个异常；<paramref name="context"/> 是给人看的一句话，会出现在日志和告知页上。</summary>
+        /// <summary>Reports an exception; <paramref name="context"/> is a human-readable sentence shown in the log and on the notice page.</summary>
         public void Report(Exception exception, string context = null)
         {
             ErrorLog.Report(exception, context);
         }
 
-        /// <summary>安全地执行一段代码：抛异常就上报并吞掉，返回是否执行成功。</summary>
+        /// <summary>Runs code safely: if it throws, the exception is reported and swallowed. Returns whether it ran successfully.</summary>
         public bool Guard(Action action, string context)
         {
             if (action == null)
@@ -37,7 +37,7 @@ namespace CradleLoader.Errors
             }
         }
 
-        /// <summary><see cref="Guard(Action, string)"/> 的有返回值版本；出错时返回 <paramref name="fallback"/>。</summary>
+        /// <summary>Version of <see cref="Guard(Action, string)"/> with a return value; returns <paramref name="fallback"/> on error.</summary>
         public T Guard<T>(Func<T> func, T fallback, string context)
         {
             if (func == null)

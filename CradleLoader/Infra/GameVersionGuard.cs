@@ -5,9 +5,9 @@ using UnityEngine;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 校验本程序集编译时针对的游戏版本（构建写入的 <c>AssemblyMetadata("AicGameVersion")</c>）与正在运行的游戏
-    /// （<see cref="Application.version"/>）是否一致；按完整版本号（如 0.30i）比较，字母小版本不同也算不一致。
-    /// 不一致时 Loader 不启动，用 IMGUI 提示玩家：不依赖任何游戏类型，在错误的游戏版本上也能显示。
+    /// Checks whether the game version this assembly was compiled for (<c>AssemblyMetadata("AicGameVersion")</c> written by the build) matches the running game
+    /// (<see cref="Application.version"/>); compares the full version (e.g. 0.30i), so a different letter minor version also counts as a mismatch.
+    /// On mismatch the Loader does not start and tells the player through IMGUI: it depends on no game types, so it displays even on the wrong game version.
     /// </summary>
     internal static class GameVersionGuard
     {
@@ -18,10 +18,10 @@ namespace CradleLoader.Infra
         static bool dismissed;
         static GUIStyle textStyle;
 
-        /// <summary>构建时针对的游戏版本，如 <c>0.30i</c>；读不到时为 null。</summary>
+        /// <summary>Game version targeted at build time, e.g. <c>0.30i</c>; null when unreadable.</summary>
         internal static string BuiltFor { get; } = ReadBuiltFor();
 
-        /// <summary>正在运行的游戏版本，如 <c>0.30i</c>；读不到时为 null。</summary>
+        /// <summary>Running game version, e.g. <c>0.30i</c>; null when unreadable.</summary>
         internal static string Running
         {
             get
@@ -37,7 +37,7 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>当前游戏版本，如 <c>0.30i</c>；运行版本读不到时用构建目标，都读不到时为 null。（模组包的游戏版本由预加载器按它自己的构建目标判断。）</summary>
+        /// <summary>Current game version, e.g. <c>0.30i</c>; the build target when the running version cannot be read, null when neither can. (The preloader judges mod package game versions by its own build target.)</summary>
         internal static string Current
         {
             get
@@ -47,19 +47,19 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>版本是否不匹配；不匹配时 Loader 不应启动任何子系统。</summary>
+        /// <summary>Whether the versions mismatch; on mismatch the Loader should start no subsystems.</summary>
         internal static bool Blocked { get; private set; }
 
-        /// <summary>玩家是否已在提示框里选择"继续"；为 true 后 <see cref="DrawNotice"/> 不再绘制，<see cref="GameVersionNotice"/> 据此销毁自己。</summary>
+        /// <summary>Whether the player chose "Continue" in the notice; once true, <see cref="DrawNotice"/> draws nothing more and <see cref="GameVersionNotice"/> destroys itself.</summary>
         internal static bool NoticeDismissed => dismissed;
 
-        /// <summary>执行校验，返回给日志用的说明；版本匹配（或无法判断）时返回 null。</summary>
+        /// <summary>Runs the check and returns a description for the log; null when the versions match (or cannot be judged).</summary>
         internal static string Check()
         {
             string built = BuiltFor;
             string running = Running;
 
-            // 任何一侧读不到都无法下结论：放行，由调用方记一条警告。
+            // If either side cannot be read nothing can be concluded: let it pass, and the caller logs a warning.
             if (string.IsNullOrEmpty(built) || string.IsNullOrEmpty(running))
             {
                 return null;
@@ -71,7 +71,7 @@ namespace CradleLoader.Infra
             }
 
             Blocked = true;
-            // 此时各模块与本地化表都没有加载，中英文写死在这里。
+            // No module or localization table is loaded at this point, so the Chinese and English texts are hardcoded here.
             problemZh = $"这份摇篮模组（CradleLoader）是为 AliceInCradle {built} 编译的，当前游戏版本是 {running}，两者不兼容。\n"
                 + "请安装与游戏版本对应的摇篮模组。本次启动不会加载摇篮模组，依赖它的模组也可能无法正常工作。";
             problemEn = $"This CradleLoader build targets AliceInCradle {built}, but the running game is {running}.\n"
@@ -80,7 +80,7 @@ namespace CradleLoader.Infra
             return $"Game version mismatch: built for {built}, running {running}. CradleLoader will not load.";
         }
 
-        /// <summary>由 <see cref="GameVersionNotice"/> 的 OnGUI 调用；只在版本不匹配且玩家尚未关闭提示时绘制。</summary>
+        /// <summary>Called from <see cref="GameVersionNotice"/>'s OnGUI; draws only when the versions mismatch and the player has not dismissed the notice.</summary>
         internal static void DrawNotice()
         {
             if (!Blocked || dismissed)
@@ -132,7 +132,7 @@ namespace CradleLoader.Infra
             }
             catch
             {
-                // 读不到就当作未知版本。
+                // Unreadable counts as an unknown version.
             }
 
             return null;

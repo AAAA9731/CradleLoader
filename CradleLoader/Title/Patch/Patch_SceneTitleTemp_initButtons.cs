@@ -7,12 +7,12 @@ using nel.title;
 namespace CradleLoader.Title.Patch
 {
     /// <summary>
-    /// 将 MainMenuAPI 中注册的按钮列表写入主菜单，替换游戏原有的固定4按钮布局
+    /// Writes the button list registered in MainMenuAPI into the main menu, replacing the game's fixed 4-button layout.
     /// </summary>
     [HarmonyPatch(typeof(SceneTitleTemp), nameof(SceneTitleTemp.initButtons))]
     internal static class Patch_SceneTitleTemp_initButtons
     {
-        // Atop_btn_keys 是 readonly 字段，Publicizer 不会去掉 readonly，所以仍需通过 FieldInfo.SetValue 赋值。
+        // Atop_btn_keys is readonly and the Publicizer does not strip readonly, so it is still assigned through FieldInfo.SetValue.
         static readonly FieldInfo AtopBtnKeysField = AccessTools.Field(typeof(SceneTitleTemp), nameof(SceneTitleTemp.Atop_btn_keys));
 
         [HarmonyPrefix]
@@ -23,8 +23,8 @@ namespace CradleLoader.Title.Patch
         }
 
         /// <summary>
-        /// 按钮创建/重建完成后修正换行末行的居中位置；CenterTopRow 是幂等的，重复调用无副作用。
-        /// 语言切换触发的重建修正见 <see cref="Patch_SceneTitleTemp_fineTexts"/>。
+        /// After buttons are created/rebuilt, fixes the centering of the last wrapped row; CenterTopRow is idempotent, so repeated calls are harmless.
+        /// The fix after a rebuild caused by a language change: see <see cref="Patch_SceneTitleTemp_fineTexts"/>.
         /// </summary>
         [HarmonyPostfix]
         static void Postfix(SceneTitleTemp __instance)
@@ -33,16 +33,16 @@ namespace CradleLoader.Title.Patch
         }
 
         /// <summary>
-        /// 原方法按固定 4 按钮硬编码容器定位/高度、列数、按钮宽度分母、列表容量，这里改为按
-        /// <c>Atop_btn_keys.Length</c>（实际注册的按钮数）动态计算，列数额外经 <c>TitleMenuLayout.ButtonColumns</c>
-        /// 限制在 MaxButtonsPerRow 以内，避免按钮数一多导致单行挤爆、按钮越加越窄。
+        /// The original method hardcodes container position/height, column count, button width divisor and list capacity for 4 buttons; here they are
+        /// computed from <c>Atop_btn_keys.Length</c> (the number of registered buttons), and the column count is additionally capped by <c>TitleMenuLayout.ButtonColumns</c>
+        /// at MaxButtonsPerRow, so more buttons do not overflow a single row or keep getting narrower.
         /// </summary>
         [HarmonyTranspiler]
         static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var codeMatcher = new CodeMatcher(instructions);
 
-            // pixel_y 的 134f -> TitleMenuLayout.TopRowY(Atop_btn_keys.Length)
+            // pixel_y 134f -> TitleMenuLayout.TopRowY(Atop_btn_keys.Length)
             codeMatcher.MatchStartForward(new CodeMatch(OpCodes.Ldsfld),
                                           new CodeMatch(OpCodes.Neg),
                                           new CodeMatch(OpCodes.Ldc_R4))
@@ -52,7 +52,7 @@ namespace CradleLoader.Title.Patch
                        .InsertAndAdvance(LoadButtonCount())
                        .InsertAndAdvance(CodeInstruction.Call(typeof(TitleMenuLayout), nameof(TitleMenuLayout.TopRowY)));
 
-            // pixel_h 的 54f -> TitleMenuLayout.TopRowHeight(Atop_btn_keys.Length)
+            // pixel_h 54f -> TitleMenuLayout.TopRowHeight(Atop_btn_keys.Length)
             codeMatcher.MatchStartForward(new CodeMatch(OpCodes.Conv_R4),
                                           new CodeMatch(OpCodes.Ldc_R4),
                                           new CodeMatch(OpCodes.Ldc_I4_1))
@@ -70,7 +70,7 @@ namespace CradleLoader.Title.Patch
                        .SetInstructionAndAdvance(new CodeInstruction(OpCodes.Ldarg_0))
                        .InsertAndAdvance(LoadButtonColumns());
 
-            // w = (num - 40f - 4f) / 4f -> 分母改为 (float)TitleMenuLayout.ButtonColumns(Atop_btn_keys.Length)
+            // w = (num - 40f - 4f) / 4f -> divisor becomes (float)TitleMenuLayout.ButtonColumns(Atop_btn_keys.Length)
             codeMatcher.MatchStartForward(new CodeMatch(OpCodes.Sub),
                                           new CodeMatch(OpCodes.Ldc_R4),
                                           new CodeMatch(OpCodes.Sub),
@@ -91,8 +91,8 @@ namespace CradleLoader.Title.Patch
         }
 
         /// <summary>
-        /// 发出 `Atop_btn_keys.Length` 的 IL（承接前一条 Ldarg_0）。每次调用返回全新实例，
-        /// 避免多个插入点共享同一批 CodeInstruction 而互相干扰。
+        /// Emits IL for `Atop_btn_keys.Length` (after a preceding Ldarg_0). Each call returns new instances,
+        /// so several insertion points do not share the same CodeInstruction objects.
         /// </summary>
         static CodeInstruction[] LoadButtonCount()
         {
@@ -105,8 +105,8 @@ namespace CradleLoader.Title.Patch
         }
 
         /// <summary>
-        /// 发出 `TitleMenuLayout.ButtonColumns(Atop_btn_keys.Length)` 的 IL（承接前一条 Ldarg_0），
-        /// 即换行后每行实际使用的列数（不超过 MaxButtonsPerRow）。
+        /// Emits IL for `TitleMenuLayout.ButtonColumns(Atop_btn_keys.Length)` (after a preceding Ldarg_0),
+        /// i.e. the number of columns per row after wrapping (at most MaxButtonsPerRow).
         /// </summary>
         static CodeInstruction[] LoadButtonColumns()
         {

@@ -5,14 +5,14 @@ using CradleLoader.Map.Internal;
 
 namespace CradleLoader.Map
 {
-    /// <summary>当前地图的实时视图；切图后失效。</summary>
+    /// <summary>Live view of the current map; invalid after a map change.</summary>
     public sealed class LiveMap
     {
         readonly Map2d map;
 
         internal LiveMap(Map2d map) => this.map = map;
 
-        /// <summary>判断这个句柄是否仍指向当前地图。</summary>
+        /// <summary>Whether this handle still points to the current map.</summary>
         public bool IsValid
         {
             get
@@ -28,14 +28,14 @@ namespace CradleLoader.Map
             }
         }
 
-        /// <summary>这个句柄所指地图的 key。</summary>
+        /// <summary>Key of the map this handle points to.</summary>
         public string Key => Read(static value => value.key, null, requireValid: false);
-        /// <summary>地图的宽度，单位格。</summary>
+        /// <summary>Map width, in tiles.</summary>
         public int Width => Read(static value => value.clms, 0);
-        /// <summary>地图的高度，单位格。</summary>
+        /// <summary>Map height, in tiles.</summary>
         public int Height => Read(static value => value.rows, 0);
 
-        /// <summary>枚举当前所有 CP/PIC。返回的是调用时的快照。</summary>
+        /// <summary>Enumerates all current CP/PIC. Returns a snapshot taken at call time.</summary>
         public IReadOnlyList<LiveMapElement> GetElements(string layerName = null)
         {
             EnsureUsable();
@@ -63,7 +63,7 @@ namespace CradleLoader.Map
             return result;
         }
 
-        /// <summary>即时向当前地图添加一个碰撞/配置芯片。</summary>
+        /// <summary>Adds a collision/config chip to the current map immediately.</summary>
         public LiveMapElement AddChip(
             string layerName,
             string imageSource,
@@ -82,7 +82,7 @@ namespace CradleLoader.Map
             return AttachCreated(layer, chips, imageSource, "chip");
         }
 
-        /// <summary>即时向当前地图添加一张装饰图片。X/Y 是图片中心的地图坐标。</summary>
+        /// <summary>Adds a decorative picture to the current map immediately. X/Y are the map coordinates of the image center.</summary>
         public LiveMapElement AddPicture(
             string layerName,
             string imageSource,

@@ -6,7 +6,7 @@ using XX;
 
 namespace CradleLoader.Settings.UI.Patch
 {
-    /// <summary>每个分类页的内容建好之后：登记原版条目与页内按钮供搜索，见 <see cref="SettingsTabs.OnTabContentCreated"/>。</summary>
+    /// <summary>After each category page's content is built: records the game's entries and in-page buttons for search; see <see cref="SettingsTabs.OnTabContentCreated"/>.</summary>
     [HarmonyPatch(typeof(UiCFG), nameof(UiCFG.createBoxDesignerContentMain))]
     internal static class Patch_UiCFG_createBoxDesignerContentMain
     {
@@ -23,7 +23,7 @@ namespace CradleLoader.Settings.UI.Patch
         }
     }
 
-    /// <summary>左右键 / LT RT 切换设置分类时跳过被搜索禁用的页签；只作用于当前设置界面的页签行。</summary>
+    /// <summary>Left/right keys / LT RT switching settings categories skip tabs disabled by search; only applies to the current settings screen's tab row.</summary>
     [HarmonyPatch(typeof(ColumnRow), "fnSlided")]
     internal static class Patch_ColumnRow_fnSlided
     {

@@ -3,19 +3,19 @@ using System;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// 输入动作到游戏内部按键槽（<c>KEY.mv*</c>）的映射，并在原版改写按键槽时记录按住时长供松开时读取。
+    /// Maps input actions to the game's internal key slots (<c>KEY.mv*</c>) and records hold duration when the game rewrites key slots, for reading on release.
     /// </summary>
     internal static class InputBinding
     {
         static readonly GameInputAction[] AllActions = (GameInputAction[])Enum.GetValues(typeof(GameInputAction));
 
-        /// <summary>每个动作上一次按住结束时的持续帧数。</summary>
+        /// <summary>Frames each action was held at the end of its last hold.</summary>
         static readonly int[] lastHeld = new int[AllActions.Length];
 
-        /// <summary>每个动作这一帧的按住帧数，用来在松开的那一帧把上面那份定格下来。</summary>
+        /// <summary>Frames each action has been held this frame, used to freeze the value above on the release frame.</summary>
         static readonly int[] currentHeld = new int[AllActions.Length];
 
-        /// <summary>上一次比对时的按下状态，用来发布 <c>ActionPressed</c>/<c>ActionReleased</c> 两条静态回调。</summary>
+        /// <summary>Pressed state at the last comparison, used to publish the two static callbacks <c>ActionPressed</c>/<c>ActionReleased</c>.</summary>
         static readonly bool[] wasDown = new bool[AllActions.Length];
 
         internal static int LastHeldFrames(GameInputAction action)
@@ -24,7 +24,7 @@ namespace CradleLoader.API
             return i >= 0 && i < lastHeld.Length ? lastHeld[i] : 0;
         }
 
-        /// <summary>取某个动作的原始 mv 值；键位对象不可用时返回 0（视为未按下）。</summary>
+        /// <summary>Gets an action's raw mv value; 0 (treated as not pressed) when the key binding object is unavailable.</summary>
         internal static float Value(GameInputAction action)
         {
             XX.KEY ka = GameBinding.KeyAssign;
@@ -61,9 +61,9 @@ namespace CradleLoader.API
         }
 
         /// <summary>
-        /// 由 <see cref="InputWatch"/> 在原版改写按键槽之后调用：原版每帧的 <c>KEY.updatePressing</c> 产生按下与松开，
-        /// 各个清按键的方法（失焦、菜单切换、强制清除）也会让按住变成松开。
-        /// <paramref name="publish"/> 为 <c>false</c> 时只记账不发回调。
+        /// Called by <see cref="InputWatch"/> after the game rewrites key slots: the game's per-frame <c>KEY.updatePressing</c> produces presses and releases,
+        /// and the key-clearing methods (focus loss, menu switch, forced clear) also turn holds into releases.
+        /// When <paramref name="publish"/> is <c>false</c>, only bookkeeping is done and no callbacks fire.
         /// </summary>
         internal static bool Observe(bool publish)
         {

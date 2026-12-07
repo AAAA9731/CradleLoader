@@ -4,46 +4,46 @@ using System.Collections.Generic;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 精灵表动画的规格：一张精灵表加播放参数。先登记动画，再用 <c>MagicObject.AttachAnimation(id)</c> 按 Id 挂载。
-    /// 和粒子特效（<c>MagicApi.PlayEffect</c>，.ceffect）不是一回事。同一个动画常被多个魔法复用，
-    /// 所以不让每个作者各自拼绘制回调。纹理租约、帧推进和清理都跟着施法 Task 的生命周期走。
+    /// Spec of a sprite sheet animation: a sprite sheet plus playback parameters. Register the animation first, then attach it by Id with <c>MagicObject.AttachAnimation(id)</c>.
+    /// Not the same as particle effects (<c>MagicApi.PlayEffect</c>, .ceffect). One animation is often reused by several magics,
+    /// so authors do not each build their own draw callbacks. Texture leases, frame advance and cleanup follow the cast Task's lifetime.
     /// </summary>
     public sealed class MagicAnimationSpec
     {
-        /// <summary>用一张精灵表新建动画规格，其余播放参数用属性设。</summary>
+        /// <summary>Creates an animation spec from a sprite sheet; set the other playback parameters through properties.</summary>
         public MagicAnimationSpec(string textureResourceId)
         {
             TextureResourceId = textureResourceId ?? throw new ArgumentNullException(nameof(textureResourceId));
         }
 
-        /// <summary>精灵表资源 Id，规则见 <c>AttachImage</c>。</summary>
+        /// <summary>Resource Id of the sprite sheet; see <c>AttachImage</c> for the rules.</summary>
         public string TextureResourceId { get; }
 
-        /// <summary>精灵表的列数，默认 1。</summary>
+        /// <summary>Number of columns in the sprite sheet; defaults to 1.</summary>
         public int Columns { get; set; } = 1;
 
-        /// <summary>精灵表的行数，默认 1。</summary>
+        /// <summary>Number of rows in the sprite sheet; defaults to 1.</summary>
         public int Rows { get; set; } = 1;
 
-        /// <summary>实际帧数；0 表示 <see cref="Columns"/> × <see cref="Rows"/>。超过这个数的部分截掉。</summary>
+        /// <summary>Actual number of frames; 0 means <see cref="Columns"/> × <see cref="Rows"/>. Anything beyond this is cut off.</summary>
         public int FrameCount { get; set; }
 
-        /// <summary>每帧持续多少游戏帧，默认 2。</summary>
+        /// <summary>How many game frames each frame lasts; defaults to 2.</summary>
         public float FramesPerStep { get; set; } = 2f;
 
-        /// <summary>是否循环，默认 <c>true</c>。</summary>
+        /// <summary>Whether it loops; defaults to <c>true</c>.</summary>
         public bool Loop { get; set; } = true;
 
-        /// <summary>ARGB 染色，默认 <c>0xFFFFFFFF</c>（不染色）。</summary>
+        /// <summary>ARGB tint; defaults to <c>0xFFFFFFFF</c> (no tint).</summary>
         public uint TintArgb { get; set; } = 0xFFFFFFFFu;
 
-        /// <summary>一个纹理像素画成多少像素；1 为原尺寸。</summary>
+        /// <summary>How many pixels one texture pixel is drawn as; 1 is original size.</summary>
         public float PixelScale { get; set; } = 1f;
 
-        /// <summary>相对所属对象原点的偏移（像素，Y 向上）。</summary>
+        /// <summary>Offset from the owning object's origin (pixels, Y up).</summary>
         public float OffsetX { get; set; }
 
-        /// <summary>相对所属对象原点的偏移（像素，Y 向上）。</summary>
+        /// <summary>Offset from the owning object's origin (pixels, Y up).</summary>
         public float OffsetY { get; set; }
 
         internal int EffectiveFrameCount
@@ -57,15 +57,15 @@ namespace CradleLoader.Magic.Runtime
     }
 
     /// <summary>
-    /// 精灵表动画表：模组通过 <c>MagicAPI.RegisterAnimation</c> 登记，魔法用 <c>MagicObject.AttachAnimation(id)</c> 取用。
-    /// 表本身不加锁，登记应在施法前完成（一般在模组启动时）。
+    /// Sprite sheet animation table: mods register with <c>MagicAPI.RegisterAnimation</c>, and magic uses them through <c>MagicObject.AttachAnimation(id)</c>.
+    /// The table itself is not locked; register before casting (usually at mod startup).
     /// </summary>
     internal static class MagicAnimations
     {
         private static readonly Dictionary<string, MagicAnimationSpec> Specs =
             new Dictionary<string, MagicAnimationSpec>(StringComparer.Ordinal);
 
-        /// <summary>登记一个动画，同一 id 重复登记时后登记的覆盖先登记的，并记一条警告。空 id 抛 <see cref="ArgumentException"/>。</summary>
+        /// <summary>Registers an animation; registering the same id again overrides the earlier one and logs a warning. An empty id throws <see cref="ArgumentException"/>.</summary>
         public static void Register(string animationId, MagicAnimationSpec spec)
         {
             if (string.IsNullOrEmpty(animationId))
@@ -82,7 +82,7 @@ namespace CradleLoader.Magic.Runtime
             Specs[animationId] = value;
         }
 
-        /// <summary>按 id 取规格，未登记时返回 false。</summary>
+        /// <summary>Gets a spec by id; returns false when not registered.</summary>
         public static bool TryGet(string animationId, out MagicAnimationSpec spec)
         {
             if (animationId == null)

@@ -5,26 +5,26 @@ using nel;
 
 namespace CradleLoader.AI;
 
-/// <summary>原版敌人节点共用的宿主辅助：取宿主敌人，判断票据是否已离开 NAI 队列。</summary>
+/// <summary>Host helpers shared by vanilla enemy nodes: gets the host enemy and tells whether a ticket has left the NAI queue.</summary>
 internal static class NativeEnemyHost
 {
-    /// <summary>宿主是原版敌人时返回它，否则为 null。NAI 由调用方再判空。</summary>
+    /// <summary>Returns the host if it is a vanilla enemy, otherwise null. Callers null-check NAI themselves.</summary>
     internal static NelEnemy? Enemy(AIActor actor) => actor.Character as NelEnemy;
 
     /// <summary>
-    /// 票据已经不在 NAI 队列里（被移除、或对象已被复用成别的票据）。
-    /// NAI 复用票据对象（<c>clear().Recreate()</c>），所以还要比较 type 与 priority。
+    /// The ticket is no longer in the NAI queue (removed, or the object reused for another ticket).
+    /// NAI reuses ticket objects (<c>clear().Recreate()</c>), so type and priority are compared too.
     /// </summary>
     internal static bool IsRemoved(NaTicket ticket, NAI.TYPE type, int priority)
         => ticket.isQuitFinlized() || ticket.type != type || ticket.priority != priority;
 }
 
 /// <summary>
-/// 让原版敌人执行一个票据动作（NAI.TYPE）。动画、判定、伤害都是原版的，节点只决定何时开始、何时算完成。
-/// 票据按原版 <c>AddTicket</c> 加入（BACKSTEP 用 <c>AddTicketBackStep(priority, 6, 15)</c>，原版也是这组参数）。
-/// 完成判断：票据 quit 后，若 <c>waitRecovery</c> 则等它从队列移除（原版 after_delay 倒数完）再成功。
-/// 票据 quit 时 <c>t</c> 仍为 0 且本次是第一次检查，视为这只敌人不支持该动作，返回 Failure（WAIT 除外）。
-/// 宿主不是 <see cref="NelEnemy"/> 时返回 Failure。
+/// Makes a vanilla enemy perform a ticket action (NAI.TYPE). Animation, hit checks and damage are vanilla; the node only decides when it starts and when it counts as done.
+/// The ticket is added with the game's <c>AddTicket</c> (BACKSTEP uses <c>AddTicketBackStep(priority, 6, 15)</c>, the same arguments the game uses).
+/// Completion: after the ticket quits, with <c>waitRecovery</c> it waits until the ticket is removed from the queue (the game's after_delay countdown ends) before succeeding.
+/// If the ticket quits with <c>t</c> still 0 on the first check, this enemy is taken as not supporting the action and the node returns Failure (except WAIT).
+/// Returns Failure if the host is not a <see cref="NelEnemy"/>.
 /// </summary>
 internal sealed class NativeActionNode : BehaviorNode
 {
@@ -88,7 +88,7 @@ internal sealed class NativeActionNode : BehaviorNode
 
     internal override void Abort(BehaviorContext context, AbortReason reason) => Release();
 
-    /// <summary>票据还在等待时让它 quit，NAI 随后按原版流程移除。</summary>
+    /// <summary>Makes a still-waiting ticket quit; NAI then removes it the vanilla way.</summary>
     void Release()
     {
         if (ticket != null && !NativeEnemyHost.IsRemoved(ticket, type, ticketPriority) && !ticket.isQuit()) ticket.quit();
@@ -97,8 +97,8 @@ internal sealed class NativeActionNode : BehaviorNode
 }
 
 /// <summary>
-/// 原版敌人向目标移动（"Vanilla" 分类）：用原版 <c>AddMoveTicketFor</c> 加移动票据，目标落脚点取 <c>mbottom</c>。
-/// 进入 <c>stopDistance</c> 或票据结束即成功；没有目标或原版拒绝加入票据时失败。
+/// A vanilla enemy moves toward the target ("Vanilla" category): adds a move ticket with the game's <c>AddMoveTicketFor</c>, using <c>mbottom</c> as the target's footing.
+/// Succeeds within <c>stopDistance</c> or when the ticket ends; fails with no target or if the game refuses the ticket.
 /// </summary>
 internal sealed class NativeMoveToNode : BehaviorNode
 {
@@ -153,7 +153,7 @@ internal sealed class NativeMoveToNode : BehaviorNode
 
     internal override void Abort(BehaviorContext context, AbortReason reason) => Release();
 
-    /// <summary>票据还在等待时让它 quit，NAI 随后按原版流程移除。</summary>
+    /// <summary>Makes a still-waiting ticket quit; NAI then removes it the vanilla way.</summary>
     void Release()
     {
         if (ticket != null && !NativeEnemyHost.IsRemoved(ticket, ticketType, ticketPriority) && !ticket.isQuit()) ticket.quit();
@@ -162,8 +162,8 @@ internal sealed class NativeMoveToNode : BehaviorNode
 }
 
 /// <summary>
-/// 原版敌人寻找目标（"Vanilla" 分类）：调 <c>NAI.FD_SearchPlayer(enemy, 0)</c>，找到且与它敌对就设为行为的目标（同时写 <c>NAI.AimPr</c>）。
-/// 有阵营覆盖的敌人，委托已换成找敌对目标的版本（见 <see cref="AiFactions"/>）。
+/// A vanilla enemy looks for a target ("Vanilla" category): calls <c>NAI.FD_SearchPlayer(enemy, 0)</c> and, if it finds a hostile one, sets it as the behavior's target (also writing <c>NAI.AimPr</c>).
+/// For enemies with a faction override the delegate has been replaced with one that looks for hostile targets (see <see cref="AiFactions"/>).
 /// </summary>
 internal sealed class NativeFindTargetNode : BehaviorNode
 {
@@ -175,7 +175,7 @@ internal sealed class NativeFindTargetNode : BehaviorNode
         NAI? nai = enemy?.getAI();
         if (enemy == null || nai == null) return NodeStatus.Failure;
 
-        // 原版只在 NAI.consider 里懒加载这个委托，被接管的敌人 consider 已被压制，所以这里照原版补上默认搜索。
+        // The game lazily loads this delegate only in NAI.consider, which is suppressed for taken-over enemies, so the default search is filled in here the vanilla way.
         nai.FD_SearchPlayer ??= nai.SearchPlayerDefault;
         M2Attackable? found = nai.FD_SearchPlayer(enemy, 0f);
         if (found == null || !context.Actor.IsHostileTo(found)) return NodeStatus.Failure;

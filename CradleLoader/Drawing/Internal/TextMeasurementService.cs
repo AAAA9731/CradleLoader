@@ -5,8 +5,8 @@ using XX;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// <c>DrawingAPI.MeasureText</c> 背后唯一的、复用的隐藏 <see cref="TextRenderer"/>。
-    /// 排版结果只读它的像素宽高，不产出可见内容，所以整个进程共用一个实例即可。
+    /// The single reused hidden <see cref="TextRenderer"/> behind <c>DrawingAPI.MeasureText</c>.
+    /// Only its laid-out pixel width and height are read and nothing visible is produced, so one instance serves the whole process.
     /// </summary>
     internal static class TextMeasurementService
     {

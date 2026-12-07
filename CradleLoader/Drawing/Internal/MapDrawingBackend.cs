@@ -7,11 +7,11 @@ using XX;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// Map 后端：注册一个 <c>M2DrawBinder</c>（<see cref="DrawPlane"/> 决定 setEDC/setED/setEDT 哪一个），
-    /// 每帧回调里只读锚点、检查相机范围、取当帧 Effect Mesh，并把节点已缓存的几何/图片/字形通过
-    /// <c>RotaTempMeshDrawer</c> 复制过去，回调本身不做路径离散或三角化。
-    /// 地图切换时自动在新地图上重新绑定同一批缓存好的节点，不重新跑构建回调。
-    /// 单位：Surface 锚点是地图坐标；节点平移和几何是像素，平移按 <c>Map2d.rCLENB</c> 换算后叠加到锚点上。
+    /// Map backend: registers one <c>M2DrawBinder</c> (<see cref="DrawPlane"/> picks setEDC/setED/setEDT); the per-frame callback
+    /// only reads the anchor, checks the camera range, gets this frame's Effect Mesh, and copies the nodes' cached geometry/images/glyphs over through
+    /// <c>RotaTempMeshDrawer</c>; the callback itself never flattens or triangulates paths.
+    /// On map change the same cached nodes are rebound on the new map automatically without rerunning build callbacks.
+    /// Units: the Surface anchor is in map coordinates; node translation and geometry are pixels, and translation is converted by <c>Map2d.rCLENB</c> and added to the anchor.
     /// </summary>
     internal sealed class MapDrawingBackend : DrawingBackend
     {
@@ -19,8 +19,8 @@ namespace CradleLoader.Drawing.Internal
         const float CullMarginY = 8f;
 
         /// <summary>
-        /// 文本缓存的容器，本身必须保持 active：它下面的 TextRenderer 子物体在 activeInHierarchy=false 期间不跑 Awake，
-        /// 内部状态没初始化。真正的隐藏由每个 <see cref="TextMeshCacheEntry"/> 在首次 Redraw 后关掉自己完成。
+        /// Container for text caches; must itself stay active: TextRenderer children under it do not run Awake while activeInHierarchy=false,
+        /// leaving internal state uninitialized. Actual hiding is done by each <see cref="TextMeshCacheEntry"/> turning itself off after its first Redraw.
         /// </summary>
         readonly GameObject textCacheHost;
 
@@ -33,7 +33,7 @@ namespace CradleLoader.Drawing.Internal
             textCacheHost = new GameObject("CradleLoader.Drawing.Map." + surface.DebugName + ".TextCache");
             UnityEngine.Object.DontDestroyOnLoad(textCacheHost);
 
-            // 之后的切图由 DrawingSurfaceRegistry 在切换发生时通知；创建时先挂到当下的地图上。
+            // Later map changes are reported by DrawingSurfaceRegistry when they happen; on creation attach to the current map.
             OnCurrentMapChanged(CradleLoader.API.GameBinding.CurrentMap);
         }
 
@@ -91,7 +91,7 @@ namespace CradleLoader.Drawing.Internal
             binder = null;
         }
 
-        /// <summary>按 Surface 的绘制顺序逐个节点复制；隐藏节点留在顺序里，这里跳过。</summary>
+        /// <summary>Copies node by node in the Surface's draw order; hidden nodes stay in the order and are skipped here.</summary>
         bool DrawCallback(EffectItem effect, M2DrawBinder callingBinder)
         {
             if (callingBinder != binder || boundMap == null || Surface.IsDisposed)
@@ -107,7 +107,7 @@ namespace CradleLoader.Drawing.Internal
             DrawPoint anchor = Surface.CurrentPosition;
             IReadOnlyList<DrawNode> drawOrder = Surface.DrawOrder;
 
-            // 每帧都跑：按下标遍历，不经接口枚举器分配。
+            // Runs every frame: iterate by index to avoid allocating an interface enumerator.
             for (int i = 0; i < drawOrder.Count; i++)
             {
                 DrawNode node = drawOrder[i];
@@ -116,8 +116,8 @@ namespace CradleLoader.Drawing.Internal
                     continue;
                 }
 
-                // 锚点是地图坐标（Y 向下），节点平移是像素（Y 向上）：按原版的 rCLENB 换算成地图坐标后叠加，
-                // 平移整体落在 EffectItem 的位置上，相机裁剪也就跟着节点走；复制几何时不再平移。
+                // The anchor is in map coordinates (Y down) and node translation in pixels (Y up): convert by the game's rCLENB to map coordinates and add,
+                // so the whole translation lands on the EffectItem's position and camera culling follows the node; geometry is not translated again when copied.
                 DrawPoint translation = node.CurrentTransform.Translation;
                 effect.x = anchor.X + translation.X * boundMap.rCLENB;
                 effect.y = anchor.Y - translation.Y * boundMap.rCLENB;
@@ -134,8 +134,8 @@ namespace CradleLoader.Drawing.Internal
     }
 
     /// <summary>
-    /// Map 后端的节点：源几何与图片四边形每帧复制进 Effect Mesh；文本是隐藏的字形缓存，同样复制。
-    /// <c>EffectItem.GetMesh</c> 的标题预先拼好，绘制回调每帧路径不拼字符串。
+    /// Map backend node: source geometry and image quads are copied into the Effect Mesh every frame; text is a hidden glyph cache, copied the same way.
+    /// Titles for <c>EffectItem.GetMesh</c> are built ahead of time so the per-frame draw callback does not concatenate strings.
     /// </summary>
     internal sealed class MapNode : RenderNode
     {
@@ -149,7 +149,7 @@ namespace CradleLoader.Drawing.Internal
             shapeTitle = $"{backend.DebugName}.N{owner.Sequence}";
         }
 
-        /// <summary>依次复制路径几何、图片、文本，与 Screen 节点内的上下层次一致。</summary>
+        /// <summary>Copies path geometry, images, then text, matching the layering inside Screen nodes.</summary>
         internal void Draw(EffectItem effect)
         {
             DrawTransform transform = Owner.CurrentTransform;
@@ -189,8 +189,8 @@ namespace CradleLoader.Drawing.Internal
                 MeshDrawer target = effect.GetMesh(text.Title, textMesh.getMaterial(), bottom_flag: bottom);
                 target.Col = TintWhite(opacity);
 
-                // 文本位置是节点本地像素：先经节点的旋转/缩放（平移已经在 EffectItem 上），
-                // RotaTempMeshDrawer 的偏移参数是像素（内部再按 ppu 换算），矩阵算出来的是 Unity 单位，换回像素再传。
+                // Text position is in node-local pixels: apply the node's rotation/scale first (translation is already on the EffectItem);
+                // RotaTempMeshDrawer's offset parameter is in pixels (converted by ppu internally), while the matrix yields Unity units, so convert back to pixels before passing.
                 Vector3 offset = rotationScale.MultiplyPoint3x4(DrawNodeGeometry.ToUnits(text.Position));
                 target.RotaTempMeshDrawer(
                     offset.x * IN.ppu, offset.y * IN.ppu, transform.ScaleX, transform.ScaleY, transform.Rotation,
@@ -211,13 +211,13 @@ namespace CradleLoader.Drawing.Internal
         protected override void OnImageSlotCreated(ImageSlot slot, int index) => ((MapImageSlot)slot).Title = $"{shapeTitle}.I{index}";
     }
 
-    /// <summary>Map 文本槽位：<c>EffectItem.GetMesh</c> 标题。</summary>
+    /// <summary>Map text slot: <c>EffectItem.GetMesh</c> title.</summary>
     internal sealed class MapTextSlot : TextSlot
     {
         internal string Title;
     }
 
-    /// <summary>Map 图片槽位：<c>EffectItem.GetMesh</c> 标题。</summary>
+    /// <summary>Map image slot: <c>EffectItem.GetMesh</c> title.</summary>
     internal sealed class MapImageSlot : ImageSlot
     {
         internal string Title;

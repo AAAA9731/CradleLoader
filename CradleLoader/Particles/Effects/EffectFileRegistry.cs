@@ -51,7 +51,7 @@ namespace CradleLoader.Particles.Effects
                     return;
                 }
 
-                // 文件名只在同一个模组（程序集）里查重；不同模组可以有同名文件，合并时按"程序集名/文件名"区分。
+                // File names are only checked for duplicates within one mod (assembly); different mods may have files with the same name, told apart in the merge by "assembly name/file name".
                 string name = NormalizeVirtualName(virtualName ?? DeriveVirtualName(resourceName));
                 if (_pending.Any(record => record.Owner == owner && string.Equals(record.VirtualName, name, StringComparison.Ordinal)))
                     throw new InvalidOperationException($"Duplicate .ceffect file name '{name}' in {owner.GetName().Name}.");
@@ -82,7 +82,7 @@ namespace CradleLoader.Particles.Effects
                              .Where(name => name.EndsWith(CEffectSyntax.Extension, StringComparison.OrdinalIgnoreCase))
                              .OrderBy(name => name, StringComparer.Ordinal))
                 {
-                    // 逐个登记：一个文件出错（重名、名字不合法、太大）只跳过它，不影响别的模组。
+                    // Register one by one: an error in one file (duplicate name, invalid name, too large) only skips that file and does not affect other mods.
                     try
                     {
                         RegisterEmbedded(assembly, resource, null);
@@ -106,7 +106,7 @@ namespace CradleLoader.Particles.Effects
                 if (totalChars > MaxTotalChars)
                     throw new InvalidDataException($"Embedded .ceffect resources total {totalChars} characters; the limit is {MaxTotalChars}.");
 
-                // 逐文件解析、查分节 key：出错的文件记一条错误后剔除，key 撞车时留先排到的，其余照常登记。
+                // Parse each file and check section keys: a file with errors logs one error and is dropped; on key clashes the first one wins and the rest register as usual.
                 var ordered = new List<EffectFileRecord>();
                 var outlines = new Dictionary<string, CEffectOutline>(StringComparer.Ordinal);
                 var sectionOwners = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -142,8 +142,8 @@ namespace CradleLoader.Particles.Effects
                 Dictionary<string, EffectFileRecord> byName =
                     ordered.ToDictionary(BundleKey, StringComparer.Ordinal);
 
-                // 只有登记在同一批里的 @include 才由 CradleLoader 合并，其余原样留给原版加载器。
-                // @名字 先找同一个模组里的文件，没有再找别的模组里同名的（有多个时取程序集名排在前面的）。
+                // Only @include lines registered in the same batch are merged by CradleLoader; the rest are left as is for the vanilla loader.
+                // @name looks for a file in the same mod first, then a file with the same name in other mods (with several, the one whose assembly name sorts first).
                 Dictionary<string, CEffectBundleFile> bundle = ordered.ToDictionary(
                     BundleKey,
                     record =>
@@ -179,7 +179,7 @@ namespace CradleLoader.Particles.Effects
             }
         }
 
-        /// <summary>登记或解析时被跳过的文件，记一条错误；不在 Unity 里运行（离线测试）时只写控制台。</summary>
+        /// <summary>Logs one error for a file skipped during registration or parsing; outside Unity (offline tests) it only writes to the console.</summary>
         private static void ReportSkipped(Exception ex, string origin)
         {
             string message = $"Skipped .ceffect {origin}: {ex.Message}";
@@ -193,7 +193,7 @@ namespace CradleLoader.Particles.Effects
             }
         }
 
-        /// <summary>按文件名取一份已登记的文件；不同模组有同名文件时取程序集名排在前面的。</summary>
+        /// <summary>Gets a registered file by file name; when different mods have files with the same name, the one whose assembly name sorts first.</summary>
         internal bool TryGetText(string virtualName, out string text)
         {
             string name = CEffectSyntax.ToVirtualName(virtualName);
@@ -237,7 +237,7 @@ namespace CradleLoader.Particles.Effects
             }
         }
 
-        /// <summary>文件在合并批次里的键：程序集名/文件名。不同模组的同名文件靠它区分。</summary>
+        /// <summary>Key of the file in the merge batch: assembly name/file name. Tells apart files with the same name from different mods.</summary>
         private static string BundleKey(EffectFileRecord record) => record.Owner.GetName().Name + "/" + record.VirtualName;
 
         private static string DeriveVirtualName(string resourceName)

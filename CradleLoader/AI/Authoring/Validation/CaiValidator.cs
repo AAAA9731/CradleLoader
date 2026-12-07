@@ -6,20 +6,20 @@ using System.Linq;
 namespace CradleLoader.AI.Authoring;
 
 /// <summary>
-/// .cai 文档校验的入口。实现按关注点分到同一个 partial 类的多个文件里：本文件是入口与文档级 schema，
-/// <c>CaiValidator.Trees.cs</c> 管树表与节点图的完整性，<c>CaiValidator.SubTrees.cs</c> 管 SubTree 对别的行为的引用，
-/// <c>CaiValidator.Parameters.cs</c> 管行为参数与端口取值的类型一致性，<c>CaiValidator.Editor.cs</c> 管编辑器元数据。
+/// Entry point of .cai document validation. The implementation is split by concern across files of one partial class: this file is the entry point and document-level schema,
+/// <c>CaiValidator.Trees.cs</c> covers tree table and node graph integrity, <c>CaiValidator.SubTrees.cs</c> covers SubTree references to other behaviors,
+/// <c>CaiValidator.Parameters.cs</c> covers type consistency of behavior parameters and port values, and <c>CaiValidator.Editor.cs</c> covers editor metadata.
 /// </summary>
 public static partial class CaiValidator
 {
     public const int MaxTrees = 256;
     public const int MaxNodes = 10000;
 
-    /// <summary>校验一份 .cai 文档，返回全部诊断（错误和警告）；有没有错误用 <see cref="HasErrors"/> 判断。</summary>
-    /// <param name="document">要校验的文档；为 <c>null</c> 时返回一条 CAI0001 错误。</param>
-    /// <param name="catalog">节点目录；为 <c>null</c> 时不检查节点类型是否认识。</param>
-    /// <param name="resolveBehavior">按行为 id 找别的行为文档（编辑器用项目里的 .cai 和内置行为）。给了才检查被引用的行为在不在、会不会绕回本行为；
-    /// 为 null 时只检查 SubTree 不引用自身，跨行为的检查在全部加载后做（<c>BehaviorRepository.CheckReferences</c>）。</param>
+    /// <summary>Validates a .cai document and returns all diagnostics (errors and warnings); use <see cref="HasErrors"/> to tell whether there are errors.</summary>
+    /// <param name="document">Document to validate; <c>null</c> gives one CAI0001 error.</param>
+    /// <param name="catalog">Node catalog; with <c>null</c> node types are not checked.</param>
+    /// <param name="resolveBehavior">Finds another behavior document by behavior id (the editor uses the project's .cai files and built-in behaviors). Only when given are referenced behaviors checked for existence and for looping back to this behavior;
+    /// with null only self-reference of SubTree is checked, and cross-behavior checks run after everything is loaded (<c>BehaviorRepository.CheckReferences</c>).</param>
     public static IReadOnlyList<CaiDiagnostic> Validate(CaiDocument? document, CaiNodeCatalog? catalog = null,
         Func<string, CaiDocument?>? resolveBehavior = null)
     {
@@ -41,7 +41,7 @@ public static partial class CaiValidator
     public static bool HasErrors(IEnumerable<CaiDiagnostic> diagnostics)
         => diagnostics.Any(x => x.Severity == CaiDiagnosticSeverity.Error);
 
-    /// <summary>文档头部与规模上限：格式名、版本、必填 id/mainTree、导入与树的数量。</summary>
+    /// <summary>Document header and size limits: format name, version, required id/mainTree, number of imports and trees.</summary>
     static void ValidateSchema(CaiDocument document, List<CaiDiagnostic> result)
     {
         if (!string.Equals(document.Format, CaiDocument.FormatName, StringComparison.Ordinal))

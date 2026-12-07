@@ -1,10 +1,10 @@
-// 被 .work/harness/loaderharness 链接编译：只能用基础库（BCL），不能引用游戏和 Unity。
+// Link-compiled by .work/harness/loaderharness: may use only the base class library (BCL), no game or Unity references.
 using System;
 using System.Text;
 
 namespace CradleLoader.Res.Loaders
 {
-    /// <summary>解析结果：交给 <see cref="AudioLoader"/> 直接喂给 <c>AudioClip.Create</c>/<c>SetData</c>。</summary>
+    /// <summary>Parse result, fed by <see cref="AudioLoader"/> directly into <c>AudioClip.Create</c>/<c>SetData</c>.</summary>
     internal readonly struct WavData
     {
         internal WavData(float[] samples, int sampleCount, int channels, int sampleRate)
@@ -15,10 +15,10 @@ namespace CradleLoader.Res.Loaders
             SampleRate = sampleRate;
         }
 
-        /// <summary>交错排列的采样值（每个声道依次一个，和 Unity <c>AudioClip.SetData</c> 的期望一致）。</summary>
+        /// <summary>Interleaved samples (one per channel in turn, as Unity's <c>AudioClip.SetData</c> expects).</summary>
         internal float[] Samples { get; }
 
-        /// <summary>每个声道的采样数（不是 <see cref="Samples"/> 的总长度）。</summary>
+        /// <summary>Samples per channel (not the total length of <see cref="Samples"/>).</summary>
         internal int SampleCount { get; }
 
         internal int Channels { get; }
@@ -26,22 +26,22 @@ namespace CradleLoader.Res.Loaders
         internal int SampleRate { get; }
     }
 
-    /// <summary>手写 RIFF/WAVE 解析（little-endian），只支持 PCM 整数（8/16/24/32 位）与 IEEE float32，不引入第三方依赖；WAVE_FORMAT_EXTENSIBLE 包装的同类数据也认。</summary>
+    /// <summary>Hand-written RIFF/WAVE parser (little-endian) with no third-party dependency; supports only PCM integer (8/16/24/32-bit) and IEEE float32, including the same data wrapped in WAVE_FORMAT_EXTENSIBLE.</summary>
     internal static class WavParser
     {
-        /// <summary><c>fmt </c> 块里的编码标识：1 = PCM 整数，3 = IEEE float32；其它编码直接报错，不去猜测。</summary>
+        /// <summary>Encoding tag in the <c>fmt </c> chunk: 1 = PCM integer, 3 = IEEE float32; any other encoding is an error, not guessed.</summary>
         private const ushort FormatPcm = 1;
         private const ushort FormatIeeeFloat = 3;
 
-        /// <summary>WAVE_FORMAT_EXTENSIBLE（0xFFFE）：外层格式码不说明真正的编码，要去 fmt 扩展区的 SubFormat GUID 里找。
-        /// 24 位、多声道、高采样率的文件常用这种写法，所以不能把它当成不支持的格式直接拒绝。</summary>
+        /// <summary>WAVE_FORMAT_EXTENSIBLE (0xFFFE): the outer format code does not say the real encoding; it is in the SubFormat GUID of the fmt extension.
+        /// 24-bit, multichannel and high-sample-rate files often use it, so it cannot be rejected as unsupported.</summary>
         private const ushort FormatExtensible = 0xFFFE;
 
-        /// <summary>SubFormat GUID 在 fmt 块内的偏移（payload 起算）：扩展区的 cbSize(2) + wValidBitsPerSample(2) + dwChannelMask(4) 之后。
-        /// GUID 前两字节是小端 ushort 形式的格式码，后面 14 字节与格式无关，不用比较。</summary>
+        /// <summary>Offset of the SubFormat GUID inside the fmt chunk (from the payload start): after the extension's cbSize(2) + wValidBitsPerSample(2) + dwChannelMask(4).
+        /// The first two GUID bytes are the format code as a little-endian ushort; the other 14 bytes do not depend on the format and are not compared.</summary>
         private const int ExtensibleSubFormatOffset = 24;
 
-        /// <summary>带扩展区的 fmt 块最短长度（16 字节基础 + 22 字节扩展）；更短就没有 SubFormat，无法判断编码。</summary>
+        /// <summary>Minimum size of an fmt chunk with the extension (16 base bytes + 22 extension bytes); a shorter one has no SubFormat, so the encoding cannot be determined.</summary>
         private const uint ExtensibleFmtMinSize = 40;
 
         internal static WavData Parse(byte[] bytes, ResourceId id)
@@ -66,7 +66,7 @@ namespace CradleLoader.Res.Loaders
 
                 if (payloadStart + chunkSize > bytes.Length)
                 {
-                    // 声明长度超出实际字节数（常见于被截断的文件）：容错截断，不当成致命错误。
+                    // The declared length exceeds the actual bytes (common in truncated files): tolerate and truncate instead of failing.
                     chunkSize = (uint)Math.Max(0, bytes.Length - payloadStart);
                 }
 
@@ -97,7 +97,7 @@ namespace CradleLoader.Res.Loaders
                 position = payloadStart + (int)chunkSize;
                 if ((chunkSize & 1) == 1)
                 {
-                    // RIFF 块按偶数字节对齐，奇数长度的块后面有 1 字节 padding。
+                    // RIFF chunks are word-aligned; an odd-length chunk is followed by 1 padding byte.
                     position++;
                 }
             }
@@ -129,7 +129,7 @@ namespace CradleLoader.Res.Loaders
             return new WavData(samples, samples.Length / channels, channels, (int)sampleRate);
         }
 
-        /// <summary>把 data 块整体解码成 [-1, 1] 区间的交错浮点采样；返回值含全部声道，长度是"每声道采样数 × 声道数"。</summary>
+        /// <summary>Decodes the whole data chunk into interleaved float samples in [-1, 1]; the result holds all channels, length = samples per channel × channels.</summary>
         private static float[] DecodeSamples(byte[] data, ushort audioFormat, ushort bitsPerSample, ResourceId id)
         {
             int totalSampleValues = data.Length / (bitsPerSample / 8);
@@ -155,7 +155,7 @@ namespace CradleLoader.Res.Loaders
                 case 8:
                     for (int i = 0; i < totalSampleValues; i++)
                     {
-                        // 8 位 PCM 是无符号、128 为零点。
+                        // 8-bit PCM is unsigned with 128 as zero.
                         samples[i] = (data[i] - 128) / 128f;
                     }
 
@@ -195,7 +195,7 @@ namespace CradleLoader.Res.Loaders
             return samples;
         }
 
-        /// <summary><paramref name="bytes"/> 从 <paramref name="offset"/> 起是否是给定的 ASCII 标记（RIFF 的四字符块标识）。</summary>
+        /// <summary>Whether <paramref name="bytes"/> holds the given ASCII tag (a RIFF four-character chunk ID) at <paramref name="offset"/>.</summary>
         private static bool HasAscii(byte[] bytes, int offset, string ascii)
         {
             for (int i = 0; i < ascii.Length; i++)

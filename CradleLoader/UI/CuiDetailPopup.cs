@@ -6,9 +6,9 @@ using XX;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 窗口右侧的说明浮窗：鼠标移到绑了 Description 的按钮上时，在窗口右边、和这一行对齐的位置显示说明，
-    /// 和原版设置页的说明框（BxDesc）一样只在悬停时换内容，移开后仍显示最后一项。
-    /// 每个窗口族（UiBoxDesignerFamily）一个，第一次用到时在同一族里建出来，所以跟着窗口一起显示、隐藏、销毁。
+    /// The description popup to the right of a window: when the mouse is over a button bound to Description, shows the description right of the window, aligned with that row;
+    /// like the game's settings page description box (BxDesc), it only changes on hover and keeps the last item after moving away.
+    /// One per window family (UiBoxDesignerFamily), created in that family on first use, so it shows, hides and is destroyed with the window.
     /// </summary>
     internal sealed class CuiDetailPopup : MonoBehaviour
     {
@@ -18,14 +18,14 @@ namespace CradleLoader.UI
         const float MarginLR = 20f;
         const float TextSize = 14f;
 
-        /// <summary>界面像素和 Unity 单位的换算：1 单位 = 64 像素。</summary>
+        /// <summary>UI pixels to Unity units: 1 unit = 64 pixels.</summary>
         const float UnitPixels = 64f;
 
-        // 出现动画：方向 2、位移 40，同原版 BxDesc。
+        // Appear animation: direction 2, offset 40, same as the game's BxDesc.
         const int AppearDir = 2;
         const float AppearLen = 40f;
 
-        // 行数多时收紧行距，固定高度里放得下。
+        // With many lines, tighten line spacing to fit the fixed height.
         const int DenseLineThreshold = 6;
         const float LineSpacingLoose = 1.15f;
         const float LineSpacingDense = 0.92f;
@@ -38,17 +38,17 @@ namespace CradleLoader.UI
         UiBoxDesigner owner;
         FillBlock textBlock;
 
-        /// <summary>正在显示的是哪个按钮的说明；没显示时为 null。</summary>
+        /// <summary>Which button's description is shown; null when nothing is shown.</summary>
         internal aBtn Current { get; private set; }
 
-        /// <summary><paramref name="window"/> 所在窗口族已经建出来的浮窗；还没有时为 null，不新建。</summary>
+        /// <summary>The popup already created in <paramref name="window"/>'s family; null if none yet (does not create one).</summary>
         internal static CuiDetailPopup Find(UiBoxDesigner window)
         {
             UiBoxDesignerFamily family = window == null ? null : window.GetComponentInParent<UiBoxDesignerFamily>();
             return family == null ? null : family.GetComponent<CuiDetailPopup>();
         }
 
-        /// <summary><paramref name="window"/> 所在窗口族的浮窗，没有就建；窗口不在窗口族里时为 null。</summary>
+        /// <summary>The popup of <paramref name="window"/>'s family, created if missing; null if the window is not in a family.</summary>
         internal static CuiDetailPopup For(UiBoxDesigner window)
         {
             UiBoxDesignerFamily family = window.GetComponentInParent<UiBoxDesignerFamily>();
@@ -66,7 +66,7 @@ namespace CradleLoader.UI
             return popup;
         }
 
-        /// <summary>显示 <paramref name="button"/> 的说明，浮窗移到它那一行的右边。说明为空时收起。<paramref name="color"/> 为 null 时用默认文字色。</summary>
+        /// <summary>Shows <paramref name="button"/>'s description, moving the popup right of its row. Hides on an empty description. A null <paramref name="color"/> uses the default text color.</summary>
         internal void Show(UiBoxDesigner window, aBtn button, string text, Color32? color = null)
         {
             if (string.IsNullOrEmpty(text))
@@ -94,7 +94,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>只换文字和颜色，不动位置（显示中的那个按钮的说明变了时用）。</summary>
+        /// <summary>Changes only the text and color, not the position (for when the shown button's description changes).</summary>
         internal void Refresh(string text, Color32? color = null)
         {
             if (popup == null || Current == null)
@@ -120,7 +120,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>窗口重建或拆掉时调用：浮窗显示的是这个窗口的说明就收起来，按钮已经不在了。</summary>
+        /// <summary>Called when a window is rebuilt or torn down: hides the popup if it shows this window's description, since the button is gone.</summary>
         internal void Forget(UiBoxDesigner window)
         {
             if (owner == window)
@@ -137,13 +137,13 @@ namespace CradleLoader.UI
                 return;
             }
 
-            // 后建的窗口 z 更小，画在前面。
+            // Windows created later have a smaller z and draw in front.
             UiBoxDesignerFamily family = GetComponent<UiBoxDesignerFamily>();
             popup = family.Create("CUI.DetailPopup", 0f, 0f, PopupW, PopupH, -1, 30f, UiBoxDesignerFamily.MASKTYPE.BOX);
             popup.use_scroll = false;
             popup.getBox().frametype = UiBox.FRAMETYPE.MAIN;
             family.setAutoActivate(popup, false);
-            popup.Focusable(false); // 不抢焦点，否则主窗口的方向键导航会失效
+            popup.Focusable(false); // Does not take focus, otherwise the main window's arrow-key navigation stops working
             popup.deactivate();
         }
 
@@ -152,7 +152,7 @@ namespace CradleLoader.UI
             float lineSpacing = CountLines(text) >= DenseLineThreshold ? LineSpacingDense : LineSpacingLoose;
             if (textBlock != null)
             {
-                // FillBlock.TxCol 的 setter 直接改文字颜色，所以换色和换字一样不用重建块。
+                // The FillBlock.TxCol setter changes the text color directly, so changing color, like changing text, needs no block rebuild.
                 textBlock.TxCol = color ?? TextColor;
                 textBlock.lineSpacing = lineSpacing;
                 textBlock.Txt(text);
@@ -165,7 +165,7 @@ namespace CradleLoader.UI
             popup.WH(PopupW, PopupH);
             popup.alignx = ALIGN.LEFT;
 
-            // html 关掉：第三方文字里的 '<' 会被富文本吃掉；text_auto_wrap 要显式打开，中文环境下默认是 false。
+            // html off: a '<' in third-party text would be eaten by rich text; text_auto_wrap must be turned on explicitly because it defaults to false in the Chinese locale.
             textBlock = popup.addP(new DsnDataP(text, false)
             {
                 name = TextName,

@@ -5,8 +5,8 @@ using UnityEngine;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// NPC 躯体的显隐开关。原生 Mover 没有统一的可见性接口，只能按层级里的 <see cref="Renderer"/> 逐个开关；
-/// 几个内置 provider 曾各自复制了同一份实现，这里合成一处。
+/// Visibility switch for NPC bodies. Native Movers have no common visibility interface, so each <see cref="Renderer"/> in the hierarchy is toggled one by one;
+/// several built-in providers used to copy the same implementation, merged into one place here.
 /// </summary>
 internal static class NpcBodyVisibility
 {

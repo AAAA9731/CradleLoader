@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace CradleLoader.Particles.Effects
 {
     /// <summary>
-    /// 通过它播放的 <see cref="EffectRuntime"/> 会被记下。Dispose 时停止其中仍在播放的实例（连同派生的效果），
-    /// 之后再调用播放方法抛 ObjectDisposedException。
+    /// Records the <see cref="EffectRuntime"/> instances played through it. Dispose stops those still playing (along with spawned effects),
+    /// and play methods called afterwards throw ObjectDisposedException.
     /// </summary>
     public sealed class EffectScope : IDisposable
     {
@@ -18,21 +18,21 @@ namespace CradleLoader.Particles.Effects
             _api = api;
         }
 
-        /// <summary>同 <see cref="EffectAPI.PlayTimeline(TimelineKey, EffectPlayRequest)"/>，播放成功且仍在播的实例记进本 scope。</summary>
+        /// <summary>Same as <see cref="EffectAPI.PlayTimeline(TimelineKey, EffectPlayRequest)"/>; an instance that plays and is still playing is recorded in this scope.</summary>
         public EffectRuntime PlayTimeline(TimelineKey key, EffectPlayRequest request)
         {
             RequireActive();
             return Track(_api.PlayTimeline(key, request));
         }
 
-        /// <summary>同 <see cref="EffectAPI.PlayTimeline(string, EffectPlayRequest)"/>，播放成功且仍在播的实例记进本 scope。</summary>
+        /// <summary>Same as <see cref="EffectAPI.PlayTimeline(string, EffectPlayRequest)"/>; an instance that plays and is still playing is recorded in this scope.</summary>
         public EffectRuntime PlayTimeline(string key, EffectPlayRequest request)
         {
             RequireActive();
             return Track(_api.PlayTimeline(key, request));
         }
 
-        /// <summary>同 <see cref="EffectAPI.TryPlayTimeline(TimelineKey, EffectPlayRequest, out EffectRuntime, out EffectPlayFailure)"/>，播放成功且仍在播的实例记进本 scope。</summary>
+        /// <summary>Same as <see cref="EffectAPI.TryPlayTimeline(TimelineKey, EffectPlayRequest, out EffectRuntime, out EffectPlayFailure)"/>; an instance that plays and is still playing is recorded in this scope.</summary>
         public bool TryPlayTimeline(TimelineKey key, EffectPlayRequest request, out EffectRuntime runtime, out EffectPlayFailure failure)
         {
             RequireActive();
@@ -42,7 +42,7 @@ namespace CradleLoader.Particles.Effects
             return ok;
         }
 
-        /// <summary>同 <see cref="EffectAPI.TryPlayTimeline(string, EffectPlayRequest, out EffectRuntime, out EffectPlayFailure)"/>，播放成功且仍在播的实例记进本 scope。</summary>
+        /// <summary>Same as <see cref="EffectAPI.TryPlayTimeline(string, EffectPlayRequest, out EffectRuntime, out EffectPlayFailure)"/>; an instance that plays and is still playing is recorded in this scope.</summary>
         public bool TryPlayTimeline(string key, EffectPlayRequest request, out EffectRuntime runtime, out EffectPlayFailure failure)
         {
             RequireActive();
@@ -52,21 +52,21 @@ namespace CradleLoader.Particles.Effects
             return ok;
         }
 
-        /// <summary>同 <see cref="EffectAPI.SpawnParticle(ParticleKey, ParticleSpawnRequest)"/>，播放成功且仍在播的实例记进本 scope。</summary>
+        /// <summary>Same as <see cref="EffectAPI.SpawnParticle(ParticleKey, ParticleSpawnRequest)"/>; an instance that plays and is still playing is recorded in this scope.</summary>
         public EffectRuntime SpawnParticle(ParticleKey key, ParticleSpawnRequest request)
         {
             RequireActive();
             return Track(_api.SpawnParticle(key, request));
         }
 
-        /// <summary>同 <see cref="EffectAPI.SpawnParticle(string, ParticleSpawnRequest)"/>，播放成功且仍在播的实例记进本 scope。</summary>
+        /// <summary>Same as <see cref="EffectAPI.SpawnParticle(string, ParticleSpawnRequest)"/>; an instance that plays and is still playing is recorded in this scope.</summary>
         public EffectRuntime SpawnParticle(string key, ParticleSpawnRequest request)
         {
             RequireActive();
             return Track(_api.SpawnParticle(key, request));
         }
 
-        /// <summary>同 <see cref="EffectAPI.TrySpawnParticle(ParticleKey, ParticleSpawnRequest, out EffectRuntime, out EffectPlayFailure)"/>，播放成功且仍在播的实例记进本 scope。</summary>
+        /// <summary>Same as <see cref="EffectAPI.TrySpawnParticle(ParticleKey, ParticleSpawnRequest, out EffectRuntime, out EffectPlayFailure)"/>; an instance that plays and is still playing is recorded in this scope.</summary>
         public bool TrySpawnParticle(ParticleKey key, ParticleSpawnRequest request, out EffectRuntime runtime, out EffectPlayFailure failure)
         {
             RequireActive();
@@ -76,7 +76,7 @@ namespace CradleLoader.Particles.Effects
             return ok;
         }
 
-        /// <summary>同 <see cref="EffectAPI.TrySpawnParticle(string, ParticleSpawnRequest, out EffectRuntime, out EffectPlayFailure)"/>，播放成功且仍在播的实例记进本 scope。</summary>
+        /// <summary>Same as <see cref="EffectAPI.TrySpawnParticle(string, ParticleSpawnRequest, out EffectRuntime, out EffectPlayFailure)"/>; an instance that plays and is still playing is recorded in this scope.</summary>
         public bool TrySpawnParticle(string key, ParticleSpawnRequest request, out EffectRuntime runtime, out EffectPlayFailure failure)
         {
             RequireActive();
@@ -86,7 +86,7 @@ namespace CradleLoader.Particles.Effects
             return ok;
         }
 
-        /// <summary>停止本 scope 播放过的全部实例，并清空跟踪列表。</summary>
+        /// <summary>Stops every instance this scope played and clears the tracking list.</summary>
         public void Stop(EffectStopMode mode = EffectStopMode.IncludeSpawnedEffects)
         {
             for (int i = 0; i < _tracked.Count; i++)
@@ -94,7 +94,7 @@ namespace CradleLoader.Particles.Effects
             _tracked.Clear();
         }
 
-        /// <summary>停止本 scope 里仍在播放的实例（连同派生效果），之后再调用播放方法抛 <see cref="ObjectDisposedException"/>。</summary>
+        /// <summary>Stops instances in this scope that are still playing (along with spawned effects); play methods called afterwards throw <see cref="ObjectDisposedException"/>.</summary>
         public void Dispose()
         {
             if (_disposed)

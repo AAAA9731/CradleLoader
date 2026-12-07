@@ -8,16 +8,16 @@ namespace CradleLoader.AI.Authoring;
 
 public static partial class CaiValidator
 {
-    /// <summary>SubTree 节点里写被引用行为 id 的端口。</summary>
+    /// <summary>Port of a SubTree node that holds the referenced behavior id.</summary>
     public const string SubTreeBehaviorPort = "behavior";
 
-    /// <summary>SubTree 节点引用的行为 id；端口不是字符串时为 null。</summary>
+    /// <summary>Behavior id referenced by a SubTree node; null if the port is not a string.</summary>
     public static string? SubTreeTarget(CaiNode node)
         => node.Ports.TryGetValue(SubTreeBehaviorPort, out JToken? value) && value?.Type == JTokenType.String
             ? (string?)value
             : null;
 
-    /// <summary>行为直接引用的行为 id：所有树里的 SubTree，去重，按出现顺序。</summary>
+    /// <summary>Behavior ids referenced directly by a behavior: the SubTrees in all trees, deduplicated, in order of appearance.</summary>
     public static IReadOnlyList<string> SubTreeReferences(CaiDocument document)
         => document.Trees.SelectMany(t => t.Nodes)
             .Where(n => n.Type == "SubTree")
@@ -28,8 +28,8 @@ public static partial class CaiValidator
             .ToList();
 
     /// <summary>
-    /// 从 <paramref name="start"/> 沿引用往下走，能走回 <paramref name="home"/> 时返回路径（start … home），否则 null。
-    /// 不经过 home 的环（别的行为之间自成的环）不算，也不会死循环。运行时和编辑器共用。
+    /// Follows references down from <paramref name="start"/>; returns the path (start … home) if it leads back to <paramref name="home"/>, otherwise null.
+    /// Cycles that do not pass through home (among other behaviors) do not count and do not loop forever. Shared by the runtime and the editor.
     /// </summary>
     public static IReadOnlyList<string>? FindLoopBack(string start, string home, Func<string, IEnumerable<string>?> referencesOf)
     {
@@ -55,8 +55,8 @@ public static partial class CaiValidator
     }
 
     /// <summary>
-    /// SubTree 引用别的行为（按行为 id）。引用自己是错误。给了 <paramref name="resolveBehavior"/>（编辑器按项目里的 .cai 和内置行为查）时，
-    /// 再查被引用的行为在不在（找不到只警告：可能由别的模组提供），以及会不会绕回本行为。
+    /// A SubTree references another behavior (by behavior id). Referencing itself is an error. When <paramref name="resolveBehavior"/> is given (the editor looks up the project's .cai files and built-in behaviors),
+    /// also checks whether the referenced behavior exists (only a warning if not found: another mod may provide it) and whether it loops back to this behavior.
     /// </summary>
     static void ValidateSubTrees(CaiDocument document, Dictionary<string, CaiTree> trees,
         Func<string, CaiDocument?>? resolveBehavior, List<CaiDiagnostic> result)
@@ -86,7 +86,7 @@ public static partial class CaiValidator
                     continue;
                 }
 
-                // 本文档用编辑器里的当前内容，不用 resolve 回来的存盘版本。
+                // This document uses the editor's current content, not the saved version returned by resolve.
                 IReadOnlyList<string>? loop = FindLoopBack(target!, document.Id, id =>
                     string.Equals(id, document.Id, StringComparison.Ordinal)
                         ? SubTreeReferences(document)

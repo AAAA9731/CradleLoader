@@ -4,21 +4,21 @@ using System.Collections.Generic;
 namespace CradleLoader.Localization
 {
     /// <summary>
-    /// 一条多语言文案：兜底中性文本 + 若干语言覆盖。CradleLoader 的文案表（内置文案、<c>.clang</c> 文案）每个 key 存一条。
-    /// 语言代码建议对齐 <c>CLAPI.Game.Localization.CurrentLocale</c>，大小写不敏感；取值规则见 <see cref="Pick"/>。
+    /// One multilingual string: a neutral fallback text plus per-language overrides. CradleLoader's string table (built-in strings, <c>.clang</c> strings) stores one per key.
+    /// Language codes should match <c>CLAPI.Game.Localization.CurrentLocale</c>, case-insensitive; see <see cref="Pick"/> for the selection rules.
     /// </summary>
     public sealed class LocalizedText
     {
         readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>新建一条文案，各语言的覆盖之后用索引器加。</summary>
-        /// <param name="neutral">所有语言都未匹配时显示的兜底文本，建议填英文；null 当空串。</param>
+        /// <summary>Creates a string; per-language overrides are added later with the indexer.</summary>
+        /// <param name="neutral">Fallback text shown when no language matches; English is recommended; null counts as empty.</param>
         public LocalizedText(string neutral) => Neutral = neutral ?? "";
 
-        /// <summary>兜底文本，永远非 null。</summary>
+        /// <summary>Fallback text, never null.</summary>
         public string Neutral { get; }
 
-        /// <summary>某个语言代码下的覆盖文案；没有登记过读出来是 null。</summary>
+        /// <summary>Override text for a language code; null when never registered.</summary>
         public string this[string locale]
         {
             get => locale != null && values.TryGetValue(locale, out string v) ? v : null;
@@ -31,7 +31,7 @@ namespace CradleLoader.Localization
             }
         }
 
-        /// <summary>按语言代码取文案，回退规则见 <see cref="Locales.Pick"/>；都没有时返回 <see cref="Neutral"/>。</summary>
+        /// <summary>Gets the text for a language code, with fallback rules from <see cref="Locales.Pick"/>; returns <see cref="Neutral"/> when none matches.</summary>
         internal string Pick(string locale) => Locales.Pick(values, locale) ?? Neutral;
     }
 }

@@ -12,37 +12,37 @@ using CradleLoader.Addons.Definitions;
 
 namespace CradleLoader.Addons.Adapters
 {
-    /// <summary>扩展杖蓄满后杖头光球的样式和绘制。</summary>
+    /// <summary>Style and drawing of the orb at an extended staff's head when fully charged.</summary>
     internal static class AliceStaffGlow
     {
         internal sealed class Style
         {
-            /// <summary>默认颜色且没有形状：完全交给原版。</summary>
+            /// <summary>Default color and no shape: left entirely to the game.</summary>
             public bool Vanilla;
 
-            /// <summary>ARGB。</summary>
+            /// <summary>ARGB.</summary>
             public uint InnerCenter, InnerEdge, InnerEnd, OuterStart, OuterEnd;
 
-            /// <summary>像素，+ 朝杖图下方（杖平放、杖头朝左时）。</summary>
+            /// <summary>Pixels; + points toward the bottom of the staff image (with the staff lying flat, head to the left).</summary>
             public float HeadY;
 
-            /// <summary>网格单位（像素/64），y 向上；没有形状时为空数组。</summary>
+            /// <summary>Mesh units (pixels/64), y up; an empty array when there is no shape.</summary>
             public float[][] Shape;
         }
 
-        /// <summary>用自定义样式画过的帧数。</summary>
+        /// <summary>Number of frames drawn with a custom style.</summary>
         internal static int CustomDraws;
 
-        // 游戏原版的光球颜色；比较时不看 alpha。
+        // The game's orb color; alpha is ignored when comparing.
         private const uint GameGlowArgb = 0xFFBAF4FFu;
 
         private static readonly Dictionary<CaneManager.CaneItem, Style> styles = new Dictionary<CaneManager.CaneItem, Style>();
 
-        // 改过颜色的光球，回到原版时还原。弱键，光球释放后自动移除。
+        // Orbs whose color was changed, restored when going back to vanilla. Weak keys, removed automatically when the orb is released.
         private static readonly ConditionalWeakTable<ElecTraceDrawer, object> recolored = new ConditionalWeakTable<ElecTraceDrawer, object>();
         private static readonly object recoloredMark = new object();
 
-        /// <summary>登记杖的光球样式。形状读取失败时上报，按没有形状处理。</summary>
+        /// <summary>Registers a staff's orb style. A shape that fails to parse is reported and treated as no shape.</summary>
         internal static void Set(CaneManager.CaneItem cane, ItemStaffInfo staff)
         {
             float[][] shape = new float[0][];
@@ -84,7 +84,7 @@ namespace CradleLoader.Addons.Adapters
             styles[cane] = style;
         }
 
-        /// <summary>杖从原版杖表移除时调用。</summary>
+        /// <summary>Called when the staff is removed from the game's staff table.</summary>
         internal static void Remove(CaneManager.CaneItem cane)
         {
             if (cane != null)
@@ -93,14 +93,14 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>取杖的光球样式；没有登记过的杖返回 false。</summary>
+        /// <summary>Gets a staff's orb style; returns false for staves never registered.</summary>
         internal static bool TryGetStyle(CaneManager.CaneItem cane, out Style style)
         {
             style = null;
             return cane != null && styles.TryGetValue(cane, out style);
         }
 
-        // 内圈偏白；外圈走 SUB 混合，写入的是 255 减去要保留的颜色（keep）。
+        // The inner ring leans white; the outer ring uses SUB blending, so it writes 255 minus the color to keep (keep).
         private static void ComputeColors(uint argb, Style style)
         {
             float[] c = { (argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF };
@@ -130,7 +130,7 @@ namespace CradleLoader.Addons.Adapters
 
         private static uint ToByte(float v) => (uint)Math.Max(0, Math.Min(255, (int)Math.Round(v)));
 
-        // 像素（y 向下）转网格单位（y 向上）。
+        // Pixels (y down) to mesh units (y up).
         private static float[] ToMeshUnits(float[] pixels)
         {
             float[] units = new float[pixels.Length];
@@ -142,7 +142,7 @@ namespace CradleLoader.Addons.Adapters
             return units;
         }
 
-        // 扇形：第一个 Pos 是中心。Tri 的索引相对调用时的顶点数，所以先 Tri 再 Pos（同 ElecDrawer）。
+        // Fan: the first Pos is the center. Tri indices are relative to the vertex count at call time, so Tri comes before Pos (as in ElecDrawer).
         private static void DrawFan(MeshDrawer md, float[] shape, float cx, float cy, float scale)
         {
             int n = shape.Length / 2;
@@ -163,8 +163,8 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        // 原版蓄满时同时有三颗球（每 4 帧新建一颗、每颗活 11 帧，ADD 叠加），外圈是 2.5 倍的 SUB 暗晕。
-        // 形状按同样的三层画，中间加一个偏白的芯，亮度才接近圆球。
+        // When fully charged the game shows three orbs at once (a new one every 4 frames, each living 11 frames, ADD blended), with an outer SUB dark halo 2.5 times as large.
+        // Shapes are drawn in the same three layers plus a whitish core, so the brightness comes close to the round orb.
         private static void DrawShape(MeshDrawer add, MeshDrawer sub, Style style, float hx, float hy, float tz)
         {
             float s = 0.85f + 0.15f * tz;
@@ -190,7 +190,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(PrAnimator), "drawEffectMagicElecInner")]
         private static class Patch_PrAnimator_DrawEffectMagicElecInner
         {
-            // 原版每帧写死颜色，所以替换整个方法；没有自定义样式时交给原版。
+            // The game hardcodes the color every frame, so the whole method is replaced; without a custom style it is left to the game.
             [HarmonyPrefix]
             private static bool Prefix(PrAnimator __instance, EffectItem E, M2DrawBinder Ed, ref bool __result)
             {
@@ -225,7 +225,7 @@ namespace CradleLoader.Addons.Adapters
 #endif
                 add.base_x = add.base_y = sub.base_x = sub.base_y = 0f;
 
-                // 有形状时半径设为 0，用形状代替圆球。半径在 Add 新建电弧时取用（每次蓄满后的第一次 Add 全部重建），所以要在 Add 之前设。
+                // With a shape the radius is set to 0 and the shape replaces the round orb. Add reads the radius when it creates new arcs (the first Add after each full charge rebuilds all), so set it before Add.
                 if (style.Shape.Length > 0)
                 {
                     elec.BallRadius(0f, 0f);
@@ -235,7 +235,7 @@ namespace CradleLoader.Addons.Adapters
                     elec.BallRadius(2f, 11f);
                 }
 
-                // 杖头位置，mesh 单位；Add 要 ×64。
+                // Staff head position in mesh units; Add needs ×64.
                 Vector2 p = __instance.FD_ElecGetPos();
                 float hx = mp.ux2effectScreenx(mp.map2ux(p.x));
                 float hy = mp.uy2effectScreeny(mp.map2uy(p.y));
@@ -265,8 +265,8 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(PrNoelAnimator), "reentryMainMeshFrameInnerEnableLayer")]
         private static class Patch_PrNoelAnimator_ReentryMainMeshFrameInnerEnableLayer
         {
-            // 杖头的左右偏移加在原版算出的 cane_target_x/y 上。原版可能提前返回而不写它们，
-            // 所以先写 NaN 作哨兵：后置时仍是 NaN，说明原版没算，还原原值。
+            // The staff head's left/right offset is added to the cane_target_x/y the game computes. The game may return early without writing them,
+            // so NaN is written first as a sentinel: still NaN in the postfix means the game did not compute it, and the original value is restored.
             [HarmonyPrefix]
             private static void Prefix(PrNoelAnimator __instance, PrPoseContainer.NFrame CurFrame, int i, PxlLayer L, out HeadState __state)
             {
@@ -294,7 +294,7 @@ namespace CradleLoader.Addons.Adapters
                     return;
                 }
 
-                // 与原版一样 y 取减号（像素 y 向下），所以 +HeadY 朝图片下方。
+                // Like the game, y is subtracted (pixel y points down), so +HeadY points toward the bottom of the image.
                 Vector2 side = X.ROTV2e(new Vector2(0f, -__state.HeadY * __state.Layer.zmy), 0f - __state.Layer.rotR);
                 __instance.cane_target_x += side.x * __instance.Mp.rCLENB;
                 __instance.cane_target_y -= side.y * __instance.Mp.rCLENB;

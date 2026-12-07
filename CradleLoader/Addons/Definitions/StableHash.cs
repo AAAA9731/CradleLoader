@@ -3,7 +3,7 @@ using System.Text;
 namespace CradleLoader.Addons.Definitions
 {
     /// <summary>
-    /// FNV-1a 32 位散列，给 Addons id 生成原版 key 的稳定后缀（见 <c>AdapterKey</c>）。结果与进程和版本无关，可以写进存档和生成代码。
+    /// FNV-1a 32-bit hash that gives Addons ids a stable vanilla-key suffix (see <c>AdapterKey</c>). The result does not depend on process or version, so it can be written into saves and generated code.
     /// </summary>
     internal static class StableHash
     {

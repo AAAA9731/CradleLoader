@@ -9,9 +9,9 @@ using CradleLoader.Localization;
 namespace CradleLoader.Title
 {
     /// <summary>
-    /// 一次性的模组环境提示页：模组环境的注意事项与官方关系界定（含官方规则页地址）。
-    /// 起始语言跟随游戏，可用方向键或右下角按钮在英、简中、繁中、日之间切换（只切这一页，不落盘）。
-    /// 确认状态落在 <c>_cl_notice.cfg</c>，确认后不再弹。
+    /// One-time modded-environment notice: caveats of running mods and the relationship to the official game (including the official rules page URL).
+    /// Starts in the game's language; arrow keys or the bottom-right buttons switch between English, Simplified Chinese, Traditional Chinese and Japanese (this page only, not saved).
+    /// Confirmation is stored in <c>_cl_notice.cfg</c>; once confirmed it does not show again.
     /// </summary>
     internal sealed class CLModWarning : TitleNotice
     {
@@ -19,7 +19,7 @@ namespace CradleLoader.Title
 
         const string ConfigFileName = "_cl_notice.cfg";
 
-        /// <summary>页面可切换的语言：查文案用的语言代码（同时是取字体用的 family 名）与正文字号。</summary>
+        /// <summary>A language the page can switch to: language code for string lookup (also the font family name) and body font size.</summary>
         static readonly (string Locale, float BodySize)[] Languages =
         [
             ("en", 15f),
@@ -43,10 +43,10 @@ namespace CradleLoader.Title
         bool configResolved;
         bool sessionAcknowledged;
 
-        /// <summary>当前显示的语言在 <see cref="Languages"/> 里的下标；-1 表示还没按游戏语言选过。</summary>
+        /// <summary>Index of the displayed language in <see cref="Languages"/>; -1 until picked from the game language.</summary>
         int language = -1;
 
-        /// <summary>两个语言切换按钮共用的宿主，钉在屏幕右下角，独立于正文排版。</summary>
+        /// <summary>Host shared by the two language buttons, pinned to the bottom-right corner, independent of the body layout.</summary>
         GameObject langHost;
         Designer langDesigner;
 
@@ -60,7 +60,7 @@ namespace CradleLoader.Title
 
         protected override float LineSpacing => 1.2f;
 
-        /// <summary>配置读不出来时按"没确认过"处理：宁可多弹一次，也不要把这页永远吞掉。</summary>
+        /// <summary>An unreadable config counts as "not confirmed": better to show the page once more than to hide it forever.</summary>
         protected override bool IsPending => !sessionAcknowledged && ResolveEntry()?.Value != true;
 
         protected override aBtn BuildContent()
@@ -76,10 +76,10 @@ namespace CradleLoader.Title
             Paragraph(Text(NoticeStrings.WarningHeading, locale), 20f, HeadingColor, border: true, font: font);
             Paragraph(string.Format(Text(NoticeStrings.WarningBody, locale), CLMeta.ReportTarget), bodySize, BodyColor, font: font);
 
-            // 声明块紧跟正文、排在确认按钮之前：玩家确认前必须先看见它。
+            // The disclaimer block follows the body, before the confirm button: the player must see it before confirming.
             Paragraph(Text(NoticeStrings.WarningDisclaimer, locale) + "\n" + CLMeta.ModGuidelinesUrl, 13.5f, NoticeColor, font: font);
 
-            // 规则页做成按钮而非可点富文本：游戏文本不支持链接，网址仍原样印在声明块里作兜底。
+            // The rules page is a button, not clickable rich text: game text does not support links; the URL is still printed in the disclaimer as a fallback.
             Button("cl_warning_guidelines", Text(NoticeStrings.WarningGuidelines, locale), 340f, 30f, OpenGuidelines);
             aBtn confirm = Button("cl_warning_confirm", Text(NoticeStrings.WarningConfirm, locale), 400f, 38f, Confirm);
             Paragraph(Text(NoticeStrings.WarningHint, locale), 13f, HintColor, border: true, html: true, font: font);
@@ -88,7 +88,7 @@ namespace CradleLoader.Title
 
         protected override void BuildExtras()
         {
-            // 两个按钮共一行，Designer 必须够宽，否则会自动换行叠起来。
+            // Both buttons share one row; the Designer must be wide enough or they wrap and stack.
             float rowW = LangButtonW * 2f + LangButtonGapX;
             langHost = IN.CreateGob(Scene.gameObject, "-cl_mod_warning_lang");
             langDesigner = langHost.AddComponent<Designer>();
@@ -98,7 +98,7 @@ namespace CradleLoader.Title
             langDesigner.item_margin_x_px = LangButtonGapX;
             langDesigner.init();
 
-            // 不 Br()：两个按钮留在同一行，先加的在左边，标题是切过去会显示的那门语言。
+            // No Br(): the two buttons stay on one row, the first added on the left; each label is the language it switches to.
             AddLangButton("cl_warning_lang_prev", -1);
             AddLangButton("cl_warning_lang_next", 1);
             langDesigner.activate();
@@ -160,7 +160,7 @@ namespace CradleLoader.Title
 
         static int Wrap(int index) => (index + Languages.Length) % Languages.Length;
 
-        /// <summary>按游戏当前语言选起始语言：繁中、其它中文（简中）、日文各自对应，其余用英文。</summary>
+        /// <summary>Picks the starting language from the game language: Traditional Chinese, other Chinese (Simplified) and Japanese map to themselves; everything else uses English.</summary>
         static int InitialLanguage()
         {
             string current = Locales.Current;
@@ -177,7 +177,7 @@ namespace CradleLoader.Title
             return current == Locales.DefaultFamily || current?.StartsWith("ja", StringComparison.OrdinalIgnoreCase) == true ? 3 : 0;
         }
 
-        /// <summary>按语言取字体：显示的语言可能不是游戏当前语言，当前语言的字体未必有对应字形。</summary>
+        /// <summary>Font by language: the displayed language may differ from the game language, whose font may lack the glyphs.</summary>
         static MFont FontOf(string family)
         {
             try
@@ -204,7 +204,7 @@ namespace CradleLoader.Title
             }
             catch (Exception e)
             {
-                // 打不开浏览器不影响本页其它功能，网址还印在页面上。
+                // Failing to open the browser does not affect the rest of the page; the URL is still printed on it.
                 Plugin.Logger.LogWarning($"[CradleLoader] Failed to open the official rules page: {e.Message}");
             }
         }
@@ -224,7 +224,7 @@ namespace CradleLoader.Title
             }
             catch (Exception e)
             {
-                // 落不了盘只影响下次是否还弹一次，不影响本局。
+                // Failing to save only means the page shows once more next time; this session is unaffected.
                 Plugin.Logger.LogWarning($"[CradleLoader] Could not save the acknowledged state of the mod warning page: {e.Message}");
             }
         }

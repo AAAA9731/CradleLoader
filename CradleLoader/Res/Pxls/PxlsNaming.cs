@@ -3,19 +3,19 @@ using System.IO;
 
 namespace CradleLoader.Res.Pxls
 {
-    /// <summary>PXLS 的 title 和外置贴图的候选文件名，只做字符串和路径运算。</summary>
+    /// <summary>PXLS titles and candidate file names for external textures; string and path operations only.</summary>
     internal static class PxlsNaming
     {
-        /// <summary><c>PxlsLoader</c> 的 title 字典是进程级全局的；<c>"pr:"</c> 前缀 + modId 避免撞原版和跨模组撞车。</summary>
+        /// <summary><c>PxlsLoader</c>'s title dictionary is process-global; the <c>"pr:"</c> prefix + modId avoids collisions with the game and between mods.</summary>
         internal static string BuildTitle(string modId, string normalizedPath) => "pr:" + modId + "/" + normalizedPath;
 
-        /// <summary>同一路径的旧加载还没拆完时，title 会被占住；换代次后缀重试，最多试到这个代次。</summary>
+        /// <summary>While an old load of the same path is still being torn down, its title is taken; retry with a generation suffix, up to this generation.</summary>
         internal const int MaxTitleGenerations = 4;
 
-        /// <summary>第 1 代用原 title，之后追加 <c>"#代次"</c>。后缀只用于 <c>PxlsLoader</c> 的字典键，路径和模组 id 始终从 <see cref="ResourceId"/> 取，不从 title 反推。</summary>
+        /// <summary>Generation 1 uses the original title; later ones append <c>"#generation"</c>. The suffix is only for <c>PxlsLoader</c>'s dictionary key; the path and mod id always come from <see cref="ResourceId"/>, never parsed back from the title.</summary>
         internal static string BuildTitleGeneration(string baseTitle, int generation) => generation <= 1 ? baseTitle : baseTitle + "#" + generation;
 
-        /// <summary>三级候选文件名链，首个命中为准：①友好命名（<c>name.png</c>/<c>.parts.png</c>/<c>.&lt;i&gt;.png</c>）②过渡命名③与原版 AssetBundle 命名一致的兼容别名。</summary>
+        /// <summary>Three-level candidate file name chain, first hit wins: (1) friendly names (<c>name.png</c>/<c>.parts.png</c>/<c>.&lt;i&gt;.png</c>) (2) transitional names (3) compatibility aliases matching the game's AssetBundle naming.</summary>
         internal static IReadOnlyList<string> ExternalTextureCandidates(string pxlsAbsolutePath, int index)
         {
             string directory = Path.GetDirectoryName(pxlsAbsolutePath) ?? "";
@@ -37,7 +37,7 @@ namespace CradleLoader.Res.Pxls
             };
         }
 
-        /// <summary>按 <see cref="ExternalTextureCandidates"/> 顺序找第一个存在的文件；不止一个候选存在时记一条歧义警告。</summary>
+        /// <summary>Finds the first existing file in <see cref="ExternalTextureCandidates"/> order; logs an ambiguity warning when more than one candidate exists.</summary>
         internal static string ResolveExternalTexturePath(string pxlsAbsolutePath, int index, string title)
         {
             IReadOnlyList<string> candidates = ExternalTextureCandidates(pxlsAbsolutePath, index);

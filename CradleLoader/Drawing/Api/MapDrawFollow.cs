@@ -4,31 +4,31 @@ using m2d;
 namespace CradleLoader.Drawing
 {
     /// <summary>
-    /// 有地图坐标的目标，供特效、魔法等按目标定位。CradleLoader 自己的魔法对象/魔法实体实现了它；
-    /// 原版角色（<c>M2Mover</c>，含 <c>PR</c>、<c>NelEnemy</c>）用 <see cref="MapDrawTargets.Of"/> 取得。
+    /// A target with map coordinates, used to position effects, magic and so on. CradleLoader's own magic objects/magic entities implement it;
+    /// vanilla actors (<c>M2Mover</c>, including <c>PR</c> and <c>NelEnemy</c>) are obtained with <see cref="MapDrawTargets.Of"/>.
     /// </summary>
     public interface IMapDrawTarget
     {
         /// <summary>
-        /// 返回当前地图坐标；目标暂时不可用、已离开地图或已失效时返回 false。
-        /// 该方法只会在 Unity 主线程调用。
+        /// Returns the current map coordinates; false when the target is temporarily unavailable, has left the map, or is no longer valid.
+        /// Called only on the Unity main thread.
         /// </summary>
         bool TryGetMapPosition(out DrawPoint position);
     }
 
-    /// <summary>把原版对象接成 <see cref="IMapDrawTarget"/>。</summary>
+    /// <summary>Wraps vanilla objects as <see cref="IMapDrawTarget"/>.</summary>
     public static class MapDrawTargets
     {
         /// <summary>
-        /// 跟随一个原版地图角色。每次现读它的坐标；角色被销毁、或它所在的地图已经不是当前地图（切图、回标题）时返回 <c>false</c>。
+        /// Follows a vanilla map actor. Reads its coordinates fresh each time; returns <c>false</c> when the actor is destroyed or its map is no longer the current map (map change, back to title).
         /// </summary>
-        /// <exception cref="ArgumentNullException"><paramref name="mover"/> 为 <c>null</c>。</exception>
+        /// <exception cref="ArgumentNullException"><paramref name="mover"/> is <c>null</c>.</exception>
         public static IMapDrawTarget Of(M2Mover mover)
             => new MoverTarget(mover ?? throw new ArgumentNullException(nameof(mover)));
 
         /// <summary>
-        /// 记下取得时角色所在的地图：角色对象由原版对象池复用，只看对象本身会把别的地图上复用的同一个对象认成原来的目标。
-        /// 原版地图对象再次打开时也是同一个对象，同一张图离开再回来的极端情况认不出来。
+        /// Records the actor's map at the time it is obtained: the game pools and reuses actor objects, so checking only the object would mistake the same object reused on another map for the original target.
+        /// A vanilla map object is also the same object when reopened, so the edge case of leaving and returning to the same map is not detected.
         /// </summary>
         sealed class MoverTarget : IMapDrawTarget
         {
@@ -43,7 +43,7 @@ namespace CradleLoader.Drawing
 
             public bool TryGetMapPosition(out DrawPoint position)
             {
-                // mover/map 用 Unity 的相等语义：对象被销毁后 == null 为真。
+                // mover/map use Unity equality: == null is true after the object is destroyed.
                 if (mover == null || map == null || map.closed || !ReferenceEquals(mover.Mp, map)
                     || !ReferenceEquals(M2DBase.Instance?.curMap, map))
                 {

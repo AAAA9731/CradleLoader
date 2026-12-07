@@ -1,6 +1,6 @@
 namespace CradleLoader.Res.Runtime
 {
-    /// <summary>素材系统的初始化，由 <c>Plugin.Start()</c> 调用（此时全部插件已 Awake）。</summary>
+    /// <summary>Initializes the resource system; called from <c>Plugin.Start()</c> (all plugins have run Awake by then).</summary>
     internal static class ResRuntime
     {
         private static bool initialized;
@@ -17,7 +17,7 @@ namespace CradleLoader.Res.Runtime
             ResHost.EnsureCreated();
             AutoBindScanner.ScanAll();
 
-            // 借用原版资源不用挂载目录，单独扫一遍。
+            // Borrowing game resources needs no mount folder; scan separately.
             GameResourceBinder.BindAll();
 
             Plugin.Logger.LogInfo("[CradleLoader.Res] Resource runtime initialized.");

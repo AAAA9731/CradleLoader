@@ -10,7 +10,7 @@ using XX;
 namespace CradleLoader.Map.Scripts
 {
     /// <summary>
-    /// 地图事件处理器的参数。只在处理器执行期间有效；处理器返回后调用 <see cref="Run"/> 抛 <see cref="InvalidOperationException"/>。
+    /// Arguments of a map event handler. Valid only while the handler runs; calling <see cref="Run"/> after the handler returns throws <see cref="InvalidOperationException"/>.
     /// </summary>
     public sealed class MapEventContext
     {
@@ -25,25 +25,25 @@ namespace CradleLoader.Map.Scripts
             Map = map;
         }
 
-        /// <summary>地图 key。</summary>
+        /// <summary>Map key.</summary>
         public string MapKey { get; }
 
-        /// <summary>触发方式。</summary>
+        /// <summary>Trigger.</summary>
         public MapEventTrigger Trigger { get; }
 
-        /// <summary>触发的标记点 key；<see cref="MapEventTrigger.Enter"/> 时为 null。</summary>
+        /// <summary>Key of the triggering marker; null for <see cref="MapEventTrigger.Enter"/>.</summary>
         public string? LpKey { get; }
 
-        /// <summary>当前地图；取不到时为 null。</summary>
+        /// <summary>The current map; null if unavailable.</summary>
         public Map2d? Map { get; }
 
         /// <summary>
-        /// 追加原版事件命令文本。处理器返回后，所有 <see cref="Run"/> 的文本按调用顺序拼成一段，作为一个事件执行。
-        /// 处理器抛异常时，已追加的文本不执行。
+        /// Appends vanilla event command text. After the handler returns, the text of all <see cref="Run"/> calls is joined in call order and run as one event.
+        /// If the handler throws, the appended text is not run.
         /// </summary>
-        /// <param name="script">原版事件命令，可以是多行。例如 <c>"MSG mymod_sign_text"</c>。</param>
-        /// <exception cref="ArgumentNullException"><paramref name="script"/> 为 null。</exception>
-        /// <exception cref="InvalidOperationException">处理器已经返回。</exception>
+        /// <param name="script">Vanilla event commands; may span several lines. For example <c>"MSG mymod_sign_text"</c>.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="script"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The handler has already returned.</exception>
         public void Run(string script)
         {
             if (script == null) throw new ArgumentNullException(nameof(script));
@@ -52,18 +52,18 @@ namespace CradleLoader.Map.Scripts
         }
 
         /// <summary>
-        /// 读取当前事件变量容器（<c>EV.getVariableContainer()</c>）里的数值。未定义或不是数字时返回 0。
+        /// Reads a number from the current event variable container (<c>EV.getVariableContainer()</c>). Returns 0 if undefined or not a number.
         /// </summary>
-        /// <param name="name">变量名，不带 <c>$</c>。</param>
+        /// <param name="name">Variable name, without <c>$</c>.</param>
         public int GetVariable(string name)
         {
             if (string.IsNullOrEmpty(name)) throw new ArgumentException("Variable name is empty.", nameof(name));
             return X.NmI(EV.getVariableContainer().Get(name), 0);
         }
 
-        /// <summary>写入事件变量，同 <see cref="GetVariable"/> 使用的容器。</summary>
-        /// <param name="name">变量名，不带 <c>$</c>。</param>
-        /// <param name="value">写入的值。</param>
+        /// <summary>Writes an event variable, in the same container <see cref="GetVariable"/> uses.</summary>
+        /// <param name="name">Variable name, without <c>$</c>.</param>
+        /// <param name="value">Value to write.</param>
         public void SetVariable(string name, int value)
         {
             if (string.IsNullOrEmpty(name)) throw new ArgumentException("Variable name is empty.", nameof(name));
@@ -71,7 +71,7 @@ namespace CradleLoader.Map.Scripts
         }
 
         /// <summary>
-        /// 读取剧情标记（原版 SF，<c>COOK.getSF</c>），和 <c>CLAPI.Game.Progress.GetStoryFlag</c> 是同一张表。key 原样使用，建议带模组前缀，如 <c>MYMOD_door_opened</c>。
+        /// Reads a story flag (vanilla SF, <c>COOK.getSF</c>), the same table as <c>CLAPI.Game.Progress.GetStoryFlag</c>. The key is used as is; a mod prefix is recommended, e.g. <c>MYMOD_door_opened</c>.
         /// </summary>
         public int GetStoryFlag(string key)
         {
@@ -80,9 +80,9 @@ namespace CradleLoader.Map.Scripts
         }
 
         /// <summary>
-        /// 写入剧情标记（原版 SF，<c>COOK.setSF</c>），和 <c>CLAPI.Game.Progress.SetStoryFlag</c> 是同一张表。值必须在 0 到 255 之间，超出时抛异常、不写入。
+        /// Writes a story flag (vanilla SF, <c>COOK.setSF</c>), the same table as <c>CLAPI.Game.Progress.SetStoryFlag</c>. The value must be between 0 and 255; otherwise it throws and nothing is written.
         /// </summary>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> 不在 0 到 255 之间。</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not between 0 and 255.</exception>
         public void SetStoryFlag(string key, int value)
         {
             if (string.IsNullOrEmpty(key)) throw new ArgumentException("Story flag key is empty.", nameof(key));
@@ -90,7 +90,7 @@ namespace CradleLoader.Map.Scripts
             COOK.setSF(key, value);
         }
 
-        /// <summary>结束追加，返回拼好的脚本。之后 <see cref="Run"/> 会抛异常。</summary>
+        /// <summary>Ends appending and returns the joined script. <see cref="Run"/> throws afterwards.</summary>
         internal string Finish()
         {
             finished = true;

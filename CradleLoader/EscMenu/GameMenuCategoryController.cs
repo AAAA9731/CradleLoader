@@ -3,7 +3,7 @@ using nel.gm;
 
 namespace CradleLoader.EscMenu
 {
-    /// <summary>把 <see cref="UiGMC"/> 子类化的细节封在内部，让 mod 侧只需提供一个 <c>Action&lt;UiBoxDesigner&gt;</c> 即可注册分类。</summary>
+    /// <summary>Hides the details of subclassing <see cref="UiGMC"/> so a mod only supplies an <c>Action&lt;UiBoxDesigner&gt;</c> to register a category.</summary>
     internal sealed class GameMenuCategoryController : UiGMC
     {
         readonly GameMenuCategories.CategoryRegistration reg;
@@ -20,22 +20,22 @@ namespace CradleLoader.EscMenu
             BxR.Clear();
             BxR.init();
 
-            // Mod 回调不能让异常飞出 initAppearMain，否则会中止游戏菜单本次调用链。
+            // Mod callbacks must not let exceptions escape initAppearMain, or they abort the game menu's current call chain.
             try
             {
                 reg.BuildContent(BxR);
             }
             catch (Exception ex)
             {
-                // 只坏这一个分类的内容，菜单照常打开。
+                // Only this category's content breaks; the menu opens as usual.
                 CLAPI.Errors.Report(ex, $"building the content of custom category \"{reg.DisplayName}\"");
             }
 
             return true;
         }
 
-        // 离开这个分类：原版接着用同一个 BxR 建别的分类。模组界面留下的绑定和画布登记要拿掉，
-        // 不然视图模型一通知就把模组界面重建进原版分类，画布补丁也会接管原版分类的布局。
+        // Leaving this category: vanilla reuses the same BxR to build other categories. Remove the bindings and canvas registrations left by the mod UI,
+        // or the next view model notification rebuilds the mod UI into the vanilla category and the canvas patch takes over that category's layout.
         public override void quitAppear()
         {
             base.quitAppear();
@@ -45,7 +45,7 @@ namespace CradleLoader.EscMenu
 
         public override bool canInitEdit() => CLAPI.Errors.Guard(reg.CanEnter, false, $"checking whether custom category \"{reg.DisplayName}\" can be entered");
 
-        // 正在编辑（光标在内容区）的自定义分类：CUI 确认框开着时，原版 EDIT 状态的取消键（退回分类列表）要停掉，取消键只归确认框。
+        // Custom category being edited (cursor in the content area): while a CUI confirm dialog is open, the vanilla EDIT-state cancel key (back to the category list) is disabled so cancel goes only to the dialog.
         static GameMenuCategoryController editing;
 
         public override void initEdit()
@@ -63,12 +63,12 @@ namespace CradleLoader.EscMenu
             }
         }
 
-        /// <summary>按有没有开着的 CUI 确认框设正在编辑的分类能不能用取消键退出；确认框开关时调用。</summary>
+        /// <summary>Sets whether the category being edited can be exited with the cancel key, based on whether a CUI confirm dialog is open; called when a dialog opens or closes.</summary>
         internal static void SyncCancelable()
         {
             if (editing != null)
             {
-                // 只看开着没有：关掉的那一帧原版的取消键状态已被确认框清掉（CuiDialog.ConsumeCancel），这里要马上恢复，不然之后再也退不出分类。
+                // Only checks whether one is open: on the frame it closes, the dialog has already cleared the vanilla cancel key state (CuiDialog.ConsumeCancel), so restore it right away or the category can never be exited.
                 editing.cancelable = !UI.CuiDialog.AnyOpen;
             }
         }

@@ -6,8 +6,8 @@ using XX;
 namespace CradleLoader.Map.Internal
 {
     /// <summary>
-    /// 原版读地图本体的入口。每个 <c>Map2d</c> 对象只读一次，命中胜出规则时用编译结果代替 <c>m2d/&lt;key&gt;.tmap</c>。
-    /// 编译或写出失败时记入规则的 <see cref="CradleLoader.Map.MapReplacement.LastError"/>，并走原版读取。
+    /// Vanilla entry for reading the map body. Each <c>Map2d</c> object reads it only once; when a winning rule matches, the compiled result replaces <c>m2d/&lt;key&gt;.tmap</c>.
+    /// Compile or write failures are recorded in the rule's <see cref="CradleLoader.Map.MapReplacement.LastError"/>, and vanilla reading runs.
     /// </summary>
     [HarmonyPatch(typeof(M2DBase), nameof(M2DBase.readMapBody))]
     internal static class Patch_M2DBase_readMapBody_MapReplacements
@@ -41,8 +41,8 @@ namespace CradleLoader.Map.Internal
     }
 
     /// <summary>
-    /// 原版读地图脚本（<c>m2d/&lt;key&gt;.cmd</c>）的入口，进图时读一次，<c>@名字</c> 内联也走这里。
-    /// 本体实际用的那条规则（<see cref="MapReplaceRegistry.ScriptRuleOf"/>）带脚本时返回规则的脚本，否则读原版文件。
+    /// Vanilla entry for reading the map script (<c>m2d/&lt;key&gt;.cmd</c>), read once on entering the map; <c>@name</c> inlining also goes through here.
+    /// Returns the rule's script when the rule actually used by the body (<see cref="MapReplaceRegistry.ScriptRuleOf"/>) has one, otherwise reads the vanilla file.
     /// </summary>
     [HarmonyPatch(typeof(M2DBase), nameof(M2DBase.readMapEventContent), new[] { typeof(string) })]
     internal static class Patch_M2DBase_readMapEventContent_MapReplacements

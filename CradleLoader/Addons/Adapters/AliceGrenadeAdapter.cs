@@ -9,23 +9,23 @@ using CradleLoader.Addons.Runtime;
 namespace CradleLoader.Addons.Adapters
 {
     /// <summary>
-    /// 扩展手雷：用原版炸弹（BOMB 分类）的投掷和爆炸。类型、数值、颜色由定义决定；爆炸开始时调用 OnExplode。
+    /// Extended grenades: use the throwing and explosion of vanilla bombs (BOMB category). Type, values and colors come from the definition; OnExplode is called when the explosion starts.
     /// </summary>
     internal static class AliceGrenadeAdapter
     {
         private static readonly Dictionary<string, ItemDefinition> grenades =
             new Dictionary<string, ItemDefinition>(StringComparer.Ordinal);
 
-        /// <summary>爆炸次数，每次爆炸加一（不论定义有没有行为）。供测试用。</summary>
+        /// <summary>Number of explosions, incremented on each one (whether or not the definition has a behavior). For tests.</summary>
         internal static int Explosions { get; private set; }
 
-        /// <summary>按原版 key 登记手雷定义。</summary>
+        /// <summary>Registers a grenade definition by vanilla key.</summary>
         internal static void Register(NelItem item, ItemDefinition definition)
         {
             grenades[item.key] = definition;
         }
 
-        /// <summary>物品不是手雷时调用，移除登记。</summary>
+        /// <summary>Called when the item is not a grenade; removes the registration.</summary>
         internal static void Unregister(string key)
         {
             if (key != null)
@@ -34,14 +34,14 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>按原版 key 取手雷定义。</summary>
+        /// <summary>Gets the grenade definition by vanilla key.</summary>
         internal static bool TryGet(string key, out ItemDefinition definition)
         {
             definition = null;
             return key != null && grenades.TryGetValue(key, out definition);
         }
 
-        /// <summary>手雷类型对应的原版 MGKIND：Stun 为闪光弹，Magic 为魔法弹，其它为普通炸弹。</summary>
+        /// <summary>The game's MGKIND for a grenade type: Stun is a flash bomb, Magic a magic bomb, anything else a regular bomb.</summary>
         private static MGKIND KindOf(string type)
         {
             switch (type)
@@ -55,11 +55,11 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>g 为品质 / 4（0 到 1）。两个数按 g 在两者之间线性插值；一个数直接用它。</summary>
+        /// <summary>g is grade / 4 (0 to 1). With two numbers, interpolates linearly between them by g; with one number, uses it directly.</summary>
         private static float Lerp(float[] values, float g) =>
             values.Length > 1 ? values[0] + (values[1] - values[0]) * g : values[0];
 
-        /// <summary>炸弹实例属于已登记的手雷时返回 true。</summary>
+        /// <summary>True if the bomb instance belongs to a registered grenade.</summary>
         private static bool TryGetFromBomb(MagicItem mg, out ItemDefinition definition)
         {
             definition = null;
@@ -69,7 +69,7 @@ namespace CradleLoader.Addons.Adapters
                 && TryGet(mem.Data.key, out definition);
         }
 
-        /// <summary>画手雷时临时替换的原版颜色字段（ARGB），画完后还原。</summary>
+        /// <summary>Vanilla color fields (ARGB) swapped temporarily while drawing a grenade and restored afterwards.</summary>
         private struct BombColors
         {
             public uint Add0;
@@ -104,7 +104,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(M2PrSkill), nameof(M2PrSkill.CreateMagicForItemBomb))]
         private static class Patch_M2PrSkill_CreateMagicForItemBomb_Addons
         {
-            // 先调 InitItem 按原版公式写数值，再用定义的数值覆盖。
+            // Call InitItem first to write values by the vanilla formula, then overwrite them with the definition's values.
             [HarmonyPrefix]
             private static bool Prefix(PR Pr, NelItem Itm, int grade, ref MagicItem __result)
             {
@@ -129,7 +129,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(MgItemBomb), nameof(MgItemBomb.draw))]
         private static class Patch_MgItemBomb_Draw_Addons
         {
-            // 颜色字段属于每种炸弹一个的绘制对象，画这颗手雷时临时换色，画完还原。
+            // The color fields belong to the per-bomb-kind draw object, so they are swapped while drawing this grenade and restored after.
             [HarmonyPrefix]
             private static void Prefix(MgItemBomb __instance, MagicItem Mg, out BombColors? __state)
             {
@@ -173,7 +173,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(MgItemBomb), nameof(MgItemBomb.run))]
         private static class Patch_MgItemBomb_Run_Addons
         {
-            // 只在阶段从 96 以下变成 96 的那一帧通知。run 可能在一次调用里从飞行或 90 经 95 走到 96，所以不能只认 95。
+            // Notify only on the frame the phase goes from below 96 to 96. One run call may go from flight or 90 through 95 to 96, so 95 alone is not enough.
             [HarmonyPrefix]
             private static void Prefix(MagicItem Mg, out bool __state) =>
                 __state = Mg != null && Mg.phase % 100 < 96 && TryGetFromBomb(Mg, out _);

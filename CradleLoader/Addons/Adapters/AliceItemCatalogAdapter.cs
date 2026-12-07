@@ -11,7 +11,7 @@ using XX;
 
 namespace CradleLoader.Addons.Adapters
 {
-    /// <summary>物品目录适配：把 Addons 物品投影成原版 NelItem，并执行自定义物品的使用。</summary>
+    /// <summary>Item catalog adapter: projects Addons items into vanilla NelItems and runs the use of custom items.</summary>
     internal sealed class AliceItemCatalogAdapter
     {
         private static readonly Dictionary<string, float[]> useNumbers = new Dictionary<string, float[]>(StringComparer.Ordinal);
@@ -34,8 +34,8 @@ namespace CradleLoader.Addons.Adapters
                 return false;
             }
 
-            // 扩展物品、插件物品和技能书占用的 key 不进原版镜像，否则同一物品既是扩展内容又是原版内容。
-            // 宝箱的图鉴条目和食物的隐藏物品也由安装建出（见 CreateNativeItem、AliceFoodAdapter.Register），一并排除。
+            // Keys taken by extended items, plugin items and skill books stay out of the vanilla mirror; otherwise one item would be both extension and vanilla content.
+            // Chest guide entries and the hidden items of food are also built by installation (see CreateNativeItem, AliceFoodAdapter.Register) and are excluded too.
             var customKeys = new HashSet<string>(
                 catalog.Items.Select(x => NativeKeyOf(x.Item))
                     .Concat(catalog.Items.Where(x => x.Item.Kind == AddonItemKind.Chest).Select(x => FieldGuideKeyPrefix + BaseKeyOf(x.Item)))
@@ -51,7 +51,7 @@ namespace CradleLoader.Addons.Adapters
             pipeline?.Dispose();
             pipeline = null;
 
-            // 原版 key → Addons id：先放镜像出的原版物品，再用安装成功的扩展物品覆盖。
+            // Vanilla key → Addons id: mirrored vanilla items go in first, then successfully installed extended items overwrite them.
             var idsByKey = projected.ToDictionary(x => x.NativeKey, x => x.Id, StringComparer.Ordinal);
             foreach (KeyValuePair<string, string> custom in installedCustomIds)
             {
@@ -64,24 +64,24 @@ namespace CradleLoader.Addons.Adapters
                 itemIdsByKey = idsByKey;
             }
 
-            // 宝箱的奖品可能是插件或技能书，它们在 InstallEnhancers、InstallSkills 之后才有物品。这里先填已有的，其余由 AddonRuntime 在那之后调 Refresh 补上。
+            // Chest prizes may be plugins or skill books, which only have items after InstallEnhancers and InstallSkills. Fill what exists now; AddonRuntime calls Refresh afterwards for the rest.
             AliceChestAdapter.Refresh();
             return true;
         }
 
-        // 延迟到第一次使用物品时创建：此时 SkillManager 和 ENHA 的物品已就绪，Overlay 才能找到挂载的原版技能书和插件物品。
+        // Created lazily on the first item use: by then SkillManager and ENHA items are ready, so the Overlay can find the vanilla skill books and plugin items it attaches to.
         private ItemExecutionPipeline Pipeline => pipeline ??= new ItemExecutionPipeline(catalog);
 
         internal bool TryExecuteCustom(string nativeKey, int grade, bool probe, out int nativeResult)
         {
             nativeResult = 0;
-            // 用原版 Use 执行的物品不在这里处理，见 BeginCustomVanillaUse。
+            // Items run through vanilla Use are not handled here; see BeginCustomVanillaUse.
             if (!TryGetCustomId(nativeKey, out string itemId) || UsesGameUse(itemId))
             {
                 return false;
             }
 
-            // 探测只回答能不能用：没有 OnUse 的物品用不了；探测时既不执行也不通知。
+            // A probe only answers whether it can be used: items without OnUse cannot; probes neither run nor notify.
             if (probe)
             {
                 nativeResult = catalog.GetItem(itemId)?.Item.BehaviorType != null ? 1 : 0;
@@ -107,7 +107,7 @@ namespace CradleLoader.Addons.Adapters
         internal void CompleteNative(NativeItemUseInvocation invocation, int nativeResult) =>
             pipeline?.CompleteNative(invocation, nativeResult);
 
-        /// <summary>用原版 Use 执行的扩展物品：记下这次使用，原版 NelItem.Use 照常执行；其它物品返回 null。</summary>
+        /// <summary>Extended items run through vanilla Use: records this use and lets the game's NelItem.Use run as usual; returns null for other items.</summary>
         internal CustomVanillaUse BeginCustomVanillaUse(string nativeKey, int grade)
         {
             if (!TryGetCustomId(nativeKey, out string itemId) || !UsesGameUse(itemId))
@@ -115,11 +115,11 @@ namespace CradleLoader.Addons.Adapters
                 return null;
             }
 
-            // Overlay 包住原版效果：BeforeUse 在原版 Use 之前，AfterUse 在 CompleteCustomVanillaUse 里。
+            // The Overlay wraps the vanilla effect: BeforeUse before the vanilla Use, AfterUse in CompleteCustomVanillaUse.
             return new CustomVanillaUse(itemId, grade, Pipeline.BeginNative(itemId, grade, ContentOrigin.Addon));
         }
 
-        /// <summary>原版 Use 返回非零后执行 OnUse（如有）并通知拥有者；返回 0 时不跑 OnUse 也不通知，Overlay 的 AfterUse 仍收到 Rejected。</summary>
+        /// <summary>After vanilla Use returns non-zero, runs OnUse (if any) and notifies the owner; on 0 neither OnUse nor notification runs, but the Overlay's AfterUse still receives Rejected.</summary>
         internal void CompleteCustomVanillaUse(CustomVanillaUse use, int nativeResult)
         {
             if (use == null)
@@ -127,8 +127,8 @@ namespace CradleLoader.Addons.Adapters
                 return;
             }
 
-            // 原版效果生效后再跑 OnUse（它的结果不影响这次使用），最后才是 Overlay 的 AfterUse。
-            // 手雷的行为是 IGrenadeBehavior，爆炸时由 AliceGrenadeAdapter 调用，这里不跑。
+            // OnUse runs after the vanilla effect applies (its result does not affect this use), and the Overlay's AfterUse comes last.
+            // A grenade's behavior is an IGrenadeBehavior, called by AliceGrenadeAdapter on explosion, so it does not run here.
             ItemDefinition item = catalog.GetItem(use.ItemId)?.Item;
             if (nativeResult > 0 && item?.BehaviorType != null && item.Kind == AddonItemKind.Item)
             {
@@ -147,7 +147,7 @@ namespace CradleLoader.Addons.Adapters
         internal bool TryResolveCustomId(string nativeKey, out string itemId) =>
             TryGetCustomId(nativeKey, out itemId);
 
-        /// <summary>把游戏目录里的原版物品抓成只读快照；单个物品投影失败不影响其余物品。</summary>
+        /// <summary>Captures the vanilla items in the game catalog as read-only snapshots; a failing item projection does not affect the others.</summary>
         private List<NativeItemDescriptor> ProjectNativeItems(HashSet<string> customKeys)
         {
             var projected = new List<NativeItemDescriptor>();
@@ -171,7 +171,7 @@ namespace CradleLoader.Addons.Adapters
             return projected;
         }
 
-        /// <summary>把扩展物品投影成原版 NelItem；返回安装成功的 原版 key → Addons id。</summary>
+        /// <summary>Projects extended items into vanilla NelItems; returns vanilla key → Addons id for the ones installed.</summary>
         private Dictionary<string, string> InstallCustomItems()
         {
             var installed = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -203,14 +203,14 @@ namespace CradleLoader.Addons.Adapters
             return installed;
         }
 
-        // 用原版 NelItem.Use 执行的物品：有 UseEffect，或是手雷（原版炸弹分支投掷）。
+        // Items run through the game's NelItem.Use: they have a UseEffect, or are grenades (thrown through the vanilla bomb branch).
         private bool UsesGameUse(string itemId)
         {
             ItemDefinition item = catalog.GetItem(itemId)?.Item;
             return item != null && (item.UseEffect != null || item.Kind == AddonItemKind.Grenade);
         }
 
-        /// <summary>扩展物品的全部使用数值，每个效果一个，顺序同原版 NelItem.Use；没有 UseEffect 时返回 false。返回的数组不要修改。</summary>
+        /// <summary>All use values of an extended item, one per effect, in vanilla NelItem.Use order; returns false without a UseEffect. Do not modify the returned array.</summary>
         internal static bool TryGetUseNumbers(string nativeKey, out float[] numbers)
         {
             numbers = null;
@@ -235,20 +235,20 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>宝箱的 key 前缀，原版 <c>ReelManager.GetIR(NelItem)</c> 用它切出容器的 key。</summary>
+        /// <summary>Key prefix of chests; the game's <c>ReelManager.GetIR(NelItem)</c> cuts the container key from it.</summary>
         internal const string ChestKeyPrefix = "itemreelC_";
 
-        /// <summary>宝箱的图鉴条目 key 前缀；图鉴条目不进 Addons 目录。</summary>
+        /// <summary>Key prefix of chest guide entries; guide entries do not go into the Addons catalog.</summary>
         internal const string FieldGuideKeyPrefix = "itemreelG_";
 
-        /// <summary>Addons 物品的基础 key（不带宝箱前缀）；宝箱的容器在 <c>ReelManager.OItemR</c> 里也用这个 key。</summary>
+        /// <summary>Base key of an Addons item (without the chest prefix); a chest's container in <c>ReelManager.OItemR</c> uses this key too.</summary>
         internal static string BaseKeyOf(ItemDefinition definition) => AdapterKey.For("item", definition.Id);
 
-        /// <summary>物品在原版里的 key：宝箱是 itemreelC_ 加基础 key，其它物品就是基础 key。</summary>
+        /// <summary>The item's key in the game: itemreelC_ plus the base key for chests, the base key for other items.</summary>
         internal static string NativeKeyOf(ItemDefinition definition) =>
             definition.Kind == AddonItemKind.Chest ? ChestKeyPrefix + BaseKeyOf(definition) : BaseKeyOf(definition);
 
-        /// <summary>Addons 的物品、插件或技能 id 对应的原版物品 key（插件是插件物品，技能是技能书）；不是 Addons id 时为 null。</summary>
+        /// <summary>Vanilla item key for an Addons item, plugin or skill id (the plugin item for plugins, the skill book for skills); null if it is not an Addons id.</summary>
         internal static string NativeKeyOfAddonId(AddonCatalog catalog, string id)
         {
             if (catalog == null)
@@ -279,7 +279,7 @@ namespace CradleLoader.Addons.Adapters
         {
             if (definition.Kind == AddonItemKind.Chest)
             {
-                // 图鉴条目和宝箱都用原版的 CreateReelItemEntry 建。
+                // Guide entries and chests are both built with the game's CreateReelItemEntry.
                 ReelManager.CreateReelItemEntry(FieldGuideKeyPrefix + BaseKeyOf(definition), ushort.MaxValue);
                 NelItem chest = ReelManager.CreateReelItemEntry(key, ushort.MaxValue);
                 if (chest == null)
@@ -315,7 +315,7 @@ namespace CradleLoader.Addons.Adapters
             item.fineNameLocalized();
         }
 
-        // 宝箱的分类、名字、说明、详情、颜色和图标沿用原版 CreateReelItemEntry 的设定，不覆盖；奖品和颜色组由 AliceChestAdapter 登记。
+        // A chest's category, name, description, detail, colors and icon keep what the game's CreateReelItemEntry sets and are not overwritten; prizes and the color group are registered by AliceChestAdapter.
         private static void ConfigureChest(NelItem item, ItemDefinition definition)
         {
             item.stock = 1;
@@ -333,7 +333,7 @@ namespace CradleLoader.Addons.Adapters
             item.category = NelItem.calcCateg(definition.Category ?? string.Empty);
             if (definition.Kind == AddonItemKind.Item)
             {
-                // 普通物品去掉这些位：使用效果会自己加回 CURE_*、SER_*；FOOD 没有料理时吃东西的菜单会崩溃；BOMB、BOTTLE 属于手雷和容器。
+                // Regular items drop these bits: use effects add CURE_* and SER_* back themselves; FOOD without a dish crashes the eating menu; BOMB and BOTTLE belong to grenades and containers.
                 item.category &= ~(NelItem.CATEG.CURE_HP | NelItem.CATEG.CURE_MP | NelItem.CATEG.CURE_EP | NelItem.CATEG.CURE_MP_CRACK
                     | NelItem.CATEG.SER_APPLY | NelItem.CATEG.SER_CURE | NelItem.CATEG.BOMB | NelItem.CATEG.BOTTLE | NelItem.CATEG.FOOD);
             }
@@ -348,8 +348,8 @@ namespace CradleLoader.Addons.Adapters
                 item.specific_icon_id = iconId;
             }
 
-            // NelItem.getColor 在 SpecificColor.a > 0 时用它染色（原版图标是单色剪影），否则按图标编号查表。
-            // Res 里的图自带颜色，没填颜色时用白色原样显示。
+            // NelItem.getColor tints with SpecificColor when its a > 0 (vanilla icons are single-color silhouettes); otherwise it looks up a table by icon index.
+            // Res images carry their own colors, so without a set color they show as is in white.
             item.SpecificColor = AddonColor.TryParse(definition.Color, out uint argb)
                 ? C32.d2c(argb)
                 : customIcon ? new UnityEngine.Color32(255, 255, 255, 255) : default(UnityEngine.Color32);
@@ -361,13 +361,13 @@ namespace CradleLoader.Addons.Adapters
             bool staff = definition.Kind == AddonItemKind.Staff;
             bool grenade = definition.Kind == AddonItemKind.Grenade;
             bool food = definition.Kind == AddonItemKind.Food;
-            // 法杖、手雷和食物没有使用效果和料理，传 null 清掉该物品上残留的使用数值和料理信息；食物的料理由 AliceFoodAdapter 登记。
+            // Staves, grenades and food have no use effects or dishes; passing null clears leftover use values and dish info on the item. Food dishes are registered by AliceFoodAdapter.
             bool noUseData = definition.Kind != AddonItemKind.Item;
             ConfigureUseEffect(item, noUseData ? null : definition.UseEffect, definition.Id);
             ConfigureCooking(item, noUseData ? null : definition.Cooking, definition.Id);
             if (staff)
             {
-                // 杖固定为原版杖的分类和详情，数值由 AliceStaffAdapter 登记。
+                // Staves always use the vanilla staff category and detail; values are registered by AliceStaffAdapter.
                 item.category = NelItem.CATEG.ANC | NelItem.CATEG.TOOL;
                 item.FnGetDetail = NelItem.fnGetDetailCane;
                 AliceStaffAdapter.Register(item, definition);
@@ -377,10 +377,10 @@ namespace CradleLoader.Addons.Adapters
             }
             else if (grenade)
             {
-                // 手雷是原版炸弹（BOMB 分类），使用时走 NelItem.Use 的投掷分支；数值和颜色由 AliceGrenadeAdapter 登记。
+                // Grenades are vanilla bombs (BOMB category) and go through the throwing branch of NelItem.Use; values and colors are registered by AliceGrenadeAdapter.
                 item.category = NelItem.CATEG.BOMB;
 #if AIC_030_OR_GREATER
-                // 0.29 没有 fnGetDetailBomb，那里的炸弹用默认详情。
+                // 0.29 has no fnGetDetailBomb; bombs there use the default detail.
                 item.FnGetDetail = NelItem.fnGetDetailBomb;
 #endif
                 AliceGrenadeAdapter.Register(item, definition);
@@ -417,8 +417,8 @@ namespace CradleLoader.Addons.Adapters
         }
 
         /// <summary>
-        /// 按原版 NelItem.Use 的顺序写入 category、value、value2、value3 和 max_grade_enpower，完整数值列表存入 useNumbers。
-        /// use 为 null 时清掉这些值和 Oser_cure、Oser_apply，max_grade_enpower 回到原版默认的 3。
+        /// Writes category, value, value2, value3 and max_grade_enpower in the order of the game's NelItem.Use, and stores the full value list in useNumbers.
+        /// With use null, clears these values and Oser_cure, Oser_apply; max_grade_enpower goes back to the vanilla default 3.
         /// </summary>
         private static void ConfigureUseEffect(NelItem item, ItemUseEffect use, string itemId)
         {
@@ -435,8 +435,8 @@ namespace CradleLoader.Addons.Adapters
             ulong cure = StatusBits(use.Cure, itemId);
             ulong apply = StatusBits(use.Apply, itemId);
 
-            // 原版按 HP、MP_CRACK、MP、EP、SER_CURE、SER_APPLY 的顺序，每个存在的效果取下一个数值。
-            // CURE_EP 的数值是减少量，所以取反。
+            // The game goes in the order HP, MP_CRACK, MP, EP, SER_CURE, SER_APPLY, taking the next value for each effect present.
+            // The CURE_EP value is a decrease, so it is negated.
             var effects = new List<(NelItem.CATEG Categ, float Number)>();
             if (use.Hp is int hp)
             {
@@ -495,14 +495,14 @@ namespace CradleLoader.Addons.Adapters
 
             useNumbers[item.key] = numbers;
 
-            // 原版字段只放前三个，没有的保持 0。
+            // Vanilla fields hold only the first three; missing ones stay 0.
             item.value = numbers.Length > 0 ? numbers[0] : 0f;
             item.value2 = numbers.Length > 1 ? numbers[1] : 0f;
             item.value3 = numbers.Length > 2 ? numbers[2] : 0f;
             item.max_grade_enpower = use.GradeMultiplier;
         }
 
-        // 位移用 1UL，与 M2Ser 读位时的 1L << ser 一致；原版表解析用 int 移位，SER 值 32 以上会错位。
+        // Shift with 1UL to match 1L << ser when M2Ser reads bits; the game's table parser shifts an int, which misplaces SER values of 32 and up.
         private static ulong StatusBits(IReadOnlyList<string> names, string itemId)
         {
             ulong bits = 0UL;
@@ -523,7 +523,7 @@ namespace CradleLoader.Addons.Adapters
             return bits;
         }
 
-        /// <summary>按原版 RECIPEINFO 行写入料理信息（类别、fullness、效果值、效果名）；没有 Cooking 时清掉。</summary>
+        /// <summary>Writes dish info per the game's RECIPEINFO row (category, fullness, effect values, effect names); clears it without Cooking.</summary>
         private static void ConfigureCooking(NelItem item, ItemCookingInfo cooking, string itemId)
         {
             if (cooking == null)
@@ -549,10 +549,10 @@ namespace CradleLoader.Addons.Adapters
 
         private static NativeItemDescriptor ToDescriptor(string id, string key, NelItem item)
         {
-            // 文案系统未就绪时退回原版 key 作名字；每次 TryInstall 都会重新投影。
+            // When the text system is not ready, falls back to the vanilla key as the name; every TryInstall projects again.
             string name = AdapterSafe.Read(() => item.getLocalizedName(0) ?? key, key);
 
-            // 部分原版描述要求场景或存档已就绪，失败时描述留空，其余元数据照常镜像。
+            // Some vanilla descriptions need the scene or a save to be ready; on failure the description stays empty and the rest of the metadata is mirrored as usual.
             string description = AdapterSafe.Read(
                 () =>
                 {
@@ -579,7 +579,7 @@ namespace CradleLoader.Addons.Adapters
             new Dictionary<string, string>(StringComparer.Ordinal);
     }
 
-    /// <summary>一次原版 Use 的记录：执行前记下物品和等级，执行后交给 CompleteCustomVanillaUse。</summary>
+    /// <summary>Record of one vanilla Use: the item and grade are recorded before it runs and handed to CompleteCustomVanillaUse after.</summary>
     internal sealed class CustomVanillaUse
     {
         internal CustomVanillaUse(string itemId, int grade, NativeItemUseInvocation overlays)
@@ -593,7 +593,7 @@ namespace CradleLoader.Addons.Adapters
 
         internal int Grade { get; }
 
-        /// <summary>挂在这个物品上的 Overlay；没有时为 null。</summary>
+        /// <summary>The Overlay attached to this item; null if none.</summary>
         internal NativeItemUseInvocation Overlays { get; }
     }
 }

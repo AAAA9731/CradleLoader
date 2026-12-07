@@ -7,8 +7,8 @@ using XX;
 namespace CradleLoader.Particles.Effects
 {
     /// <summary>
-    /// 运行时播放的原生 backend：解析当前地图的 IEffectSetter，调用原版 PtcN / PtcST，
-    /// 并把结果包装成 <see cref="EffectRuntime"/>。公开 API（<see cref="EffectAPI"/>）不引用这里用到的原生类型。
+    /// Native backend for runtime playback: resolves the current map's IEffectSetter, calls the game's PtcN / PtcST,
+    /// and wraps the result as an <see cref="EffectRuntime"/>. The public API (<see cref="EffectAPI"/>) does not reference the native types used here.
     /// </summary>
     internal static class EffectPlaybackBackend
     {
@@ -90,8 +90,8 @@ namespace CradleLoader.Particles.Effects
         };
 
         /// <summary>
-        /// 按顺序取第一个可用的 listener：原生 owner（可用骨骼 follow 点）、可追踪目标（只有中心坐标，由 EffectDrawTargetAnchor 每次读取）、固定坐标。
-        /// 后两者用 NO_FOLLOW，它们自己报告坐标。
+        /// Takes the first available listener in order: a native owner (bone follow points available), a trackable target (center position only, read each time by EffectDrawTargetAnchor), a fixed position.
+        /// The last two use NO_FOLLOW and report their own position.
         /// </summary>
         private static bool TryResolveListener(
             EffectPlayRequest request,
@@ -110,7 +110,7 @@ namespace CradleLoader.Particles.Effects
 
             if (request.DrawTarget != null)
             {
-                // 起播时取不到坐标就直接失败，不开线程。
+                // Fail right away without starting a thread when no position is available at start.
                 if (!request.DrawTarget.TryGetMapPosition(out DrawPoint position))
                 {
                     listener = null;
@@ -178,7 +178,7 @@ namespace CradleLoader.Particles.Effects
             EffectFollowPoint.Target => PTCThread.StFollow.FOLLOW_T,
             EffectFollowPoint.Hip => PTCThread.StFollow.FOLLOW_HIP,
             EffectFollowPoint.Head => PTCThread.StFollow.FOLLOW_HEAD,
-#pragma warning disable CS0618 // Source 是 1.0.0 的旧名，仍要照常映射
+#pragma warning disable CS0618 // Source is the old name from 1.0.0 and must still be mapped
             EffectFollowPoint.Source => PTCThread.StFollow.FOLLOW_S,
 #pragma warning restore CS0618
             EffectFollowPoint.MagicPosition => PTCThread.StFollow.FOLLOW_S,

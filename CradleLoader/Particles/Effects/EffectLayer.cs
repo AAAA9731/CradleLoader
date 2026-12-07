@@ -1,12 +1,12 @@
 namespace CradleLoader.Particles.Effects
 {
-    /// <summary>运行时播放目标使用的特效层。</summary>
+    /// <summary>Effect layer used by runtime playback.</summary>
     public enum EffectLayer
     {
-        /// <summary>地图普通世界层，对应原版 <c>Map2d.getEffect()</c>。</summary>
+        /// <summary>The map's normal world layer; the game's <c>Map2d.getEffect()</c>.</summary>
         World,
 
-        /// <summary>地图顶层合成特效，对应原版 <c>Map2d.getEffectTop()</c>。</summary>
+        /// <summary>The map's top composite effect layer; the game's <c>Map2d.getEffectTop()</c>.</summary>
         WorldTop,
     }
 }

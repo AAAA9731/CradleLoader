@@ -3,11 +3,11 @@ using System;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 标在静态字段上，把它变成一个设置项；字段本身就是值，须配合类上的 <see cref="CLSettingGroupAttribute"/> 使用。
-    /// 代码里直接读写字段即可，设置界面显示的就是字段的当前值；改完想立刻保存调 <c>CLAPI.Settings.Save()</c>，否则等玩家下次在设置界面确认时一起保存。
-    /// 控件类型由字段类型推断（<c>bool</c>→开关，<c>float</c>/<c>double</c>→滑条，<c>int</c>→整数滑条或多选一，<c>enum</c>→选择器，<c>string</c>→文本输入），
-    /// <see cref="Label"/>/<see cref="Description"/>/<see cref="Choices"/> 遵守 <c>&amp;&amp;key</c> 本地化键约定（见 <see cref="Localization.LocalizedString"/>），
-    /// 译文写在模组的 <c>.clang</c> 里；key 只用字母、数字和下划线，并带上模组名前缀。
+    /// Put on a static field to make it a setting; the field itself holds the value. Use together with <see cref="CLSettingGroupAttribute"/> on the class.
+    /// Code reads and writes the field directly, and the settings screen shows its current value; to save right after a change call <c>CLAPI.Settings.Save()</c>, otherwise it is saved the next time the player confirms the settings screen.
+    /// The control type is inferred from the field type (<c>bool</c>→toggle, <c>float</c>/<c>double</c>→slider, <c>int</c>→integer slider or single choice, <c>enum</c>→selector, <c>string</c>→text input).
+    /// <see cref="Label"/>/<see cref="Description"/>/<see cref="Choices"/> follow the <c>&amp;&amp;key</c> localization key convention (see <see cref="Localization.LocalizedString"/>),
+    /// with translations in the mod's <c>.clang</c>; keys use only letters, digits and underscores and carry the mod name as a prefix.
     /// </summary>
     /// <example>
     /// <code>
@@ -18,11 +18,11 @@ namespace CradleLoader.Settings
     ///         OnChanged = nameof(Apply))]
     ///     public static bool ShowHud = true;
     ///
-    ///     // 不打算做多语言时直接写字面量也行
-    ///     [CLSetting("不透明度", Min = 0, Max = 1, Step = 0.05)]
+    ///     // Literal text is fine when not planning multiple languages
+    ///     [CLSetting("Opacity", Min = 0, Max = 1, Step = 0.05)]
     ///     public static float Opacity = 0.8f;
     ///
-    ///     // 启动加载完、以及玩家每次改动之后都会走到这里
+    ///     // Reached after startup loading and after every change by the player
     ///     static void Apply() => MyHud.SetVisible(ShowHud);
     /// }
     /// </code>
@@ -30,72 +30,72 @@ namespace CradleLoader.Settings
     [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
     public sealed class CLSettingAttribute : Attribute
     {
-        /// <summary>把字段声明为设置项，<paramref name="label"/> 是界面上显示的名字。</summary>
+        /// <summary>Declares the field as a setting; <paramref name="label"/> is the name shown in the UI.</summary>
         public CLSettingAttribute(string label) => Label = label;
 
-        /// <summary>界面上显示的名字；<c>&amp;&amp;</c> 开头视为本地化键。</summary>
+        /// <summary>Name shown in the UI; text starting with <c>&amp;&amp;</c> is a localization key.</summary>
         public string Label { get; }
 
-        /// <summary>持久化用的键；缺省取字段名。一旦发布就别改，改了等于重置玩家的设置。</summary>
+        /// <summary>Key used for persistence; defaults to the field name. Do not change it after release: changing it resets players' settings.</summary>
         public string Id { get; set; }
 
-        /// <summary>悬停时右侧说明框的文字；<c>&amp;&amp;</c> 开头视为本地化键。</summary>
+        /// <summary>Text of the description box on the right on hover; text starting with <c>&amp;&amp;</c> is a localization key.</summary>
         public string Description { get; set; }
 
-        /// <summary>写进配置文件（<c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>）这一项上方的注释，原样写入，不做本地化；不填就没有注释。</summary>
+        /// <summary>Comment written above this entry in the config file (<c>BepInEx/config/CradleLoader/&lt;modId&gt;.cfg</c>), written as is, not localized; no comment when empty.</summary>
         public string Comment { get; set; }
 
-        /// <summary>数值型的下界，缺省 0。</summary>
+        /// <summary>Lower bound for numbers; default 0.</summary>
         public double Min { get; set; }
 
-        /// <summary>数值型的上界，缺省：浮点 1，整数 100。</summary>
+        /// <summary>Upper bound for numbers; default 1 for floating point, 100 for integers.</summary>
         public double Max { get; set; } = double.NaN;
 
-        /// <summary>数值型的步长，缺省：浮点 0.1，整数 1。</summary>
+        /// <summary>Step for numbers; default 0.1 for floating point, 1 for integers.</summary>
         public double Step { get; set; } = double.NaN;
 
-        /// <summary>选项文案。<c>int</c> 字段变多选一（值为下标）；<c>enum</c> 字段替换枚举名（长度须与成员数一致）；<c>bool</c> 字段用作关/开两态文案。</summary>
+        /// <summary>Option texts. An <c>int</c> field becomes a single choice (value = index); an <c>enum</c> field replaces the enum names (length must equal the member count); a <c>bool</c> field uses them as the off/on texts.</summary>
         public string[] Choices { get; set; }
 
-        /// <summary>文本型的最大长度，-1 为不限。</summary>
+        /// <summary>Maximum length for text; -1 for unlimited.</summary>
         public int MaxLength { get; set; } = -1;
 
-        /// <summary>组内排序权重，小的在前；相同则按字段在类里的声明顺序。</summary>
+        /// <summary>Sort weight within the group, smaller first; ties keep the field declaration order in the class.</summary>
         public int Order { get; set; }
 
         /// <summary>
-        /// 值变化后调用的静态方法名（同类中查找，签名 <c>static void M()</c> 或 <c>static void M(T value)</c>）。
-        /// 触发于玩家改动的每一步及取消回滚，但启动加载配置时不触发——那用 <see cref="CLSettingGroupAttribute.OnLoaded"/>。
+        /// Name of a static method called after the value changes (looked up in the same class; signature <c>static void M()</c> or <c>static void M(T value)</c>).
+        /// Fires on every step of a player change and on cancel rollback, but not when the config is loaded at startup; use <see cref="CLSettingGroupAttribute.OnLoaded"/> for that.
         /// </summary>
         public string OnChanged { get; set; }
     }
 
     /// <summary>
-    /// 标在静态类上，声明这个类里所有 <see cref="CLSettingAttribute"/> 字段属于哪个模组分区。
-    /// <see cref="SettingsAttributeScanner"/> 会在 <c>Plugin.Start</c> 阶段自动扫描并注册。
-    /// 设置界面第一页底部的"模组设置"按钮进入模组设置页：左侧按模组列出，右侧是选中模组的全部分区；分区按声明它的类所在的程序集归属到模组。
+    /// Put on a static class to declare which mod section all <see cref="CLSettingAttribute"/> fields in it belong to.
+    /// <see cref="SettingsAttributeScanner"/> scans and registers them automatically during <c>Plugin.Start</c>.
+    /// The "Mod Settings" button at the bottom of the settings screen's first page opens the mod settings page: mods listed on the left, all sections of the selected mod on the right; a section belongs to a mod by the assembly of the class that declares it.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class CLSettingGroupAttribute : Attribute
     {
-        /// <summary>声明这个类的设置项归哪个模组分区；几个类写同一个 <paramref name="modId"/> 时合进同一个分区。</summary>
+        /// <summary>Declares which mod section this class's settings belong to; several classes with the same <paramref name="modId"/> merge into one section.</summary>
         public CLSettingGroupAttribute(string modId, string displayName = null)
         {
             ModId = modId;
             DisplayName = displayName;
         }
 
-        /// <summary>模组标识，直接用作配置文件名。</summary>
+        /// <summary>Mod identifier, used directly as the config file name.</summary>
         public string ModId { get; }
 
-        /// <summary>分区标题；<c>&amp;&amp;</c> 开头视为本地化键，缺省用 <see cref="ModId"/>。</summary>
+        /// <summary>Section title; text starting with <c>&amp;&amp;</c> is a localization key; defaults to <see cref="ModId"/>.</summary>
         public string DisplayName { get; }
 
-        /// <summary>分区排序权重，小的在前。</summary>
+        /// <summary>Section sort weight, smaller first.</summary>
         public int Order { get; set; }
 
         /// <summary>
-        /// 该组值全部从配置文件加载完后调用的静态方法名（签名 <c>static void M()</c>）；调用时机在 <c>Plugin.Start</c>，此时所有字段已是上次退出时的值，可安全应用到运行状态。
+        /// Name of a static method called after all values of the group are loaded from the config file (signature <c>static void M()</c>); called during <c>Plugin.Start</c>, when all fields hold their values from the last exit and can safely be applied to runtime state.
         /// </summary>
         public string OnLoaded { get; set; }
     }

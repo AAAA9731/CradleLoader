@@ -68,7 +68,7 @@ namespace CradleLoader.Addons
             InstallEnhancers();
             InstallSkills();
 
-            // 宝箱的奖品可以是插件、技能书，它们的物品在上面两步才建好，这里再填一次。
+            // Chest prizes can be plugins or skill books, whose items are only built in the two steps above, so fill them again here.
             try
             {
                 AliceChestAdapter.Refresh();
@@ -106,7 +106,7 @@ namespace CradleLoader.Addons
         internal static void ObserveEnhancers(ItemStorage precious, ItemStorage enhancer) =>
             pluginAdapter?.ObserveEnhancers(precious, enhancer, true);
 
-        /// <summary><paramref name="probe"/> 为真时只回答能不能用，不执行、不通知。</summary>
+        /// <summary>With <paramref name="probe"/> true, only answers whether it can be used, without running or notifying.</summary>
         internal static bool TryExecuteCustomItem(string nativeKey, int grade, bool probe, out int result)
         {
             result = 0;
@@ -171,7 +171,7 @@ namespace CradleLoader.Addons
 
         internal static bool EquipStaff(string id, int grade)
         {
-            // 等级 0 到 4，与原版 Aapplied_damage 的 5 格对应。
+            // Grades 0 to 4, matching the 5 slots of the game's Aapplied_damage.
             if (grade < 0 || grade > 4 || Catalog?.GetItem(id)?.Item.Kind != AddonItemKind.Staff)
             {
                 return false;
@@ -187,7 +187,7 @@ namespace CradleLoader.Addons
             return true;
         }
 
-        /// <summary>存档换档或物品解锁后，把两侧投影重新对齐到存档状态。</summary>
+        /// <summary>After the save changes or an item unlocks, realigns both projections to the save state.</summary>
         private static void ApplySavedState()
         {
             pluginAdapter?.ApplySavedState();
@@ -201,10 +201,10 @@ namespace CradleLoader.Addons
             CLAPI.Game.Callbacks.WorldEnded += OnWorldEnded;
         }
 
-        /// <summary>回标题或读档前结束这一局的插件与技能行为，免得旧会话留到下一局。</summary>
+        /// <summary>Ends this run's plugin and skill behaviors before returning to the title or loading, so the old session does not leak into the next.</summary>
         private static void OnWorldEnded(object sender, WorldEndedEventArgs data) => Infra.CallbackRuntime.Enqueue(() => facets?.EndSessions());
 
-        /// <summary>新游戏或读档换了存档数据：把这一局的状态套回原版对象。</summary>
+        /// <summary>A new game or load changed the save data: applies this run's state back to vanilla objects.</summary>
         private static void OnWorldStarted(object sender, WorldStartedEventArgs data)
             => Infra.CallbackRuntime.Enqueue(() =>
             {
@@ -212,7 +212,7 @@ namespace CradleLoader.Addons
                 ApplySavedState();
             });
 
-        // 游戏回调都在原版调用栈里同步发；这里的活会回写原版状态，排到 CradleLoader 的下一次每帧派发再做。
+        // Game callbacks fire synchronously in the game's call stack; this work writes back vanilla state, so it is deferred to CradleLoader's next per-frame dispatch.
 
         private static void OnItemObtained(object sender, ItemObtainedEventArgs data)
         {

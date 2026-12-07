@@ -7,14 +7,14 @@ using CradleLoader.Errors;
 namespace CradleLoader.Title
 {
     /// <summary>
-    /// 标题画面的"本次运行出现的错误"告知页：列出本局记录到的错误类别（<see cref="ErrorLog"/>）。
-    /// 确认后不再弹，直到又出现新的错误类别（比如进游戏玩了一会儿再回标题）。
+    /// Title-screen notice "Errors in this run": lists the error categories recorded this session (<see cref="ErrorLog"/>).
+    /// Once confirmed, it does not show again until a new error category appears (e.g. after playing for a while and returning to the title).
     /// </summary>
     internal sealed class CLErrorNotice : TitleNotice
     {
         internal static readonly CLErrorNotice Instance = new();
 
-        /// <summary>最多列几条；再多归到"另有 N 类"。</summary>
+        /// <summary>Maximum number of rows; the rest are summarized as "N more categories".</summary>
         const int MaxLines = 5;
 
         const int LineClip = 90;
@@ -26,7 +26,7 @@ namespace CradleLoader.Title
         static readonly Color32 PathColor = new(150, 150, 150, 255);
         static readonly Color32 HintColor = new(200, 200, 200, 255);
 
-        /// <summary>玩家确认时已经看过的错误类别数。</summary>
+        /// <summary>Number of error categories already seen when the player confirmed.</summary>
         int acknowledged;
 
         CLErrorNotice() { }
@@ -57,7 +57,7 @@ namespace CradleLoader.Title
 
             Paragraph(Text(NoticeStrings.SeeLog), 12f, PathColor, height: 40f);
 
-            // 行间没有间距，按钮实际高度又比标称值大，空一行防止按钮顶到上一行文字。
+            // Rows have no spacing and the button is taller than its nominal height; an empty row keeps the button off the text above.
             Spacer(24f);
             aBtn confirm = Button("cl_error_notice_confirm", Text(NoticeStrings.ErrorConfirm), 260f, 38f, () =>
             {
@@ -68,7 +68,7 @@ namespace CradleLoader.Title
             return confirm;
         }
 
-        /// <summary>一行：[模组] 类型: 消息（上下文）×次数。内容错误的消息去掉开头的 <c>[CradleLoader.xxx]</c> 标签。</summary>
+        /// <summary>One row: [mod] type: message (context) ×count. Content-error messages drop the leading <c>[CradleLoader.xxx]</c> tag.</summary>
         internal static string Describe(ErrorLog.Entry entry)
         {
             string line = entry.Owner != null ? "[" + entry.Owner + "] " : "";

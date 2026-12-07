@@ -1,19 +1,19 @@
 namespace CradleLoader.Infra
 {
-    /// <summary>游戏内富文本用于渲染键位图标的转义标签；用于拼接操作提示行文本。</summary>
+    /// <summary>Escape tags that render key icons in the game's rich text; used to build action hint lines.</summary>
     public static class KeyHint
     {
-        /// <summary>上方向键图标，即 <c>&lt;key ua/&gt;</c>。</summary>
+        /// <summary>Up arrow key icon, i.e. <c>&lt;key ua/&gt;</c>.</summary>
         public const string Up = "<key ua/>";
-        /// <summary>下方向键图标，即 <c>&lt;key da/&gt;</c>。</summary>
+        /// <summary>Down arrow key icon, i.e. <c>&lt;key da/&gt;</c>.</summary>
         public const string Down = "<key da/>";
-        /// <summary>左方向键图标，即 <c>&lt;key la/&gt;</c>。</summary>
+        /// <summary>Left arrow key icon, i.e. <c>&lt;key la/&gt;</c>.</summary>
         public const string Left = "<key la/>";
-        /// <summary>右方向键图标，即 <c>&lt;key ra/&gt;</c>。</summary>
+        /// <summary>Right arrow key icon, i.e. <c>&lt;key ra/&gt;</c>.</summary>
         public const string Right = "<key ra/>";
-        /// <summary>确认键图标，即 <c>&lt;key submit/&gt;</c>。</summary>
+        /// <summary>Submit key icon, i.e. <c>&lt;key submit/&gt;</c>.</summary>
         public const string Submit = "<key submit/>";
-        /// <summary>取消键图标，即 <c>&lt;key cancel/&gt;</c>。</summary>
+        /// <summary>Cancel key icon, i.e. <c>&lt;key cancel/&gt;</c>.</summary>
         public const string Cancel = "<key cancel/>";
     }
 }

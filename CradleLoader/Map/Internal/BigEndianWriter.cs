@@ -4,7 +4,7 @@ using m2d;
 
 namespace CradleLoader.Map.Internal
 {
-    /// <summary>TMAP 使用的大端基础类型和两种 UTF-8 长度前缀字符串。</summary>
+    /// <summary>Big-endian primitives and the two UTF-8 length-prefixed string forms used by TMAP.</summary>
     internal sealed class BigEndianWriter
     {
         static readonly Encoding Utf8 = new UTF8Encoding(false, true);

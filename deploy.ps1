@@ -1,17 +1,17 @@
 ﻿<#
 .SYNOPSIS
-    构建并部署（或打包）CradleLoader。
+    Builds and deploys (or packages) CradleLoader.
 
 .DESCRIPTION
-    部署布局：
-      BepInEx\plugins\CradleLoader\CradleLoader.dll            加载器本体（唯一的 BepInEx 插件）
-      BepInEx\plugins\CradleLoader\libs\                        第三方运行时依赖（NVorbis 等）
-      BepInEx\plugins\CradleLoader\cl_icon.png                  标题画面用的图标
-      BepInEx\patchers\CradleLoader\CradleLoader.Preloader.dll  预加载器：BepInEx 扫描插件之前整理 Mods\ 里的模组包
-    libs\ 归 CradleLoader 所有，每次部署先清空再放；构建前也先清空输出目录，去掉的依赖不会被带进 libs\ 或发布包。
-    发布包（-Package）里是 plugins\ 和 patchers\ 两个目录，解压到游戏的 BepInEx\ 下。
+    Deploy layout:
+      BepInEx\plugins\CradleLoader\CradleLoader.dll            the loader itself (the only BepInEx plugin)
+      BepInEx\plugins\CradleLoader\libs\                        third-party runtime dependencies (NVorbis etc.)
+      BepInEx\plugins\CradleLoader\cl_icon.png                  icon used on the title screen
+      BepInEx\patchers\CradleLoader\CradleLoader.Preloader.dll  preloader: sorts out mod packages in Mods\ before BepInEx scans plugins
+    libs\ belongs to CradleLoader and is emptied before every deploy; the output folder is also emptied before building, so removed dependencies never end up in libs\ or the release package.
+    The release package (-Package) contains the two folders plugins\ and patchers\; extract it into the game's BepInEx\.
 
-    游戏目录默认读仓库根目录的 aic_path.txt（与构建用的是同一份）；-AicPath 临时覆盖，用于部署到另一份游戏安装。
+    The game folder is read by default from aic_path.txt at the repository root (the same file the build uses); -AicPath overrides it temporarily to deploy to another game install.
 
 .EXAMPLE
     .\deploy.ps1
@@ -40,7 +40,7 @@ $Icon = Join-Path $ProjectDir 'cl_icon.png'
 
 function Write-Step([string] $Text) { Write-Host "=== $Text ===" -ForegroundColor Cyan }
 
-# 把构建产物放进 $Destination：CradleLoader 本体在根，其余 DLL 进 libs\（先清空）。
+# Put the build output into $Destination: CradleLoader itself at the root, other DLLs into libs\ (emptied first).
 function Copy-Build([string] $OutputDir, [string] $Destination, [switch] $IncludeSymbols) {
     $libs = Join-Path $Destination 'libs'
     if (Test-Path -LiteralPath $libs) { Remove-Item -LiteralPath $libs -Recurse -Force }
@@ -57,7 +57,7 @@ function Copy-Build([string] $OutputDir, [string] $Destination, [switch] $Includ
     Copy-Item -LiteralPath $Icon -Destination $Destination -Force
 }
 
-# 把预加载器放进 $Destination（BepInEx\patchers\CradleLoader\）。
+# Put the preloader into $Destination (BepInEx\patchers\CradleLoader\).
 function Copy-Preloader([string] $OutputDir, [string] $Destination, [switch] $IncludeSymbols) {
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $OutputDir 'CradleLoader.Preloader.dll') -Destination $Destination -Force
@@ -79,7 +79,7 @@ try {
     if (-not $Package -and -not (Test-Path -LiteralPath $PluginsDir -PathType Container)) {
         throw "BepInEx plugins directory not found: $PluginsDir"
     }
-    # 游戏开着时 DLL 被锁，复制会只复制一半；发现就在动任何文件之前退出。只有部署才需要，打包不碰游戏目录。
+    # While the game is running its DLLs are locked and a copy would only half succeed; detect that and exit before touching any file. Only deploying needs this; packaging does not touch the game folder.
     if (-not $Package -and (Get-Process -Name AliceInCradle -ErrorAction SilentlyContinue)) {
         Write-Host 'AliceInCradle is running. Close the game and run deploy.ps1 again.' -ForegroundColor Red
         exit 1
@@ -87,9 +87,9 @@ try {
 
     $msbuildArgs = @("-p:Configuration=$Configuration", "-p:AicGameDir=$AicPath")
 
-    # 输出目录、游戏版本、版本号都问 MSBuild，不在脚本里重复项目文件的规则。
+    # Ask MSBuild for the output folder, game version and version number instead of repeating the project file rules in the script.
     $props = (& dotnet msbuild $Project -nologo -getProperty:OutDir -getProperty:AicGameVersion -getProperty:AicGameMinor -getProperty:Version @msbuildArgs | Out-String | ConvertFrom-Json).Properties
-    # 只问一个属性时 MSBuild 直接输出值本身（不是 JSON）。
+    # When asked for a single property, MSBuild prints the value itself (not JSON).
     $preloaderOutDir = (& dotnet msbuild $PreloaderProject -nologo -getProperty:OutDir @msbuildArgs | Out-String).Trim()
     if ($props.OutDir -notlike 'bin\*' -or $preloaderOutDir -notlike 'bin\*') {
         throw "Unexpected OutDir from MSBuild: '$($props.OutDir)', '$preloaderOutDir'."
@@ -97,7 +97,7 @@ try {
     $OutputDir = Join-Path $ProjectDir $props.OutDir
     $PreloaderOutputDir = Join-Path $PreloaderDir $preloaderOutDir
 
-    # Copy-Build 会带走输出目录里的全部 DLL，先清空，免得上次构建留下的、已经不用的依赖混进去。
+    # Copy-Build takes every DLL in the output folder, so empty it first to keep unused dependencies from earlier builds out.
     foreach ($dir in $OutputDir, $PreloaderOutputDir) {
         if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
     }

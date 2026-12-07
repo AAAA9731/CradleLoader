@@ -13,20 +13,20 @@ using XX;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 己方魔物的生成（<see cref="AIAPI.Allies.Spawn"/>）。流程与原版 <c>SummonerPlayer</c> 的突然出场一致，但不经召唤器：
-/// 资源载好（<see cref="Prepare"/>）→ <c>NDAT.createByKey</c> → 设位置、key、smn_xorsp → <c>assignMover</c>（里面调 appear，NAI 在 appear 里创建）
-/// → <c>setTo</c> → <c>quitSummonAndAppear</c>。Summoner 为 null，原版召唤器的计数与回调都不会执行。
+/// Spawns allied monsters (<see cref="AIAPI.Allies.Spawn"/>). The flow matches the sudden appearance of the game's <c>SummonerPlayer</c>, but without a summoner:
+/// resources loaded (<see cref="Prepare"/>) → <c>NDAT.createByKey</c> → set position, key, smn_xorsp → <c>assignMover</c> (which calls appear; NAI is created in appear)
+/// → <c>setTo</c> → <c>quitSummonAndAppear</c>. Summoner is null, so vanilla summoner counters and callbacks do not run.
 /// </summary>
 internal static class AiAllySpawner
 {
     static long nextKey;
 
-    // Prepare 调 NDAT.getResources 期间，loadMaterialPxl 后缀把这种敌人要用的 PXL 记在这里。
+    // While Prepare calls NDAT.getResources, the loadMaterialPxl postfix records here the PXLs this enemy needs.
     static List<PxlCharacter>? capturing;
 
     internal static void OnPxlRequested(PxlCharacter? pc) => capturing?.Add(pc!);
 
-    /// <summary>资源状态：全部载好、还在载、有一个载入失败（PXL 出错或取不到）。</summary>
+    /// <summary>Resource state: all loaded, still loading, or one failed to load (PXL error or unavailable).</summary>
     internal enum ResourceState
     {
         Ready,
@@ -35,8 +35,8 @@ internal static class AiAllySpawner
     }
 
     /// <summary>
-    /// 开始（或继续）载入敌人的资源（原版 <c>NDAT.getResources</c>），返回它的 PXL 是否都已载好。
-    /// 原版只在进图时为图上的敌人准备资源；图已打开时现生成的敌人要等 PXL 载完才能生成。
+    /// Starts (or continues) loading the enemy's resources (the game's <c>NDAT.getResources</c>) and returns whether its PXLs are all loaded.
+    /// The game only prepares resources for the enemies on a map when entering it; enemies spawned while the map is open must wait for their PXLs to load.
     /// </summary>
     internal static bool Prepare(string enemyId) => PrepareResources(enemyId) == ResourceState.Ready;
 
@@ -56,7 +56,7 @@ internal static class AiAllySpawner
         {
             capturing = null;
         }
-        // 先查失败项，避免已报错的 PXL 被当成仍在载入。
+        // Check failures first so a PXL that already reported an error is not taken as still loading.
         foreach (PxlCharacter pc in pcs)
         {
             if (pc == null || pc.errorOccured()) return ResourceState.Failed;
@@ -104,7 +104,7 @@ internal static class AiAllySpawner
         }
     }
 
-    /// <summary>设位置、阵营和色调，交给原版出场，再挂 AI。抛出异常时由调用方撤掉敌人。</summary>
+    /// <summary>Sets position, faction and tint, hands the enemy to the vanilla appearance, then attaches the AI. On an exception the caller removes the enemy.</summary>
     static AIActor? Setup(Map2d target, NelEnemy enemy, string enemyId, long n, Vector2 position, string? behaviorId, string faction)
     {
         enemy.smn_xorsp = XX.X.XORSP();
@@ -132,11 +132,11 @@ internal static class AiAllySpawner
         return actor;
     }
 
-    /// <summary>撤掉生成到一半或挂行为失败的敌人。每一步单独兜住，一步失败不影响后面的清理。</summary>
+    /// <summary>Removes an enemy whose spawn stopped halfway or whose behavior failed to attach. Each step is guarded separately so one failure does not stop the remaining cleanup.</summary>
     static void Discard(Map2d map, NelEnemy enemy)
     {
         Try(() => AIActorRegistry.Detach(enemy));
-        // 覆盖表按躯体引用存，destruct 后的条目要等地图关闭才删。
+        // The override table is keyed by body reference; entries of destructed bodies are only removed when the map closes.
         Try(() => AiFactions.SetFaction(enemy, null));
         Try(() => AiFactions.SetTint(enemy, null));
         Try(() => AiFactions.SetAura(enemy, null));
@@ -163,7 +163,7 @@ internal static class AiAllySpawner
     }
 }
 
-/// <summary>记下 <see cref="AiAllySpawner.Prepare"/> 期间原版为敌人请求的 PXL，用来判断资源是否载好。</summary>
+/// <summary>Records the PXLs the game requests for the enemy during <see cref="AiAllySpawner.Prepare"/>, to tell whether resources are loaded.</summary>
 [HarmonyPatch(typeof(M2DBase), nameof(M2DBase.loadMaterialPxl),
     new[] { typeof(string), typeof(string), typeof(PxlCharacter), typeof(MTIOneImage), typeof(bool), typeof(bool), typeof(bool) },
     new[] { ArgumentType.Normal, ArgumentType.Normal, ArgumentType.Out, ArgumentType.Out, ArgumentType.Normal, ArgumentType.Normal, ArgumentType.Normal })]

@@ -3,7 +3,7 @@ using System.Reflection;
 
 namespace CradleLoader.Addons
 {
-    /// <summary>单条内容出错只跳过该条，因此上报本身不能抛出。</summary>
+    /// <summary>A faulty entry only skips that entry, so reporting itself must not throw.</summary>
     internal static class AddonDiagnostics
     {
         internal static void Report(Exception exception, string operation)
@@ -14,11 +14,11 @@ namespace CradleLoader.Addons
             }
             catch
             {
-                // Core 诊断尚未就绪（或已关闭）时，调用方已经隔离了这一条内容，静默即可。
+                // When Core diagnostics are not ready (or closed), the caller has already isolated this entry; stay silent.
             }
         }
 
-        /// <summary>反射调用失败时，有用的是内层异常。</summary>
+        /// <summary>When a reflection call fails, the inner exception is the useful one.</summary>
         internal static Exception Unwrap(Exception exception) =>
             exception is TargetInvocationException invocation && invocation.InnerException != null
                 ? invocation.InnerException

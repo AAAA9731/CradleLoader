@@ -5,9 +5,9 @@ using XX;
 namespace CradleLoader.EscMenu.Patch
 {
     /// <summary>
-    /// ct 落在 GameMenuCategories 注册的自定义分类范围内时接管显示并 <c>return false</c> 跳过原版方法
-    /// （否则未知 CATEG 值只会落到 default 分支显示占位文案）；因此要手动补全原版在 switch
-    /// 前后做的状态同步（尤其是 <c>appear_categ = ct</c>），否则确认/焦点/重复切换会互相打架。
+    /// When ct falls within the custom categories registered in GameMenuCategories, takes over the display and skips the vanilla method with <c>return false</c>
+    /// (otherwise an unknown CATEG value just falls to the default branch and shows placeholder text); so the state sync vanilla does before and after the switch
+    /// (especially <c>appear_categ = ct</c>) must be done by hand, or confirm, focus and repeated switching conflict.
     /// </summary>
     [HarmonyPatch(typeof(UiGameMenu), nameof(UiGameMenu.appearCategory))]
     internal static class Patch_UiGameMenu_appearCategory
@@ -33,7 +33,7 @@ namespace CradleLoader.EscMenu.Patch
             __instance.quitAppearCategory();
             __instance.EditFocusInitTo = null;
             __instance.appear_categ = ct;
-            // 菜单建好之后才注册的分类，Awake 时数组还没算上它。
+            // A category registered after the menu was built was not counted in the array at Awake.
             GameMenuCategories.CategoryValues.EnsureCapacity(ref __instance.AGmcCache);
             __instance.AppearC = __instance.AGmcCache[(int)ct] ??= new GameMenuCategoryController(__instance, ct, reg);
             __instance.BxRRemake(force);

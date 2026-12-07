@@ -12,22 +12,22 @@ using m2d;
 namespace CradleLoader.Map.Scripts
 {
     /// <summary>
-    /// 地图事件的登记表。扫描 <see cref="CLMapEventAttribute"/>，保存 <see cref="MapScripts.On"/> 的登记，
-    /// 为每张地图生成脚本，并执行内部事件命令 <c>CL_MAP_EVENT</c>。
+    /// Registry of map events. Scans <see cref="CLMapEventAttribute"/>, keeps <see cref="MapScripts.On"/> registrations,
+    /// generates the script for each map, and runs the internal event command <c>CL_MAP_EVENT</c>.
     /// </summary>
     internal static class MapScriptRegistry
     {
         const string Tag = "[CradleLoader.Map]";
         const string Source = "CradleLoader.Map";
 
-        /// <summary>生成脚本里调用的事件命令名。参数是 <see cref="MapEventBinding.Id"/>。</summary>
+        /// <summary>Event command name called from the generated script. The argument is <see cref="MapEventBinding.Id"/>.</summary>
         internal const string CommandName = "CL_MAP_EVENT";
 
         static readonly List<MapEventBinding> bindings = new List<MapEventBinding>();
         static int nextId = 1;
         static bool initialized;
 
-        /// <summary>登记内部事件命令，并扫描插件程序集里的 <see cref="CLMapEventAttribute"/>。只执行一次。</summary>
+        /// <summary>Registers the internal event command and scans plugin assemblies for <see cref="CLMapEventAttribute"/>. Runs only once.</summary>
         internal static void Initialize()
         {
             if (initialized) return;
@@ -39,7 +39,7 @@ namespace CradleLoader.Map.Scripts
             Plugin.Logger.LogInfo($"{Tag} Registered {bindings.Count} map event(s) from attributes.");
         }
 
-        /// <summary>检查登记参数，合法返回 null，否则返回原因。<paramref name="lpKey"/> 为 null 或空串表示没有标记点。</summary>
+        /// <summary>Checks registration arguments; returns null when valid, otherwise the reason. A null or empty <paramref name="lpKey"/> means no marker.</summary>
         internal static string? Validate(string mapKey, MapEventTrigger trigger, string? lpKey)
         {
             if (string.IsNullOrWhiteSpace(mapKey)) return "the map key is empty.";
@@ -77,8 +77,8 @@ namespace CradleLoader.Map.Scripts
         internal static IReadOnlyList<MapEventBinding> Snapshot() => bindings.ToArray();
 
         /// <summary>
-        /// 生成地图 <paramref name="map"/> 的脚本，没有登记返回 null。每个登记一个事件块，块名 <c>CL_MAP_EVENT_&lt;id&gt;</c>。
-        /// 原版 Map2d.open 在建图层之前读脚本，所以这里不查标记点；找不到的标记点由 <see cref="CheckOpenedMap"/> 在进图后核对。
+        /// Generates the script for map <paramref name="map"/>; null when there are no registrations. One event block per registration, named <c>CL_MAP_EVENT_&lt;id&gt;</c>.
+        /// Vanilla Map2d.open reads the script before building layers, so markers are not checked here; missing markers are checked by <see cref="CheckOpenedMap"/> after entering the map.
         /// </summary>
         internal static string? BuildScript(Map2d map)
         {
@@ -117,8 +117,8 @@ namespace CradleLoader.Map.Scripts
         }
 
         /// <summary>
-        /// 进图后（图层已建）核对本图各登记的标记点：找不到时记 <see cref="MapEventBinding.LastError"/>、写警告，并删掉这条登记在图上建出的事件；
-        /// 找到时清掉旧错误，LastError 只反映最近一次进图。
+        /// After entering the map (layers built), checks the markers of this map's registrations: when missing, sets <see cref="MapEventBinding.LastError"/>, logs a warning, and removes the event this registration built on the map;
+        /// when found, clears the old error, so LastError reflects only the latest map entry.
         /// </summary>
         internal static void CheckOpenedMap(Map2d? map)
         {
@@ -126,8 +126,8 @@ namespace CradleLoader.Map.Scripts
             string mapKey = map.key;
             foreach (MapEventBinding binding in bindings.Where(b => b.MapKey == mapKey && b.Trigger != MapEventTrigger.Enter).ToArray())
             {
-                // 用和原版 %DEFINE_ON_POINT 一样的解析（getPoint），检查结果才和实际绑定一致；
-                // getLabelPoint 按 ".." 拆分层名，会把原版认不出的写法也放过去。
+                // Use the same parsing as vanilla %DEFINE_ON_POINT (getPoint), so the check matches the actual binding;
+                // getLabelPoint splits the layer name on "..", and would let through forms vanilla does not recognize.
                 if (map.getPoint(binding.LpKey, no_error: true) != null)
                 {
                     binding.LastError = null;
@@ -141,7 +141,7 @@ namespace CradleLoader.Map.Scripts
                 M2EventItem? item = events?.Get("CL_MAP_EVENT_" + binding.Id.ToString(CultureInfo.InvariantCulture), no_make: true, no_error: true);
                 if (item != null)
                 {
-                    // remove 只把它从容器的表里拿掉，事件对象本身还在图上，要再 destruct。
+                    // remove only takes it out of the container's table; the event object itself is still on the map and must also be destructed.
                     events!.remove(item);
                     item.destruct();
                 }
@@ -216,8 +216,8 @@ namespace CradleLoader.Map.Scripts
         }
 
         /// <summary>
-        /// <c>CL_MAP_EVENT &lt;id&gt;</c> 的处理器。运行登记的处理器，把 <see cref="MapEventContext.Run"/> 的文本包成 <c>%CL_MAP_EVENT_&lt;id&gt;</c>，
-        /// 插到 EV 队列最前面。处理器抛异常时不执行已追加的文本；登记已撤销时什么也不做。
+        /// Handler of <c>CL_MAP_EVENT &lt;id&gt;</c>. Runs the registered handler, wraps the text from <see cref="MapEventContext.Run"/> as <c>%CL_MAP_EVENT_&lt;id&gt;</c>,
+        /// and inserts it at the front of the EV queue. If the handler throws, the appended text is not run; if the registration has been removed, nothing happens.
         /// </summary>
         static EventCommandResult RunBinding(string[] args)
         {

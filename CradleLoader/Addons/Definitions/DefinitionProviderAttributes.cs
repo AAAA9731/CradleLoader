@@ -2,35 +2,35 @@ using System;
 
 namespace CradleLoader.Addons.Definitions
 {
-    /// <summary>标在类上，表示这个类提供一件物品定义。</summary>
+    /// <summary>Put on a class to mark it as providing an item definition.</summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class ItemDefinitionProviderAttribute : Attribute
     {
-        /// <summary>工厂方法名，即 <c>BuildDefinition</c>。</summary>
+        /// <summary>Factory method name: <c>BuildDefinition</c>.</summary>
         public const string FactoryMethodName = "BuildDefinition";
     }
 
-    /// <summary>标在类上，表示这个类提供一个插件定义。</summary>
+    /// <summary>Put on a class to mark it as providing a plugin definition.</summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class PluginDefinitionProviderAttribute : Attribute
     {
-        /// <summary>工厂方法名，即 <c>BuildDefinition</c>。</summary>
+        /// <summary>Factory method name: <c>BuildDefinition</c>.</summary>
         public const string FactoryMethodName = "BuildDefinition";
     }
 
-    /// <summary>标在类上，表示这个类提供一个技能定义。</summary>
+    /// <summary>Put on a class to mark it as providing a skill definition.</summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class SkillDefinitionProviderAttribute : Attribute
     {
-        /// <summary>工厂方法名，即 <c>BuildDefinition</c>。</summary>
+        /// <summary>Factory method name: <c>BuildDefinition</c>.</summary>
         public const string FactoryMethodName = "BuildDefinition";
     }
 
-    /// <summary>标在类上，表示这个类提供一个物品覆盖行为。</summary>
+    /// <summary>Put on a class to mark it as providing an item overlay behavior.</summary>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
     public sealed class ItemOverlayProviderAttribute : Attribute
     {
-        /// <summary>工厂方法名，即 <c>BuildOverlay</c>。</summary>
+        /// <summary>Factory method name: <c>BuildOverlay</c>.</summary>
         public const string FactoryMethodName = "BuildOverlay";
     }
 }

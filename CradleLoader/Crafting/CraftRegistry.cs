@@ -7,39 +7,39 @@ using CradleLoader.Crafting.Authoring;
 
 namespace CradleLoader.Crafting
 {
-    /// <summary>一条配方的状态。扫描只能确定"这份文件能不能用"，装进原版要等 <see cref="RecipeInstaller"/> 跑完。</summary>
+    /// <summary>State of a recipe. Scanning only determines whether the file is usable; installing into the game waits for <see cref="RecipeInstaller"/> to finish.</summary>
     internal enum CraftState
     {
-        /// <summary>扫描通过，等待安装。</summary>
+        /// <summary>Passed scanning, waiting to be installed.</summary>
         Pending,
-        /// <summary>已经装进原版的配方表。</summary>
+        /// <summary>Installed into the game's recipe table.</summary>
         Installed,
-        /// <summary>扫描或安装失败，<see cref="CraftEntry.Reason"/> 写了原因。</summary>
+        /// <summary>Scanning or installation failed; <see cref="CraftEntry.Reason"/> gives the reason.</summary>
         Failed,
     }
 
-    /// <summary>一张表里的一条配方，调试页和安装都用它。</summary>
+    /// <summary>One recipe in a table, used by the debug page and installation.</summary>
     internal sealed class CraftEntry
     {
         public string ModId;
         public Assembly Owner;
-        /// <summary>表的类名（全名），用来在错误里指明是哪张表。</summary>
+        /// <summary>Full class name of the table, used to identify the table in errors.</summary>
         public string TableName;
         public string RecipeId;
-        /// <summary>运行时 key；Id 不合法时为空。</summary>
+        /// <summary>Runtime key; empty when the Id is invalid.</summary>
         public string Key;
         public CctRecipe Recipe;
         public readonly List<string> Warnings = new();
         public CraftState State;
         public string Reason;
-        /// <summary>扫描时就被拒绝的（格式或校验错误、Id 重复）。这些条目不参与安装。</summary>
+        /// <summary>Rejected at scan time (format or validation errors, duplicate Ids). These entries are not installed.</summary>
         public bool Rejected;
     }
 
     /// <summary>
-    /// 启动时扫描所有模组程序集里带 <see cref="CLCraftTableAttribute"/> 的类，读它们的 <c>Xml</c> 属性（.cct 原文）。
-    /// 照 <see cref="Map.Internal.MapRegistry"/> 的做法：类型用 <c>CLAPI.Types</c> 取。配方 key 要和 VS 里按 Main.cminfo 的 Id 算的一致，
-    /// 所以模组 Id 用 <c>ModIdOf</c>（不是显示名 ModNameOf），读不到时用程序集名。
+    /// At startup scans all mod assemblies for classes with <see cref="CLCraftTableAttribute"/> and reads their <c>Xml</c> property (.cct source).
+    /// Follows <see cref="Map.Internal.MapRegistry"/>: types come from <c>CLAPI.Types</c>. Recipe keys must match those VS computes from the Id in Main.cminfo,
+    /// so the mod Id comes from <c>ModIdOf</c> (not the display name ModNameOf), falling back to the assembly name.
     /// </summary>
     internal static class CraftRegistry
     {
@@ -51,10 +51,10 @@ namespace CradleLoader.Crafting
         static readonly Dictionary<string, HashSet<string>> idsByMod = new(StringComparer.Ordinal);
         static bool scanned;
 
-        /// <summary>所有配方条目，包括扫描时就被拒绝的，按扫描顺序。</summary>
+        /// <summary>All recipe entries, including those rejected at scan time, in scan order.</summary>
         internal static IReadOnlyList<CraftEntry> Entries => entries;
 
-        /// <summary>读表本身失败（不是某条配方）的原因，每条一句。</summary>
+        /// <summary>Reasons reading a table itself failed (not a single recipe), one sentence each.</summary>
         internal static IReadOnlyList<string> TableErrors => tableErrors;
 
         internal static void EnsureScanned()
@@ -77,7 +77,7 @@ namespace CradleLoader.Crafting
                 string modId = Loader.ModulesAPI.ModIdOf(assembly) ?? assembly.GetName().Name;
                 foreach (Type type in CLAPI.Types.Of(assembly))
                 {
-                    // 一个类型出错只跳过它，不拖垮整次扫描。
+                    // An error in one type skips only that type and does not break the whole scan.
                     try
                     {
                         if (type.GetCustomAttribute<CLCraftTableAttribute>(false) == null)
@@ -136,7 +136,7 @@ namespace CradleLoader.Crafting
 
         static void ValidateEntry(CraftEntry entry, string who)
         {
-            // 逐条校验：Validate 只看一份文件，单独放一条进去，诊断就一一对应到这条配方上（同 Id 的两条不会互相连坐）。
+            // Validate each recipe separately: Validate looks at one file, so putting one recipe in at a time maps diagnostics to that recipe (two recipes with the same Id do not drag each other down).
             var single = new CctDocument();
             single.Recipes.Add(entry.Recipe);
             List<CctDiagnostic> diagnostics = single.Validate();
@@ -182,7 +182,7 @@ namespace CradleLoader.Crafting
             CLAPI.Errors.Report(new InvalidDataException(reason), "custom recipe " + label);
         }
 
-        /// <summary>表级的失败（读不出 Xml、解析失败）：记进 <see cref="TableErrors"/>，日志和错误页都报。</summary>
+        /// <summary>Table-level failure (Xml unreadable, parse failure): recorded in <see cref="TableErrors"/> and reported in the log and on the error page.</summary>
         internal static void Fail(string who, string reason, Exception exception = null)
         {
             tableErrors.Add(who + ": " + reason);

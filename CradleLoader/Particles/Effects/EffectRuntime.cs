@@ -4,8 +4,8 @@ using XX;
 namespace CradleLoader.Particles.Effects
 {
     /// <summary>
-    /// 一次播放的句柄，包装原版的 <c>PTCThread</c>（SETTER）或 <c>EffectItem</c>（单粒子）。
-    /// 存活判定用原版的复用防护（PTCThread 比较 id，EffectItem 比较 index），对象被池回收复用后不会误停到别的效果。
+    /// Handle of one playback, wrapping the game's <c>PTCThread</c> (SETTER) or <c>EffectItem</c> (single particle).
+    /// Liveness uses the game's reuse guard (PTCThread compares id, EffectItem compares index), so an object recycled by the pool never stops a different effect by mistake.
     /// </summary>
     public sealed class EffectRuntime : IDisposable
     {
@@ -42,11 +42,11 @@ namespace CradleLoader.Particles.Effects
 
         internal static EffectRuntime Completed(string key) => new EffectRuntime(key);
 
-        /// <summary>播放时用的时间线或粒子 key。</summary>
+        /// <summary>Timeline or particle key used for playback.</summary>
         public string Key { get; }
 
         /// <summary>
-        /// 未停止，且原版实例仍在播放时为 true。
+        /// True when not stopped and the vanilla instance is still playing.
         /// </summary>
         public bool IsAlive
         {
@@ -60,7 +60,7 @@ namespace CradleLoader.Particles.Effects
             }
         }
 
-        /// <summary>当前状态：在播为 <see cref="EffectRuntimeState.Playing"/>，主动停过为 <see cref="EffectRuntimeState.Stopped"/>，否则为 <see cref="EffectRuntimeState.Completed"/>。</summary>
+        /// <summary>Current state: <see cref="EffectRuntimeState.Playing"/> while playing, <see cref="EffectRuntimeState.Stopped"/> if stopped explicitly, otherwise <see cref="EffectRuntimeState.Completed"/>.</summary>
         public EffectRuntimeState State
         {
             get
@@ -71,10 +71,10 @@ namespace CradleLoader.Particles.Effects
             }
         }
 
-        /// <summary>停止播放。对已经停止或已经自然结束/被回收的实例调用是安全的空操作。</summary>
+        /// <summary>Stops playback. Calling it on an instance already stopped, finished or recycled is a safe no-op.</summary>
         public void Stop(EffectStopMode mode = EffectStopMode.IncludeSpawnedEffects)
         {
-            // IsAlive 已经包含“已停止”的情况。
+            // IsAlive already covers the stopped case.
             if (!IsAlive)
                 return;
 
@@ -85,7 +85,7 @@ namespace CradleLoader.Particles.Effects
             _stopped = true;
         }
 
-        /// <summary>等同于 <see cref="Stop"/>，按缺省的 <see cref="EffectStopMode.IncludeSpawnedEffects"/> 停止。</summary>
+        /// <summary>Same as <see cref="Stop"/> with the default <see cref="EffectStopMode.IncludeSpawnedEffects"/>.</summary>
         public void Dispose() => Stop();
     }
 }

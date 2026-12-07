@@ -1,4 +1,4 @@
-// 被 CradleToolkit 链接编译：只能用基础库（BCL），不能引用游戏、Unity 和 CradleLoader 的运行时类型。
+// Linked into CradleToolkit: may only use the base class library (BCL), no game, Unity or CradleLoader runtime types.
 using System;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -6,8 +6,8 @@ using System.Text.RegularExpressions;
 namespace CradleLoader.Map.Internal
 {
     /// <summary>
-    /// TMAP v4 在公开模型与原版对象之间共享的数值规则。<see cref="Authoring.CmapDocument.Validate"/>（XML 编写层）
-    /// 与 <see cref="MapDraftValidator"/>（编译草稿层）各自校验一份几乎相同的规则集，正则、字节上限这类常量都从这里取，免得两边失步。
+    /// Numeric rules of TMAP v4 shared between the public model and vanilla objects. <see cref="Authoring.CmapDocument.Validate"/> (XML authoring layer)
+    /// and <see cref="MapDraftValidator"/> (compiled draft layer) each validate a nearly identical rule set; constants such as regexes and byte limits come from here so the two do not drift apart.
     /// </summary>
     internal static class MapFormat
     {
@@ -15,10 +15,10 @@ namespace CradleLoader.Map.Internal
         internal const int CellPixels = 28;
         internal const byte DefaultCollectionCapacity = 4;
 
-        /// <summary>Pascal 字符串（Key、图层名）的 UTF-8 字节上限：TMAP 用一个字节存长度。</summary>
+        /// <summary>UTF-8 byte limit of Pascal strings (Key, layer names): TMAP stores the length in one byte.</summary>
         internal const int MaxPascalStringBytes = byte.MaxValue;
 
-        /// <summary>普通字符串（注释）的 UTF-8 字节上限：TMAP 用两个字节存长度。</summary>
+        /// <summary>UTF-8 byte limit of plain strings (comments): TMAP stores the length in two bytes.</summary>
         internal const int MaxLongStringBytes = ushort.MaxValue;
 
         static readonly Regex SafeMapKey = new(
@@ -30,7 +30,7 @@ namespace CradleLoader.Map.Internal
         internal static bool ExceedsUtf8ByteLimit(string value, int maxBytes)
             => Encoding.UTF8.GetByteCount(value ?? "") > maxBytes;
 
-        /// <summary>宽/高是否落在 TMAP 的 u16 像素范围内（&gt; 0 且乘 <see cref="CellPixels"/> 不溢出）。</summary>
+        /// <summary>Whether width/height fit in TMAP's u16 pixel range (&gt; 0 and not overflowing when multiplied by <see cref="CellPixels"/>).</summary>
         internal static bool IsValidDimensionPixels(int value)
             => value > 0 && value <= ushort.MaxValue / CellPixels;
 

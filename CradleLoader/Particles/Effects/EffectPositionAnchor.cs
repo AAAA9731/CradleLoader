@@ -4,9 +4,9 @@ using XX;
 namespace CradleLoader.Particles.Effects
 {
     /// <summary>
-    /// 一个只报告固定坐标的 <see cref="IEfPInteractale"/>，让固定坐标播放也能响应
-    /// SETTER 的位置指令与重定位请求。要跟着会动的东西跑用
-    /// <see cref="EffectDrawTargetAnchor"/>。
+    /// An <see cref="IEfPInteractale"/> that only reports a fixed position, so fixed-position playback also responds to
+    /// SETTER position commands and reposition requests. To follow something that moves, use
+    /// <see cref="EffectDrawTargetAnchor"/>.
     /// </summary>
     internal sealed class EffectPositionAnchor : IEfPInteractale
     {
@@ -45,7 +45,7 @@ namespace CradleLoader.Particles.Effects
         public bool isSoundActive(SndPlayer S) => false;
 
 #if AIC_030_OR_GREATER
-        // 0.30 起 initSetEffect 多一个参数 EfParticle（触发本次回调的粒子）。
+        // Since 0.30 initSetEffect has an extra EfParticle parameter (the particle that triggered this callback).
         public bool initSetEffect(PTCThread Thread, EffectItem Ef, EfParticle Ptc) => true;
 #else
         public bool initSetEffect(PTCThread Thread, EffectItem Ef) => true;

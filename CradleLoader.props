@@ -1,23 +1,23 @@
 <Project>
 
   <!--
-    CradleLoader 本体（CradleLoader.csproj）与预加载器（CradleLoader.Preloader.csproj）共用的构建设置：版本号、游戏目录、游戏版本。
-    两者总是成对部署，必须针对同一份游戏、同一个游戏版本编译。
+    Build settings shared by CradleLoader itself (CradleLoader.csproj) and the preloader (CradleLoader.Preloader.csproj): version, game folder, game version.
+    The two are always deployed together and must be compiled against the same game and the same game version.
 
-    游戏目录：唯一来源是仓库根目录的 aic_path.txt，单行，内容是含 AliceInCradle_Data 的那一层目录
-             （前后空白和成对引号会被去掉）。临时换一份安装编译用 -p:AicGameDir=...
-    游戏版本：默认读游戏目录 globalgamemanagers 里的版本号（如 0.30i），也可以 -p:AicGameVersion=0.30i 指定。
-             产出编译符号 AIC_0xx（只在该版本成立）与 AIC_0xx_OR_GREATER（从该版本起成立），
-             以及程序集元数据 AicGameVersion（运行时 CradleLoader 由 GameVersionGuard 校验，预加载器据此判断模组包的 GameVersion）。
-             只支持 AicSupportedVersions 里列出的确切版本，其他版本直接报错。
-             支持新版本：在 AicSupportedVersions 里加一项；新的大版本还要补一行对应的 _OR_GREATER。
+    Game folder: the only source is aic_path.txt at the repository root, a single line holding the folder that contains AliceInCradle_Data
+                 (surrounding whitespace and matching quotes are stripped). To build against another install temporarily, use -p:AicGameDir=...
+    Game version: read by default from the version number in globalgamemanagers in the game folder (e.g. 0.30i); can also be set with -p:AicGameVersion=0.30i.
+                  Produces the compile symbols AIC_0xx (true only for that version) and AIC_0xx_OR_GREATER (true from that version on),
+                  and the assembly metadata AicGameVersion (checked at runtime by CradleLoader's GameVersionGuard; the preloader uses it to judge mod packages' GameVersion).
+                  Only the exact versions listed in AicSupportedVersions are supported; any other version is a build error.
+                  To support a new version: add an entry to AicSupportedVersions; a new major version also needs a matching _OR_GREATER line.
   -->
 
   <PropertyGroup>
     <Version>1.0.1</Version>
   </PropertyGroup>
 
-  <!-- 游戏目录 -->
+  <!-- Game folder -->
   <PropertyGroup>
     <AicPathFile Condition="'$(AicPathFile)' == ''">$([MSBuild]::GetPathOfFileAbove('aic_path.txt', '$(MSBuildThisFileDirectory)'))</AicPathFile>
     <AicGameDirRaw Condition="'$(AicGameDir)' == '' And '$(AicPathFile)' != ''">$([System.IO.File]::ReadAllText($(AicPathFile)))</AicGameDirRaw>
@@ -26,7 +26,7 @@
     <AicGameManagersFile Condition="'$(AicGameDir)' != ''">$(AicGameDir)\AliceInCradle_Data\globalgamemanagers</AicGameManagersFile>
   </PropertyGroup>
 
-  <!-- 游戏版本 -->
+  <!-- Game version -->
   <PropertyGroup>
     <AicSupportedVersions>0.29j;0.30i</AicSupportedVersions>
   </PropertyGroup>
@@ -40,7 +40,7 @@
     <DefineConstants>$(DefineConstants);AIC_0$(AicGameMinor)</DefineConstants>
     <DefineConstants Condition="$(AicGameMinor) &gt;= 29">$(DefineConstants);AIC_029_OR_GREATER</DefineConstants>
     <DefineConstants Condition="$(AicGameMinor) &gt;= 30">$(DefineConstants);AIC_030_OR_GREATER</DefineConstants>
-    <!-- 不同游戏版本的产物分目录存放，互不覆盖。 -->
+    <!-- Output for different game versions goes into separate folders so they do not overwrite each other. -->
     <OutputPath>bin\$(Configuration)\aic0$(AicGameMinor)\</OutputPath>
   </PropertyGroup>
   <ItemGroup Condition="'$(AicGameVersion)' != ''">

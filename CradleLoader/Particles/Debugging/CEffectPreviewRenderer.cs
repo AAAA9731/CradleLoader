@@ -5,7 +5,7 @@ using XX;
 namespace CradleLoader.Particles.Debugging
 {
     /// <summary>
-    /// 用独立的 Effect、Camera 和 RenderTexture 渲染预览。场景放在 (10000, 10000)，只由专用相机（层 31）渲染，纹理由 IMGUI 页面画出。
+    /// Renders the preview with a separate Effect, Camera and RenderTexture. The scene sits at (10000, 10000), rendered only by a dedicated camera (layer 31), and the texture is drawn by the IMGUI page.
     /// </summary>
     internal sealed class CEffectPreviewRenderer : MonoBehaviour
     {
@@ -15,7 +15,7 @@ namespace CradleLoader.Particles.Debugging
         private const float MinZoom = 0.25f;
         private const float MaxZoom = 4f;
 
-        /// <summary>1× 缩放时的正交半高。</summary>
+        /// <summary>Orthographic half-height at 1× zoom.</summary>
         private const float BaseOrthographicSize = 3.125f;
 
         private static readonly Vector3 PreviewOrigin = new Vector3(10000f, 10000f, 0f);
@@ -75,7 +75,7 @@ namespace CradleLoader.Particles.Debugging
             if (source == null)
                 return null;
 
-            // rep_time 固定为 maxt：预览的 Life 总是生效，不要求模板声明 `time maxt`。
+            // rep_time is fixed to maxt: Life always applies in the preview, without requiring the template to declare `time maxt`.
             EfParticle preview = source.clone();
             preview.rep_time = "maxt";
             return _effect.PtcN(preview, x, y, z, time);
@@ -95,7 +95,7 @@ namespace CradleLoader.Particles.Debugging
         {
             Stop();
 #if AIC_030_OR_GREATER
-            // 0.30 起残影经 getInjectRenderer(函数名, 序号) 取得 IInjectRenderer 渲染，函数名即 AddGhostEfFunc 的键。
+            // Since 0.30 afterimages are rendered through an IInjectRenderer from getInjectRenderer(function name, index); the function name is the AddGhostEfFunc key.
             string function = PreviewGhostFunction();
             if (function == null)
                 return null;
@@ -119,7 +119,7 @@ namespace CradleLoader.Particles.Debugging
         }
 
 #if AIC_030_OR_GREATER
-        /// <summary>预览用的残影绘制函数：优先用原版通用敌人残影 <c>normal</c>，没有就取第一个已注册的。</summary>
+        /// <summary>Afterimage draw function for the preview: prefers the game's generic enemy afterimage <c>normal</c>, otherwise the first registered one.</summary>
         private static string PreviewGhostFunction()
         {
             var registry = AttackGhostDrawer.OAgdFnS;

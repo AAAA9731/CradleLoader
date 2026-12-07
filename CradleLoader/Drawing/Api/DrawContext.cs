@@ -5,11 +5,11 @@ using CradleLoader.Drawing.Internal;
 namespace CradleLoader.Drawing
 {
     /// <summary>
-    /// 一次节点构建/重建时用来记录绘制命令的上下文，由 <c>DrawingSurface.Add(...)</c> 的回调接收。
-    /// 只有三种绘制：路径（<see cref="DrawPath"/>，矩形、圆、折线等都用路径表达）、图片（<see cref="DrawImage"/>）、
-    /// 文本（<see cref="DrawText"/>）。同一节点里所有路径在最下层，其上是图片，最上是文本，图片之间、文本之间按调用顺序；
-    /// 需要别的层次时拆成多个节点，用 <see cref="DrawNode.Order"/> 排。
-    /// 只在回调执行期间有效：回调返回后继续持有或调用会抛 <see cref="InvalidOperationException"/>。
+    /// Context that records draw commands when a node is built or rebuilt; received by the callback of <c>DrawingSurface.Add(...)</c>.
+    /// There are only three kinds of drawing: paths (<see cref="DrawPath"/>; rectangles, circles, polylines etc. are all paths), images (<see cref="DrawImage"/>)
+    /// and text (<see cref="DrawText"/>). Within one node all paths are at the bottom, images above them and text on top; images among themselves and text among themselves follow call order.
+    /// For other layering, split into several nodes ordered by <see cref="DrawNode.Order"/>.
+    /// Valid only while the callback runs: keeping or calling it after the callback returns throws <see cref="InvalidOperationException"/>.
     /// </summary>
     public sealed class DrawContext
     {
@@ -23,9 +23,9 @@ namespace CradleLoader.Drawing
         internal IReadOnlyList<DrawOp> Ops => ops;
 
         /// <summary>
-        /// 填充/描边一条任意路径（直线+贝塞尔曲线，支持多子路径带孔）。曲线自适应细分；
-        /// 填充按嵌套包含关系区分外轮廓/洞，见 <see cref="Internal.PathGeometry"/>。两者都要时先填充、再描边。
-        /// 命令在调用时拷贝一份，之后再改 <paramref name="path"/> 不影响已录下的内容。
+        /// Fills/strokes an arbitrary path (lines + Bezier curves, multiple subpaths with holes supported). Curves are adaptively subdivided;
+        /// filling tells outer contours from holes by nesting, see <see cref="Internal.PathGeometry"/>. When both are set, fill is drawn first, then stroke.
+        /// The command copies the path when called; later changes to <paramref name="path"/> do not affect what was recorded.
         /// </summary>
         public void DrawPath(DrawPath path, DrawPathStyle style)
         {
@@ -61,7 +61,7 @@ namespace CradleLoader.Drawing
             });
         }
 
-        /// <summary>把一张贴图绘制到 <paramref name="destination"/>；<paramref name="style"/> 为空时用整张贴图、不上色。</summary>
+        /// <summary>Draws a texture into <paramref name="destination"/>; when <paramref name="style"/> is null, uses the whole texture without tint.</summary>
         public void DrawImage(DrawImage image, DrawRect destination, DrawImageStyle style = null)
         {
             EnsureUsable();
@@ -80,7 +80,7 @@ namespace CradleLoader.Drawing
             });
         }
 
-        /// <summary>在 <paramref name="position"/> 画一段文本，按 <paramref name="style"/> 的对齐方式以这个点为锚。<paramref name="text"/> 必须是已求值的字面量文本，不接受本地化 key；为空时什么都不画。样式在调用时复制一份。</summary>
+        /// <summary>Draws text at <paramref name="position"/>, anchored at that point by the alignment in <paramref name="style"/>. <paramref name="text"/> must be already-evaluated literal text, not a localization key; nothing is drawn when it is empty. The style is copied when called.</summary>
         public void DrawText(string text, DrawPoint position, TextStyle style)
         {
             EnsureUsable();
@@ -103,7 +103,7 @@ namespace CradleLoader.Drawing
             });
         }
 
-        /// <summary>构建回调返回后调用：之后再用这个上下文会抛异常，防止调用方保留引用继续画。</summary>
+        /// <summary>Called after the build callback returns: using this context afterwards throws, so callers cannot keep a reference and keep drawing.</summary>
         internal void Seal() => sealedForUse = true;
 
         void EnsureUsable()

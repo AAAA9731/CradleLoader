@@ -8,7 +8,7 @@ using CradleLoader.DevConsole;
 
 namespace CradleLoader.AI;
 
-/// <summary>控制台命令 <c>ai</c>：.cai 改了以后不用重启游戏，<c>ai reload</c> 重读 trees 目录（或其中一个文件）。</summary>
+/// <summary>Console command <c>ai</c>: after editing a .cai, <c>ai reload</c> rereads the trees folder (or one file in it) without restarting the game.</summary>
 internal static class AiCommands
 {
     [CLCommand("ai", Description = "AI behavior trees. 'ai reload' re-reads the .cai files in the trees folder (or just one, by file name); SubTrees that use it update too.", Usage = "reload [file]")]
@@ -46,7 +46,7 @@ internal static class AiCommands
         List<string> matches = all.Where(p => string.Equals(Path.GetFullPath(p), wanted, StringComparison.OrdinalIgnoreCase)).ToList();
         if (matches.Count == 0)
         {
-            // 没给相对路径时按文件名找；不写扩展名的话补上 .cai。
+            // Without a relative path, look up by file name; add .cai if the extension is missing.
             string name = file.EndsWith(".cai", StringComparison.OrdinalIgnoreCase) ? file : file + ".cai";
             matches = all.Where(p => string.Equals(Path.GetFileName(p), name, StringComparison.OrdinalIgnoreCase)).ToList();
             if (matches.Count > 1)

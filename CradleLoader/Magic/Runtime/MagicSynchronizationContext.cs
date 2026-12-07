@@ -5,12 +5,12 @@ using System.Threading;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 施法专属的同步上下文。作者 <c>await</c> 的续体排进这里的队列，由 Tick 在主线程逐个执行，作者无需自己切回主线程。
-    /// 每个施法实例一个，续体队列互不影响。
+    /// Per-cast synchronization context. Continuations of the author's <c>await</c> are queued here and run one by one by Tick on the main thread, so authors need not switch back to the main thread themselves.
+    /// One per cast instance; continuation queues do not affect each other.
     /// </summary>
     internal sealed class MagicSynchronizationContext : SynchronizationContext
     {
-        /// <summary>每个 Tick 最多执行 4096 个续体，防止续体不断排新续体时卡死主线程。</summary>
+        /// <summary>Runs at most 4096 continuations per Tick, so continuations that keep queuing new ones cannot freeze the main thread.</summary>
         private const int DrainBudget = 4096;
 
         private readonly object gate = new object();
@@ -36,8 +36,8 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 主线程上直接执行；其它线程上抛 <see cref="NotSupportedException"/>，阻塞等待主线程会死锁。
-        /// 作者在后台线程回主线程请用 <c>await</c>。
+        /// Runs directly on the main thread; on other threads throws <see cref="NotSupportedException"/>, because blocking on the main thread would deadlock.
+        /// To return to the main thread from a background thread, use <c>await</c>.
         /// </summary>
         public override void Send(SendOrPostCallback d, object state)
         {
@@ -54,8 +54,8 @@ namespace CradleLoader.Magic.Runtime
         public override SynchronizationContext CreateCopy() => this;
 
         /// <summary>
-        /// 执行排队的续体，返回执行条数。续体新排的续体在本次 Drain 里继续执行，直到队列空或用尽 <c>DrainBudget</c>；
-        /// 剩下的留到下一个 Tick。
+        /// Runs queued continuations and returns how many ran. Continuations queued by them keep running in this Drain until the queue is empty or <c>DrainBudget</c> is used up;
+        /// the rest wait for the next Tick.
         /// </summary>
         internal int Drain(Action<Exception> onError)
         {
@@ -81,7 +81,7 @@ namespace CradleLoader.Magic.Runtime
                 }
                 catch (Exception ex)
                 {
-                    // 续体异常一般被 async 状态机收进根 Task。能漏到这里的（如 async void）只记录，不中断 Drain 循环。
+                    // Continuation exceptions are normally captured into the root Task by the async state machine. Those that leak here (e.g. async void) are only logged and do not break the Drain loop.
                     onError?.Invoke(ex);
                 }
             }
@@ -89,7 +89,7 @@ namespace CradleLoader.Magic.Runtime
             return executed;
         }
 
-        /// <summary>丢弃全部排队续体。只在实例释放时调用。</summary>
+        /// <summary>Drops all queued continuations. Called only when the instance is released.</summary>
         internal void Clear()
         {
             lock (gate)

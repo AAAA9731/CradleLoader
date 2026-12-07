@@ -5,8 +5,8 @@ using System.IO;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 一个模组的设置项集合。<see cref="ModId"/> 同时是配置文件名，
-    /// <see cref="DisplayName"/> 是渲染到原版设置界面里的分区标题。
+    /// A mod's set of settings. <see cref="ModId"/> is also the config file name,
+    /// and <see cref="DisplayName"/> is the section title rendered in the game's settings screen.
     /// </summary>
     internal sealed class SettingGroup
     {
@@ -20,7 +20,7 @@ namespace CradleLoader.Settings
                 throw new ArgumentException("ModId cannot be empty", nameof(modId));
             }
 
-            // ModId 会拼进文件路径，须提前拒绝非法字符。
+            // ModId becomes part of a file path, so invalid characters must be rejected up front.
             foreach (char c in Path.GetInvalidFileNameChars())
             {
                 if (modId.IndexOf(c) >= 0)
@@ -35,19 +35,19 @@ namespace CradleLoader.Settings
 
         public string ModId { get; }
 
-        /// <summary>分区标题的原始串，可能是 <c>&amp;&amp;</c> 开头的本地化键。</summary>
+        /// <summary>Raw section title, possibly a localization key starting with <c>&amp;&amp;</c>.</summary>
         public string DisplayName { get; internal set; }
 
-        /// <summary>按当前语言求值之后的分区标题；求值推迟到此处，理由同 <see cref="SettingDefinition"/> 的 <c>Display*</c>。</summary>
+        /// <summary>The section title evaluated for the current language; deferred until here for the same reason as the <c>Display*</c> properties of <see cref="SettingDefinition"/>.</summary>
         public string DisplayTitle => CLAPI.Localization.Text(DisplayName);
 
-        /// <summary>分区之间的排序权重，小的在前；相同则按注册先后。</summary>
+        /// <summary>Sort weight between sections, smaller first; ties keep registration order.</summary>
         public int Order { get; internal set; }
 
-        /// <summary>第一个声明这个分区的类所在的程序集（不为 null）；模组设置页据此把分区归到模组名下。</summary>
+        /// <summary>Assembly of the first class declaring this section (never null); the mod settings page uses it to file the section under a mod.</summary>
         internal System.Reflection.Assembly OwnerAssembly { get; set; }
 
-        /// <summary>是否 CradleLoader 自己的分区；否则是第三方模组的。重置弹窗据此区分"加载器设置"和"模组设置"。</summary>
+        /// <summary>Whether this is CradleLoader's own section rather than a third-party mod's. The reset prompt uses it to tell "loader settings" from "mod settings".</summary>
         internal bool IsLoaderGroup => OwnerAssembly == typeof(Plugin).Assembly;
 
         public IReadOnlyList<SettingDefinition> Settings => settings;

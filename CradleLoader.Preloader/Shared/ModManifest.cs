@@ -6,17 +6,17 @@ using System.Xml.Linq;
 
 namespace CradleLoader.Loader.Packages
 {
-    /// <summary>读取并校验包里的 <c>About/About.xml</c>。只读清单，不解包。</summary>
+    /// <summary>Reads and validates <c>About/About.xml</c> in a package. Reads the manifest only, without unpacking.</summary>
     internal static class ModManifest
     {
-        /// <summary>完整的游戏版本号格式（如 <c>0.30i</c>）。</summary>
+        /// <summary>Full game version format (e.g. <c>0.30i</c>).</summary>
         internal static readonly Regex GameVersionPattern = new(@"^[0-9]+\.[0-9]+[a-z]\z");
 
         static readonly Regex IdPattern = new(@"^[a-zA-Z0-9._\-]+\z");
 
         /// <summary>
-        /// 读包（<see cref="ModPackageRecord.SourcePath"/>）里的清单并校验；全部通过后才把字段写进 <paramref name="package"/>，失败时 package 保持原样。
-        /// 有问题时抛 <see cref="ModPackageException"/>，Message 即给玩家看的 Problem。
+        /// Reads and validates the manifest in the package (<see cref="ModPackageRecord.SourcePath"/>); fields are written into <paramref name="package"/> only after everything passes, and package is unchanged on failure.
+        /// Throws <see cref="ModPackageException"/> on problems; its Message is the Problem shown to the player.
         /// </summary>
         internal static void Load(ModPackageRecord package)
         {
@@ -31,8 +31,8 @@ namespace CradleLoader.Loader.Packages
         }
 
         /// <summary>
-        /// 从已经打开的 About.xml 读清单并校验，规则同 <see cref="Load(ModPackageRecord)"/>（游戏内从 zip 安装时用：清单还在 zip 里）。
-        /// XML 本身读不出时抛 <see cref="System.Xml.XmlException"/>，调用方自己加上"About/About.xml: "前缀。
+        /// Reads and validates the manifest from an already open About.xml, with the same rules as <see cref="Load(ModPackageRecord)"/> (used by in-game zip install, where the manifest is still inside the zip).
+        /// Throws <see cref="System.Xml.XmlException"/> when the XML itself cannot be read; the caller adds the "About/About.xml: " prefix.
         /// </summary>
         internal static void Load(Stream manifest, ModPackageRecord package)
         {
@@ -127,7 +127,7 @@ namespace CradleLoader.Loader.Packages
             return dependencies;
         }
 
-        /// <summary>子元素的文本，去掉首尾空白；没写或为空时为 null。</summary>
+        /// <summary>Text of a child element with surrounding whitespace trimmed; null when missing or empty.</summary>
         static string Text(XElement root, string name)
         {
             string text = root.Element(name)?.Value.Trim();
@@ -135,8 +135,8 @@ namespace CradleLoader.Loader.Packages
         }
 
         /// <summary>
-        /// Id 同时是插件目录和内容目录的名字，所以不能以点结尾：Windows 会把目录名末尾的点去掉，
-        /// 装好的目录名就和 Id 对不上，每次启动都会被当成残留删掉。只由点组成的（"."、".."）也就一并排除了。
+        /// The Id is also the name of the plugin folder and content folder, so it cannot end with a dot: Windows strips trailing dots from folder names,
+        /// so the installed folder name would not match the Id and would be deleted as leftover on every launch. This also excludes names made only of dots ("." and "..").
         /// </summary>
         static bool IsValidId(string id) => IdPattern.IsMatch(id) && !id.EndsWith(".", StringComparison.Ordinal);
 

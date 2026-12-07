@@ -12,19 +12,19 @@ using XX;
 namespace CradleLoader.Map.Elements
 {
     /// <summary>
-    /// 扫描并登记模组的 <see cref="MapElement"/> 子类，按标记点 key 的前缀创建原件。
-    /// <see cref="Initialize"/> 在启动时调用一次。
+    /// Scans and registers mods' <see cref="MapElement"/> subclasses and creates elements by marker key prefix.
+    /// <see cref="Initialize"/> is called once at startup.
     /// </summary>
     internal static class MapElementRegistry
     {
         private const string Tag = "[CradleLoader.Map.Elements]";
 
-        /// <summary>内部事件命令名，调查事件用它回到原件。</summary>
+        /// <summary>Internal event command name; inspect events use it to get back to the element.</summary>
         internal const string CheckCommandName = "CL_MAP_ELEMENT_CHECK";
 
         private static readonly Regex PrefixPattern = new Regex("^[A-Za-z0-9_]+$", RegexOptions.CultureInvariant);
 
-        // 原版 NelLp.NelCreateLabelPoint 与 M2LabelPoint.CreateLpDefault 用 TX.headerIs 判定的前缀（0.29 与 0.30 的并集）。
+        // Prefixes vanilla NelLp.NelCreateLabelPoint and M2LabelPoint.CreateLpDefault check with TX.headerIs (union of 0.29 and 0.30).
         private static readonly string[] VanillaHeaders =
         {
             "Breakable", "THunt", "Effector", "Particle", "PuzzBarrier", "SwitchContainer", "Treasure", "Check",
@@ -34,7 +34,7 @@ namespace CradleLoader.Map.Elements
             "Decline", "WalkDecline", "FootTypeRepl", "Tuto", "FakeDeclare", "Focus", "ChipSw",
         };
 
-        // 原版用 TX.isStart 或完全相等判定的前缀，不要求 '_' 分隔。Exit 的判定同样属于这一类。
+        // Prefixes vanilla checks with TX.isStart or exact equality, without requiring a '_' separator. The Exit check is also in this group.
         private static readonly string[] VanillaStartOrExact =
         {
             "Exit", "SmnC_", "FishPond", "MgmBunny", "LaboStealth", "LaboGen", "MGFarm", "start", "Ev_",
@@ -43,11 +43,11 @@ namespace CradleLoader.Map.Elements
         private static readonly List<Registration> registrations = new List<Registration>();
         private static bool commandRegistered;
 
-        /// <summary>登记的原件，按前缀排序。</summary>
+        /// <summary>Registered elements, sorted by prefix.</summary>
         internal static IReadOnlyList<Registration> Registered
             => registrations.OrderBy(r => r.Prefix, StringComparer.Ordinal).ToArray();
 
-        /// <summary>当前在该地图上进图中的原件。</summary>
+        /// <summary>Elements currently entered on the map.</summary>
         internal static IReadOnlyList<MapElement> LiveElements(Map2d map)
             => MapElementLp.Live
                 .Where(lp => lp.Mp == map && lp.Element != null)
@@ -90,7 +90,7 @@ namespace CradleLoader.Map.Elements
         }
 
         /// <summary>
-        /// 标记点 key 匹配某个登记前缀时建原件，否则返回 null。由 <see cref="Patch_NelM2DBase_ctor_MapElements"/> 挂在 <c>FnCreateLp</c> 前面。
+        /// Builds an element when the marker key matches a registered prefix, otherwise returns null. Hooked in front of <c>FnCreateLp</c> by <see cref="Patch_NelM2DBase_ctor_MapElements"/>.
         /// </summary>
         internal static M2LabelPoint? TryCreate(string? key, M2MapLayer lay)
         {
@@ -220,7 +220,7 @@ namespace CradleLoader.Map.Elements
             => type == typeof(string) || type == typeof(int) || type == typeof(float) || type == typeof(bool) || type.IsEnum;
 
         /// <summary>
-        /// 与原版前缀冲突时返回该原版前缀。头部前缀按 '_' 分隔判定；原版用 TX.isStart 或完全相等判定的那组前缀，字符串前缀关系也算冲突。
+        /// Returns the vanilla prefix it conflicts with. Header prefixes are checked with a '_' separator; for the vanilla group checked with TX.isStart or exact equality, a string prefix relation also counts as a conflict.
         /// </summary>
         private static string? FindVanillaConflict(string prefix)
         {
@@ -239,13 +239,13 @@ namespace CradleLoader.Map.Elements
             return null;
         }
 
-        /// <summary>两个前缀会匹配到同一个标记点 key。</summary>
+        /// <summary>Whether two prefixes would match the same marker key.</summary>
         private static bool Overlaps(string a, string b)
             => a == b
                 || a.StartsWith(b + "_", StringComparison.Ordinal)
                 || b.StartsWith(a + "_", StringComparison.Ordinal);
 
-        /// <summary>登记的原件类。</summary>
+        /// <summary>The registered element class.</summary>
         internal sealed class Registration
         {
             internal Registration(Type type, string prefix, string modName, string displayName, string category,
@@ -266,7 +266,7 @@ namespace CradleLoader.Map.Elements
 
             internal string Prefix { get; }
 
-            /// <summary>登记者：模组名，取不到时为程序集名。</summary>
+            /// <summary>Registrant: the mod name, or the assembly name if unavailable.</summary>
             internal string ModName { get; }
 
             internal string DisplayName { get; }
@@ -282,7 +282,7 @@ namespace CradleLoader.Map.Elements
             internal IReadOnlyList<ParamInfo> Params { get; }
         }
 
-        /// <summary>原件的一个参数，对应一个带 <see cref="CLElementParamAttribute"/> 的属性。</summary>
+        /// <summary>A parameter of the element, matching a property with <see cref="CLElementParamAttribute"/>.</summary>
         internal sealed class ParamInfo
         {
             internal ParamInfo(PropertyInfo property, string key, string? description)

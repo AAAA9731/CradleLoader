@@ -6,8 +6,8 @@ using m2d;
 namespace CradleLoader.Map.Scripts
 {
     /// <summary>
-    /// 地图进入 NORMAL 模式时，若该地图有地图事件登记，把生成的脚本接在 <c>.cmd</c> 正文后面，再交给 <c>prepareCommand</c> 或 <c>reloadCommand</c>。
-    /// 没有登记的地图直接走原版。
+    /// When a map enters NORMAL mode and has map event registrations, the generated script is appended after the <c>.cmd</c> body before it is passed to <c>prepareCommand</c> or <c>reloadCommand</c>.
+    /// Maps without registrations go straight to vanilla.
     /// </summary>
     [HarmonyPatch(typeof(M2DBase), nameof(M2DBase.readMapEventContent), new[] { typeof(Map2d), typeof(bool) })]
     internal static class Patch_M2DBase_readMapEventContent_MapScripts

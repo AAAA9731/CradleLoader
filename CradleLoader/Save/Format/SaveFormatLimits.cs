@@ -1,21 +1,21 @@
 namespace CradleLoader.Save.Format
 {
-    /// <summary>容器格式的常量和上限。读取时先用上限校验长度字段再分配内存，改坏的长度字段不会申请到几个 GB。</summary>
+    /// <summary>Constants and limits of the container format. On read, length fields are checked against the limits before allocating, so a corrupted length field never requests gigabytes.</summary>
     internal static class SaveFormatLimits
     {
-        /// <summary>容器起始魔数。</summary>
+        /// <summary>Container start magic.</summary>
         internal const string Magic = "CRADLSAV";
 
-        /// <summary>容器结束魔数，用来从 EOF 反向定位容器。</summary>
+        /// <summary>Container end magic, used to locate the container backwards from EOF.</summary>
         internal const string EndMagic = "CLSVEND!";
 
-        /// <summary>当前写出的容器格式版本。</summary>
+        /// <summary>Container format version written now.</summary>
         internal const ushort FormatVersion = 1;
 
-        /// <summary>magic(8) + formatVersion(2) + headerSize(2) + partitionCount(4)。</summary>
+        /// <summary>magic(8) + formatVersion(2) + headerSize(2) + partitionCount(4).</summary>
         internal const int HeaderSize = 16;
 
-        /// <summary>containerLength(4) + containerCrc32(4) + endMagic(8)。</summary>
+        /// <summary>containerLength(4) + containerCrc32(4) + endMagic(8).</summary>
         internal const int FooterSize = 16;
 
         internal const int MaxPartitions = 1024;
@@ -24,7 +24,7 @@ namespace CradleLoader.Save.Format
 
         internal const int MaxContainerLength = 16 * 1024 * 1024;
 
-        /// <summary>分区 ID 的长度上限，按 UTF-8 字节计。</summary>
+        /// <summary>Maximum length of a partition ID, in UTF-8 bytes.</summary>
         internal const int MaxIdBytes = 128;
     }
 }

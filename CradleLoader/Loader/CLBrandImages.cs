@@ -5,16 +5,16 @@ using XX;
 
 namespace CradleLoader.Loader
 {
-    /// <summary>CradleLoader 随包分发的自带图片；硬编码在 <see cref="Infra.PathsAPI.CLRoot"/> 下，通过自身资源子系统（<see cref="ResAPI"/>）加载。</summary>
+    /// <summary>Built-in images shipped with CradleLoader; hardcoded under <see cref="Infra.PathsAPI.CLRoot"/> and loaded through its own resource subsystem (<see cref="ResAPI"/>).</summary>
     internal static class CLBrandImages
     {
-        /// <summary>logo 的文件名（不含扩展名，探测规则同 <c>[CLResource]</c>）。</summary>
+        /// <summary>File name of the logo (without extension; probing rules same as <c>[CLResource]</c>).</summary>
         const string LogoName = "cl_icon";
 
         static bool logoResolved;
         static MImage logo;
 
-        /// <summary>CradleLoader 的 logo；图片缺失时返回 null（纯装饰，不记 error，不画品红占位块）。</summary>
+        /// <summary>CradleLoader's logo; null when the image is missing (purely decorative: no error logged, no magenta placeholder drawn).</summary>
         internal static MImage Logo
         {
             get
@@ -32,7 +32,7 @@ namespace CradleLoader.Loader
         {
             string root = CLAPI.Paths.CLRoot;
 
-            // 先自己确认文件在：Own.Image 找不到文件时会记 error 并返回品红占位纹理，对装饰图是噪音。
+            // Check the file exists first: Own.Image logs an error and returns a magenta placeholder texture when the file is missing, which is noise for a decorative image.
             if (!File.Exists(Path.Combine(root, name + ".png")))
             {
                 Plugin.Logger.LogInfo(

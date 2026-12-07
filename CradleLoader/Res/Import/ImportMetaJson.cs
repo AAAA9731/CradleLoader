@@ -7,12 +7,12 @@ using Newtonsoft.Json.Linq;
 namespace CradleLoader.Res.Import
 {
     /// <summary>
-    /// Newtonsoft.Json 引用游戏自带的版本，不走 NuGet，避免程序集身份冲突。
-    /// 用 <see cref="JContainer.Merge(object, JsonMergeSettings)"/> + <see cref="MergeNullValueHandling.Merge"/> 实现三态语义：JSON 键缺席=不覆盖，显式 <c>null</c>=重置为内置默认，有值=覆盖。
+    /// Newtonsoft.Json references the game's bundled version rather than NuGet, to avoid assembly identity conflicts.
+    /// <see cref="JContainer.Merge(object, JsonMergeSettings)"/> + <see cref="MergeNullValueHandling.Merge"/> give three-state semantics: a missing JSON key = no override, explicit <c>null</c> = reset to the built-in default, a value = override.
     /// </summary>
     internal static class ImportMetaJson
     {
-        /// <summary>认得的节名，包括还没有对应设置类型的 audio、video；出现在 JSON 里不报"未知节名"警告。</summary>
+        /// <summary>Known section names, including audio and video which have no settings type yet; these do not trigger the "unknown section" warning.</summary>
         private static readonly HashSet<string> ReservedSectionNames =
             new HashSet<string>(StringComparer.Ordinal) { "texture", "pxls", "audio", "video" };
 
@@ -27,7 +27,7 @@ namespace CradleLoader.Res.Import
             MergeNullValueHandling = MergeNullValueHandling.Merge,
         };
 
-        /// <summary>内置默认值文档，每节直接由对应 Settings 类型的默认实例序列化得到（默认值只在 Settings 类里维护一份）。</summary>
+        /// <summary>The built-in defaults document; each section is serialized from a default instance of its Settings type (defaults live only in the Settings classes).</summary>
         internal static readonly JObject BuiltInDefaults = new JObject
         {
             ["$schema"] = "clres/import/1",
@@ -36,8 +36,8 @@ namespace CradleLoader.Res.Import
         };
 
         /// <summary>
-        /// 读取、解析并校验一个 <c>.import.json</c> 文件；不存在返回 <c>null</c>，语法错误或拼错键都记日志并返回 <c>null</c>（整份覆盖作废，不中断其它加载）。
-        /// 校验必须紧跟 <see cref="JObject.Parse(string)"/> 之后做：合并后再校验会丢失行列号诊断信息。
+        /// Reads, parses and validates one <c>.import.json</c> file; returns <c>null</c> if missing; syntax errors or misspelled keys are logged and return <c>null</c> (the whole override is dropped; other loads continue).
+        /// Validation must happen right after <see cref="JObject.Parse(string)"/>: validating after merging loses line/column diagnostics.
         /// </summary>
         internal static JObject TryLoad(string jsonFilePath)
         {
@@ -49,7 +49,7 @@ namespace CradleLoader.Res.Import
             JObject document;
             try
             {
-                // JObject.Parse 内部用 JsonTextReader，默认保留行列信息。
+                // JObject.Parse uses JsonTextReader internally, which keeps line info by default.
                 document = JObject.Parse(File.ReadAllText(jsonFilePath));
             }
             catch (Exception ex)
@@ -82,13 +82,13 @@ namespace CradleLoader.Res.Import
                             $"[CradleLoader.Res] Section \"{property.Name}\" in {sourcePath} is not a known kind and is not on the reserved list " +
                             "(texture/pxls/audio/video); ignored -- check for a misspelled section name.");
                     }
-                    // 还没有设置类型的预留节：跳过，不校验也不警告。
+                    // Reserved section with no settings type yet: skip, no validation, no warning.
                     continue;
                 }
 
                 if (property.Value.Type == JTokenType.Null)
                 {
-                    // 整节显式 null：合法，代表"这一层要把这一节整体重置成上一层的默认值"。
+                    // Whole section explicitly null: valid; means "reset this section to the previous layer's defaults at this layer".
                     continue;
                 }
 
@@ -102,7 +102,7 @@ namespace CradleLoader.Res.Import
 
                 try
                 {
-                    // 用去掉 null 的副本校验字段，生效的仍是原始 sectionObject。
+                    // Validate fields on a copy with nulls stripped; the original sectionObject is what takes effect.
                     StripNullProperties(sectionObject).ToObject(dtoType, StrictSerializer);
                 }
                 catch (JsonSerializationException ex)
@@ -130,10 +130,10 @@ namespace CradleLoader.Res.Import
             }
         }
 
-        /// <summary>把 <paramref name="overlay"/> 合并进 <paramref name="target"/>（原地修改），调用方负责需要时先 <c>DeepClone</c>。</summary>
+        /// <summary>Merges <paramref name="overlay"/> into <paramref name="target"/> in place; the caller <c>DeepClone</c>s first when needed.</summary>
         internal static void MergeInto(JObject target, JObject overlay) => target.Merge(overlay, MergeSettings);
 
-        /// <summary>从合并后的文档取出 <paramref name="sectionName"/> 节并反序列化成 <typeparamref name="T"/>；节缺席或显式 <c>null</c> 都返回默认实例。</summary>
+        /// <summary>Reads the <paramref name="sectionName"/> section from the merged document and deserializes it as <typeparamref name="T"/>; a missing or explicit <c>null</c> section returns a default instance.</summary>
         internal static T DeserializeSection<T>(JObject document, string sectionName) where T : new()
         {
             JToken section = document[sectionName];
@@ -145,7 +145,7 @@ namespace CradleLoader.Res.Import
             return StripNullProperties((JObject)section).ToObject<T>(StrictSerializer);
         }
 
-        /// <summary>去掉值为 JSON <c>null</c> 的顶层键（返回新对象），避免值类型字段反序列化 <c>null</c> 时抛异常；效果等价于把该字段重置为默认值。</summary>
+        /// <summary>Removes top-level keys whose value is JSON <c>null</c> (returns a new object), so value-type fields do not throw on <c>null</c>; equivalent to resetting the field to its default.</summary>
         private static JObject StripNullProperties(JObject section)
         {
             JObject stripped = new JObject();

@@ -6,12 +6,12 @@ using System.Reflection;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 扫描已加载模组里标了 <see cref="CLSettingGroupAttribute"/> 的类，把 <see cref="CLSettingAttribute"/> 字段注册成设置项。
-    /// 作用域是已加载插件（<see cref="Infra.TypesAPI.InPluginsWith{TAttr}"/>，含 CradleLoader 自己），避免遍历整个 AppDomain。
+    /// Scans loaded mods for classes marked with <see cref="CLSettingGroupAttribute"/> and registers their <see cref="CLSettingAttribute"/> fields as settings.
+    /// The scope is loaded plugins (<see cref="Infra.TypesAPI.InPluginsWith{TAttr}"/>, CradleLoader included), so the whole AppDomain is not walked.
     /// </summary>
     internal static class SettingsAttributeScanner
     {
-        /// <summary>由 <c>Plugin.Start</c> 在各模块初始化之后调用（所有插件都已 Awake）。</summary>
+        /// <summary>Called by <c>Plugin.Start</c> after the modules initialize (all plugins have run Awake).</summary>
         internal static void ScanAll()
         {
             int typeCount = 0;
@@ -24,7 +24,7 @@ namespace CradleLoader.Settings
                 }
             }
 
-            // 分区数与类数不一定相等：一个模组的设置项可分散在多个类中。
+            // The number of sections need not equal the number of classes: a mod's settings can be spread over several classes.
             if (typeCount > 0)
             {
                 Plugin.Logger.LogMessage(
@@ -32,10 +32,10 @@ namespace CradleLoader.Settings
             }
         }
 
-        /// <summary>返回是否真的注册了至少一个设置项。</summary>
+        /// <summary>Returns whether at least one setting was actually registered.</summary>
         static bool ScanType(Type type, CLSettingGroupAttribute groupAttr)
         {
-            // 按 Order 再按声明顺序排（MetadataToken 同类型内单调递增，代理声明顺序）。
+            // Sort by Order, then by declaration order (MetadataToken increases monotonically within a type and stands in for declaration order).
             List<(FieldInfo Field, CLSettingAttribute Attr)> fields =
                 type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
                     .Select(f => (Field: f, Attr: (CLSettingAttribute)Attribute.GetCustomAttribute(
@@ -52,7 +52,7 @@ namespace CradleLoader.Settings
                 return false;
             }
 
-            // 字段在 populate 里加进分组；Declare 随后登记分组并立刻把配置文件里存的值灌进字段。
+            // Fields are added to the group in populate; Declare then registers the group and immediately loads the values saved in the config file into the fields.
             int AddFields(SettingGroup group)
             {
                 int added = 0;
@@ -81,7 +81,7 @@ namespace CradleLoader.Settings
                         continue;
                     }
 
-                    // 字段就是值本身，设置项的读写都直接落在字段上。须在 Declare 绑定存储前挂好：绑定时会立刻把配置文件里存的值灌进字段。
+                    // The field is the value itself; setting reads and writes go straight to the field. Must be attached before Declare binds storage, which immediately loads the saved values into the fields.
                     Type fieldType = field.FieldType;
                     setting.ReadField = fieldType == typeof(double)
                         ? () => Convert.ToSingle(field.GetValue(null))
@@ -119,7 +119,7 @@ namespace CradleLoader.Settings
                 return false;
             }
 
-            // 此时该组的值已全部落进字段，可安全应用到运行状态。
+            // By now all of the group's values are in the fields and can safely be applied to runtime state.
             if (!string.IsNullOrEmpty(groupAttr.OnLoaded))
             {
                 InvokeLoaded(type, groupAttr.OnLoaded);
@@ -129,8 +129,8 @@ namespace CradleLoader.Settings
         }
 
         /// <summary>
-        /// 解析 <see cref="CLSettingAttribute.OnChanged"/>：优先 <c>static void M(T value)</c>，否则 <c>static void M()</c>；找不到只记错误不抛，避免拖垮其它模组注册。
-        /// 委托在这里一次建好，之后每次改值只调委托，不再走反射 Invoke。
+        /// Resolves <see cref="CLSettingAttribute.OnChanged"/>: prefers <c>static void M(T value)</c>, otherwise <c>static void M()</c>; if not found it only logs an error without throwing, so other mods' registration is not affected.
+        /// The delegate is built once here; later changes only invoke the delegate instead of reflection Invoke.
         /// </summary>
         static Action<object> ResolveChangeHandler(Type owner, string methodName, Type valueType)
         {
@@ -139,7 +139,7 @@ namespace CradleLoader.Settings
 
             foreach (MethodInfo m in owner.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
             {
-                // 委托类型是 Action，只认 void 返回值，与报错信息里的签名一致。
+                // The delegate type is Action, so only void return types qualify, matching the signature in the error message.
                 if (m.Name != methodName || m.ReturnType != typeof(void))
                 {
                     continue;
@@ -159,7 +159,7 @@ namespace CradleLoader.Settings
             if (oneArg != null)
             {
                 Type paramType = oneArg.GetParameters()[0].ParameterType;
-                // 事件带的是存储类型（如 double 字段实际存 float），需按形参类型转一次。
+                // The event carries the storage type (a double field actually stores float), so convert once to the parameter type.
                 Action<object> bound = (Action<object>)typeof(SettingsAttributeScanner)
                     .GetMethod(nameof(BindOneArg), BindingFlags.Static | BindingFlags.NonPublic)
                     .MakeGenericMethod(paramType)
@@ -179,7 +179,7 @@ namespace CradleLoader.Settings
             return null;
         }
 
-        /// <summary>报错用的模组名：程序集属于已加载插件时取模组名，否则用程序集名。</summary>
+        /// <summary>Mod name for error messages: the mod name if the assembly belongs to a loaded plugin, otherwise the assembly name.</summary>
         static string OwnerOf(Type type) => Loader.ModulesAPI.ModNameOf(type.Assembly) ?? type.Assembly.GetName().Name;
 
         static void InvokeLoaded(Type owner, string methodName)
@@ -198,14 +198,14 @@ namespace CradleLoader.Settings
             Invoke(m, () => m.Invoke(null, null));
         }
 
-        /// <summary>把单参回调绑成 <c>Action&lt;object&gt;</c>：形参类型在解析时定下（由 <see cref="ResolveChangeHandler"/> 经 MakeGenericMethod 调用一次），之后每次只做值转换。</summary>
+        /// <summary>Binds a one-parameter callback as <c>Action&lt;object&gt;</c>: the parameter type is fixed at resolve time (<see cref="ResolveChangeHandler"/> calls this once through MakeGenericMethod), and each call afterwards only converts the value.</summary>
         static Action<object> BindOneArg<TParam>(MethodInfo m)
         {
             var typed = (Action<TParam>)Delegate.CreateDelegate(typeof(Action<TParam>), m);
             return v => typed((TParam)ConvertTo(v, typeof(TParam)));
         }
 
-        /// <summary>调模组的回调并兜住异常。反射调用会把异常包成 TargetInvocationException，这里拆开再报，以保留有效堆栈。</summary>
+        /// <summary>Calls the mod's callback and catches exceptions. Reflection calls wrap exceptions in TargetInvocationException; it is unwrapped here before reporting to keep a useful stack trace.</summary>
         static void Invoke(MethodInfo method, Action call)
         {
             try
@@ -220,8 +220,8 @@ namespace CradleLoader.Settings
         }
 
         /// <summary>
-        /// 按字段类型构造设置项并挂进分组；字段类型不受支持时记警告并返回 null。
-        /// 取值范围与默认值的裁剪也在这里完成。
+        /// Builds a setting by field type and adds it to the group; logs a warning and returns null for an unsupported field type.
+        /// Range and default value clamping also happen here.
         /// </summary>
         static SettingDefinition AddField(SettingGroup group, FieldInfo field, CLSettingAttribute attr)
         {
@@ -282,7 +282,7 @@ namespace CradleLoader.Settings
 
             if (t == typeof(string))
             {
-                // 文本行的 DsnDataInput 无 fnHover 字段，说明框弹不出来，须警告避免作者以为 Description 丢了。
+                // The DsnDataInput of a text row has no fnHover field, so the description box cannot pop up; warn so authors do not think Description was lost.
                 if (!string.IsNullOrEmpty(attr.Description))
                 {
                     Plugin.Logger.LogWarning(
@@ -299,7 +299,7 @@ namespace CradleLoader.Settings
             return null;
         }
 
-        /// <summary>写入说明与配置注释并挂进分组。</summary>
+        /// <summary>Sets the description and config comment and adds the setting to the group.</summary>
         static T Add<T>(SettingGroup group, T setting, CLSettingAttribute attr) where T : SettingDefinition
         {
             setting.Description = attr.Description;
@@ -309,14 +309,14 @@ namespace CradleLoader.Settings
         }
 
         /// <summary>
-        /// 构造 <c>EnumSetting&lt;TEnum&gt;</c>。扫描器只拿到 <see cref="Type"/>，没有编译期的类型实参，故用 <see cref="Activator"/> 按运行时类型建。
-        /// 选项文案与枚举成员数不一致时回退到枚举名。
+        /// Builds an <c>EnumSetting&lt;TEnum&gt;</c>. The scanner only has a <see cref="Type"/>, not a compile-time type argument, so <see cref="Activator"/> creates it from the runtime type.
+        /// Falls back to the enum names when the option texts do not match the member count.
         /// </summary>
         static SettingDefinition NewEnum(SettingGroup group, Type enumType, string id, string label, object current, string[] choices)
         {
             int memberCount = Enum.GetValues(enumType).Length;
 
-            // 空枚举会让 meter 拿到 mx = -1 画坏，提前拦下。
+            // An empty enum would give the meter mx = -1 and break drawing; reject it early.
             if (memberCount == 0)
             {
                 throw new ArgumentException($"The enum {enumType.Name} of setting {id} has no members");
@@ -335,7 +335,7 @@ namespace CradleLoader.Settings
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [id, label, current, choices], null);
         }
 
-        /// <summary>只有 <c>double</c> 需要转换（走 float 滑条，存值窄一档）；其余类型原样回写。</summary>
+        /// <summary>Only <c>double</c> needs converting (it uses a float slider and is stored one size narrower); other types are written back as is.</summary>
         static object ConvertTo(object value, Type target)
         {
             if (value == null || target.IsInstanceOfType(value))

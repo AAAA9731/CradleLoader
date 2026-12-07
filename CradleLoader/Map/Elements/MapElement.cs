@@ -9,46 +9,46 @@ using XX;
 namespace CradleLoader.Map.Elements
 {
     /// <summary>
-    /// 自定义地图原件的基类。地图里 key 匹配 <see cref="CLMapElementAttribute"/> 前缀的标记点，进图时建成这个类的实例。
-    /// 所有回调在游戏主线程调用；单个回调抛出的异常由框架记录，不影响其它原件。
+    /// Base class of custom map elements. Markers in a map whose key matches a <see cref="CLMapElementAttribute"/> prefix become instances of this class on entering the map.
+    /// All callbacks run on the game main thread; an exception thrown by one callback is logged by the framework and does not affect other elements.
     /// </summary>
     public abstract class MapElement
     {
         private MapElementLp? owner;
         private readonly MapElementAppearance look = new MapElementAppearance();
 
-        /// <summary>标记点 key。</summary>
+        /// <summary>Marker key.</summary>
         public string Key => owner?.key ?? "";
 
-        /// <summary>所在图层名。</summary>
+        /// <summary>Name of the layer it is on.</summary>
         public string LayerName => owner?.Lay?.name ?? "";
 
-        /// <summary>所在地图。</summary>
+        /// <summary>The map it is on.</summary>
         public Map2d? Map => owner?.Mp;
 
-        /// <summary>左上角，单位为地图格（同标记点的 mapx）。</summary>
+        /// <summary>Left edge, in map tiles (same as the marker's mapx).</summary>
         public float X => owner?.mapx ?? 0f;
 
-        /// <summary>左上角，单位为地图格（同标记点的 mapy）。</summary>
+        /// <summary>Top edge, in map tiles (same as the marker's mapy).</summary>
         public float Y => owner?.mapy ?? 0f;
 
-        /// <summary>宽，单位为地图格（同标记点的 mapw）。</summary>
+        /// <summary>Width, in map tiles (same as the marker's mapw).</summary>
         public float Width => owner?.mapw ?? 0f;
 
-        /// <summary>高，单位为地图格（同标记点的 maph）。</summary>
+        /// <summary>Height, in map tiles (same as the marker's maph).</summary>
         public float Height => owner?.maph ?? 0f;
 
-        /// <summary>焦点，单位为地图格（同标记点的 mapfocx）。</summary>
+        /// <summary>Focus X, in map tiles (same as the marker's mapfocx).</summary>
         public float FocusX => owner?.mapfocx ?? 0f;
 
-        /// <summary>焦点，单位为地图格（同标记点的 mapfocy）。</summary>
+        /// <summary>Focus Y, in map tiles (same as the marker's mapfocy).</summary>
         public float FocusY => owner?.mapfocy ?? 0f;
 
-        /// <summary>玩家的碰撞框与原件的矩形相交时为 true。</summary>
+        /// <summary>true while the player's hitbox overlaps the element's rectangle.</summary>
         public bool IsPlayerInside => owner?.IsPlayerInside() ?? false;
 
         /// <summary>
-        /// 标记点说明（META）里 <paramref name="key"/> 的第一个值；没有这个键时为 <c>null</c>。
+        /// First value of <paramref name="key"/> in the marker description (META); <c>null</c> if the key is not there.
         /// </summary>
         public string? Param(string key)
         {
@@ -56,43 +56,43 @@ namespace CradleLoader.Map.Elements
             return values.Length > 0 ? values[0] : null;
         }
 
-        /// <summary>标记点说明里 <paramref name="key"/> 的全部值；没有这个键时为空数组。</summary>
+        /// <summary>All values of <paramref name="key"/> in the marker description; an empty array if the key is not there.</summary>
         public string[] ParamValues(string key) => owner?.ParamValues(key) ?? Array.Empty<string>();
 
         /// <summary>
-        /// 显示 <paramref name="pose"/> 姿势的动画。资源未就绪时等就绪后再显示；切换到不同的资源或姿势时从第 0 帧开始。
+        /// Shows the animation of pose <paramref name="pose"/>. If the resource is not ready, it shows once ready; switching to a different resource or pose starts from frame 0.
         /// </summary>
-        /// <param name="pxls">模组的 PXLS 句柄。</param>
-        /// <param name="pose">姿势名。</param>
-        /// <param name="loop">为 false 时播完停在最后一帧。</param>
+        /// <param name="pxls">The mod's PXLS handle.</param>
+        /// <param name="pose">Pose name.</param>
+        /// <param name="loop">When false, stops on the last frame after playing.</param>
         protected void SetAppearance(PxlsCharacterHandle pxls, string pose, bool loop = true)
         {
             look.Set(pxls, pose, loop);
         }
 
-        /// <summary>切换到同一资源里的另一个姿势。没有调用过 <see cref="SetAppearance"/> 时无效果。</summary>
+        /// <summary>Switches to another pose of the same resource. No effect if <see cref="SetAppearance"/> has not been called.</summary>
         protected void PlayPose(string pose, bool loop = true)
         {
             look.Play(pose, loop);
         }
 
-        /// <summary>非循环姿势是否已播完。</summary>
+        /// <summary>Whether a non-looping pose has finished playing.</summary>
         public bool IsPoseFinished => look.IsFinished;
 
-        /// <summary>停止显示。</summary>
+        /// <summary>Stops showing it.</summary>
         protected void ClearAppearance()
         {
             look.Clear();
         }
 
-        /// <summary>外观的偏移，单位为像素。</summary>
+        /// <summary>Offset of the appearance, in pixels.</summary>
         protected Vector2 AppearanceOffset
         {
             get => look.Offset;
             set => look.Offset = value;
         }
 
-        /// <summary>为 true 时外观左右镜像。</summary>
+        /// <summary>When true, the appearance is mirrored horizontally.</summary>
         protected bool Flip
         {
             get => look.Flip;
@@ -100,15 +100,15 @@ namespace CradleLoader.Map.Elements
         }
 
         /// <summary>
-        /// 读取剧情标记（原版 SF，和 <c>CLAPI.Game.Progress.GetStoryFlag</c> 是同一张表）。键自动加前缀 <c>CLE_&lt;Prefix&gt;_&lt;地图key&gt;_&lt;标记点key&gt;_</c>，<paramref name="name"/> 接在后面。
+        /// Reads a story flag (vanilla SF, the same table as <c>CLAPI.Game.Progress.GetStoryFlag</c>). The key is automatically prefixed with <c>CLE_&lt;Prefix&gt;_&lt;map key&gt;_&lt;marker key&gt;_</c>, followed by <paramref name="name"/>.
         /// </summary>
-        /// <returns>0..255，没设过时为 0。</returns>
+        /// <returns>0..255; 0 if never set.</returns>
         protected int GetStoryFlag(string name) => COOK.getSF(FlagKey(name));
 
         /// <summary>
-        /// 写剧情标记（原版 SF，和 <c>CLAPI.Game.Progress.SetStoryFlag</c> 是同一张表）。键自动加上面的前缀。值必须在 0..255 之间，超出时抛异常、不写入。
+        /// Writes a story flag (vanilla SF, the same table as <c>CLAPI.Game.Progress.SetStoryFlag</c>). The key gets the prefix above. The value must be in 0..255; otherwise it throws and nothing is written.
         /// </summary>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> 不在 0..255 之间。</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not between 0 and 255.</exception>
         protected void SetStoryFlag(string name, int value)
         {
             string key = FlagKey(name);
@@ -116,43 +116,43 @@ namespace CradleLoader.Map.Elements
             COOK.setSF(key, value);
         }
 
-        /// <summary>进图时调用。<see cref="CLElementParamAttribute"/> 属性已填好。</summary>
+        /// <summary>Called on entering the map. <see cref="CLElementParamAttribute"/> properties are already filled in.</summary>
         protected virtual void OnEnter() { }
 
         /// <summary>
-        /// 地图活动时每帧调用。<paramref name="ts"/> 与 <c>Map2d.TS</c> 同单位，1 为 1/60 秒。
+        /// Called every frame while the map is active. <paramref name="ts"/> is in the same unit as <c>Map2d.TS</c>; 1 is 1/60 of a second.
         /// </summary>
         protected virtual void OnUpdate(float ts) { }
 
-        /// <summary>离图时调用。只有 <see cref="OnEnter"/> 调用过之后才会调用。</summary>
+        /// <summary>Called on leaving the map. Only called if <see cref="OnEnter"/> was called.</summary>
         protected virtual void OnLeave() { }
 
-        /// <summary>玩家的碰撞框与原件矩形开始相交时调用。进图时已在矩形里，下一帧就会调用。</summary>
+        /// <summary>Called when the player's hitbox starts overlapping the element's rectangle. If the player is already inside on entering the map, it is called on the next frame.</summary>
         protected virtual void OnPlayerEnter() { }
 
-        /// <summary>玩家的碰撞框离开原件矩形时调用。离图时不调用。</summary>
+        /// <summary>Called when the player's hitbox leaves the element's rectangle. Not called on leaving the map.</summary>
         protected virtual void OnPlayerExit() { }
 
-        /// <summary>为 true 时建立调查事件（玩家对原件按调查键）。</summary>
+        /// <summary>When true, sets up an inspect event (the player presses the inspect key on the element).</summary>
         protected virtual bool Checkable => false;
 
         /// <summary>
-        /// 调查提示文字。按原版 <c>check_desc_name</c> 解析：TX 键优先，找不到时按原文显示；为 <c>null</c> 时用默认提示。
-        /// 进图后 <see cref="OnEnter"/> 之后取值。
+        /// Inspect hint text. Resolved like vanilla <c>check_desc_name</c>: a TX key first, otherwise shown as is; <c>null</c> uses the default hint.
+        /// Read after <see cref="OnEnter"/> on entering the map.
         /// </summary>
         protected virtual string? CheckDescription => null;
 
-        /// <summary>玩家在原件上调查时调用，在原版事件里执行。</summary>
+        /// <summary>Called when the player inspects the element; runs inside a vanilla event.</summary>
         protected virtual void OnCheck() { }
 
-        /// <summary>脚本或谜题开启原件时调用（原版 <c>activate()</c>）。</summary>
+        /// <summary>Called when a script or puzzle activates the element (vanilla <c>activate()</c>).</summary>
         protected virtual void OnActivate() { }
 
-        /// <summary>脚本或谜题关闭原件时调用（原版 <c>deactivate()</c>）。</summary>
+        /// <summary>Called when a script or puzzle deactivates the element (vanilla <c>deactivate()</c>).</summary>
         protected virtual void OnDeactivate() { }
 
         /// <summary>
-        /// 在原版事件里执行一段脚本（原版事件命令文本，每行一条）。脚本作为新事件插到事件队列最前面，当前事件结束后执行。
+        /// Runs a script inside a vanilla event (vanilla event command text, one command per line). The script is inserted at the front of the event queue as a new event and runs after the current event ends.
         /// </summary>
         protected void Run(string script)
         {

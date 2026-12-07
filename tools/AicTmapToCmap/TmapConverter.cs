@@ -214,7 +214,7 @@ internal sealed class TmapConverter
         {
             Kind = kind,
             Id = $"put_d{layer.DiskIndex}_{layer.Puts.Count}",
-            // `#imageId` 让 CradleLoader.Map 可精确取回嵌套 M2ChipImage；前半段保留可读 PixelLiner 源路径。
+            // `#imageId` lets CradleLoader.Map retrieve the nested M2ChipImage exactly; the first part keeps the readable PixelLiner source path.
             Image = image.Source + "#" + imageId,
             Rotation = rotation,
             Flip = flip,

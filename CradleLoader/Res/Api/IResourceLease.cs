@@ -2,16 +2,16 @@ using System;
 
 namespace CradleLoader.Res
 {
-    /// <summary>资源租约；<see cref="IDisposable.Dispose"/> 减少引用计数，归零时卸载资源。重复 Dispose 无害。</summary>
+    /// <summary>A resource lease; <see cref="IDisposable.Dispose"/> decrements the reference count and unloads the resource at zero. Disposing twice is harmless.</summary>
     public interface IResourceLease<out T> : IDisposable
     {
-        /// <summary>租到的资源的身份。</summary>
+        /// <summary>Identity of the leased resource.</summary>
         ResourceId Id { get; }
 
-        /// <summary>已释放时抛 <see cref="ObjectDisposedException"/>。找不到、加载失败在取得租约时就抛出了。</summary>
+        /// <summary>Throws <see cref="ObjectDisposedException"/> once disposed. Not-found and load failures already throw when the lease is acquired.</summary>
         T Value { get; }
 
-        /// <summary>这份租约是否已 <c>Dispose()</c>。</summary>
+        /// <summary>Whether this lease has been <c>Dispose()</c>d.</summary>
         bool IsDisposed { get; }
     }
 }

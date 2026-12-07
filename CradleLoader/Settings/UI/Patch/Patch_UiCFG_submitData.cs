@@ -5,8 +5,8 @@ using CradleLoader.Settings;
 namespace CradleLoader.Settings.UI.Patch
 {
     /// <summary>
-    /// 设置界面"确定"时把 CradleLoader 的设置项落盘，对应原版 <c>submitData</c> 里的 <c>CFG.saveSdFile()</c>。
-    /// 值在玩家改动时已即时生效，这里只负责写磁盘（<see cref="SettingsStore"/> 已关闭自动保存）。
+    /// On the settings screen's "OK", saves CradleLoader's settings to disk, matching <c>CFG.saveSdFile()</c> in the game's <c>submitData</c>.
+    /// Values already took effect when the player changed them; this only writes to disk (<see cref="SettingsStore"/> has auto-save turned off).
     /// </summary>
     [HarmonyPatch(typeof(UiCFG), nameof(UiCFG.submitData))]
     internal static class Patch_UiCFG_submitData

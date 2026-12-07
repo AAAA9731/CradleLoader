@@ -6,8 +6,8 @@ using UnityEngine;
 namespace CradleLoader.Res.Loaders
 {
     /// <summary>
-    /// 从 wav/ogg 字节构造 Unity 原生 <see cref="AudioClip"/>；播放交给模组自己的 <c>AudioSource</c>。
-    /// ogg 用 NVorbis 同步解码（而非 <c>UnityWebRequestMultimedia</c> 协程），以保持 <see cref="ModResources.Audio"/> 是同步接口。
+    /// Builds a native Unity <see cref="AudioClip"/> from wav/ogg bytes; playback is up to the mod's own <c>AudioSource</c>.
+    /// ogg is decoded synchronously with NVorbis (rather than a <c>UnityWebRequestMultimedia</c> coroutine) so that <see cref="ModResources.Audio"/> stays synchronous.
     /// </summary>
     internal static class AudioLoader
     {
@@ -30,7 +30,7 @@ namespace CradleLoader.Res.Loaders
             }
             catch (Exception ex) when (!(ex is ResourceLoadException))
             {
-                // 文件损坏时解码器和 AudioClip.Create 抛的异常各式各样；统一成 ResourceLoadException，非严格模式下才会换成占位静音。
+                // Corrupt files make the decoder and AudioClip.Create throw all kinds of exceptions; normalize them to ResourceLoadException, which non-strict mode replaces with silent placeholder audio.
                 throw new ResourceLoadException(id, $"Failed to decode audio: {ex.Message}", ex);
             }
 
@@ -57,7 +57,7 @@ namespace CradleLoader.Res.Loaders
                     int read = reader.ReadSamples(samples, readTotal, samples.Length - readTotal);
                     if (read <= 0)
                     {
-                        // 流比头部声明的 TotalSamples 短：按实际读到的截断，不报错。
+                        // The stream is shorter than the TotalSamples declared in the header: truncate to what was read, no error.
                         break;
                     }
 

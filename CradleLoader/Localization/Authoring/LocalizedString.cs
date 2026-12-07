@@ -1,23 +1,23 @@
-// 被 CradleToolkit 链接编译：只能用基础库（BCL），不能引用游戏、Unity 和 CradleLoader 的运行时类型。
+// Link-compiled into CradleToolkit: may only use the base class library (BCL), no runtime types from the game, Unity or CradleLoader.
 namespace CradleLoader.Localization
 {
     /// <summary>
-    /// "显示用字符串"本地化键约定的唯一判定实现，与原版一致：<c>&amp;&amp;</c> 开头表示本地化键，其余（包括单个 <c>&amp;</c>）都是字面文字。
-    /// 与原版内联写法（<c>TX.ReplaceTX</c>）不同的是，这里把 <c>&amp;&amp;</c> 之后的整段都当作 key，不按字母、数字、下划线截断；
-    /// 但要让同一个 key 在原版控件里也能用，key 只应由字母、数字和下划线组成（如 <c>mymod_ok</c>）。
-    /// 本地化查询（<see cref="LocalizationAPI"/>）和各模块的文案处理都按它判定。
+    /// The single implementation of the localization key convention for "display strings", matching the game: a leading <c>&amp;&amp;</c> marks a localization key; everything else (including a single <c>&amp;</c>) is literal text.
+    /// Unlike the game's inline syntax (<c>TX.ReplaceTX</c>), the whole text after <c>&amp;&amp;</c> is taken as the key, not cut at the first non letter/digit/underscore;
+    /// but for the same key to work in vanilla controls too, keys should only contain letters, digits and underscores (e.g. <c>mymod_ok</c>).
+    /// Localization lookup (<see cref="LocalizationAPI"/>) and every module's text handling use this check.
     /// </summary>
     public static class LocalizedString
     {
-        /// <summary>本地化键的前缀。</summary>
+        /// <summary>Prefix of localization keys.</summary>
         public const string Prefix = "&&";
 
-        /// <summary><paramref name="raw"/> 是本地化键（<c>&amp;&amp;</c> 开头，键非空）时返回 true，<paramref name="key"/> 为去掉前缀后的整段内容。</summary>
+        /// <summary>Returns true when <paramref name="raw"/> is a localization key (starts with <c>&amp;&amp;</c>, non-empty key); <paramref name="key"/> is everything after the prefix.</summary>
         public static bool TryGetKey(string raw, out string key)
         {
             key = null;
 
-            // 长度 <= 2 排除 null/空串及单独一个 "&&"。
+            // Length <= 2 rules out null, the empty string and a lone "&&".
             if (raw == null || raw.Length <= Prefix.Length || !raw.StartsWith(Prefix, System.StringComparison.Ordinal))
             {
                 return false;

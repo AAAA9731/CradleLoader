@@ -9,14 +9,14 @@ namespace CradleLoader.AI;
 
 internal static class AIActorRegistry
 {
-    /// <summary>按引用比较：Unity 对象重载了相等（已销毁的对象与 null 相等），不能当字典键的语义。</summary>
+    /// <summary>Compares by reference: Unity objects overload equality (a destroyed object equals null), which is wrong for dictionary keys.</summary>
     sealed class ReferenceComparer<T> : IEqualityComparer<T> where T : class
     {
         public bool Equals(T? x, T? y) => ReferenceEquals(x, y);
         public int GetHashCode(T obj) => RuntimeHelpers.GetHashCode(obj);
     }
 
-    /// <summary>NPC 按（地图，实例 key）索引：同名实例可以分别挂在不同地图上。</summary>
+    /// <summary>NPCs are indexed by (map, instance key): instances with the same name can live on different maps.</summary>
     readonly struct NpcKey : IEquatable<NpcKey>
     {
         internal NpcKey(Map2d map, string instanceKey) { Map = map; InstanceKey = instanceKey; }
@@ -32,7 +32,7 @@ internal static class AIActorRegistry
     static bool subscribed;
 
     /// <summary>
-    /// 订阅 <c>MapClosed</c>：地图关闭时，挂在它上面的 actor 与 NPC 统一释放，免得重开后旧 actor 被误认成新对象。
+    /// Subscribes to <c>MapClosed</c>: when a map closes, the actors and NPCs on it are all released so old actors are not mistaken for new objects after reopening.
     /// </summary>
     internal static void Initialize()
     {
@@ -86,7 +86,7 @@ internal static class AIActorRegistry
 
     internal static IReadOnlyList<AINpc> GetNpcs(Map2d? map) => OnMap(Npcs.Values, map);
 
-    /// <summary>筛出仍然有效、且挂在目标地图上的条目；<paramref name="map"/> 省略时用当前地图，没有当前地图则视为空。</summary>
+    /// <summary>Filters entries that are still valid and on the target map; <paramref name="map"/> defaults to the current map, and with no current map the result is empty.</summary>
     static IReadOnlyList<T> OnMap<T>(IEnumerable<T> candidates, Map2d? map) where T : AIActor
     {
         var result = new List<T>();
@@ -114,7 +114,7 @@ internal static class AIActorRegistry
         Actors.Remove(npc.Mover);
     }
 
-    /// <summary>挂着替换规则接管的 actor 所对应的躯体。</summary>
+    /// <summary>Bodies of actors taken over by replacement rules.</summary>
     internal static List<M2Mover> MoversOf(AIReplaceRule rule)
     {
         var result = new List<M2Mover>();
@@ -131,7 +131,7 @@ internal static class AIActorRegistry
         return true;
     }
 
-    /// <summary>宿主 runPre 后缀的入口：没有挂行为的宿主直接返回。</summary>
+    /// <summary>Entry of the host runPre postfix: hosts without a behavior return immediately.</summary>
     internal static void StepHost(M2Mover host, long pass)
     {
         if (Actors.TryGetValue(host, out AIActor actor)) actor.StepFromHost(pass);

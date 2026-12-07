@@ -8,7 +8,7 @@ namespace CradleLoader.AI.Authoring;
 
 public static partial class CaiValidator
 {
-    /// <summary>行为参数表：key 必填，type 必须是支持的四种标量之一，default 必须与 type 对得上。</summary>
+    /// <summary>Behavior parameter table: key is required, type must be one of the four supported scalars, and default must match type.</summary>
     static void ValidateParameters(Dictionary<string, CaiBehaviorParameter> parameters, List<CaiDiagnostic> result)
     {
         foreach (KeyValuePair<string, CaiBehaviorParameter> pair in parameters)
@@ -25,11 +25,11 @@ public static partial class CaiValidator
     }
 
     /// <summary>
-    /// 目录端口的取值检查。枚举端口只接受字面量字符串（CAI0218）。number[] 必须是数字数组（CAI0216），
-    /// PerChild 时长度等于子节点数（CAI0219），元素须为有限非负数，PerChild 时至少一项为正（CAI0220）。
-    /// <c>{behavior.x}</c> 绑定只能用在 number、integer 端口，x 要在 behaviorAttributes 里声明成 number 或 integer（CAI0221）：
-    /// 编译器只给数值端口解析绑定，其它端口上的绑定按错误处理。
-    /// 其余端口按类型匹配（CAI0216），数值越界报 CAI0217 警告。
+    /// Value checks for catalog ports. Enum ports only accept literal strings (CAI0218). number[] must be an array of numbers (CAI0216),
+    /// with length equal to the number of children when PerChild (CAI0219); elements must be finite and non-negative, and with PerChild at least one must be positive (CAI0220).
+    /// <c>{behavior.x}</c> bindings can only be used on number and integer ports, and x must be declared as number or integer in behaviorAttributes (CAI0221):
+    /// the compiler resolves bindings only for numeric ports, so bindings on other ports are errors.
+    /// Other ports are matched by type (CAI0216); out-of-range numbers give a CAI0217 warning.
     /// </summary>
     static void ValidatePortValue(CaiTree tree, CaiNode node, CaiPortDescriptor port, JToken value,
         Dictionary<string, CaiBehaviorParameter> parameters, List<CaiDiagnostic> result)
@@ -80,7 +80,7 @@ public static partial class CaiValidator
         }
     }
 
-    /// <summary>number[] 端口：只接受字面量数组，元素为数字。</summary>
+    /// <summary>number[] ports: only literal arrays of numbers are accepted.</summary>
     static void ValidateNumberArray(CaiTree tree, CaiNode node, CaiPortDescriptor port, JToken value, List<CaiDiagnostic> result)
     {
         if (value is not JArray items || items.Any(x => x.Type != JTokenType.Integer && x.Type != JTokenType.Float))
@@ -111,7 +111,7 @@ public static partial class CaiValidator
             result.Add(Error("CAI0220", $"Port '{port.Name}' has no positive entry; at least one weight must be above 0.", tree.Id, node.Id));
     }
 
-    /// <summary>值是不是 <c>{behavior.x}</c> 形式的绑定；是时给出 x。</summary>
+    /// <summary>Whether the value is a binding of the form <c>{behavior.x}</c>; if so, gives x.</summary>
     static bool TryReadBinding(JToken? value, out string? name)
     {
         name = null;
@@ -135,7 +135,7 @@ public static partial class CaiValidator
         return ScalarMatches(type, value);
     }
 
-    /// <summary>JSON 标量与 .cai 声明类型是否一致；类型名不认识时不在这里报错（由 CAI0402 负责）。</summary>
+    /// <summary>Whether a JSON scalar matches the declared .cai type; unknown type names are not reported here (CAI0402 handles them).</summary>
     static bool ScalarMatches(string type, JToken? value)
         => type switch
         {

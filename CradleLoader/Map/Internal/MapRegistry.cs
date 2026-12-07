@@ -7,8 +7,8 @@ using CradleLoader.Map.Authoring;
 namespace CradleLoader.Map.Internal
 {
     /// <summary>
-    /// 启动时扫描 <see cref="CLCmapAttribute"/> 和 <see cref="CLCmapConnectionsAttribute"/>，登记地图并合并连接图。
-    /// 只在 Plugin.Start 里扫描一次。
+    /// Scans <see cref="CLCmapAttribute"/> and <see cref="CLCmapConnectionsAttribute"/> at startup, registers maps and merges connection graphs.
+    /// Scans only once, in Plugin.Start.
     /// </summary>
     internal static class MapRegistry
     {
@@ -28,14 +28,14 @@ namespace CradleLoader.Map.Internal
         static readonly Dictionary<CmapcLink, string> linkOwners = new();
         static CmapcDocument connections = new();
 
-        /// <summary>登记的地图，按 key 排序。</summary>
+        /// <summary>Registered maps, sorted by key.</summary>
         internal static IReadOnlyList<Registered> Maps
             => maps.Values.OrderBy(m => m.Key, StringComparer.Ordinal).ToArray();
 
-        /// <summary>合并后、已通过 <see cref="CmapcDocument.Validate"/> 的连接图；出错的 link 已去掉。</summary>
+        /// <summary>Merged connection graph that passed <see cref="CmapcDocument.Validate"/>; failing links are removed.</summary>
         internal static CmapcDocument Connections => connections;
 
-        /// <summary>被跳过的 link 和原因，每条一行。</summary>
+        /// <summary>Skipped links and reasons, one per line.</summary>
         internal static IReadOnlyList<string> SkippedLinks => connectionNotes;
 
         internal static Registered Find(string key)
@@ -43,14 +43,14 @@ namespace CradleLoader.Map.Internal
 
         internal static CmapcRoute FindRoute(string map, string lp) => connections.FindRoute(map, lp);
 
-        /// <summary>路线所在的那条连接是哪个模组登记的；取不到时为 null。</summary>
+        /// <summary>Which mod registered the link the route belongs to; null if unavailable.</summary>
         internal static string OwnerOfRoute(CmapcRoute route)
         {
             if (route == null || route.LinkIndex < 0 || route.LinkIndex >= connections.Links.Count) return null;
             return linkOwners.TryGetValue(connections.Links[route.LinkIndex], out string owner) ? owner : null;
         }
 
-        /// <summary>连接图里涉及的地图 key（两端都是登记图）。</summary>
+        /// <summary>Map keys in the connection graph (both ends are registered maps).</summary>
         internal static IEnumerable<string> ConnectedMapKeys()
             => connections.Links.SelectMany(l => new[] { l.Map, l.ToMap }).Distinct(StringComparer.Ordinal).ToArray();
 
@@ -175,7 +175,7 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 合并所有程序集的 link，去掉 <see cref="CmapcDiagnostic"/> 报错的 link。先出现的 link 保留，后面冲突的被跳过。
+        /// Merges links from all assemblies and removes links reported by <see cref="CmapcDiagnostic"/>. Links that appear first are kept; later conflicting ones are skipped.
         /// </summary>
         static void Merge(List<CmapcLink> links)
         {

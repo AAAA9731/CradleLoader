@@ -5,28 +5,28 @@ using XX;
 namespace CradleLoader.Localization
 {
     /// <summary>
-    /// 显示用字符串的求值入口，从 <see cref="CLAPI.Localization"/> 取。约定与原版一致：<c>&amp;&amp;key</c> 是本地化键，其余原样显示（见 <see cref="LocalizedString"/>）。
-    /// 查 key 时原版优先：游戏自己的文本表（当前语言 → 英文 → 默认语言）有这个 key 就用原版的，都没有才查 CradleLoader 的文案表。
-    /// 文案表只有一张：CradleLoader 自己的内置文案（<c>Plugin.Awake</c> 时登记）、模组 <c>.clang</c> 的文案、模组用 <c>Register</c> 登记的文案
-    /// 和自定义魔法的菜单名都在里面；模组提供译文用 <c>.clang</c>，或在代码里用 <c>Register</c> 带上各语言的文字。
-    /// 模组自己写代码时经 <c>CLAPI.Localization</c> 使用 <c>Register</c>、<c>Get</c>、<c>TryGet</c>、<c>Contains</c>。
+    /// Evaluates display strings; get it from <see cref="CLAPI.Localization"/>. Same convention as the game: <c>&amp;&amp;key</c> is a localization key, everything else is shown as is (see <see cref="LocalizedString"/>).
+    /// Key lookup prefers the game: if the game's own text table (current language → English → default language) has the key it is used; only otherwise is CradleLoader's string table checked.
+    /// There is a single string table: CradleLoader's built-in strings (registered in <c>Plugin.Awake</c>), mod <c>.clang</c> strings, strings mods register with <c>Register</c>,
+    /// and custom magic menu names are all in it; mods provide translations with <c>.clang</c>, or with <c>Register</c> in code carrying text for each language.
+    /// Mods writing their own code use <c>Register</c>, <c>Get</c>, <c>TryGet</c> and <c>Contains</c> through <c>CLAPI.Localization</c>.
     /// </summary>
     public sealed class LocalizationAPI
     {
         internal LocalizationAPI() { }
 
-        /// <summary>key（不带 <c>&amp;&amp;</c>）→ 文案。只在启动和内容注册时写入，之后只读。</summary>
+        /// <summary>key (without <c>&amp;&amp;</c>) → string. Written only at startup and during content registration, read-only afterwards.</summary>
         readonly Dictionary<string, LocalizedText> texts = new(StringComparer.Ordinal);
 
-        /// <summary>已经报过"和原版撞 key"的 key，每个只报一次。</summary>
+        /// <summary>Keys already reported as "clashing with a game key"; each is reported once.</summary>
         readonly HashSet<string> reportedCollisions = new(StringComparer.Ordinal);
 
-        /// <summary>当前线程正在解析别名时为 true，期间遇到的 <c>&amp;&amp;</c> 文本原样返回，防止 A→B→A 死循环。</summary>
+        /// <summary>True while the current thread is resolving an alias; <c>&amp;&amp;</c> text met meanwhile is returned as is, preventing A→B→A loops.</summary>
         [ThreadStatic] private static bool resolvingAlias;
 
         /// <summary>
-        /// 把"显示用字符串"求值为最终文案：<c>&amp;&amp;</c> 开头的把后面整段当作 key 查表，其余原样返回；<paramref name="raw"/> 为 null 时返回 null。
-        /// 查表顺序为原版文本表 → CradleLoader 文案表 → key 本身（兜底显示 key，便于定位漏登记的文案）。
+        /// Evaluates a "display string" to its final text: with a leading <c>&amp;&amp;</c> the rest is looked up as a key, otherwise it is returned as is; returns null when <paramref name="raw"/> is null.
+        /// Lookup order: the game's text table → CradleLoader's string table → the key itself (showing the key as fallback makes missing registrations easy to find).
         /// </summary>
         public string Text(string raw)
         {
@@ -39,30 +39,30 @@ namespace CradleLoader.Localization
         }
 
         /// <summary>
-        /// 按游戏当前语言取文字，查表顺序与 <see cref="Text"/> 相同：原版文本表有就用原版的，没有再查 CradleLoader 文案表；两边都没有返回 <c>false</c>（与 <see cref="Text"/> 不同，不回退显示 key）。
-        /// <paramref name="key"/> 写裸 key 或 <c>&amp;&amp;key</c> 都行；key 只用字母、数字和下划线，并带上模组名前缀（如 <c>mymod_ok</c>），免得和原版或别的模组撞。
-        /// 原版优先：同一个 key 两边都有时显示原版的文字。撞 key 的警告是在第一次查到这个 key 时记的（每个 key 一次），登记时不报。
+        /// Gets text in the current game language, in the same lookup order as <see cref="Text"/>: the game's text table if it has the key, otherwise CradleLoader's string table; returns <c>false</c> when neither has it (unlike <see cref="Text"/>, it does not fall back to showing the key).
+        /// <paramref name="key"/> may be a bare key or <c>&amp;&amp;key</c>; keys use only letters, digits and underscores and carry a mod name prefix (e.g. <c>mymod_ok</c>) to avoid clashing with the game or other mods.
+        /// The game wins: when both have the same key, the game's text is shown. The clash warning is logged the first time the key is looked up (once per key), not at registration.
         /// </summary>
         public bool TryGet(string key, out string text) => Lookup(BareKey(key), out text);
 
         /// <summary>
-        /// 按游戏当前语言取文字，查表顺序同 <see cref="TryGet"/>（原版优先）。查不到返回 <c>null</c>（不是空串）。
-        /// <paramref name="key"/> 的写法和 key 的规则见 <see cref="TryGet"/>。
+        /// Gets text in the current game language, in the same lookup order as <see cref="TryGet"/> (game first). Returns <c>null</c> (not an empty string) when not found.
+        /// For the form of <paramref name="key"/> and key rules see <see cref="TryGet"/>.
         /// </summary>
         public string Get(string key) => TryGet(key, out string text) ? text : null;
 
         /// <summary>
-        /// 原版文本表或 CradleLoader 文案表里有这个 key 就返回 <c>true</c>，查表顺序同 <see cref="TryGet"/>（原版优先）。
-        /// <paramref name="key"/> 的写法和 key 的规则（字母、数字、下划线，带模组名前缀）见 <see cref="TryGet"/>。
+        /// Returns <c>true</c> when the game's text table or CradleLoader's string table has this key, in the same lookup order as <see cref="TryGet"/> (game first).
+        /// For the form of <paramref name="key"/> and key rules (letters, digits, underscores, mod name prefix) see <see cref="TryGet"/>.
         /// </summary>
         public bool Contains(string key) => TryGet(key, out _);
 
         /// <summary>
-        /// 登记一条文案（模组自己写代码时用；<c>.clang</c> 生成的代码也走这里）。
-        /// <paramref name="key"/> 只用字母、数字和下划线，并带上模组名前缀（如 <c>mymod_ok</c>），写裸 key 或 <c>&amp;&amp;key</c> 都行。
-        /// <paramref name="neutralValue"/> 是所有语言都没有覆盖时显示的文字，建议填英文。
-        /// <paramref name="values"/> 是语言代码到文字的映射（语言代码大小写不敏感；值为 null 的按空串处理，即该语言没有这一份，取值时回退到兜底文字），可以为 null。
-        /// 同一个 key 只认第一次登记，后来的记一行警告后丢弃。
+        /// Registers one string (for mods writing their own code; code generated from <c>.clang</c> also goes through here).
+        /// <paramref name="key"/> uses only letters, digits and underscores and carries a mod name prefix (e.g. <c>mymod_ok</c>); a bare key or <c>&amp;&amp;key</c> both work.
+        /// <paramref name="neutralValue"/> is the text shown when no language overrides it; English is recommended.
+        /// <paramref name="values"/> maps language codes to text (language codes are case-insensitive; null values count as empty, i.e. that language has none and the fallback text is used); may be null.
+        /// Only the first registration of a key counts; later ones log a warning and are dropped.
         /// </summary>
         public void Register(string key, string neutralValue, IReadOnlyDictionary<string, string> values)
         {
@@ -76,7 +76,7 @@ namespace CradleLoader.Localization
             {
                 foreach (KeyValuePair<string, string> kv in values)
                 {
-                    // null 文案归一成空串：空串在取值时视为没有这一份，回退到中性值。
+                    // Normalize null strings to empty: an empty string counts as missing on lookup and falls back to the neutral value.
                     text[kv.Key] = kv.Value ?? "";
                 }
             }
@@ -84,7 +84,7 @@ namespace CradleLoader.Localization
             Register(key, text);
         }
 
-        /// <summary>按"原版文本表 → 文案表"查一个已经去掉 <c>&amp;&amp;</c> 的裸 key，供 <see cref="Text"/> 与 <see cref="TryGet"/> 共用。</summary>
+        /// <summary>Looks up a bare key with <c>&amp;&amp;</c> already stripped in "game text table → string table" order; shared by <see cref="Text"/> and <see cref="TryGet"/>.</summary>
         bool Lookup(string key, out string text)
         {
             if (string.IsNullOrEmpty(key))
@@ -93,8 +93,8 @@ namespace CradleLoader.Localization
                 return false;
             }
 
-            // 走 TX.getTX：Patch_TX_getTX 在这里按"原版优先、再查文案表"的顺序作答，与原版控件里的 &&key 同一条路。
-            // 原版文本表还没建好（TxCon 为空）时跳过原版；建好了也可能抛异常（极早期），须接住，免得拖垮整个界面，此时退回只查文案表。
+            // Goes through TX.getTX: Patch_TX_getTX answers there in "game first, then string table" order, the same path as &&key in vanilla controls.
+            // Skip the game when its text table is not built yet (TxCon is null); even once built it may throw (very early), so catch it to avoid breaking the whole UI and fall back to the string table only.
             if (TX.TxCon != null)
             {
                 try
@@ -115,7 +115,7 @@ namespace CradleLoader.Localization
             return TryResolve(key, out text);
         }
 
-        /// <summary><see cref="Text"/> 的数组版；null 进 null 出。</summary>
+        /// <summary>Array version of <see cref="Text"/>; null in, null out.</summary>
         public string[] TextAll(string[] raw)
         {
             if (raw == null)
@@ -133,12 +133,12 @@ namespace CradleLoader.Localization
         }
 
         /// <summary>
-        /// 往文案表登记一条文案。<paramref name="key"/> 写裸 key 或 <c>&amp;&amp;key</c> 都行。
-        /// 同一个 key 只认第一次登记：CradleLoader 的内置文案在 <c>Plugin.Awake</c> 登记，早于一切 <c>.clang</c>，不会被模组顶掉；后来的记一条警告后丢弃。
+        /// Registers one string in the string table. <paramref name="key"/> may be a bare key or <c>&amp;&amp;key</c>.
+        /// Only the first registration of a key counts: CradleLoader's built-in strings are registered in <c>Plugin.Awake</c> before any <c>.clang</c>, so mods cannot replace them; later ones log a warning and are dropped.
         /// </summary>
-        /// <param name="key">文案 key，裸 key 或带 <c>&amp;&amp;</c> 前缀都行；空时什么都不做。</param>
-        /// <param name="text">各语言的文案；null 时什么都不做。</param>
-        /// <param name="source">日志前缀，指明是谁在登记。</param>
+        /// <param name="key">String key, bare or with the <c>&amp;&amp;</c> prefix; does nothing when empty.</param>
+        /// <param name="text">Text in each language; does nothing when null.</param>
+        /// <param name="source">Log prefix naming who is registering.</param>
         internal void Register(string key, LocalizedText text, string source = "[CradleLoader]")
         {
             key = BareKey(key);
@@ -157,8 +157,8 @@ namespace CradleLoader.Localization
         }
 
         /// <summary>
-        /// 登记一条 CradleLoader 内置文案，四种语言必须写齐：英文（兜底，其它语言也显示它）、简体中文、繁体中文、日文。
-        /// <paramref name="key"/> 用各文案表里的 <c>&amp;&amp;key</c> 常量。
+        /// Registers one CradleLoader built-in string; all four languages are required: English (the fallback, also shown for other languages), Simplified Chinese, Traditional Chinese, Japanese.
+        /// <paramref name="key"/> is the <c>&amp;&amp;key</c> constant from a string table.
         /// </summary>
         internal void Register(string key, string en, string zh, string zhTc, string ja)
         {
@@ -171,9 +171,9 @@ namespace CradleLoader.Localization
         }
 
         /// <summary>
-        /// 只查文案表、不经原版表，<paramref name="locale"/> 省略时取游戏当前语言；<paramref name="raw"/> 写 <c>&amp;&amp;key</c>。
-        /// 供标题告知页使用：它们要在本地化机制自身出问题时也能显示，模组环境提示页还要按页内选的语言取文案。
-        /// 未登记返回 key 本身，便于发现漏登记的文案。
+        /// Looks up the string table only, not the game's table; <paramref name="locale"/> defaults to the current game language; <paramref name="raw"/> is <c>&amp;&amp;key</c>.
+        /// Used by the title screen notices: they must display even when localization itself breaks, and the mod environment notice also picks strings by the language chosen on the page.
+        /// Returns the key itself when not registered, so missing registrations are easy to spot.
         /// </summary>
         internal string Builtin(string raw, string locale = null)
         {
@@ -181,14 +181,14 @@ namespace CradleLoader.Localization
             return key != null && texts.TryGetValue(key, out LocalizedText text) ? text.Pick(locale ?? Locales.Current) : key;
         }
 
-        /// <summary>按游戏当前语言查文案表（裸 key），不看原版表；文案是 <c>&amp;&amp;key</c> 时再经 <see cref="Text"/> 解析，这一步会查原版表。供 <see cref="Patch.Patch_TX_getTX"/> 和 <c>Lookup</c> 使用。</summary>
+        /// <summary>Looks up the string table (bare key) in the current game language without the game's table; when the string is <c>&amp;&amp;key</c> it is resolved again through <see cref="Text"/>, which does check the game's table. Used by <see cref="Patch.Patch_TX_getTX"/> and <c>Lookup</c>.</summary>
         internal bool TryResolve(string key, out string text)
         {
             if (key != null && texts.TryGetValue(key, out LocalizedText entry))
             {
                 text = entry.Pick(Locales.Current);
 
-                // 自定义魔法的名字写成 &&key 时要跟随游戏语言，所以这里多解析一层。
+                // Custom magic names written as &&key must follow the game language, hence the extra level of resolution.
                 if (!resolvingAlias && LocalizedString.TryGetKey(text, out string other) && other != key)
                 {
                     resolvingAlias = true;
@@ -209,7 +209,7 @@ namespace CradleLoader.Localization
             return false;
         }
 
-        /// <summary>原版文本表里已有 <paramref name="key"/> 时由 <see cref="Patch.Patch_TX_getTX"/> 调用：文案表里也有同名 key 就记一条警告（每个 key 一次），原版的文案生效。</summary>
+        /// <summary>Called by <see cref="Patch.Patch_TX_getTX"/> when the game's text table already has <paramref name="key"/>: if the string table also has the key, logs a warning (once per key); the game's text wins.</summary>
         internal void ReportVanillaCollision(string key)
         {
             if (!texts.ContainsKey(key))

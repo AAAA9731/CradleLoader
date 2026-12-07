@@ -4,17 +4,17 @@ using System.Collections.Generic;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 取消泵。原版实体被击杀或换图后，实例不再有 holder 的 Tick；但作者的 <c>finally</c> 里可能还有跨 <c>await</c> 的清理。
-    /// 泵每帧继续推进这些实例，直到 Task 结束才释放；否则 <c>finally</c> 会停在 <c>await</c> 上，对象永远不回收。
+    /// Cancellation pump. After the vanilla entity is killed or the map changes, the instance no longer gets holder Ticks, but the author's <c>finally</c> may still have cleanup spanning an <c>await</c>.
+    /// The pump keeps advancing these instances every frame and releases them only when the Task ends; otherwise <c>finally</c> would stall at an <c>await</c> and objects would never be recycled.
     /// </summary>
     internal sealed class MagicCancellationPump
     {
-        /// <summary>取消后最多泵 600 帧。超时的实例强制释放，防止写坏的 <c>finally</c> 永久占住泵。</summary>
+        /// <summary>Pumps at most 600 frames after cancellation. Instances that time out are force-released, so a broken <c>finally</c> cannot hold the pump forever.</summary>
         private const int GraceTicks = 600;
 
         private readonly List<Entry> draining = new List<Entry>();
 
-        /// <summary>接手一个已请求取消的实例。已结束或从未启动的实例直接释放，不进泵。</summary>
+        /// <summary>Takes over an instance whose cancellation has been requested. Instances that already ended or never started are released directly without entering the pump.</summary>
         internal void Adopt(MagicRuntimeInstance instance)
         {
             if (instance == null)
@@ -68,7 +68,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>立即释放泵中的全部实例，不等它们的 <c>finally</c> 结束。</summary>
+        /// <summary>Releases all instances in the pump immediately, without waiting for their <c>finally</c>.</summary>
         internal void Clear()
         {
             foreach (Entry entry in draining)

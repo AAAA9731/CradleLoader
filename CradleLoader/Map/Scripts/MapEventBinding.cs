@@ -3,7 +3,7 @@ using System;
 
 namespace CradleLoader.Map.Scripts
 {
-    /// <summary>一条已登记的地图事件。由 <see cref="MapAPI.Scripts.On"/> 或 <see cref="CLMapEventAttribute"/> 创建。</summary>
+    /// <summary>A registered map event. Created by <see cref="MapAPI.Scripts.On"/> or <see cref="CLMapEventAttribute"/>.</summary>
     public sealed class MapEventBinding
     {
         internal MapEventBinding(int id, string mapKey, MapEventTrigger trigger, string? lpKey, string? checkDescription, string owner, Action<MapEventContext> handler)
@@ -17,28 +17,28 @@ namespace CradleLoader.Map.Scripts
             Handler = handler;
         }
 
-        /// <summary>登记编号，进程内递增，写进生成的脚本里的 <c>CL_MAP_EVENT</c> 参数。</summary>
+        /// <summary>Registration number, increasing within the process; written as the <c>CL_MAP_EVENT</c> argument in the generated script.</summary>
         internal int Id { get; }
 
-        /// <summary>地图 key。</summary>
+        /// <summary>Map key.</summary>
         public string MapKey { get; }
 
-        /// <summary>触发方式。</summary>
+        /// <summary>Trigger.</summary>
         public MapEventTrigger Trigger { get; }
 
-        /// <summary>标记点 key；<see cref="MapEventTrigger.Enter"/> 时为 null。</summary>
+        /// <summary>Marker key; null for <see cref="MapEventTrigger.Enter"/>.</summary>
         public string? LpKey { get; }
 
-        /// <summary>调查提示文字的 key；为空时为 null。</summary>
+        /// <summary>Key of the inspect hint text; null when empty.</summary>
         public string? CheckDescription { get; }
 
-        /// <summary>登记者：模组名，取不到时为程序集名。</summary>
+        /// <summary>Registrant: the mod name, or the assembly name if unavailable.</summary>
         public string Owner { get; }
 
-        /// <summary>处理器被执行的次数。</summary>
+        /// <summary>Number of times the handler has run.</summary>
         public int HitCount { get; internal set; }
 
-        /// <summary>最近一次的错误：处理器抛出的异常、脚本解析失败，或进图后找不到标记点。没有错误时为 null。</summary>
+        /// <summary>Most recent error: an exception thrown by the handler, a script parse failure, or the marker not found after entering the map. null when there is no error.</summary>
         public string? LastError { get; internal set; }
 
         internal Action<MapEventContext> Handler { get; }

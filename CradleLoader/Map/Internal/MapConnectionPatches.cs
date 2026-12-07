@@ -8,7 +8,7 @@ using nel;
 namespace CradleLoader.Map.Internal
 {
     /// <summary>
-    /// 世界就绪时安装连接图涉及的登记图。在 <c>NelM2DBase.LoadAfter</c> 执行完后调用，此时大地图列表已填好，第一张图尚未进入。
+    /// Installs the registered maps used by the connection graph when the world is ready. Called after <c>NelM2DBase.LoadAfter</c>, when the big map list is filled and the first map has not been entered yet.
     /// </summary>
     [HarmonyPatch(typeof(NelM2DBase), nameof(NelM2DBase.LoadAfter))]
     internal static class Patch_NelM2DBase_LoadAfter_MapConnections
@@ -28,9 +28,9 @@ namespace CradleLoader.Map.Internal
     }
 
     /// <summary>
-    /// 登记图的边缘出口。原版 <c>WholeMapItem.getDepertureRect(SrcMp, aim, jump_key)</c> 按 SrcMp 找大地图上的 WMItem，自定义地图没有时返回 null。
-    /// 这里按连接图造一个矩形：落点 = 目标图的 <c>Exit&lt;对边&gt;_&lt;名字&gt;</c>，方向 = 源出口的 aim。
-    /// 只接管 SrcMp 是登记图、且连接图里有这条路线的情况；目标图不在地图列表里时记错误并走原版。
+    /// Edge exits of registered maps. Vanilla <c>WholeMapItem.getDepertureRect(SrcMp, aim, jump_key)</c> looks up the WMItem on the big map by SrcMp and returns null for custom maps.
+    /// This builds a rectangle from the connection graph: landing point = the target map's <c>Exit&lt;opposite&gt;_&lt;name&gt;</c>, direction = the source exit's aim.
+    /// Takes over only when SrcMp is a registered map and the connection graph has the route; when the target map is not in the map list an error is logged and vanilla runs.
     /// </summary>
     [HarmonyPatch(typeof(WholeMapItem), nameof(WholeMapItem.getDepertureRect), new[] { typeof(Map2d), typeof(int), typeof(string) })]
     internal static class Patch_WholeMapItem_getDepertureRect_MapConnections

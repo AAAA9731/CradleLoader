@@ -146,7 +146,7 @@ internal static class Patch_BackgroundNoel_AttackInput
 }
 
 #if AIC_030_OR_GREATER
-// 0.30 新增 consider_sticklock 参数。
+// 0.30 adds the consider_sticklock parameter.
 [HarmonyPatch(typeof(M2MoverPr), nameof(M2MoverPr.isMagicStickO), new[] { typeof(int), typeof(bool) })]
 #else
 [HarmonyPatch(typeof(M2MoverPr), nameof(M2MoverPr.isMagicStickO), new[] { typeof(int) })]

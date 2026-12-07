@@ -7,51 +7,51 @@ using XX;
 namespace CradleLoader.Settings.UI
 {
     /// <summary>
-    /// 把已注册的设置项画进原版设置界面（<c>nel.UiCFG</c>）并负责右侧说明框。设置项只出现在模组设置页（<see cref="ModSettingsPage"/>），
-    /// 每个模组一块面板，这里负责往面板里画分区标题和设置行。
+    /// Draws registered settings into the game's settings screen (<c>nel.UiCFG</c>) and handles the description box on the right. Settings appear only on the mod settings page (<see cref="ModSettingsPage"/>),
+    /// one panel per mod; this class draws section titles and setting rows into the panel.
     /// </summary>
     internal static class CLSettingsScreen
     {
-        /// <summary>说明框正文的检索名；与原版 <c>__CFG_DESC_P</c> 区分开，因原版块 <c>html = true</c> 会吃掉说明里的 '&lt;'。</summary>
+        /// <summary>Lookup name of the description box body; kept separate from the game's <c>__CFG_DESC_P</c> because the game's block has <c>html = true</c>, which would eat '&lt;' in descriptions.</summary>
         const string DescBlockName = "__PLRS_CFG_DESC_P";
 
-        /// <summary>说明框尺寸，与原版 <c>UiCFG.desc_w/desc_h</c> 一致。</summary>
+        /// <summary>Description box size, same as the game's <c>UiCFG.desc_w/desc_h</c>.</summary>
         const float DescW = 380f;
         const float DescH = 120f;
         const float DescMarginLR = 40f;
         const float DescTextSize = 16f;
 
-        /// <summary>说明文字缩到放得下为止的下限（12，再小不好认）与每次缩的幅度。</summary>
+        /// <summary>Lower limit when shrinking description text to fit (12; smaller is hard to read) and the step of each shrink.</summary>
         const float DescMinTextSize = 12f;
         const float DescSizeStep = 1f;
 
-        /// <summary>行数多到这个程度就收紧行距，抄的原版阈值。</summary>
+        /// <summary>Line spacing tightens at this many lines; threshold copied from the game.</summary>
         const int DenseLineThreshold = 6;
         const float LineSpacingDense = 0.94f;
         const float LineSpacingLoose = 1.16f;
 
-        /// <summary>原版文字色；<c>UiCFG.P</c> 的标签和 <c>fnShowDesc</c> 的说明框用的是同一个值。</summary>
+        /// <summary>The game's text color; <c>UiCFG.P</c> labels and the <c>fnShowDesc</c> description box use the same value.</summary>
         const uint TextColor = 4283780170u;
 
-        /// <summary>分区分隔线的样式，取值同原版 <c>UiBoxDesigner.Hr(0.94f, 16f, 8f)</c>。</summary>
+        /// <summary>Section divider style, same values as the game's <c>UiBoxDesigner.Hr(0.94f, 16f, 8f)</c>.</summary>
         const float HrWidthRatio = 0.94f;
         const float HrMargin = 16f;
         const uint HrColor = 2857717320u;
 
-        /// <summary>Unity 单位与界面像素的换算：1 单位 = 64 像素。</summary>
+        /// <summary>Unity units to UI pixels: 1 unit = 64 pixels.</summary>
         const float PixelsPerUnit = 64f;
 
-        /// <summary>当前这个 UiCFG 实例上都画了哪些设置项，供 <see cref="Sync"/> 回拨界面。</summary>
+        /// <summary>Which settings are drawn on the current UiCFG instance, so <see cref="Sync"/> can push values back to the screen.</summary>
         static readonly List<SettingDefinition> rendered = [];
 
         /// <summary>
-        /// CradleLoader 这套设置界面状态（渲染记录、搜索登记、模组设置页、页签）当前属于哪个 <c>UiCFG</c>。
-        /// 原版有三处建设置界面：标题画面、ESC 菜单、FATAL 场景；状态只有一份，跟着最近新建的那个走。
-        /// 标题画面与 FATAL 场景每次打开都新建、关掉就拆，ESC 菜单的实例会被复用，见 <c>Patch_UiGMCCfg_initAppearMain</c>。
+        /// Which <c>UiCFG</c> currently owns CradleLoader's settings screen state (render records, search records, mod settings page, tabs).
+        /// The game builds a settings screen in three places: the title screen, the ESC menu and the FATAL scene; there is only one state, which follows the most recently created one.
+        /// The title screen and FATAL scene create a new one on every open and tear it down on close; the ESC menu instance is reused, see <c>Patch_UiGMCCfg_initAppearMain</c>.
         /// </summary>
         internal static UiCFG Owner { get; private set; }
 
-        /// <summary>新的设置界面开始构造：状态改归它，清空上一个界面的渲染记录与搜索登记表。由 <c>UiCFG</c> 构造函数的前置补丁调用。</summary>
+        /// <summary>A new settings screen starts construction: state now belongs to it, and the previous screen's render records and search records are cleared. Called by the prefix on the <c>UiCFG</c> constructor.</summary>
         internal static void BeginScreen(UiCFG cfg)
         {
             Owner = cfg;
@@ -59,7 +59,7 @@ namespace CradleLoader.Settings.UI
             SettingsSearchFilter.Clear();
         }
 
-        /// <summary>界面被拆掉：是当前状态的主人就清掉主人并返回 true，由调用方一并清理；不是就什么都不动。</summary>
+        /// <summary>The screen is torn down: if it owns the current state, clears the owner and returns true so the caller cleans up too; otherwise does nothing.</summary>
         internal static bool EndScreen(UiCFG cfg)
         {
             if (cfg == null || !ReferenceEquals(Owner, cfg))
@@ -73,8 +73,8 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// 在 <c>BxOut</c> 当前挂载目标（一个模组的面板）尾部画出 <paramref name="groups"/>，分区与行登记进 <paramref name="tab"/> 供搜索。
-        /// 返回画出的设置项条数。
+        /// Draws <paramref name="groups"/> at the end of <c>BxOut</c>'s current attach target (a mod's panel), recording sections and rows in <paramref name="tab"/> for search.
+        /// Returns the number of settings drawn.
         /// </summary>
         internal static int Append(UiCFG cfg, SettingsSearchFilter.TabRecorder tab, IEnumerable<SettingGroup> groups)
         {
@@ -98,7 +98,7 @@ namespace CradleLoader.Settings.UI
                 }
                 catch (Exception e)
                 {
-                    // 一个模组画崩不能连累整个设置界面。
+                    // One mod failing to draw must not break the whole settings screen.
                     CLAPI.Errors.Report(e, $"rendering the settings of {group.ModId} (the group is skipped)");
                 }
             }
@@ -106,7 +106,7 @@ namespace CradleLoader.Settings.UI
             return settingCount;
         }
 
-        /// <summary>分区标题：一条分隔线（面板第一个分区不画）+ 一行居中文字；文字登记进搜索，分区里没有命中时划去。</summary>
+        /// <summary>Section title: a divider (not for the panel's first section) plus a centered line of text; the text is recorded for search and struck through when nothing in the section matches.</summary>
         static void GroupHeader(UiBoxDesigner box, SettingGroup group, SettingsSearchFilter.GroupRecorder recorder, bool divider)
         {
             box.Br();
@@ -129,13 +129,13 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// 一行文字，样式同原版 <c>UiCFG.P()</c>，但不调用它：<c>UiCFG.P()</c> 把参数当本地化键走 <c>TX.Get</c>，查不到时返回空串，模组的字面量会画成空白。这里收的是已求值的文案。
+        /// A line of text styled like the game's <c>UiCFG.P()</c> without calling it: <c>UiCFG.P()</c> treats its argument as a localization key through <c>TX.Get</c> and returns an empty string when not found, so a mod's literal text would draw blank. This takes already evaluated text.
         /// </summary>
-        /// <param name="box">画在这个原版面板里，先换行再画。</param>
-        /// <param name="text">已求值的文案，原样显示。</param>
-        /// <param name="name">文字块的控件名。</param>
-        /// <param name="width">文字块宽度：标签用固定的标签栏宽度，分区标题铺满整行</param>
-        /// <returns>画出来的文字块，供 <see cref="SettingsSearchFilter"/> 登记，不匹配时划去。</returns>
+        /// <param name="box">The game panel to draw in; breaks the line first.</param>
+        /// <param name="text">Already evaluated text, shown as is.</param>
+        /// <param name="name">Control name of the text block.</param>
+        /// <param name="width">Width of the text block: labels use the fixed label column width, section titles span the whole row</param>
+        /// <returns>The drawn text block, for <see cref="SettingsSearchFilter"/> to record and strike through when it does not match.</returns>
         internal static FillBlock Caption(UiBoxDesigner box, string text, string name, float width)
         {
             return box.Br().addP(new DsnDataP
@@ -150,12 +150,12 @@ namespace CradleLoader.Settings.UI
                 sheight = 0f,
                 text_auto_condense = true,
                 text_auto_wrap = false,
-                // 恒 false：文案是第三方填的，富文本解析器会吃掉里面的 '<'。
+                // Always false: the text comes from third parties, and the rich text parser would eat '<' in it.
                 html = false,
             });
         }
 
-        /// <summary>把设置项当前值推回控件；<c>UiCFG</c> 实例复用，须靠此拨正两次打开之间值可能变化的界面。</summary>
+        /// <summary>Pushes settings' current values back to the controls; the <c>UiCFG</c> instance is reused, so this corrects the screen for values that may have changed between two opens.</summary>
         internal static void Sync(UiCFG cfg)
         {
             foreach (SettingDefinition setting in rendered)
@@ -171,7 +171,7 @@ namespace CradleLoader.Settings.UI
             }
         }
 
-        /// <summary>右侧说明框，复刻原版 <c>UiCFG.fnShowDesc</c>：无说明则收起，有则挪到当前行；鼠标移开后保留最后悬停的一条。</summary>
+        /// <summary>The description box on the right, replicating the game's <c>UiCFG.fnShowDesc</c>: hidden with no description, otherwise moved to the current row; keeps the last hovered entry after the mouse leaves.</summary>
         internal static bool ShowDescription(UiCFG cfg, aBtn button, string desc)
         {
             UiBoxDesigner bxDesc = cfg.BxDesc;
@@ -180,7 +180,7 @@ namespace CradleLoader.Settings.UI
                 return true;
             }
 
-            // 0.30 起窄屏（致命错误画面里的设置）原版把说明框固定在底部，不跟行移动，见原版 fnShowDesc。
+            // From 0.30, on narrow screens (settings in the fatal error screen) the game pins the description box to the bottom instead of following the row; see the game's fnShowDesc.
 #if AIC_030_OR_GREATER
             bool fixedPosition = cfg.desc_bottom;
 #else
@@ -223,7 +223,7 @@ namespace CradleLoader.Settings.UI
                     TxCol = C32.d2c(TextColor),
                     swidth = bxDesc.use_w,
                     sheight = bxDesc.use_h,
-                    // 默认值中文环境下为 false，须显式打开。
+                    // Defaults to false in the Chinese locale; must be turned on explicitly.
                     text_auto_wrap = true,
                     lineSpacing = lineSpacing,
                 });
@@ -233,7 +233,7 @@ namespace CradleLoader.Settings.UI
 
             FitText(bxDesc, block);
 
-            // x 贴主面板右外侧，y 跟随当前悬停行，与原版算法一致。
+            // x hugs the outer right side of the main panel and y follows the hovered row, same as the game's algorithm.
             UiBoxDesigner box = cfg.BxOut;
             Vector3 local = button.get_Skin().getLocalPosFromContainer();
             float x = box.swidth / 2f + 190f + 4f + box.getBox().get_deperture_x();
@@ -259,7 +259,7 @@ namespace CradleLoader.Settings.UI
         }
 
         /// <summary>
-        /// 把说明文字缩到框里放得下。模组的说明可能很长，游戏不裁剪也不缩放，会溢出；这里只缩字号、不改框，每次从原版字号重新开始缩。
+        /// Shrinks the description text to fit the box. A mod's description may be long, and the game neither clips nor scales, so it would overflow; this only shrinks the font size, never the box, starting from the game's font size each time.
         /// </summary>
         static void FitText(UiBoxDesigner bxDesc, FillBlock block)
         {
@@ -277,7 +277,7 @@ namespace CradleLoader.Settings.UI
             float size = DescTextSize;
             block.size = size;
 
-            // 缩小字号使高度单调下降，循环必收敛，最多四步。
+            // Shrinking the font size lowers the height monotonically, so the loop converges in at most four steps.
             while (size > DescMinTextSize && TextMetrics.TextHeightOf(block) > available)
             {
                 size = Math.Max(DescMinTextSize, size - DescSizeStep);

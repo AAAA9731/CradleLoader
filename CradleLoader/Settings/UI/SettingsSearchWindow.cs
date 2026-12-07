@@ -6,14 +6,14 @@ using CradleLoader.Infra;
 namespace CradleLoader.Settings.UI
 {
     /// <summary>
-    /// 标题画面设置页底部的搜索框窗口，因该处无现成位置放置，故自建 designer 填进面板缩短后让出的一条（游戏内 ESC 菜单则用原版"底部子区"机制，不走这条路）。
-    /// 已知限制：本窗口不在 <c>BxR</c> 的按钮导航链中，标题画面的搜索框只能用鼠标点开。
+    /// The search box window at the bottom of the title screen settings page; there is no ready slot there, so it builds its own designer into the strip freed by shortening the panel (the in-game ESC menu uses the game's "bottom sub-area" mechanism instead).
+    /// Known limitation: this window is not in <c>BxR</c>'s button navigation chain, so the title screen search box can only be opened with the mouse.
     /// </summary>
     internal static class SettingsSearchWindow
     {
         const string DesignerName = "CLSettingsSearch";
 
-        /// <summary>出现动画：方向 0 + 位移 50，与原版设置面板 <c>BxR.positionD(-190, cfg_y, 0, 50f)</c> 一致。</summary>
+        /// <summary>Appear animation: direction 0 + offset 50, same as the game's settings panel <c>BxR.positionD(-190, cfg_y, 0, 50f)</c>.</summary>
         const int AppearDir = 0;
         const float AppearLen = 50f;
 
@@ -21,28 +21,28 @@ namespace CradleLoader.Settings.UI
         static UiBoxDesignerFamily family;
         static UiBoxDesigner designer;
 
-        /// <summary>上一次摆放的位置，供 <see cref="Resume"/> 原地亮回来。</summary>
+        /// <summary>The last placement position, so <see cref="Resume"/> can light it up in place.</summary>
         static float lastX;
         static float lastY;
 
-        /// <summary>标题画面上要不要自建搜索框窗口；游戏内菜单走原版底部子区，不用这个窗口。</summary>
+        /// <summary>Whether to build the search box window on the title screen; the in-game menu uses the game's bottom sub-area instead.</summary>
         internal static bool Wanted(bool isTitle)
             => isTitle;
 
-        /// <summary>面板一共让出多少：搜索栏本身 + 它和面板之间的留白。</summary>
+        /// <summary>Total space taken from the panel: the search bar itself + the gap between it and the panel.</summary>
         static float Take => SettingsSearchBox.StripHeight + SettingsSearchBox.StripGap;
 
-        /// <summary>把原版设置面板从底部缩短，空出搜索栏占用的一条；上边缘不动，中心随高度减少上移一半。</summary>
+        /// <summary>Shortens the game's settings panel from the bottom to free a strip for the search bar; the top edge stays, so the center moves up by half the height reduction.</summary>
         internal static void ShrinkPanel(UiBoxDesigner panel)
         {
             float y = panel.getBox().get_deperture_y();
 
-            // 宽度须原样传回：UiBoxDesigner 重写下传 0 会被当成真的宽度 0，而非"不变"。
+            // The width must be passed back unchanged: with the UiBoxDesigner override, 0 is taken as a real width of 0, not "unchanged".
             panel.WH(panel.w, panel.h - Take);
             panel.positionD(panel.getBox().get_deperture_x(), y + Take / 2f, AppearDir, AppearLen);
         }
 
-        /// <summary>把搜索框摆进 <paramref name="panel"/> 让出的一条里（面板已缩短，按其下边缘算）；由标题画面 <c>UiCFG</c> 构造完成时调用。</summary>
+        /// <summary>Places the search box in the strip freed by <paramref name="panel"/> (the panel is already shortened; computed from its bottom edge); called when the title screen <c>UiCFG</c> finishes construction.</summary>
         internal static void ShowUnder(UiBoxDesigner panel)
         {
             float y = panel.getBox().get_deperture_y() - panel.h / 2f
@@ -66,10 +66,10 @@ namespace CradleLoader.Settings.UI
             designer.positionD(x, y, AppearDir, AppearLen);
         }
 
-        /// <summary>从按键设置页退回时用：内容还在，只需把窗口亮回来；无内容可亮则不做任何事。</summary>
+        /// <summary>Used on returning from the key config page: the content is still there and only the window needs lighting up; does nothing if there is nothing to light up.</summary>
         internal static void Resume()
         {
-            // designer 为 null 表示这一局还没在标题画面打开过设置界面。
+            // A null designer means the settings screen has not been opened on the title screen this session.
             if (designer == null)
             {
                 return;
@@ -84,12 +84,12 @@ namespace CradleLoader.Settings.UI
             family?.deactivate();
         }
 
-        /// <summary>首次调用时建出窗口；之后只在面板宽度变化时跟上。</summary>
+        /// <summary>Builds the window on first call; afterwards only follows changes in panel width.</summary>
         static void Ensure(float width)
         {
             if (designer != null)
             {
-                // 面板宽度原版写死为 630，理论不变；变了就跟上以免对不齐。
+                // The game hard-codes the panel width to 630, so it should not change; if it does, follow it to stay aligned.
                 if (designer.w != width)
                 {
                     designer.WH(width, SettingsSearchBox.StripHeight);
@@ -100,7 +100,7 @@ namespace CradleLoader.Settings.UI
 
             host = new GameObject("CradleLoader.SettingsSearch");
             Object.DontDestroyOnLoad(host);
-            // 与模组管理页同一层，盖住标题画面常驻 UI 但不越过全屏覆盖层。
+            // Same layer as the mod manager: covers the title screen's persistent UI without going above full-screen overlays.
             IN.setZ(host.transform, UiDepth.Window);
 
             family = host.AddComponent<UiBoxDesignerFamily>();
@@ -110,7 +110,7 @@ namespace CradleLoader.Settings.UI
 
             designer.use_scroll = false;
             designer.getBox().frametype = UiBox.FRAMETYPE.MAIN;
-            // 一条扁栏，上下留白要比默认的 11 小，否则 24 高的输入框根本放不下。
+            // A flat strip; the top/bottom margin must be smaller than the default 11, or the 24-high input field will not fit.
             designer.margin_in_tb = 6f;
             designer.margin_in_lr = 24f;
             designer.item_margin_x_px = 6f;

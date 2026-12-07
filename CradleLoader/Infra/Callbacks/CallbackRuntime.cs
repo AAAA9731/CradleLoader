@@ -6,25 +6,25 @@ using System.Reflection;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 主线程的延后执行队列：补丁和子系统在原版调用栈里不便当场做的事用 <see cref="Enqueue"/> 排队，
-    /// 由 <see cref="Plugin.Update"/>/<see cref="Plugin.LateUpdate"/> 里的 <see cref="Drain"/> 按入队顺序执行，保证前后因果顺序。
-    /// 只能在 Unity 主线程使用，队列因此不加锁。
-    /// 游戏回调事件不在这里排队（<see cref="API.GameCallbackChannel{TData}"/> 在原版调用栈里当场同步发布），只借用 <see cref="Invoke{TData}"/> 隔离单个订阅者的异常。
+    /// Main-thread deferred execution queue: patches and subsystems queue work they cannot do on the spot inside a vanilla call stack with <see cref="Enqueue"/>,
+    /// and <see cref="Drain"/> in <see cref="Plugin.Update"/>/<see cref="Plugin.LateUpdate"/> runs it in queue order, preserving cause and effect.
+    /// Unity main thread only, so the queue takes no lock.
+    /// Game callback events are not queued here (<see cref="API.GameCallbackChannel{TData}"/> publishes synchronously inside the vanilla call stack); they only borrow <see cref="Invoke{TData}"/> to isolate each subscriber's exceptions.
     /// </summary>
     internal static class CallbackRuntime
     {
         static List<Action> pending = new(8);
 
-        /// <summary>Drain 时与 <see cref="pending"/> 交换使用的备用列表，跑完后清空放回，避免每次都分配。</summary>
+        /// <summary>Spare list swapped with <see cref="pending"/> during Drain, cleared and put back afterwards to avoid allocating each time.</summary>
         static List<Action> spare;
 
-        /// <summary>主线程的托管线程编号；-1 表示还没有记录（Plugin.Awake 之前）。</summary>
+        /// <summary>Managed thread id of the main thread; -1 means not recorded yet (before Plugin.Awake).</summary>
         static int mainThreadId = -1;
 
-        /// <summary>记下当前线程为主线程，供 <see cref="Enqueue"/> 检查线程约定。由 Plugin.Awake 调用。</summary>
+        /// <summary>Records the current thread as the main thread so <see cref="Enqueue"/> can check the threading rule. Called by Plugin.Awake.</summary>
         internal static void CaptureMainThread() => mainThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
 
-        /// <summary>排到下一次 Drain 才派发；只能在主线程调用。非主线程入队时记录错误并丢弃，不入队。</summary>
+        /// <summary>Dispatches at the next Drain; main thread only. Enqueueing from another thread logs an error and drops the item.</summary>
         internal static void Enqueue(Action dispatch)
         {
             if (mainThreadId != -1 && System.Threading.Thread.CurrentThread.ManagedThreadId != mainThreadId)
@@ -37,7 +37,7 @@ namespace CradleLoader.Infra
             pending.Add(dispatch);
         }
 
-        /// <summary>由 <see cref="Plugin.Update"/>/<see cref="Plugin.LateUpdate"/> 调用，把当前队列清空一次。</summary>
+        /// <summary>Called by <see cref="Plugin.Update"/>/<see cref="Plugin.LateUpdate"/> to empty the current queue once.</summary>
         internal static void Drain()
         {
             if (pending.Count == 0)
@@ -58,7 +58,7 @@ namespace CradleLoader.Infra
                     }
                     catch (Exception ex)
                     {
-                        // 兜底派发本身的 bug；订阅者异常已在 Invoke 里单独隔离。
+                        // Fallback for bugs in dispatch itself; subscriber exceptions are already isolated in Invoke.
                         CLAPI.Errors.Report(ex, "Callback dispatch");
                     }
                 }
@@ -70,11 +70,11 @@ namespace CradleLoader.Infra
             }
         }
 
-        /// <summary>执行单个订阅者：异常经 <see cref="CradleLoader.Errors.ErrorsAPI.Report"/> 上报（以 <paramref name="label"/> 为上下文），不影响其它订阅者。</summary>
-        /// <param name="handler">要执行的订阅者。</param>
-        /// <param name="sender">原样传给订阅者的 sender。</param>
-        /// <param name="data">原样传给订阅者的事件数据。</param>
-        /// <param name="label">错误记录里显示的名字，由调用方预先拼好（例如 <c>Callback: MapChanged</c>）。</param>
+        /// <summary>Runs one subscriber: exceptions are reported through <see cref="CradleLoader.Errors.ErrorsAPI.Report"/> (with <paramref name="label"/> as context) without affecting other subscribers.</summary>
+        /// <param name="handler">Subscriber to run.</param>
+        /// <param name="sender">sender passed as is to the subscriber.</param>
+        /// <param name="data">Event data passed as is to the subscriber.</param>
+        /// <param name="label">Name shown in the error record, prebuilt by the caller (e.g. <c>Callback: MapChanged</c>).</param>
         internal static void Invoke<TData>(EventHandler<TData> handler, object sender, TData data, string label)
         {
             try

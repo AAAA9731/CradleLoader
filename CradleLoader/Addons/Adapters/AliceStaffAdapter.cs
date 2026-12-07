@@ -11,14 +11,14 @@ using CradleLoader.Addons.Definitions;
 namespace CradleLoader.Addons.Adapters
 {
     /// <summary>
-    /// 扩展杖在原版杖表（<c>CaneManager.OCane</c>）里的 CaneItem。数值来自定义；外观是 Res 图切出的图层（有图时），否则共用默认杖的图层；不读 PxlCane 图片文件。
+    /// CaneItem of an extended staff in the game's staff table (<c>CaneManager.OCane</c>). Values come from the definition; the look is layers cut from the Res image (when there is one), otherwise the default staff's layers; PxlCane image files are not read.
     /// </summary>
     internal static class AliceStaffAdapter
     {
         private static readonly Dictionary<string, CaneManager.CaneItem> custom =
             new Dictionary<string, CaneManager.CaneItem>(StringComparer.Ordinal);
 
-        /// <summary>把杖物品登记进原版杖表；同一个 key 复用已有的 CaneItem。杖表为空时先加载一次。</summary>
+        /// <summary>Registers a staff item in the game's staff table; reuses the existing CaneItem for the same key. Loads the table once first if it is empty.</summary>
         internal static void Register(NelItem item, ItemDefinition definition)
         {
             if (CaneManager.OCane == null)
@@ -40,8 +40,8 @@ namespace CradleLoader.Addons.Adapters
             cane.item_key = item.key;
             ApplyStats(cane, definition.Staff.Stats);
 
-            // 光球颜色和形状由 AliceStaffGlow 处理。ColSphere 给 magic_init_rope 动作里挥杖的拖尾（rodeff 图层）着色，用杖的颜色；
-            // 杖色是原版光球色 #BAF4FF 时取默认杖的粉色（#F7AFC8），与原版一致。
+            // Orb color and shape are handled by AliceStaffGlow. ColSphere colors the swing trail (rodeff layer) of the magic_init_rope motion with the staff color;
+            // when the staff color is the vanilla orb color #BAF4FF, it uses the default staff's pink (#F7AFC8), as the game does.
             uint argb = definition.Staff.ColorArgb;
             cane.ColSphere = (argb & 0xFFFFFFu) == 0xBAF4FFu
                 ? CaneManager.DefaultCane?.ColSphere ?? new Color32(0xF7, 0xAF, 0xC8, 0xFF)
@@ -49,16 +49,16 @@ namespace CradleLoader.Addons.Adapters
             AliceStaffGlow.Set(cane, definition.Staff);
             AliceStaffLook.Set(cane, definition.Staff.LookImage);
 
-            // 杖头的 X 偏移从默认杖的握点（cane_target_x）里扣掉。
+            // The staff head's X offset is subtracted from the default staff's grip point (cane_target_x).
             cane.cane_target_x = (CaneManager.DefaultCane?.cane_target_x ?? -48f) - definition.Staff.HeadX;
 
-            // 没有 PxlCane 图片，pxl_loaded 设为真，让原版按 AAImg 绘制。
+            // There is no PxlCane image; pxl_loaded is set true so the game draws from AAImg.
             cane.pxl_loaded = true;
             ApplyLook(cane);
             CaneManager.OCane[item.key] = cane;
         }
 
-        /// <summary>物品不是杖时调用，从原版杖表移除。</summary>
+        /// <summary>Called when the item is not a staff; removes it from the game's staff table.</summary>
         internal static void Unregister(string key)
         {
             if (key != null && custom.TryGetValue(key, out CaneManager.CaneItem cane))
@@ -73,18 +73,18 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>是否为扩展杖。</summary>
+        /// <summary>Whether it is an extended staff.</summary>
         internal static bool IsCustom(CaneManager.CaneItem cane) =>
             cane != null && custom.TryGetValue(cane.key, out CaneManager.CaneItem own) && own == cane;
 
-        /// <summary>按物品的原版 key 取扩展杖。</summary>
+        /// <summary>Gets an extended staff by the item's vanilla key.</summary>
         internal static bool TryGet(string itemKey, out CaneManager.CaneItem cane)
         {
             cane = null;
             return itemKey != null && custom.TryGetValue(itemKey, out cane);
         }
 
-        /// <summary>按原版 magiccane 表的字段写入 14 项数值；定义里没有的项写 null，原版按 ×1 处理（PrCaneEquip.setValue）。</summary>
+        /// <summary>Writes the 14 values by the fields of the game's magiccane table; items missing from the definition are written as null, which the game treats as ×1 (PrCaneEquip.setValue).</summary>
         private static void ApplyStats(CaneManager.CaneItem cane, IReadOnlyDictionary<string, float[]> stats)
         {
             foreach (AddonStaffStat stat in AddonStaffStats.All)
@@ -141,7 +141,7 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        // 复制默认杖的 PxC 和 AAImg；杖有自己的图时换成自己的图层。原版直接用 cane[ANGLE.m]，AAImg 为 null 时它是 null，画图会空引用。调用时机：Register、preparePxl、默认杖挂图（attachCaneImage）。
+        // Copies the default staff's PxC and AAImg; a staff with its own image swaps in its own layers. The game uses cane[ANGLE.m] directly, which is null when AAImg is null, and drawing null-refs. Called from Register, preparePxl, and when the default staff gets its image (attachCaneImage).
         private static void ApplyLook(CaneManager.CaneItem cane)
         {
             CaneManager.CaneItem def = CaneManager.DefaultCane;
@@ -156,7 +156,7 @@ namespace CradleLoader.Addons.Adapters
             }
         }
 
-        /// <summary>reloadScript 会新建 OCane，这里把扩展杖放回去。</summary>
+        /// <summary>reloadScript creates a new OCane; extended staves are put back here.</summary>
         private static void PublishAll()
         {
             if (CaneManager.OCane == null)
@@ -181,7 +181,7 @@ namespace CradleLoader.Addons.Adapters
                     return true;
                 }
 
-                // 扩展杖没有 PxlCane 图片，原版加载会找不到文件；跳过，返回 false（没有等待中的加载任务）。
+                // Extended staves have no PxlCane image, so the vanilla load would not find the file; skip it and return false (no pending load task).
                 ApplyLook(__instance);
                 __result = false;
                 return false;
@@ -191,7 +191,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(CaneManager.CaneItem), nameof(CaneManager.CaneItem.releasePxl))]
         private static class Patch_CaneItem_ReleasePxl_Addons
         {
-            // 扩展杖与默认杖共用 PxC（见 ApplyLook），释放会把默认杖的角色资源一起释放。
+            // Extended staves share PxC with the default staff (see ApplyLook); releasing it would release the default staff's character resources too.
             [HarmonyPrefix]
             private static bool Prefix(CaneManager.CaneItem __instance) => !IsCustom(__instance);
         }
@@ -199,7 +199,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(CaneManager.CaneItem), nameof(CaneManager.CaneItem.attachCaneImage))]
         private static class Patch_CaneItem_AttachCaneImage_Addons
         {
-            // 默认杖的图层在载入 Noel 的图（包括换装）时才挂上；扩展杖跟着换，免得手里是空图层或旧图层。
+            // The default staff's layers are attached only when Noel's images load (including outfit changes); extended staves follow so they are not left with empty or stale layers.
             [HarmonyPostfix]
             private static void Postfix(CaneManager.CaneItem __instance)
             {
@@ -218,7 +218,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(CaneManager.CaneItem), nameof(CaneManager.CaneItem.grab_shift_level))]
         private static class Patch_CaneItem_GrabShiftLevel_Addons
         {
-            // 原版按各角度图片宽度与主图宽度的比例放大杖头位置。扩展杖的图带边距，比例不对，改用默认杖的比例。
+            // The game scales the staff head position by the ratio of each angle's image width to the main image width. Extended staff images have margins, so the ratio is off; use the default staff's ratio instead.
             [HarmonyPrefix]
             private static bool Prefix(CaneManager.CaneItem __instance, CaneManager.ANGLE t, ref float __result)
             {
@@ -246,14 +246,14 @@ namespace CradleLoader.Addons.Adapters
             [HarmonyPrefix]
             private static void Prefix(ref Func<CaneManager.CaneItem, bool> FD_available)
             {
-                // 铁匠铺（UiEvCaneForge）的杖列表按每根杖已载入的图片绘制；扩展杖不走 PxlCane 载入，这里排除。
+                // The blacksmith's (UiEvCaneForge) staff list draws each staff's loaded images; extended staves do not go through PxlCane loading and are excluded here.
                 Func<CaneManager.CaneItem, bool> original = FD_available;
                 FD_available = cane => !IsCustom(cane) && (original == null || original(cane));
             }
         }
 
-        // 扩展杖的 id 都是 65535。读档时找不到物品的条目不读后面的 20 字节，存档会错位，所以写档时把扩展杖临时移出 OCane，整条不写。
-        // 这 20 字节（5 个 int）是杖各级的伤害累计（Aapplied_damage）。
+        // Extended staves all have id 65535. On load, an entry whose item is not found skips reading the following 20 bytes, which would misalign the save, so extended staves are temporarily taken out of OCane while saving and not written at all.
+        // These 20 bytes (5 ints) are the staff's accumulated damage per level (Aapplied_damage).
         [HarmonyPatch(typeof(CaneManager), nameof(CaneManager.writeBinaryTo))]
         private static class Patch_CaneManager_WriteBinaryTo_Addons
         {
@@ -295,7 +295,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPatch(typeof(M2PrSkill), nameof(M2PrSkill.switchCane), new[] { typeof(NelItem), typeof(int), typeof(bool) })]
         private static class Patch_M2PrSkill_SwitchCaneItem_Addons
         {
-            // 读档时装着的杖找不到物品（提供它的模组被移除）会传 null，原版取 Itm.key 空引用；改成装默认杖。
+            // When the equipped staff's item is not found on load (the mod providing it was removed), null is passed and the game null-refs on Itm.key; equip the default staff instead.
             [HarmonyPrefix]
             private static bool Prefix(M2PrSkill __instance, NelItem Itm, bool binary_loading)
             {

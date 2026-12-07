@@ -46,7 +46,7 @@ public sealed class CaiBehaviorParameter
     [JsonProperty("type")]
     public string Type { get; set; } = "string";
 
-    /// <summary>参数的缺省值，对应 behaviorAttributes 里这一项的 default。</summary>
+    /// <summary>Default value of the parameter: the default of this entry in behaviorAttributes.</summary>
     [JsonProperty("default")]
     public JToken? Default { get; set; }
 

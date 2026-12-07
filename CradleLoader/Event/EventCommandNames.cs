@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace CradleLoader.Events
 {
     /// <summary>
-    /// 原版事件命令名：<c>EvtRead</c> 系列处理器、<c>EV.readOneLine</c> 和它调用的事件行解析（<c>readEvLine*</c>、<c>makeFromEvent</c>）里的
-    /// case 标签，0.29 与 0.30 的并集，外加内置命令。模组命令不能与它们同名。原版更新后按反编译源码重新提取。
+    /// Vanilla event command names: case labels in the <c>EvtRead</c> handlers, <c>EV.readOneLine</c> and the event line parsing it calls (<c>readEvLine*</c>, <c>makeFromEvent</c>),
+    /// the union of 0.29 and 0.30, plus the built-in commands. Mod commands must not use these names. Re-extract from the decompiled source after a game update.
     /// </summary>
     internal static class EventCommandNames
     {
@@ -117,7 +117,7 @@ namespace CradleLoader.Events
                 "WM_CHANGE_SAVE_NIGHT_PROGRESS",
         };
 
-        /// <summary>key 必须已是大写。</summary>
+        /// <summary>key must already be upper case.</summary>
         internal static bool IsReserved(string key)
         {
             return key == TxLoad || key == PicLoad || key == RecipeUnlock || Vanilla.Contains(key);

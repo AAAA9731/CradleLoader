@@ -29,7 +29,7 @@ namespace CradleLoader.Addons.Adapters
                 return true;
             }
 
-            // 菜单探测可用性时不传 Usr（UiItemManageBox、UseItemSelector），图鉴传 Pr == null（UiFieldGuide）；两者都非 null 才是实际使用。
+            // Menus probing usability pass no Usr (UiItemManageBox, UseItemSelector), the guide passes Pr == null (UiFieldGuide); only both non-null is a real use.
             bool probe = Pr == null || Usr == null;
             if (AddonRuntime.TryExecuteCustomItem(__instance.key, grade, probe, out int customResult))
             {
@@ -37,8 +37,8 @@ namespace CradleLoader.Addons.Adapters
                 return false;
             }
 
-            // 探测时原版照常执行，挂在原版物品上的 Overlay 只在实际使用时执行。
-            // 有 UseEffect 的扩展物品同样走原版 Use，执行后由 CustomVanillaUse 接着跑 OnUse。
+            // On a probe the game runs as usual; Overlays attached to vanilla items run only on real use.
+            // Extended items with a UseEffect also go through vanilla Use, and CustomVanillaUse runs OnUse after it.
             if (!probe)
             {
                 __state = (object)AddonRuntime.BeginCustomVanillaUse(__instance.key, grade)
@@ -67,7 +67,7 @@ namespace CradleLoader.Addons.Adapters
         [HarmonyPostfix]
         private static void Postfix(NelItem __instance, ref bool __result)
         {
-            // 杖是装备；食物和宝箱不强制可用，保留原版的判断。
+            // Staves are equipment; food and chests are not forced usable and keep the vanilla check.
             if (!__result && __instance != null && !__instance.is_cane && !__instance.is_food && !__instance.is_reelmbox
                 && AddonRuntime.IsCustomNativeItem(__instance.key))
             {
@@ -76,7 +76,7 @@ namespace CradleLoader.Addons.Adapters
         }
     }
 
-    // 原版物品只有 VALUE、VALUE2、VALUE3 三个数值，扩展物品每个效果一个。这里返回新数组，不改原版共用的缓冲。
+    // Vanilla items have only three values, VALUE, VALUE2, VALUE3; extended items have one per effect. Returns a new array and leaves the shared vanilla buffer alone.
     [HarmonyPatch(typeof(NelItem), "BufSetFloat")]
     internal static class Patch_NelItem_BufSetFloat_Addons
     {

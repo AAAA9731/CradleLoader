@@ -3,26 +3,26 @@
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 标在 <see cref="ICUI"/> 实现上：按 <see cref="ICUI.Name"/> 注册成共享实例。需要公开的无参构造函数。
-    /// 生成代码传 .cui 的文件名：启动时只登记名字，第一次按名字取（Get、Show、菜单入口）时才创建实例和视图模型，
-    /// 那时模组的设置、游戏资源都好了。不传文件名（手写的类）时启动时就创建。
+    /// Put on an <see cref="ICUI"/> implementation to register it as a shared instance under <see cref="ICUI.Name"/>. Needs a public parameterless constructor.
+    /// Generated code passes the .cui file name: startup only records the name, and the instance and view model are created on the first lookup by name (Get, Show, menu entry),
+    /// when the mod's settings and game assets are ready. Without a file name (hand-written classes) the instance is created at startup.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
     public sealed class CUIAutoRegistrationAttribute : Attribute
     {
-        /// <summary>手写的 <see cref="ICUI"/> 用：启动时就创建实例并按 <see cref="ICUI.Name"/> 注册。</summary>
+        /// <summary>For hand-written <see cref="ICUI"/>: creates the instance at startup and registers it under <see cref="ICUI.Name"/>.</summary>
         public CUIAutoRegistrationAttribute()
         {
         }
 
-        /// <summary>生成代码用：启动时只登记名字，第一次按名字取时才创建实例。</summary>
-        /// <param name="fileName">.cui 的文件名（不带扩展名），名字是"模组 Id/文件名"。</param>
+        /// <summary>For generated code: startup only records the name; the instance is created on the first lookup by name.</summary>
+        /// <param name="fileName">The .cui file name (without extension); the name is "mod Id/file name".</param>
         public CUIAutoRegistrationAttribute(string fileName)
         {
             FileName = fileName;
         }
 
-        /// <summary>.cui 的文件名；为 null 时启动时就创建实例。</summary>
+        /// <summary>The .cui file name; when null the instance is created at startup.</summary>
         public string FileName { get; }
     }
 }

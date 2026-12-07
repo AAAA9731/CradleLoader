@@ -9,16 +9,16 @@ using Newtonsoft.Json.Linq;
 
 namespace CradleLoader.AI.Authoring;
 
-/// <summary>.cai 的读写，用 Newtonsoft.Json（游戏里是游戏自带的那份）。文档里有不认识的属性时报错。</summary>
+/// <summary>Reads and writes .cai with Newtonsoft.Json (in the game, the copy shipped with the game). Unknown properties in a document are errors.</summary>
 public static class CaiJson
 {
-    // JsonSerializer.Create 不套用 JsonConvert.DefaultSettings。
+    // JsonSerializer.Create does not apply JsonConvert.DefaultSettings.
     static readonly JsonSerializer Serializer = JsonSerializer.Create(new JsonSerializerSettings
     {
         MissingMemberHandling = MissingMemberHandling.Error,
         NullValueHandling = NullValueHandling.Ignore,
         ObjectCreationHandling = ObjectCreationHandling.Replace,
-        // 端口值里像日期的字符串保持字符串。
+        // Date-like strings in port values stay strings.
         DateParseHandling = DateParseHandling.None,
         MaxDepth = 128,
         CheckAdditionalContent = true,

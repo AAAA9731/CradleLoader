@@ -8,54 +8,54 @@ namespace CradleLoader
         public static partial class Game
         {
             /// <summary>
-            /// 剧情进度：具名全局旗标（原版 GFB）、具名全局计数器（GFC）、剧情标记（SF）和主进度（PVV）。
-            /// 都会写进存档，不随场景、事件或地图切换回滚；写入方法返回是否实际写入。
+            /// Story progress: named global flags (the game's GFB), named global counters (GFC), story flags (SF) and main progress (PVV).
+            /// All are written to the save and do not roll back on scene, event or map changes; write methods return whether they actually wrote.
             /// </summary>
             /// <remarks>
-            /// GFB、GFC 底层是位数组，键名经名字表映射到下标，没登记的键会落到不确定的下标、踩坏别的旗标，所以写入方法先查键名，未定义时不写。
-            /// SF 是字符串键字典，没有这个限制；SF 的任何改动（不论谁改）都发 <c>CLAPI.Game.Callbacks.StoryFlagChanged</c>。
+            /// GFB and GFC are bit arrays underneath, with key names mapped to indices through a name table; an unregistered key lands on an undefined index and corrupts other flags, so write methods check the key name first and do not write when it is undefined.
+            /// SF is a string-keyed dictionary without that restriction; any change to SF (by anyone) publishes <c>CLAPI.Game.Callbacks.StoryFlagChanged</c>.
             /// </remarks>
             public static class Progress
             {
-                /// <summary>判断全局旗标系统是否已经初始化；读档之前它是空的，读写都不生效。</summary>
+                /// <summary>Whether the global flag system is initialized; it is empty before a load, and reads and writes have no effect.</summary>
                 public static bool IsReady => GF.initted;
 
-                // ---- 具名全局旗标（原版 GFB）----
+                // ---- Named global flags (the game's GFB) ----
 
-                /// <summary>当前游戏版本是否定义了这个旗标键名。</summary>
+                /// <summary>Whether the current game version defines this flag key name.</summary>
                 public static bool IsFlagDefined(string key) => !string.IsNullOrEmpty(key) && GF.Onamed_b.ContainsKey(key);
 
-                /// <summary>读取具名全局旗标；键名未定义时返回 <c>false</c>。</summary>
+                /// <summary>Reads a named global flag; <c>false</c> when the key name is undefined.</summary>
                 public static bool GetFlag(string key)
                     => IsFlagDefined(key) && IsReady && GF.getB(key);
 
-                /// <summary>写入具名全局旗标并返回是否实际写入；键名未定义时不写，返回 <c>false</c>。</summary>
+                /// <summary>Writes a named global flag and returns whether it was actually written; when the key name is undefined nothing is written and <c>false</c> is returned.</summary>
                 public static bool SetFlag(string key, bool value)
                     => IsFlagDefined(key) && IsReady && Run(() => GF.setB(key, value));
 
-                // ---- 具名全局计数器（原版 GFC）----
+                // ---- Named global counters (the game's GFC) ----
 
-                /// <summary>当前游戏版本是否定义了这个计数器键名。</summary>
+                /// <summary>Whether the current game version defines this counter key name.</summary>
                 public static bool IsCounterDefined(string key) => !string.IsNullOrEmpty(key) && GF.Onamed_c.ContainsKey(key);
 
-                /// <summary>读取具名全局计数器；键名未定义时返回 <c>0</c>。计数器在原版是无符号的。</summary>
+                /// <summary>Reads a named global counter; <c>0</c> when the key name is undefined. Counters are unsigned in the game.</summary>
                 public static uint GetCounter(string key)
                     => IsCounterDefined(key) && IsReady ? GF.getC(key) : 0u;
 
-                /// <summary>写入具名全局计数器并返回是否实际写入；键名未定义时不做任何事。</summary>
+                /// <summary>Writes a named global counter and returns whether it was actually written; does nothing when the key name is undefined.</summary>
                 public static bool SetCounter(string key, uint value)
                     => IsCounterDefined(key) && IsReady && Run(() => GF.setC(key, value));
-                // ---- 剧情标记（原版 SF）----
+                // ---- Story flags (the game's SF) ----
 
-                /// <summary>读取剧情标记的整数值；键不存在时返回 <c>0</c>。剧情标记的键不需要预先定义。</summary>
+                /// <summary>Reads a story flag's integer value; <c>0</c> when the key does not exist. Story flag keys need not be predefined.</summary>
                 public static int GetStoryFlag(string key)
                     => string.IsNullOrEmpty(key) || COOK.Osf == null ? 0 : COOK.getSF(key);
 
                 /// <summary>
-                /// 写入剧情标记并返回是否实际写入；改动会发 <c>CLAPI.Game.Callbacks.StoryFlagChanged</c>。
-                /// 原版按字节存，写入前把值夹到 0–255，超出的会悄悄变成边界值，所以这里直接拒绝，不写入。
+                /// Writes a story flag and returns whether it was actually written; the change publishes <c>CLAPI.Game.Callbacks.StoryFlagChanged</c>.
+                /// The game stores it as a byte and clamps the value to 0–255 before writing, so out-of-range values would silently become the bound; here they are rejected and not written.
                 /// </summary>
-                /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="value"/> 不在 0–255 之间。</exception>
+                /// <exception cref="System.ArgumentOutOfRangeException"><paramref name="value"/> is not within 0–255.</exception>
                 public static bool SetStoryFlag(string key, int value)
                 {
                     if (value < 0 || value > 255)
@@ -66,16 +66,16 @@ namespace CradleLoader
                     return !string.IsNullOrEmpty(key) && COOK.Osf != null && Run(() => COOK.setSF(key, value));
                 }
 
-                // ---- 主进度（原版 PVV）----
+                // ---- Main progress (the game's PVV) ----
 
-                /// <summary>推进主进度并返回是否实际写入。</summary>
+                /// <summary>Advances main progress and returns whether it was actually written.</summary>
                 /// <remarks>
-                /// 固定按非绝对方式调用原版 <c>PVV</c>。<c>PVV_ABSOLUTE</c> 走同一个方法的第二个参数，含义没有验证过，不开放。
+                /// Always calls the game's <c>PVV</c> in non-absolute mode. <c>PVV_ABSOLUTE</c> uses the same method's second parameter; its meaning is unverified, so it is not exposed.
                 /// </remarks>
                 public static bool SetMainProgress(int value)
                     => value >= 0 && IsReady && Run(() => GF.setPVV(value, false));
 
-                /// <summary>把一次写入包成表达式：写完返回 <c>true</c>，原版的异常原样抛出。</summary>
+                /// <summary>Wraps a write as an expression: returns <c>true</c> after writing; vanilla exceptions propagate as is.</summary>
                 static bool Run(System.Action write)
                 {
                     write();

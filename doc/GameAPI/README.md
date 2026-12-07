@@ -1,13 +1,13 @@
 # Game API
 
-`CLAPI.Game` 是模组访问游戏本体的入口。模组拿到的就是原版对象（`PR`、`NelEnemy`、`M2Attackable`、`Map2d`、`ItemStorage`、
-`NelItem`、`UiGameMenu`、`EvReader`、`ENHA.Enhancer`、`PrSkill`、`StoreManager`……），原版一行就能做的事直接调原版。
-CradleLoader 只提供两样：
+`CLAPI.Game` is the entry point for mods to reach the game itself. Mods get the vanilla objects directly (`PR`, `NelEnemy`, `M2Attackable`, `Map2d`, `ItemStorage`,
+`NelItem`, `UiGameMenu`, `EvReader`, `ENHA.Enhancer`, `PrSkill`, `StoreManager`, ...); anything vanilla does in one line, call vanilla directly.
+CradleLoader provides only two things:
 
-- 原版没有的"发生了什么"事件：全部是 `CLAPI.Game.Callbacks` 上的静态事件，负荷字段是原版对象；
-- 少数原版做起来麻烦或要绕坑的静态操作（找根对象、换图、天气、插件启用、技能启用、多币种、BGM……）。
+- "Something happened" events that vanilla does not have: all of them are static events on `CLAPI.Game.Callbacks`, with vanilla objects as payload fields;
+- A few static operations that are tedious or full of pitfalls in vanilla (finding root objects, changing maps, weather, enabling plugins, enabling skills, multiple currencies, BGM, ...).
 
-逐成员的签名和约定见 [GameAPI-Spec.csv](GameAPI-Spec.csv)。
+See [GameAPI-Spec.csv](GameAPI-Spec.csv) for per-member signatures and contracts.
 
 ```csharp
 PR player = CLAPI.Game.World.CurrentPlayer;
@@ -26,86 +26,86 @@ CLAPI.Game.Callbacks.MapChanged += (_, e) =>
 {
     if (e.Current != null)
     {
-        Logger.LogInfo($"进入 {e.Current.key}");
+        Logger.LogInfo($"Entered {e.Current.key}");
     }
 };
 
-// 原来挂在实例上的事件也是静态的，按对象自己过滤。
-CLAPI.Game.Callbacks.PlayerDied += (_, e) => Logger.LogInfo("玩家倒下了");
+// Events that vanilla raises on instances are static too; filter by the object yourself.
+CLAPI.Game.Callbacks.PlayerDied += (_, e) => Logger.LogInfo("Player went down");
 CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
 {
     if (e.Target is NelEnemy enemy)
     {
-        Logger.LogInfo($"{enemy.key} 扣了 {e.Amount}");
+        Logger.LogInfo($"{enemy.key} lost {e.Amount}");
     }
 };
 ```
 
-## 静态入口
+## Static entry points
 
-| 分组 | 内容 |
+| Group | Contents |
 | --- | --- |
-| `Input` | 按游戏动作查询按键（跟随改键）、方向 |
-| `Assets` | 资源是否就绪（`IsReady`）、就绪后执行（`WhenReady`） |
-| `Localization` | 当前语言 |
-| `World` | 当前玩家和地图、换图、天气、昼夜、危险度、黑暗区域开关 |
-| `Items` | 按键名取物品定义 |
-| `Inventory` | 主物品栏（其余容器直接取原版 `IMNG`） |
-| `Menu` | 游戏菜单是否打开、当前菜单、请求打开、添加自定义分类 |
-| `Events` | 启动事件、切换事件 |
-| `Quests` | 任务追踪器、按键名取任务、进度、移除 |
-| `Economy` | 多币种余额、加钱、扣钱 |
-| `Audio`、`Audio.Bgm` | 播放音效；背景音乐 |
-| `Enhancers` | 按键名取插件、槽位、获得/移除/启用 |
-| `Skills` | 按键名取技能、获得/移除/启用/操作方式 |
-| `Progress` | 剧情进度、具名旗标、具名计数器、剧情标记 |
-| `Save` | 请求原版自动存档（模组自己的存档数据走 `CLAPI.Save`） |
-| `Stores` | 按键名取商店 |
-| `Callbacks` | 53 个静态事件 |
+| `Input` | Query keys by game action (follows rebinding), direction |
+| `Assets` | Whether assets are ready (`IsReady`), run once ready (`WhenReady`) |
+| `Localization` | Current language |
+| `World` | Current player and map, map change, weather, day/night, danger level, dark area toggle |
+| `Items` | Get item definitions by key |
+| `Inventory` | Main inventory (for other containers use vanilla `IMNG` directly) |
+| `Menu` | Whether the game menu is open, current menu, request opening, add custom categories |
+| `Events` | Start events, switch events |
+| `Quests` | Quest tracker, get quests by key, progress, remove |
+| `Economy` | Balances of multiple currencies, add money, spend money |
+| `Audio`, `Audio.Bgm` | Play sound effects; background music |
+| `Enhancers` | Get plugins by key, slots, obtain/remove/enable |
+| `Skills` | Get skills by key, obtain/remove/enable/control type |
+| `Progress` | Story progress, named flags, named counters, story flags |
+| `Save` | Request a vanilla autosave (mods' own save data goes through `CLAPI.Save`) |
+| `Stores` | Get stores by key |
+| `Callbacks` | 53 static events |
 
-## 规则
+## Rules
 
-- **做不到返回 `false` / `null`**：世界还没建好（标题画面、读档中）、原版拒绝时，操作返回 `false` 或 `null`，查询返回空值或零值。
-- **参数错抛 `ArgumentException`**：改动类操作的空键名、本版本没有的地图、未定义的枚举值、负数量等（含 `ArgumentNullException`、`ArgumentOutOfRangeException`）。
-  按键名查询（`Items.Find`、`Quests.Find`、`Skills.Find`、`Enhancers.Find`、`Stores.Find`）把空键名当作找不到，返回 `null`。
-- **原版异常原样抛出**：CradleLoader 不拦截、不吞掉原版代码抛的异常。
-- **对象有效性自己判断**：没有 `IsValid`，也没有失效异常。Unity 对象（`M2Mover` 一族）被销毁后 `== null` 为真；
-  角色对象由原版对象池复用，`Map2d` 重新打开时也是同一个对象，所以跨地图持有原版对象时，订阅 `MapChanged` / `MapClosed` / `WorldEnded` 自己清理。
-- **两个游戏版本**：CradleLoader 按游戏版本各编译一份，两份的公开签名完全一致。原版类型的成员在两个版本里可能不同，
-  模组直接引用游戏程序集；一个 `.cmod` 只对应一个游戏版本（About.xml 的 `<GameVersion>`），要支持两个版本就各打一个包。
+- **Return `false` / `null` when it cannot be done**: when the world is not built yet (title screen, loading a save) or vanilla refuses, operations return `false` or `null`, and queries return empty or zero values.
+- **Throw `ArgumentException` for bad arguments**: empty keys for modifying operations, maps that do not exist in this version, undefined enum values, negative amounts, etc. (including `ArgumentNullException`, `ArgumentOutOfRangeException`).
+  Lookups by key (`Items.Find`, `Quests.Find`, `Skills.Find`, `Enhancers.Find`, `Stores.Find`) treat an empty key as not found and return `null`.
+- **Vanilla exceptions propagate unchanged**: CradleLoader does not intercept or swallow exceptions thrown by vanilla code.
+- **Check object validity yourself**: there is no `IsValid` and no invalidation exception. Unity objects (the `M2Mover` family) compare `== null` as true after being destroyed;
+  character objects are reused by vanilla object pools, and `Map2d` is the same object when reopened, so when holding vanilla objects across maps, subscribe to `MapChanged` / `MapClosed` / `WorldEnded` and clean up yourself.
+- **Two game versions**: CradleLoader is built once per game version, and both builds have identical public signatures. Members of vanilla types may differ between the two versions;
+  mods reference the game assemblies directly, and one `.cmod` targets one game version (`<GameVersion>` in About.xml); to support both versions, build one package for each.
 
-## 回调
+## Callbacks
 
-- 都是 C# 静态事件（`EventHandler<T>`），`sender` 为 `null`，不会自动退订，模组卸载时自己 `-=`。
-- **同步派发**：事件在原版写入的那一刻、在原版调用栈里当场调用订阅者，负荷里的原版对象此刻一定还活着。
-  代价是订阅者跑在原版流程中间：不要在回调里做重活，不要在回调里再触发同一类事件；需要等原版流程跑完再做的事，自己排到下一帧。
-- 每个订阅者单独 `try/catch`，异常记进错误日志，不影响其它订阅者，也不打断原版流程。
-- "值变化"类事件（余额、语言、音量、天气、BGM、插件、技能、角色状态……）在原版写入方法退出时比对前后值，变了才发；
-  新游戏、读档整体重建世界期间的变化不发布。
-- **世界生命周期**：`WorldStarted`（`IsFromSave` 区分新游戏与读档，游戏菜单里读档也算）在存档、背包就位后发一次，
-  地图随后打开：这时玩家还没进地图，`World.CurrentPlayer` 为 `null`；玩家在地图打开之后才放进地图，打开新图的那次 `MapChanged` 里也可能还是 `null`，
-  要碰玩家时先判空，为 `null` 就等下一帧再试；
-  `WorldEnded` 在回标题或菜单里读档、丢掉当前世界之前发，与 `WorldStarted` 成对。
-- **地图**：`MapChanged` 切一次图发两次——先 (旧图, `null`) 再 (`null`, 新图)；打开那一次发生在原版切图流程中间，玩家可能还没落位。
-  `MapClosed` 对任一地图（含子地图）关闭都发。
-- **剧情事件**：`EventOpened` / `EventClosed` 成对，负荷是原版 `EvReader`。原版正常演完与被停止、被切换走的是同一个出口，事件负荷里不区分。
-- **任务**：`QuestRemoved` 只在真的删掉进度行时发；`Quests.Remove(key, alsoFinished)` 与原版 `QuestTracker.remove` 同义——
-  总是从进行中列表删，`alsoFinished` 为真时连已完成列表也删。
+- All are C# static events (`EventHandler<T>`) with `sender` set to `null`; they are never unsubscribed automatically, so `-=` yourself when the mod unloads.
+- **Synchronous dispatch**: subscribers are called right when vanilla writes the value, inside the vanilla call stack, so vanilla objects in the payload are guaranteed to be alive at that moment.
+  The cost is that subscribers run in the middle of vanilla logic: do not do heavy work in a callback, and do not trigger the same kind of event again from it; queue work that must wait for vanilla to finish to the next frame yourself.
+- Each subscriber gets its own `try/catch`; exceptions go to the error log and affect neither other subscribers nor vanilla logic.
+- "Value changed" events (balance, language, volume, weather, BGM, plugins, skills, character state, ...) compare the old and new values when the vanilla write method exits, and fire only if the value changed;
+  changes made while a new game or a loaded save rebuilds the whole world are not published.
+- **World lifecycle**: `WorldStarted` (`IsFromSave` tells a new game from a loaded save; loading from the game menu counts too) fires once after the save and inventory are in place,
+  and the map opens afterwards: at that point the player is not in the map yet and `World.CurrentPlayer` is `null`; the player is placed after the map opens, so it may still be `null` in the `MapChanged` for the newly opened map.
+  Null-check before touching the player, and retry on the next frame if it is `null`;
+  `WorldEnded` fires before the current world is discarded on returning to the title or loading a save from the menu, paired with `WorldStarted`.
+- **Maps**: `MapChanged` fires twice per map change: first (old map, `null`), then (`null`, new map); the opening one happens in the middle of the vanilla map change, and the player may not be in position yet.
+  `MapClosed` fires when any map (including submaps) closes.
+- **Story events**: `EventOpened` / `EventClosed` come in pairs, with the vanilla `EvReader` as payload. Vanilla uses the same exit for finishing normally, being stopped and being switched away, so the event payload does not distinguish them.
+- **Quests**: `QuestRemoved` fires only when a progress row is actually removed; `Quests.Remove(key, alsoFinished)` means the same as vanilla `QuestTracker.remove`:
+  it always removes from the active list, and also from the finished list when `alsoFinished` is true.
 
-## 菜单
+## Menus
 
-| 要做的事 | 用 |
+| Task | Use |
 | --- | --- |
-| 游戏菜单是否打开、当前菜单 | `CLAPI.Game.Menu.IsOpen`、`CLAPI.Game.Menu.Current`（原版 `UiGameMenu`） |
-| 打开游戏菜单 | `CLAPI.Game.Menu.Open()` |
-| 关闭游戏菜单 | `CLAPI.Game.Menu.Current?.deactivate()` |
-| 往游戏菜单里加分类 | `CLAPI.Game.Menu.AddCategory(...)` |
-| 标题菜单加按钮；点下后打开窗口的按钮（取消走游戏的取消键，跟随改键与手柄，文字输入时不算） | `CLAPI.MainMenu.AddButton(...)`；`CLAPI.MainMenu.AddWindowButton(name, new MainMenuWindow(open, isOpen, onCancel))` |
-| 游戏动作里的取消（跟随改键） | `CLAPI.Game.Input.WasPressed(GameInputAction.Cancel)` |
+| Whether the game menu is open, current menu | `CLAPI.Game.Menu.IsOpen`, `CLAPI.Game.Menu.Current` (vanilla `UiGameMenu`) |
+| Open the game menu | `CLAPI.Game.Menu.Open()` |
+| Close the game menu | `CLAPI.Game.Menu.Current?.deactivate()` |
+| Add a category to the game menu | `CLAPI.Game.Menu.AddCategory(...)` |
+| Add a button to the title menu; a button that opens a window (cancel uses the game's cancel key, follows rebinding and gamepad, ignored during text input) | `CLAPI.MainMenu.AddButton(...)`; `CLAPI.MainMenu.AddWindowButton(name, new MainMenuWindow(open, isOpen, onCancel))` |
+| Cancel among game actions (follows rebinding) | `CLAPI.Game.Input.WasPressed(GameInputAction.Cancel)` |
 
-`Open` 走原版的打开流程。请求被接受后、菜单真正打开之前，`IsOpen` 为 `false`、`Current` 为 `null`，真正打开以 `Callbacks.GameMenuOpened` 为准。
+`Open` goes through the vanilla opening logic. After the request is accepted and before the menu actually opens, `IsOpen` is `false` and `Current` is `null`; rely on `Callbacks.GameMenuOpened` for when it really opens.
 
-## 让特效跟着原版角色
+## Making effects follow vanilla characters
 
-`Drawing.MapDrawTargets.Of(mover)` 把原版 `M2Mover`（含 `PR`、`NelEnemy`）接成 `IMapDrawTarget`，交给特效等按目标定位；
-角色被销毁或离开当前地图后，目标报告"不可用"。
+`Drawing.MapDrawTargets.Of(mover)` wraps a vanilla `M2Mover` (including `PR` and `NelEnemy`) as an `IMapDrawTarget` for effects and other target-positioned things;
+once the character is destroyed or leaves the current map, the target reports "unavailable".

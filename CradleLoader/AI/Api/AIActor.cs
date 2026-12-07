@@ -10,18 +10,18 @@ using UnityEngine;
 namespace CradleLoader.AI;
 
 /// <summary>
-/// 挂在一个原版躯体（M2Attackable 或原版 M2EventItem NPC）上的行为树实例。
-/// 行为树在宿主每帧的 <c>runPre</c> 里按宿主 TS 步进，暂停、事件、被动反应期间不步进。
+/// A behavior tree instance attached to a vanilla body (an M2Attackable or a vanilla M2EventItem NPC).
+/// The tree steps in the host's <c>runPre</c> every frame, scaled by the host's TS; it does not step while paused, in an event, or during a passive reaction.
 /// </summary>
 public class AIActor
 {
     /// <summary>
-    /// 行为树内的时间单位是秒。游戏固定 60fps（<c>Application.targetFrameRate = 60</c>），
-    /// 宿主 TS 的 1 单位即 1 帧 = 1/60 秒，步进时按此换算。
+    /// Time inside the behavior tree is in seconds. The game runs at a fixed 60 fps (<c>Application.targetFrameRate = 60</c>),
+    /// so 1 unit of the host's TS is 1 frame = 1/60 s; stepping converts with that.
     /// </summary>
     internal const float SecondsPerStep = 1f / 60f;
 
-    // 只存覆盖（AttachBehavior 传入的和 SetBehaviorParameter 设的），不含 .cai 默认值；热重载时只把这些带过去，改过的默认值才会生效。
+    // Holds only overrides (passed to AttachBehavior or set by SetBehaviorParameter), not .cai defaults; hot reload carries only these over, so edited defaults take effect.
     readonly Dictionary<string, object?> behaviorParameters = new Dictionary<string, object?>(StringComparer.Ordinal);
     readonly IAiBody body;
     M2Attackable? target;
@@ -36,66 +36,66 @@ public class AIActor
     }
 
     /// <summary>
-    /// 躯体还在（未销毁、未 destruct）、所在地图没关闭、也没被解除。地图关闭时挂在它上面的 actor 由 <see cref="AIActorRegistry"/> 释放。
+    /// The body still exists (not destroyed or destructed), its map is not closed, and it has not been detached. When a map closes, <see cref="AIActorRegistry"/> releases the actors on it.
     /// </summary>
     public bool IsValid => !detached && body.IsValid;
 
-    /// <summary>M2Attackable 躯体；原版 M2EventItem NPC 返回 null。</summary>
+    /// <summary>The M2Attackable body; null for vanilla M2EventItem NPCs.</summary>
     public M2Attackable? Character => IsValid ? body.Attackable : null;
-    /// <summary>躯体所在的地图（挂上时绑定）；actor 失效时为 <c>null</c>。</summary>
+    /// <summary>The map the body is on (bound when attached); <c>null</c> when the actor is invalid.</summary>
     public Map2d? Map => IsValid ? body.Map : null;
 
-    /// <summary>躯体的阵营，判定规则见 <c>AIAPI.Factions.Of</c>。躯体失效时为 neutral。</summary>
+    /// <summary>The body's faction; see <c>AIAPI.Factions.Of</c> for the rules. neutral when the body is invalid.</summary>
     public string Faction => IsValid ? AiFactions.Of(Mover) : AiFactions.Neutral;
 
-    /// <summary>创建时绑定的地图，不看有效性；地图关闭时注册表据此找出要释放的 actor。</summary>
+    /// <summary>Map bound at creation, regardless of validity; when a map closes the registry uses it to find the actors to release.</summary>
     internal Map2d? BoundMap => body.Map;
     internal M2Mover Mover => body.Mover;
 
-    /// <summary>躯体的 x 坐标，即原版 <c>M2Mover.x</c>，地图坐标（单位格）；失效时为 0。</summary>
+    /// <summary>X coordinate of the body, the game's <c>M2Mover.x</c>, in map coordinates (tiles); 0 when invalid.</summary>
     public float X => IsValid ? body.X : 0f;
-    /// <summary>躯体的 y 坐标，即原版 <c>M2Mover.y</c>，地图坐标（单位格）；失效时为 0。</summary>
+    /// <summary>Y coordinate of the body, the game's <c>M2Mover.y</c>, in map coordinates (tiles); 0 when invalid.</summary>
     public float Y => IsValid ? body.Y : 0f;
-    /// <summary>横向速度，即原版 <c>M2Mover.vx</c>，单位格/帧；失效时为 0。</summary>
+    /// <summary>Horizontal velocity, the game's <c>M2Mover.vx</c>, in tiles/frame; 0 when invalid.</summary>
     public float VelocityX => IsValid ? body.VelocityX : 0f;
-    /// <summary>纵向速度，即原版 <c>M2Mover.vy</c>，单位格/帧；失效时为 0。</summary>
+    /// <summary>Vertical velocity, the game's <c>M2Mover.vy</c>, in tiles/frame; 0 when invalid.</summary>
     public float VelocityY => IsValid ? body.VelocityY : 0f;
-    /// <summary>躯体碰撞箱的宽，单位格，即原版半宽 <c>M2Mover.sizex</c> 的两倍；碰撞箱以 <see cref="X"/>、<see cref="Y"/> 为中心。</summary>
+    /// <summary>Width of the body's hitbox in tiles: twice the game's half-width <c>M2Mover.sizex</c>; the hitbox is centered on <see cref="X"/>, <see cref="Y"/>.</summary>
     public float Width => IsValid ? body.Width : 0f;
-    /// <summary>躯体碰撞箱的高，单位格，即原版半高 <c>M2Mover.sizey</c> 的两倍；碰撞箱以 <see cref="X"/>、<see cref="Y"/> 为中心。</summary>
+    /// <summary>Height of the body's hitbox in tiles: twice the game's half-height <c>M2Mover.sizey</c>; the hitbox is centered on <see cref="X"/>, <see cref="Y"/>.</summary>
     public float Height => IsValid ? body.Height : 0f;
-    /// <summary>躯体当前朝向（原版 <c>is_right</c>）；失效时为 <see cref="GameFacing.Right"/>。</summary>
+    /// <summary>The body's current facing (the game's <c>is_right</c>); <see cref="GameFacing.Right"/> when invalid.</summary>
     public GameFacing Facing => (!IsValid || body.IsRight) ? GameFacing.Right : GameFacing.Left;
-    /// <summary>当前体力；原版 NPC（<c>M2EventItem</c>）没有体力，和失效时一样为 0。</summary>
+    /// <summary>Current HP; vanilla NPCs (<c>M2EventItem</c>) have no HP, so 0, same as when invalid.</summary>
     public int Hp => IsValid ? body.Hp : 0;
-    /// <summary>体力上限；原版 NPC 和失效时为 0。</summary>
+    /// <summary>Max HP; 0 for vanilla NPCs and when invalid.</summary>
     public int MaxHp => IsValid ? body.MaxHp : 0;
-    /// <summary>当前魔力；原版 NPC 和失效时为 0。</summary>
+    /// <summary>Current MP; 0 for vanilla NPCs and when invalid.</summary>
     public int Mp => IsValid ? body.Mana : 0;
-    /// <summary>魔力上限；原版 NPC 和失效时为 0。</summary>
+    /// <summary>Max MP; 0 for vanilla NPCs and when invalid.</summary>
     public int MaxMp => IsValid ? body.MaxMana : 0;
 
-    /// <summary>原版 M2EventItem NPC 没有血量概念，只要存在就视为存活。</summary>
+    /// <summary>Vanilla M2EventItem NPCs have no HP and count as alive as long as they exist.</summary>
     public bool IsAlive => IsValid && body.IsAlive;
-    /// <summary>躯体在原版里的 key（<c>M2Mover.key</c>）；失效时为 <c>null</c>。</summary>
+    /// <summary>The body's key in the game (<c>M2Mover.key</c>); <c>null</c> when invalid.</summary>
     public string? Key => IsValid ? body.Key : null;
-    /// <summary>当前挂着的行为 id；没挂行为或失效时为 <c>null</c>。</summary>
+    /// <summary>Id of the attached behavior; <c>null</c> when none is attached or the actor is invalid.</summary>
     public string? BehaviorId => IsValid ? behavior?.BehaviorId : null;
-    /// <summary>行为是否挂着且启用。</summary>
+    /// <summary>Whether a behavior is attached and enabled.</summary>
     public bool IsBehaviorEnabled => IsValid && behavior != null && behaviorEnabled;
-    /// <summary>当前目标；没设、目标已销毁或所在地图已关闭时为 <c>null</c>。</summary>
+    /// <summary>Current target; <c>null</c> if not set, the target was destroyed, or its map is closed.</summary>
     public M2Attackable? Target => IsValid && IsTargetAlive(target) ? target : null;
 
-    /// <summary>接管本 actor 的替换规则；由手动 <see cref="AttachBehavior"/> 挂上的行为为 null。</summary>
+    /// <summary>Replacement rule that took over this actor; null for behaviors attached manually with <see cref="AttachBehavior"/>.</summary>
     internal AIReplaceRule? ReplaceRule { get; set; }
 
-    /// <summary>调试面板用：行为来源，替换规则接管时带规则登记者的模组名。</summary>
+    /// <summary>For the debug panel: where the behavior comes from; under a replacement rule, includes the name of the mod that registered it.</summary>
     internal string DebugSource => ReplaceRule == null ? "Manual" : "Replace: " + ReplaceRule.Owner;
 
-    /// <summary>调试面板用：当前挂着的行为运行时；躯体失效时为 null。</summary>
+    /// <summary>For the debug panel: the runtime of the attached behavior; null when the body is invalid.</summary>
     internal BehaviorRuntime? DebugRuntime => IsValid ? behavior : null;
 
-    /// <summary>调试面板用：Enemy 为原版敌人，Custom NPC 为其余 M2Attackable 躯体，Vanilla NPC 为原版 M2EventItem。</summary>
+    /// <summary>For the debug panel: Enemy for vanilla enemies, Custom NPC for other M2Attackable bodies, Vanilla NPC for vanilla M2EventItems.</summary>
     internal string DebugKind => body switch
     {
         AttackableBody attackable => attackable.IsEnemy ? "Enemy" : "Custom NPC",
@@ -103,7 +103,7 @@ public class AIActor
         _ => "Unknown",
     };
 
-    /// <summary>调试面板用：行为状态。暂停原因与 <see cref="GetHostPause"/> 一致；躯体失效时视为无行为。</summary>
+    /// <summary>For the debug panel: behavior state. The pause reason matches <see cref="GetHostPause"/>; an invalid body counts as having no behavior.</summary>
     internal string DebugState
     {
         get
@@ -120,29 +120,29 @@ public class AIActor
         }
     }
 
-    /// <summary>把躯体直接移动到目标坐标。硬设位置，不做寻路，也不做碰撞回退。</summary>
+    /// <summary>Moves the body straight to the target coordinates. Sets the position directly, with no pathfinding and no collision fallback.</summary>
     public void Teleport(Vector2 position) { EnsureUsable(); body.SetPosition(position.x, position.y); }
 
-    /// <summary>按坐标偏移移动躯体，返回是否移动成功；<paramref name="checkFoot"/> 为真走带碰撞的位移，为假直接硬设位置。</summary>
+    /// <summary>Moves the body by an offset and returns whether it moved; with <paramref name="checkFoot"/> true it moves with collision, with false it sets the position directly.</summary>
     public bool MoveBy(Vector2 delta, bool checkFoot = true) { EnsureUsable(); return body.MoveBy(delta.x, delta.y, checkFoot); }
 
     /// <summary>
-    /// 设定移动速度（格/帧）。原版敌人、玩家侧这类有物理的躯体只认横向：按原版走路的方式设走速，纵向由重力和跳跃决定，<c>y</c> 不生效；
-    /// 需要每次步进都设（行为树的 MoveToTarget 就是这样），停下传 0。没有物理的躯体直接设速度。
+    /// Sets the movement speed (tiles/frame). Bodies with physics, such as vanilla enemies and the player side, only take the horizontal part: it sets the walk speed the way vanilla walking does, vertical motion comes from gravity and jumps, and <c>y</c> is ignored;
+    /// it must be set on every step (as the behavior tree's MoveToTarget does); pass 0 to stop. Bodies without physics get the velocity set directly.
     /// </summary>
     public void SetVelocity(Vector2 velocity) { EnsureUsable(); body.SetVelocity(velocity.x, velocity.y); }
 
-    /// <summary>设朝向，走原版 <c>setAim</c>。</summary>
+    /// <summary>Sets the facing through the game's <c>setAim</c>.</summary>
     public void SetFacing(GameFacing facing, bool forceSprite = false)
     {
         EnsureUsable();
         body.SetFacing(facing == GameFacing.Right, forceSprite);
     }
 
-    /// <summary>躯体当前姿势是否为 <paramref name="pose"/>（原版 <c>SpPoseIs</c>）；失效或 <paramref name="pose"/> 为空时返回 <c>false</c>。</summary>
+    /// <summary>Whether the body's current pose is <paramref name="pose"/> (the game's <c>SpPoseIs</c>); <c>false</c> if invalid or <paramref name="pose"/> is empty.</summary>
     public bool PoseIs(string pose) => IsValid && !string.IsNullOrEmpty(pose) && body.PoseIs(pose);
 
-    /// <summary>切换躯体的姿势（原版 <c>SpSetPose</c>）。</summary>
+    /// <summary>Switches the body's pose (the game's <c>SpSetPose</c>).</summary>
     public bool SetPose(string pose)
     {
         EnsureUsable();
@@ -151,28 +151,28 @@ public class AIActor
         return true;
     }
 
-    /// <summary>瞬时放到当前地图的具名锚点（标签点）上；锚点不存在时返回 false。</summary>
+    /// <summary>Places the body instantly on a named anchor (label point) on the current map; returns false if the anchor does not exist.</summary>
     public bool MoveToAnchor(string anchorKey)
     {
         EnsureUsable();
         return !string.IsNullOrEmpty(anchorKey) && body.MoveToLabel(anchorKey);
     }
 
-    /// <summary>恢复体力（原版 <c>cureHp</c>）；<paramref name="amount"/> 不大于 0 时不做事，原版 NPC 上无效果。</summary>
+    /// <summary>Restores HP (the game's <c>cureHp</c>); does nothing if <paramref name="amount"/> is not greater than 0, and has no effect on vanilla NPCs.</summary>
     public void HealHp(int amount) { EnsureUsable(); if (amount > 0) body.CureHp(amount); }
-    /// <summary>恢复魔力（原版 <c>cureMp</c>）；<paramref name="amount"/> 不大于 0 时不做事，原版 NPC 上无效果。</summary>
+    /// <summary>Restores MP (the game's <c>cureMp</c>); does nothing if <paramref name="amount"/> is not greater than 0, and has no effect on vanilla NPCs.</summary>
     public void HealMp(int amount) { EnsureUsable(); if (amount > 0) body.CureMp(amount); }
-    /// <summary>覆盖躯体的阵营，效果同 <c>AIAPI.Factions.Set</c>，原版 NPC 也适用。阵营 id 未登记时抛出异常。</summary>
+    /// <summary>Overrides the body's faction, same as <c>AIAPI.Factions.Set</c>; works on vanilla NPCs too. Throws if the faction id is not registered.</summary>
     public void SetFaction(string faction) { EnsureUsable(); AiFactions.SetFaction(Mover, faction); }
 
-    /// <summary>直接扣体力（原版 <c>applyHpDamage</c>），不走受击流程，返回实际扣掉的量。</summary>
+    /// <summary>Deducts HP directly (the game's <c>applyHpDamage</c>) without the hit flow, and returns the amount actually deducted.</summary>
     public int DamageHp(int amount, bool force = false) { EnsureUsable(); return amount <= 0 ? 0 : body.ApplyHpDamage(amount, force); }
-    /// <summary>直接扣魔力（原版 <c>applyMpDamage</c>），返回实际扣掉的量。</summary>
+    /// <summary>Deducts MP directly (the game's <c>applyMpDamage</c>) and returns the amount actually deducted.</summary>
     public int DamageMp(int amount, bool force = false) { EnsureUsable(); return amount <= 0 ? 0 : body.ApplyMpDamage(amount, force); }
 
     /// <summary>
-    /// 用攻击参数打中目标。伤害走目标的原版受击流程（击退、受击反应、伤害计算），返回实际扣掉的 HP。
-    /// 目标是 <c>NelM2Attacker</c> 时调 <c>applyDamage</c>，否则调 <c>applyHpDamage</c>。
+    /// Hits the target with attack parameters. Damage goes through the target's vanilla hit flow (knockback, hit reaction, damage calculation); returns the HP actually deducted.
+    /// Calls <c>applyDamage</c> if the target is an <c>NelM2Attacker</c>, otherwise <c>applyHpDamage</c>.
     /// </summary>
     public int HitTarget(M2Attackable target, int damage, float burstVx, float burstVy)
     {
@@ -181,12 +181,12 @@ public class AIActor
         return AiHit.Apply(body.Attackable, target, damage, burstVx, burstVy);
     }
 
-    /// <summary>与 <paramref name="other"/> 的阵营敌对时为真。躯体失效或 <paramref name="other"/> 为 null 时为假。</summary>
+    /// <summary>True if hostile to the faction of <paramref name="other"/>. False if the body is invalid or <paramref name="other"/> is null.</summary>
     public bool IsHostileTo(M2Attackable? other) => IsValid && AiFactions.IsHostile(Mover, other);
 
     /// <summary>
-    /// 立即放一个 CradleLoader 自定义魔法（<c>.cmagic</c> 的 id），不咏唱。施法者必须能放魔法：原版敌人和 .cnpc 躯体可以，
-    /// 原版 NPC 不行。魔法未注册、宿主不能施法或已死亡时返回 false。瞄准取 <see cref="Target"/>。
+    /// Casts a CradleLoader custom magic (a <c>.cmagic</c> id) immediately, without chanting. The caster must be able to cast: vanilla enemies and .cnpc bodies can,
+    /// vanilla NPCs cannot. Returns false if the magic is not registered, the host cannot cast, or it is dead. Aims at <see cref="Target"/>.
     /// </summary>
     public bool CastMagic(string magicId)
     {
@@ -196,7 +196,7 @@ public class AIActor
 
     internal MagicItem? CastMagicItem(string magicId) => IsValid ? AiMagic.Cast(body.Attackable, magicId) : null;
 
-    /// <summary>挂上并启用行为 <paramref name="behaviorId"/>，替换已挂的行为，之后由行为树接管移动。</summary>
+    /// <summary>Attaches and enables behavior <paramref name="behaviorId"/>, replacing the attached one; the behavior tree then takes over movement.</summary>
     public bool AttachBehavior(string behaviorId, IReadOnlyDictionary<string, object?>? parameters = null)
     {
         EnsureUsable();
@@ -215,7 +215,7 @@ public class AIActor
         return true;
     }
 
-    /// <summary>卸下当前行为，参数覆盖一并清掉，移动交还原版；没挂行为时返回 <c>false</c>。</summary>
+    /// <summary>Detaches the current behavior, clears parameter overrides, and hands movement back to the game; returns <c>false</c> if no behavior is attached.</summary>
     public bool DetachBehavior()
     {
         EnsureUsable();
@@ -229,7 +229,7 @@ public class AIActor
         return true;
     }
 
-    /// <summary>启用或停用当前行为。</summary>
+    /// <summary>Enables or disables the current behavior.</summary>
     public void SetBehaviorEnabled(bool enabled)
     {
         EnsureUsable();
@@ -238,7 +238,7 @@ public class AIActor
         body.SetMovementControlled(behaviorEnabled);
     }
 
-    /// <summary>设当前目标；原版敌人的瞄准目标（<c>NAI.AimPr</c>）也同步改。</summary>
+    /// <summary>Sets the current target; a vanilla enemy's aim target (<c>NAI.AimPr</c>) changes too.</summary>
     public bool SetTarget(M2Attackable target)
     {
         EnsureUsable();
@@ -251,12 +251,12 @@ public class AIActor
         return true;
     }
 
-    /// <summary>清除当前目标，原版敌人的瞄准目标也一并清掉。</summary>
+    /// <summary>Clears the current target, along with a vanilla enemy's aim target.</summary>
     public void ClearTarget() { EnsureUsable(); target = null; SyncNativeAim(null); }
 
     /// <summary>
-    /// 读行为参数的当前值（.cai 的默认值加上覆盖）。数值类型之间按需换算：.cai 里的 number 读进来是 double、integer 是 long，
-    /// 用 <c>int</c>、<c>float</c> 去读也能拿到；其它类型要和存进去的一致。没有这个参数或类型对不上时返回 false。
+    /// Reads the current value of a behavior parameter (.cai default plus overrides). Numeric types convert as needed: a .cai number reads as double and an integer as long,
+    /// and reading them as <c>int</c> or <c>float</c> also works; other types must match what was stored. Returns false if the parameter is missing or the type does not match.
     /// </summary>
     public bool TryGetBehaviorParameter<T>(string key, out T value)
     {
@@ -283,7 +283,7 @@ public class AIActor
         => type == typeof(int) || type == typeof(long) || type == typeof(float) || type == typeof(double)
            || type == typeof(short) || type == typeof(byte) || type == typeof(decimal);
 
-    /// <summary>覆盖当前行为的一个参数，换行为前一直有效，热重载后保留。</summary>
+    /// <summary>Overrides one parameter of the current behavior; it stays in effect until the behavior changes and survives hot reload.</summary>
     public bool SetBehaviorParameter<T>(string key, T value)
     {
         EnsureUsable();
@@ -294,8 +294,8 @@ public class AIActor
     }
 
     /// <summary>
-    /// 去掉实例上的参数覆盖。参数恢复为行为声明的默认值；没有声明默认值的，从行为里删掉，节点改用节点目录的默认值。
-    /// 有覆盖并已去掉时返回 true。
+    /// Removes a parameter override from the instance. The parameter reverts to the behavior's declared default; without a declared default it is removed from the behavior and nodes use the node catalog default.
+    /// Returns true if an override existed and was removed.
     /// </summary>
     public bool RemoveBehaviorParameter(string key)
     {
@@ -306,9 +306,9 @@ public class AIActor
     }
 
     /// <summary>
-    /// 宿主 runPre 后缀调用，只由 <see cref="AIStepPatches"/> 在运行时类型最派生的 runPre 返回时调用，
-    /// 所以步进发生在宿主本帧的状态机之后。同一次 <c>mvRunPre</c> 内再次进入时不步进（pass 计数作为保险）。
-    /// 暂停条件：地图不可处理（<c>Map2d.can_handle</c> 为假）、被动反应中、事件状态中；TS 为 0 时也不步进。
+    /// Postfix of the host's runPre, called only by <see cref="AIStepPatches"/> when the most derived runtime runPre returns,
+    /// so stepping happens after the host's state machine for the frame. Re-entry within the same <c>mvRunPre</c> does not step (the pass counter is a safeguard).
+    /// Paused when: the map cannot be handled (<c>Map2d.can_handle</c> is false), during a passive reaction, or in an event state; also no step when TS is 0.
     /// </summary>
     internal void StepFromHost(long pass)
     {
@@ -321,7 +321,7 @@ public class AIActor
         Step(ts * SecondsPerStep);
     }
 
-    /// <summary>宿主不步进行为树的原因，枚举值顺序即判定顺序。</summary>
+    /// <summary>Why the host does not step the behavior tree; the enum order is the check order.</summary>
     internal enum HostPause
     {
         None,
@@ -331,9 +331,9 @@ public class AIActor
     }
 
     /// <summary>
-    /// 当前是否因宿主状态暂停：事件中、<c>Map2d.can_handle</c> 为假、被动反应中。
-    /// <see cref="StepFromHost"/> 与调试面板的状态显示共用此判定。
-    /// 事件先判：普通事件里 EV.evInit 也会让 can_handle 为假，先判它面板才显示"事件"。
+    /// Whether the host state currently pauses the behavior: in an event, <c>Map2d.can_handle</c> false, or during a passive reaction.
+    /// <see cref="StepFromHost"/> and the debug panel's status display share this check.
+    /// Events are checked first: in a normal event EV.evInit also makes can_handle false, and checking it first makes the panel show "event".
     /// </summary>
     internal HostPause GetHostPause()
     {
@@ -353,7 +353,7 @@ public class AIActor
         }
         catch (Exception ex)
         {
-            // 先停用，Abort 或 SetMovementControlled 再抛也不会下一帧接着 Tick。
+            // Disable first, so if Abort or SetMovementControlled throws, Tick does not continue next frame.
             behaviorEnabled = false;
             CLAPI.Errors.Report(ex, $"CradleLoader.AI behavior '{running.BehaviorId}'");
             try
@@ -400,18 +400,18 @@ public class AIActor
         detached = true;
     }
 
-    /// <summary>目标对象还活着（Unity 意义上未销毁）且所在地图没关闭。</summary>
+    /// <summary>The target object is alive (not destroyed in the Unity sense) and its map is not closed.</summary>
     static bool IsTargetAlive(M2Attackable? candidate) => candidate != null && candidate.Mp != null && !candidate.Mp.closed;
 
     /// <summary>
-    /// 原版敌人的 consider 被压制后不更新 <c>NAI.AimPr</c>，所以设置或清除目标时同步写入，原版票据据此朝向和追击。
+    /// A vanilla enemy whose consider is suppressed does not update <c>NAI.AimPr</c>, so setting or clearing the target writes it too; vanilla tickets face and chase based on it.
     /// </summary>
     void SyncNativeAim(M2Attackable? aim)
     {
         if (body.Attackable is NelEnemy enemy && enemy.getAI() is NAI nai) nai.AimPr = aim;
     }
 
-    /// <summary>actor 已失效时抛 <see cref="InvalidAIInstanceException"/>；公开的写操作开头都调它。</summary>
+    /// <summary>Throws <see cref="InvalidAIInstanceException"/> if the actor is invalid; every public write operation calls it first.</summary>
     protected void EnsureUsable()
     {
         if (!IsValid) throw new InvalidAIInstanceException(GetType().Name);

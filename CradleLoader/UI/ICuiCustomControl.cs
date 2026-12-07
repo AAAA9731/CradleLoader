@@ -3,33 +3,33 @@ using CradleLoader.Drawing;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// "自定义控件"（.cui 里的 Custom 元素）的绘制契约：由模组自己的后端 C# 类实现，直接用
-    /// <see cref="CradleLoader.Drawing"/> 的 DrawContext 画出控件内容（路径、图片、文本），不走 DsnData* 声明式数据。
-    /// 生成代码直接 <c>new</c> 出 .cui 里填的类型，所以要有公开的无参构造函数。
+    /// Drawing contract for a custom control (the Custom element in .cui): implemented by the mod's own backend C# class, which draws the control content (paths, images, text) directly with
+    /// the DrawContext of <see cref="CradleLoader.Drawing"/> instead of declarative DsnData* data.
+    /// Generated code <c>new</c>s the type named in the .cui directly, so it needs a public parameterless constructor.
     /// </summary>
     public interface ICuiCustomControl
     {
         /// <summary>
-        /// 首次构建时调用一次，之后每次 <see cref="CuiCustomControl.Invalidate"/>（状态变了要重画时控件自己调）再调一次。
-        /// <paramref name="ctx"/> 只在本次调用期间有效，不要跨帧持有。
+        /// Called once on the first build, and again on every <see cref="CuiCustomControl.Invalidate"/> (which the control calls itself when its state changes and needs redrawing).
+        /// <paramref name="ctx"/> is valid only during this call; do not keep it across frames.
         /// </summary>
         void Draw(DrawContext ctx, CuiCustomControlBounds bounds);
     }
 
-    /// <summary>传给 <see cref="ICuiCustomControl.Draw"/> 的占位尺寸：.cui 里为这个 Custom 元素声明的像素宽高。</summary>
+    /// <summary>The placeholder size passed to <see cref="ICuiCustomControl.Draw"/>: the pixel width and height declared for this Custom element in the .cui.</summary>
     public readonly struct CuiCustomControlBounds
     {
-        /// <summary>用宽高构造，单位像素；一般由 CradleLoader 传给 <see cref="ICuiCustomControl.Draw"/>，不用自己构造。</summary>
+        /// <summary>Builds from width and height in pixels; normally passed by CradleLoader to <see cref="ICuiCustomControl.Draw"/>, no need to construct it yourself.</summary>
         public CuiCustomControlBounds(float width, float height)
         {
             Width = width;
             Height = height;
         }
 
-        /// <summary>占位宽，像素。</summary>
+        /// <summary>Placeholder width in pixels.</summary>
         public float Width { get; }
 
-        /// <summary>占位高，像素。</summary>
+        /// <summary>Placeholder height in pixels.</summary>
         public float Height { get; }
     }
 }

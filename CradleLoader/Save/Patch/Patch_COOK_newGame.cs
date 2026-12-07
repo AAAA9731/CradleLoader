@@ -4,7 +4,7 @@ using nel;
 
 namespace CradleLoader.Save.Patch
 {
-    /// <summary>新游戏时全部模组存档数据换成初始值。原版进游戏场景前、读档失败后也会调 <c>COOK.newGame</c>。</summary>
+    /// <summary>On a new game, all mod save data is reset to initial values. The game also calls <c>COOK.newGame</c> before entering the game scene and after a failed load.</summary>
     [HarmonyPatch(typeof(COOK), nameof(COOK.newGame), new[] { typeof(NelM2DBase), typeof(bool) })]
     internal static class Patch_COOK_newGame
     {

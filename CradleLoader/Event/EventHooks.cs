@@ -6,8 +6,8 @@ using XX;
 
 namespace CradleLoader.Events
 {
-    // 事件命令的分发点。NelM2DEventListener 是地图事件的监听器，两个方法都在它上面挂钩。
-    // EvtRead 运行时逐行调用；EvtCacheRead 在预读时调用，TX_LOAD 和 PIC_LOAD 在这里处理。
+    // Dispatch point for event commands. NelM2DEventListener is the map event listener; both methods are hooked on it.
+    // EvtRead is called line by line at run time; EvtCacheRead is called during preread, where TX_LOAD and PIC_LOAD are handled.
 
     [HarmonyPatch(typeof(NelM2DEventListener), nameof(NelM2DEventListener.EvtRead))]
     internal static class EventReadHook
@@ -54,7 +54,7 @@ namespace CradleLoader.Events
                 switch (EventCommandRegistry.Dispatch(command, args, where))
                 {
                     case EventCommandResult.NotHandled:
-                        // 交回原版，原版不认时按未知命令报错。
+                        // Back to vanilla; if vanilla does not recognize it, it is reported as an unknown command.
                         return true;
                     case EventCommandResult.Wait:
                         EV.initWaitFn(new ModCommandWait(command, args, where));

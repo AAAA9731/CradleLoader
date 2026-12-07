@@ -11,46 +11,46 @@ using CradleLoader.UI;
 namespace CradleLoader.Loader
 {
     /// <summary>
-    /// 模组管理页（<see cref="MODMANAGER"/>）的视图模型：模组包列表每行一个 <see cref="ModRowViewModel"/>，启停改动只缓存在这里，
-    /// 玩家点"确定"并在确认窗里同意后才由 <see cref="ApplyPending"/> 改名落盘。BepInEx 插件 dll 一节每行一个 <see cref="PluginRowViewModel"/>，
-    /// 从 zip 装好的包列在列表上面（<see cref="InstalledRowViewModel"/>）。页面的打开、确认流程在 <see cref="CLManagementUI"/>。
+    /// View model of the mod manager page (<see cref="MODMANAGER"/>): one <see cref="ModRowViewModel"/> per mod package row; enable/disable changes are only cached here,
+    /// and are renamed on disk by <see cref="ApplyPending"/> only after the player clicks "OK" and agrees in the confirm dialog. The BepInEx plugin DLL section has one <see cref="PluginRowViewModel"/> per row,
+    /// and packages installed from zip are listed above the list (<see cref="InstalledRowViewModel"/>). Opening the page and the confirm flow are in <see cref="CLManagementUI"/>.
     /// </summary>
     internal sealed class ModManagerViewModel : CuiViewModel
     {
-        /// <summary>本次打开页面期间缓存的启停改动，按模组包对象（引用相等）记；只记与包现状不同的项，<c>Count == 0</c> 即无待应用改动。</summary>
+        /// <summary>Enable/disable changes cached while the page is open, keyed by mod package object (reference equality); only entries differing from the package's current state are kept, so <c>Count == 0</c> means nothing pending.</summary>
         readonly Dictionary<ModPackage, bool> pending = new Dictionary<ModPackage, bool>();
 
-        /// <summary>上一次启停失败的原因，按模组包对象记。</summary>
+        /// <summary>Reason of the last failed enable/disable, keyed by mod package object.</summary>
         readonly Dictionary<ModPackage, string> lastErrors = new Dictionary<ModPackage, string>();
 
-        /// <summary>本次启动时各包是否启用。包只在 <see cref="ApplyPending"/> 里改名，构造时记下的就是启动时的状态。</summary>
+        /// <summary>Whether each package was enabled at this launch. Packages are renamed only in <see cref="ApplyPending"/>, so the state recorded at construction is the launch state.</summary>
         readonly Dictionary<ModPackage, bool> launched = new Dictionary<ModPackage, bool>();
 
-        /// <summary>本次打开页面期间缓存的插件 dll 启停改动，相对下次启动的状态（<see cref="PluginFile.EnabledNext"/>）；只记不同的项。</summary>
+        /// <summary>Plugin DLL enable/disable changes cached while the page is open, relative to the next-launch state (<see cref="PluginFile.EnabledNext"/>); only differing entries are kept.</summary>
         readonly Dictionary<PluginFile, bool> pendingPlugins = new Dictionary<PluginFile, bool>();
 
-        /// <summary>插件 dll 上一次启停失败的原因。</summary>
+        /// <summary>Reason of the last failed plugin DLL enable/disable.</summary>
         readonly Dictionary<PluginFile, string> pluginErrors = new Dictionary<PluginFile, string>();
 
         readonly List<ModRowViewModel> rows = new List<ModRowViewModel>();
 
         readonly List<PluginRowViewModel> pluginRows = new List<PluginRowViewModel>();
 
-        /// <summary>本次从 zip 装好的包，列在模组列表上面。只读，文件已经写进 Mods 了，打开页面时不清。</summary>
+        /// <summary>Packages installed from zip this run, listed above the mod list. Read-only; the files are already in Mods, so they are not cleared when the page opens.</summary>
         readonly List<InstalledRowViewModel> installedRows = new List<InstalledRowViewModel>();
 
-        /// <summary>被从 zip 装的新版本替换掉的旧包：列表里只读，标"已替换"，不能再启停。</summary>
+        /// <summary>Old packages replaced by a newer version installed from zip: read-only in the list, marked "Replaced", cannot be toggled.</summary>
         readonly HashSet<ModPackage> replaced = new HashSet<ModPackage>();
 
-        /// <summary>按钮下面那行状态（装好了几个、失败、打不开文件夹等）；空串即不显示。</summary>
+        /// <summary>Status line under the buttons (how many installed, failures, folder could not open, etc.); empty string hides it.</summary>
         string installStatus = "";
 
         string query = "";
 
-        /// <summary>当前查询命中的行数，给 <see cref="SearchStatus"/> 用。</summary>
+        /// <summary>Number of rows matching the current query, for <see cref="SearchStatus"/>.</summary>
         int matchCount;
 
-        /// <summary>包列表在本次启动扫描登记好且对象稳定（改名后就地更新），这里只读一次；插件 dll 列表同理。</summary>
+        /// <summary>The package list is registered by this launch's scan and its objects are stable (updated in place after renaming), so it is read only once here; the same goes for the plugin DLL list.</summary>
         public ModManagerViewModel()
         {
             foreach (ModPackage package in ModPackageRegistry.All)
@@ -70,47 +70,47 @@ namespace CradleLoader.Loader
             OpenModsFolder = new CuiCommand(OpenMods);
         }
 
-        /// <summary>列表行，绑在 ListBegin 的 Items 上。</summary>
+        /// <summary>List rows, bound to the Items of ListBegin.</summary>
         public IReadOnlyList<ModRowViewModel> Rows => rows;
 
-        /// <summary>从 zip 装好的包，列在模组列表上面。</summary>
+        /// <summary>Packages installed from zip, listed above the mod list.</summary>
         public IReadOnlyList<InstalledRowViewModel> InstalledRows => installedRows;
 
-        /// <summary>BepInEx 插件 dll 的行，绑在插件一节的 ListBegin 的 Items 上。</summary>
+        /// <summary>BepInEx plugin DLL rows, bound to the Items of the plugin section's ListBegin.</summary>
         public IReadOnlyList<PluginRowViewModel> PluginRows => pluginRows;
 
-        /// <summary>有模组包或插件 dll：搜索栏才显示。</summary>
+        /// <summary>There are mod packages or plugin DLLs: only then is the search bar shown.</summary>
         public bool HasPackages => rows.Count != 0 || pluginRows.Count != 0;
 
-        /// <summary>没有模组包（含本次从 zip 装的）：显示"未检测到"。</summary>
+        /// <summary>No mod packages (including those installed from zip this run): shows "None detected".</summary>
         public bool IsEmpty => rows.Count == 0 && installedRows.Count == 0;
 
-        /// <summary>有插件 dll：插件一节的说明行才显示。</summary>
+        /// <summary>There are plugin DLLs: only then is the plugin section's description row shown.</summary>
         public bool HasPlugins => pluginRows.Count != 0;
 
-        /// <summary>没有插件 dll：显示"未检测到"。</summary>
+        /// <summary>No plugin DLLs: shows "None detected".</summary>
         public bool HasNoPlugins => pluginRows.Count == 0;
 
-        /// <summary>logo 取得到才显示；取不到时 CuiImage 不画图，但那一行仍会留出高度，所以整个藏起来。</summary>
+        /// <summary>Shown only when the logo is available; otherwise CuiImage draws nothing but still reserves the row height, so the whole row is hidden.</summary>
         public bool HasLogo => CLBrandImages.Logo != null;
 
-        /// <summary>"从 zip 安装…"按钮的标题和说明，每次现取，切换语言后下次读取即生效。</summary>
+        /// <summary>Title and description of the "Install from zip..." button, fetched on each read so a language switch takes effect on the next read.</summary>
         public string InstallZipLabel => CLAPI.Localization.Text(ModManagerStrings.InstallZip);
 
         public string InstallZipDetail => CLAPI.Localization.Text(ModManagerStrings.InstallZipDetail);
 
-        /// <summary>"打开 Mods 文件夹"按钮的标题和说明。</summary>
+        /// <summary>Title and description of the "Open Mods folder" button.</summary>
         public string OpenModsLabel => CLAPI.Localization.Text(ModManagerStrings.OpenMods);
 
         public string OpenModsDetail => CLAPI.Localization.Text(ModManagerStrings.OpenModsDetail);
 
-        /// <summary>按钮下面那行状态。</summary>
+        /// <summary>Status line under the buttons.</summary>
         public string InstallStatus => installStatus;
 
-        /// <summary>状态行有文字才显示。</summary>
+        /// <summary>The status line is shown only when it has text.</summary>
         public bool HasInstallStatus => installStatus.Length != 0;
 
-        /// <summary>搜索框的查询串（原始输入）。设值即按它重算每行的显隐。</summary>
+        /// <summary>Query string of the search box (raw input). Setting it recomputes the visibility of each row.</summary>
         public string Query
         {
             get => query;
@@ -124,7 +124,7 @@ namespace CradleLoader.Loader
             }
         }
 
-        /// <summary>搜索框右边的说明：没输入时是提示，有输入时是命中条数或"无匹配"（同 <see cref="CLSearchRow"/>）。</summary>
+        /// <summary>Text right of the search box: a hint when empty, otherwise the match count or "No matches" (same as <see cref="CLSearchRow"/>).</summary>
         public string SearchStatus
         {
             get
@@ -143,12 +143,12 @@ namespace CradleLoader.Loader
             }
         }
 
-        /// <summary>待应用的改动条数（模组包和插件 dll）。</summary>
+        /// <summary>Number of pending changes (mod packages and plugin DLLs).</summary>
         public int PendingCount => pending.Count + pendingPlugins.Count;
 
         /// <summary>
-        /// 期望状态和本次启动时不同的包数，要重启才生效：还没落盘的改动，加上之前确定时已经改好名的
-        /// （确认框里部分改名失败、退回列表后，成功的那些仍要重启）；再加上本次从 zip 装好的包和期望状态不同的插件 dll。
+        /// Number of packages whose desired state differs from this launch's state, which takes a restart: changes not yet on disk, plus those already renamed on an earlier OK
+        /// (some renames failed in the confirm dialog and the player went back to the list; the successful ones still need a restart); plus packages installed from zip this run and plugin DLLs whose desired state differs.
         /// </summary>
         public int RestartCount
         {
@@ -175,55 +175,55 @@ namespace CradleLoader.Loader
             }
         }
 
-        /// <summary>有待应用的改动：列表底部显示提醒行。</summary>
+        /// <summary>There are pending changes: the reminder row at the bottom of the list is shown.</summary>
         public bool HasPending => PendingCount != 0;
 
-        /// <summary>列表底部那行提醒。每次用时现拼，切换语言后下次读取即生效。</summary>
+        /// <summary>Reminder row at the bottom of the list. Built on each read, so a language switch takes effect on the next read.</summary>
         public string PendingNote => string.Format(CLAPI.Localization.Text(ModManagerStrings.PendingNote), PendingCount);
 
-        /// <summary>点击某一行：翻转它的期望状态（参数是这一行）。</summary>
+        /// <summary>Clicking a row flips its desired state (the parameter is the row).</summary>
         public CuiCommand<ModRowViewModel> Toggle { get; }
 
-        /// <summary>点击插件 dll 的一行：翻转它的期望状态（参数是这一行）。</summary>
+        /// <summary>Clicking a plugin DLL row flips its desired state (the parameter is the row).</summary>
         public CuiCommand<PluginRowViewModel> TogglePlugin { get; }
 
-        /// <summary>"从 zip 安装…"按钮，流程在 <see cref="CLManagementUI.StartZipInstall"/>。</summary>
+        /// <summary>"Install from zip..." button; the flow is in <see cref="CLManagementUI.StartZipInstall"/>.</summary>
         public CuiCommand InstallZip { get; }
 
-        /// <summary>"打开 Mods 文件夹"按钮。</summary>
+        /// <summary>"Open Mods folder" button.</summary>
         public CuiCommand OpenModsFolder { get; }
 
-        /// <summary>本次从 zip 装好的包数。</summary>
+        /// <summary>Number of packages installed from zip this run.</summary>
         internal int InstalledCount => installedRows.Count;
 
-        /// <summary>玩家期望的启停状态：有缓存改动就用缓存值，否则就是包现状。</summary>
+        /// <summary>The enabled state the player wants: the cached change if any, otherwise the package's current state.</summary>
         internal bool TargetEnabled(ModPackage package)
         {
             return pending.TryGetValue(package, out bool target) ? target : package.Enabled;
         }
 
-        /// <summary>插件 dll 玩家期望的启停状态：有缓存改动就用缓存值，否则就是下次启动的状态。</summary>
+        /// <summary>The enabled state the player wants for a plugin DLL: the cached change if any, otherwise the next-launch state.</summary>
         internal bool TargetEnabled(PluginFile file)
         {
             return pendingPlugins.TryGetValue(file, out bool target) ? target : file.EnabledNext;
         }
 
-        /// <summary>包上一次启停失败的原因；没有时为 null。</summary>
+        /// <summary>Reason of the package's last failed enable/disable; null if none.</summary>
         internal string ErrorOf(ModPackage package)
         {
             return lastErrors.TryGetValue(package, out string error) ? error : null;
         }
 
-        /// <summary>插件 dll 上一次启停失败的原因；没有时为 null。</summary>
+        /// <summary>Reason of the plugin DLL's last failed enable/disable; null if none.</summary>
         internal string ErrorOf(PluginFile file)
         {
             return pluginErrors.TryGetValue(file, out string error) ? error : null;
         }
 
-        /// <summary>这个包已经被从 zip 装的新版本替换掉了。</summary>
+        /// <summary>This package has been replaced by a newer version installed from zip.</summary>
         internal bool IsReplaced(ModPackage package) => replaced.Contains(package);
 
-        /// <summary>设按钮下面那行状态；null 当空串（即不显示）。</summary>
+        /// <summary>Sets the status line under the buttons; null counts as an empty string (hidden).</summary>
         internal void SetInstallStatus(string text)
         {
             installStatus = text ?? "";
@@ -232,7 +232,7 @@ namespace CradleLoader.Loader
         }
 
         /// <summary>
-        /// zip 装好之后：同 Id 的旧的本次装好项去掉，新的加进列表；模组列表里同 Id 的旧包标记为已替换，它的待应用改动一并撤销。
+        /// After a zip install: previous installed entries with the same Id are removed and new ones added; old packages with the same Id in the mod list are marked replaced and their pending changes withdrawn.
         /// </summary>
         internal void AddInstalled(ZipInstallResult result)
         {
@@ -257,7 +257,7 @@ namespace CradleLoader.Loader
             RefreshAll();
         }
 
-        /// <summary>打开页面或放弃改动时调用：清掉缓存的改动、失败原因、状态行和搜索串。本次装好的包和已替换标记不清（文件已经写进 Mods 了）。</summary>
+        /// <summary>Called when the page opens or changes are discarded: clears cached changes, failure reasons, the status line and the search string. Packages installed this run and replaced marks are kept (the files are already in Mods).</summary>
         internal void Reset()
         {
             pending.Clear();
@@ -270,16 +270,16 @@ namespace CradleLoader.Loader
         }
 
         /// <summary>
-        /// 确认窗"确定"：把缓存的改动逐条落到磁盘，插件 dll 的改动写进请求文件，之后缓存里只剩失败的项；返回是否全部应用完毕。
+        /// Confirm dialog "OK": writes cached changes to disk one by one and plugin DLL changes into the request file; afterwards only failed entries remain cached. Returns whether everything was applied.
         /// </summary>
         internal bool ApplyPending()
         {
-            // 包对象在本次启动内稳定，直接按缓存逐个落盘，不再重扫磁盘。
+            // Package objects are stable within this launch, so apply from the cache directly without rescanning the disk.
             foreach (ModPackage package in new List<ModPackage>(pending.Keys))
             {
                 bool target = pending[package];
 
-                // 包已被外部删改：留在缓存里只会让确认窗反复弹，记日志后直接丢掉。
+                // The package was changed or deleted externally: keeping it cached would only make the confirm dialog pop up again and again, so log it and drop it.
                 if (!File.Exists(package.SourcePath) && !Directory.Exists(package.SourcePath))
                 {
                     lastErrors.Remove(package);
@@ -295,14 +295,14 @@ namespace CradleLoader.Loader
                 }
                 else
                 {
-                    // 改名失败的留在 pending 里，回到列表后玩家可以重试。
+                    // Failed renames stay in pending so the player can retry after returning to the list.
                     lastErrors[package] = error;
                 }
             }
 
             if (pendingPlugins.Count != 0)
             {
-                // 插件 dll 的改动整个写进请求文件，一次成败：失败的各项都记上原因，留在缓存里回到列表后可以重试。
+                // Plugin DLL changes go into the request file all at once and succeed or fail together: on failure every entry records the reason and stays cached for a retry after returning to the list.
                 if (PluginFileRegistry.Request(pendingPlugins, out string error))
                 {
                     pendingPlugins.Clear();
@@ -321,7 +321,7 @@ namespace CradleLoader.Loader
             return pending.Count == 0 && pendingPlugins.Count == 0;
         }
 
-        /// <summary>翻转一行的期望状态；翻回包现状时把这条改动从缓存里撤销掉。被替换的旧包只读，不翻。</summary>
+        /// <summary>Flips a row's desired state; flipping back to the package's current state withdraws the change from the cache. Replaced old packages are read-only and not flipped.</summary>
         void Flip(ModRowViewModel row)
         {
             if (replaced.Contains(row.Package))
@@ -340,14 +340,14 @@ namespace CradleLoader.Loader
                 pending[package] = target;
             }
 
-            // 失败提示只针对上次的操作，重新改动后去掉。
+            // The failure hint is only about the last operation; clear it after a new change.
             lastErrors.Remove(package);
 
             row.Refresh();
             RefreshPending();
         }
 
-        /// <summary>翻转插件 dll 的期望状态；翻回下次启动的状态时把这条改动从缓存里撤销掉。</summary>
+        /// <summary>Flips a plugin DLL's desired state; flipping back to the next-launch state withdraws the change from the cache.</summary>
         void FlipPlugin(PluginRowViewModel row)
         {
             PluginFile file = row.File;
@@ -361,14 +361,14 @@ namespace CradleLoader.Loader
                 pendingPlugins[file] = target;
             }
 
-            // 失败提示只针对上次的操作，重新改动后去掉。
+            // The failure hint is only about the last operation; clear it after a new change.
             pluginErrors.Remove(file);
 
             row.Refresh();
             RefreshPending();
         }
 
-        /// <summary>"打开 Mods 文件夹"：在资源管理器里打开，失败时状态行说明原因。</summary>
+        /// <summary>"Open Mods folder": opens it in Explorer; on failure the status line gives the reason.</summary>
         void OpenMods()
         {
             if (!FileDialog.OpenFolder(ModLayout.ModsDir, out string error))
@@ -377,7 +377,7 @@ namespace CradleLoader.Loader
             }
         }
 
-        /// <summary>按查询串重算每行的显隐（不重建界面，会打断玩家正在输入的搜索框），并刷新状态文字。本次装好的包不筛。</summary>
+        /// <summary>Recomputes each row's visibility from the query string (without rebuilding the UI, which would interrupt the search box the player is typing in) and refreshes the status text. Packages installed this run are not filtered.</summary>
         void ApplyFilter()
         {
             string[] tokens = SearchQuery.Tokenize(query);
@@ -387,7 +387,7 @@ namespace CradleLoader.Loader
             {
                 ModPackage package = row.Package;
 
-                // 匹配文件名、Name、Id、作者、简介。
+                // Matches file name, Name, Id, author, description.
                 bool hit = SearchQuery.MatchesAny(
                     tokens, Path.GetFileName(package.SourcePath),
                     package.Name, package.Id, package.Author, package.Description);
@@ -404,7 +404,7 @@ namespace CradleLoader.Loader
             {
                 PluginFile file = row.File;
 
-                // 匹配文件名、显示名、相对路径、GUID。
+                // Matches file name, display name, relative path, GUID.
                 bool hit = SearchQuery.MatchesAny(
                     tokens, file.FileName, file.DisplayName, file.RelativePath,
                     string.Join(" ", file.Plugins.Select(p => p.Guid)));
@@ -450,15 +450,15 @@ namespace CradleLoader.Loader
         }
     }
 
-    /// <summary>模组列表的一行：标题（勾选、改动标记、失败与未加载提示）、详情浮窗的正文和颜色、搜索显隐。</summary>
+    /// <summary>A row of the mod list: title (checkbox, change mark, failure and not-loaded hints), detail popup body and color, search visibility.</summary>
     internal sealed class ModRowViewModel : CuiViewModel
     {
-        // 超长字段截断长度。Description / Url 来自模组作者在 About.xml 里填的内容，没有任何长度约束。
+        // Truncation length of overlong fields. Description / Url come from what mod authors put in About.xml, with no length limit.
         const int HeadlineMax = 40;
         const int FieldMax = 46;
         const int DescriptionMax = 120;
 
-        /// <summary>有加载失败原因时详情正文用的红色（RRGGBBAA）。插件 dll 一节共用。</summary>
+        /// <summary>Red (RRGGBBAA) for the detail body when there is a load failure reason. Shared with the plugin DLL section.</summary>
         internal const string ErrorColorHex = "A82A20FF";
 
         readonly ModManagerViewModel owner;
@@ -470,10 +470,10 @@ namespace CradleLoader.Loader
             Package = package;
         }
 
-        /// <summary>这一行代表的模组包（按引用）。</summary>
+        /// <summary>The mod package this row represents (by reference).</summary>
         internal ModPackage Package { get; }
 
-        /// <summary>按钮标题：勾选前缀、展示名、有改动的 <c>  *</c>、失败与未加载的提示。被替换的旧包只标"已替换"。</summary>
+        /// <summary>Button title: checkbox prefix, display name, <c>  *</c> when changed, failure and not-loaded hints. Replaced old packages are only marked "Replaced".</summary>
         public string Label
         {
             get
@@ -492,23 +492,23 @@ namespace CradleLoader.Loader
             }
         }
 
-        /// <summary>悬停时详情浮窗的正文，一条一行。</summary>
+        /// <summary>Body of the detail popup on hover, one entry per line.</summary>
         public string Detail => Compose();
 
-        /// <summary>详情正文的颜色：有失败原因时用红色，否则为 null（用默认色）。</summary>
+        /// <summary>Color of the detail body: red when there is a failure reason, otherwise null (default color).</summary>
         public string DetailColor => owner.ErrorOf(Package) != null ? ErrorColorHex : null;
 
-        /// <summary>搜索过滤后这一行是否显示。</summary>
+        /// <summary>Whether this row is shown after search filtering.</summary>
         public bool IsVisible
         {
             get => isVisible;
             set => Set(ref isVisible, value);
         }
 
-        /// <summary>整行所有属性都可能变了（null 表示全部），绑定会全部重读。</summary>
+        /// <summary>All properties of the row may have changed (null means all); bindings reread everything.</summary>
         internal void Refresh() => OnPropertyChanged(null);
 
-        /// <summary>拼出详情正文，一条一行；已改动未落盘、失败原因、未加载原因都在这里说明。</summary>
+        /// <summary>Builds the detail body, one entry per line; changes not yet on disk, failure reasons and not-loaded reasons are explained here.</summary>
         string Compose()
         {
             ModPackage package = Package;
@@ -517,7 +517,7 @@ namespace CradleLoader.Loader
             string error = owner.ErrorOf(package);
             var text = new StringBuilder();
 
-            // 标题与列表行一致；文件名放在状态行之后，便于对上磁盘上的那个文件。
+            // Title matches the list row; the file name comes after the status line so it can be matched to the file on disk.
             text.Append(Clip(CLManagementUI.Headline(package), HeadlineMax));
 
             if (replacedNow)
@@ -546,25 +546,25 @@ namespace CradleLoader.Loader
                     .Append(Clip(package.Url, FieldMax));
             }
 
-            // 被替换的旧包不再说明启停状态，只说明去向（见上面那行）。
+            // Replaced old packages no longer describe their enabled state, only where they went (see the line above).
             if (!replacedNow)
             {
                 if (targetEnabled != package.Enabled)
                 {
-                    // 已改动但未落盘：需说清现状与重启后的结果，避免玩家以为点一下就生效。
+                    // Changed but not on disk: state the current state and the result after restart, so the player does not think one click takes effect.
                     text.Append('\n').Append(CLAPI.Localization.Text(package.Enabled
                         ? ModManagerStrings.DetailPendingDisable
                         : ModManagerStrings.DetailPendingEnable));
                 }
                 else if (!package.Enabled)
                 {
-                    // 无待应用改动，磁盘现状就是本次启动状态，不必再提"重启后生效"。
+                    // No pending change: the disk state is this launch's state, so no need to mention "takes effect after restart".
                     text.Append('\n').Append(CLAPI.Localization.Text(ModManagerStrings.DetailDisabled));
                 }
             }
 
-            // 没加载上就说明原因（清单有误、缺依赖、不支持当前游戏版本、解包失败等）；禁用的包清单坏了也要显示，玩家启用前就能看到。
-            // 原因是整句英文，按简介的长度截断。
+            // If not loaded, give the reason (invalid manifest, missing dependency, unsupported game version, unpack failure, etc.); also shown for disabled packages with a broken manifest, so the player sees it before enabling.
+            // The reason is a full English sentence, truncated at the description length.
             if (package.Problem != null)
             {
                 text.Append('\n')
@@ -584,14 +584,14 @@ namespace CradleLoader.Loader
             return text.ToString();
         }
 
-        /// <summary>截断超长字段，避免第三方长文本把后面的行挤没。模组列表、插件 dll 一节、从 zip 装的行共用。</summary>
+        /// <summary>Truncates overlong fields so long third-party text does not push later rows out. Shared by the mod list, the plugin DLL section and the zip-installed rows.</summary>
         internal static string Clip(string text, int max)
         {
             return text == null || text.Length <= max ? text : text.Substring(0, max - 1) + "…";
         }
     }
 
-    /// <summary>BepInEx 插件 dll 一节的一行：标题（勾选、改动标记、失败与未加载提示）、详情浮窗的正文和颜色、搜索显隐。整个 dll 一起启用或禁用。</summary>
+    /// <summary>A row of the BepInEx plugin DLL section: title (checkbox, change mark, failure and not-loaded hints), detail popup body and color, search visibility. The whole DLL is enabled or disabled together.</summary>
     internal sealed class PluginRowViewModel : CuiViewModel
     {
         const int HeadlineMax = 40;
@@ -607,10 +607,10 @@ namespace CradleLoader.Loader
             File = file;
         }
 
-        /// <summary>这一行代表的插件 dll（按引用）。</summary>
+        /// <summary>The plugin DLL this row represents (by reference).</summary>
         internal PluginFile File { get; }
 
-        /// <summary>按钮标题：勾选前缀、展示名、有改动的 <c>  *</c>、失败与未加载的提示。</summary>
+        /// <summary>Button title: checkbox prefix, display name, <c>  *</c> when changed, failure and not-loaded hints.</summary>
         public string Label
         {
             get
@@ -624,23 +624,23 @@ namespace CradleLoader.Loader
             }
         }
 
-        /// <summary>悬停时详情浮窗的正文，一条一行。</summary>
+        /// <summary>Body of the detail popup on hover, one entry per line.</summary>
         public string Detail => Compose();
 
-        /// <summary>详情正文的颜色：有失败原因或禁用会让依赖它的插件停掉时用红色，否则为 null（用默认色）。</summary>
+        /// <summary>Color of the detail body: red when there is a failure reason or disabling would stop plugins that depend on it, otherwise null (default color).</summary>
         public string DetailColor => owner.ErrorOf(File) != null || DependentsWarn ? ModRowViewModel.ErrorColorHex : null;
 
-        /// <summary>搜索过滤后这一行是否显示。</summary>
+        /// <summary>Whether this row is shown after search filtering.</summary>
         public bool IsVisible
         {
             get => isVisible;
             set => Set(ref isVisible, value);
         }
 
-        /// <summary>整行所有属性都可能变了（null 表示全部），绑定会全部重读。</summary>
+        /// <summary>All properties of the row may have changed (null means all); bindings reread everything.</summary>
         internal void Refresh() => OnPropertyChanged(null);
 
-        /// <summary>标题：展示名；只有一个插件且写了版本号时后缀 <c>  v版本</c>。</summary>
+        /// <summary>Title: display name; suffixed with <c>  v&lt;version&gt;</c> when there is a single plugin with a version.</summary>
         string Headline
         {
             get
@@ -655,16 +655,16 @@ namespace CradleLoader.Loader
             }
         }
 
-        /// <summary>dll 里有插件这次已经由 BepInEx 加载、而且加载的就是这个 dll（BepInEx 加载完之后问才准）。</summary>
+        /// <summary>A plugin in the DLL has been loaded by BepInEx this run, and from this DLL (only accurate when asked after BepInEx finishes loading).</summary>
         bool Loaded => File.Plugins.Any(p => PluginFileRegistry.IsLoaded(p.Guid, File.RelativePath));
 
-        /// <summary>要向玩家说明原因：读不出来，或者启用着却没加载上。</summary>
+        /// <summary>A reason must be shown to the player: unreadable, or enabled but not loaded.</summary>
         bool HasProblem => File.Problem != null || (File.EnabledAtLaunch && File.Plugins.Count > 0 && !Loaded);
 
-        /// <summary>要禁用它，依赖它的插件和模组也会停掉（详情里用警告句）。</summary>
+        /// <summary>Disabling it would also stop the plugins and mods that depend on it (the details use a warning sentence).</summary>
         bool DependentsWarn => !owner.TargetEnabled(File) && PluginFileRegistry.DependentsOf(File).Count != 0;
 
-        /// <summary>拼出详情正文，一条一行。</summary>
+        /// <summary>Builds the detail body, one entry per line.</summary>
         string Compose()
         {
             bool targetEnabled = owner.TargetEnabled(File);
@@ -684,7 +684,7 @@ namespace CradleLoader.Loader
 
             if (targetEnabled != File.EnabledAtLaunch)
             {
-                // 已改动但未落盘：说清现状与重启后的结果。
+                // Changed but not on disk: state the current state and the result after restart.
                 text.Append('\n').Append(CLAPI.Localization.Text(File.EnabledAtLaunch
                     ? ModManagerStrings.DetailPendingDisable
                     : ModManagerStrings.DetailPendingEnable));
@@ -725,7 +725,7 @@ namespace CradleLoader.Loader
         }
     }
 
-    /// <summary>从 zip 装好的包，列在模组列表上面：标题（勾选、版本、新装或更新的说明）、详情浮窗的正文。只读，重启后按 Mods 里的状态生效。</summary>
+    /// <summary>A package installed from zip, listed above the mod list: title (checkbox, version, new install or update note) and detail popup body. Read-only; takes effect per its state in Mods after restart.</summary>
     internal sealed class InstalledRowViewModel : CuiViewModel
     {
         const int HeadlineMax = 40;
@@ -740,10 +740,10 @@ namespace CradleLoader.Loader
             this.result = result;
         }
 
-        /// <summary>这一行代表的包（按引用）。</summary>
+        /// <summary>The package this row represents (by reference).</summary>
         internal ZipPackage Package { get; }
 
-        /// <summary>按钮标题：勾选、名字、版本，以及新装、更新、重装或降级的说明。</summary>
+        /// <summary>Button title: checkbox, name, version, and a new install, update, reinstall or downgrade note.</summary>
         public string Label
         {
             get
@@ -760,10 +760,10 @@ namespace CradleLoader.Loader
             }
         }
 
-        /// <summary>悬停时详情浮窗的正文，一条一行。</summary>
+        /// <summary>Body of the detail popup on hover, one entry per line.</summary>
         public string Detail => Compose();
 
-        /// <summary>整行所有属性都可能变了（null 表示全部），绑定会全部重读。</summary>
+        /// <summary>All properties of the row may have changed (null means all); bindings reread everything.</summary>
         internal void Refresh() => OnPropertyChanged(null);
 
         string Compose()
@@ -787,7 +787,7 @@ namespace CradleLoader.Loader
 
             text.Append('\n').Append("Mods\\").Append(Package.TargetFileName);
 
-            // 装的时候删掉的旧包（删不掉的在 NotRemoved 里，不算）。
+            // Old packages deleted on install (those that could not be deleted are in NotRemoved and not counted).
             List<string> removed = Package.Replaces
                 .Where(path => !result.NotRemoved.Any(n => string.Equals(n.Path, path, StringComparison.OrdinalIgnoreCase)))
                 .Select(path => Path.GetFileName(path))

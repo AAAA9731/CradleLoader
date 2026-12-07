@@ -6,19 +6,19 @@ using CradleLoader.API;
 namespace CradleLoader.API.Patch
 {
     /// <summary>
-    /// 世界（重新）开始的唯一入口：进游戏场景时（<c>SceneGame.runIRD</c>）和在游戏菜单里读档时（<c>UiGameMenu</c>）都走它。
-    /// 它先调 <c>COOK.initGameScene</c> 读档（失败就落回新游戏），新游戏时再补上 <c>PRNoel.newGame</c> 与插件槽位重算，
-    /// 所以挂在它的后缀上，世界的数据（存档、背包）此时都已就位；地图随后异步打开，见 <c>MapChanged</c>。
-    /// 玩家对象（<c>PlayerNoel</c>）已经建好，但还没进地图（<c>prepareUP</c> 也在之后），所以 <c>CurrentPlayer</c> 此时为 <c>null</c>。
-    /// <c>__result</c> 就是 <c>initGameScene</c> 的结果：读档成功为 <c>true</c>。
-    /// 进场景前原版会先调一次 <c>COOK.newGame</c> 清状态，那不是一次"开始"，不挂在它上面。
+    /// The single entry for a world (re)start: both entering the game scene (<c>SceneGame.runIRD</c>) and loading from the game menu (<c>UiGameMenu</c>) go through it.
+    /// It first calls <c>COOK.initGameScene</c> to load (falling back to a new game on failure), and for a new game adds <c>PRNoel.newGame</c> and plugin slot recalculation,
+    /// so it hooks its postfix, where the world's data (save, inventory) is in place; the map opens asynchronously afterwards, see <c>MapChanged</c>.
+    /// The player object (<c>PlayerNoel</c>) is built but not yet on a map (<c>prepareUP</c> also comes later), so <c>CurrentPlayer</c> is <c>null</c> at this point.
+    /// <c>__result</c> is the result of <c>initGameScene</c>: <c>true</c> when the load succeeded.
+    /// Before entering the scene the game calls <c>COOK.newGame</c> once to clear state; that is not a "start", so nothing hooks it.
     /// </summary>
     [HarmonyPatch(typeof(SceneGame), nameof(SceneGame.restartGameSceneASync))]
     internal static class Patch_SceneGame_restartGameSceneASync_World
     {
         /// <summary>
-        /// 兜底：旧世界通常已在 <see cref="Patch_NelM2DBase_restartGame_World"/> 里结束（<c>WorldEnding</c> 只发一次），
-        /// 这里防的是不经过 <c>restartGame</c> 直接重开的路径。
+        /// Fallback: the old world has usually already ended in <see cref="Patch_NelM2DBase_restartGame_World"/> (<c>WorldEnding</c> is published only once);
+        /// this guards paths that restart without going through <c>restartGame</c>.
         /// </summary>
         [HarmonyPrefix]
         static void Prefix() => GameSessionRuntime.WorldEnding();
@@ -28,9 +28,9 @@ namespace CradleLoader.API.Patch
     }
 
     /// <summary>
-    /// 在游戏菜单里读档时，原版（<c>UiGameMenu</c>）先调 <c>restartGame()</c>——里面已经 <c>changeMap(null)</c> 并 <c>COOK.newGame</c> 清掉了旧世界——
-    /// 然后才 <c>restartGameSceneASync</c>，所以旧世界要在这里、原版动手之前结束（不经过 <c>NelM2DBase.destruct</c>）。
-    /// 游戏结束后重试（<c>UiGO</c>）调的是 <c>restartGame(clear_gameover: false)</c>，世界还在，不算结束。
+    /// When loading from the game menu, vanilla (<c>UiGameMenu</c>) first calls <c>restartGame()</c>, which already does <c>changeMap(null)</c> and <c>COOK.newGame</c> to clear the old world,
+    /// and only then <c>restartGameSceneASync</c>, so the old world must end here, before vanilla acts (it does not go through <c>NelM2DBase.destruct</c>).
+    /// Retrying after game over (<c>UiGO</c>) calls <c>restartGame(clear_gameover: false)</c>; the world remains, so it does not count as ending.
     /// </summary>
     [HarmonyPatch(typeof(NelM2DBase), nameof(NelM2DBase.restartGame), new[] { typeof(bool) })]
     internal static class Patch_NelM2DBase_restartGame_World
@@ -45,7 +45,7 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary>世界卸载（回标题、重建 M2D）。</summary>
+    /// <summary>World unload (back to title, M2D rebuild).</summary>
     [HarmonyPatch(typeof(NelM2DBase), nameof(NelM2DBase.destruct), new[] { typeof(bool) })]
     internal static class Patch_NelM2DBase_destruct_World
     {
@@ -53,7 +53,7 @@ namespace CradleLoader.API.Patch
         static void Prefix() => GameSessionRuntime.WorldEnding();
     }
 
-    /// <summary>"存档二进制 -&gt; 内存"唯一入口；<c>__result == false</c> 时 <c>COOK.load_failure_announce</c> 带失败原因。</summary>
+    /// <summary>The single "save binary -&gt; memory" entry; when <c>__result == false</c>, <c>COOK.load_failure_announce</c> holds the failure reason.</summary>
     [HarmonyPatch(typeof(COOK), nameof(COOK.readBinaryContent), new[] { typeof(ByteArray), typeof(SVD.sFile), typeof(NelM2DBase) })]
     internal static class Patch_COOK_readBinaryContent_Callbacks
     {
@@ -71,7 +71,7 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary>返回值是存档写入成败的最终答案：<c>null</c> 为成功，非空字符串是失败原因。</summary>
+    /// <summary>The return value is the final answer on whether the save was written: <c>null</c> on success, a non-empty string is the failure reason.</summary>
     [HarmonyPatch(typeof(SVD), nameof(SVD.saveBinary), new[] { typeof(SVD.sFile), typeof(ByteArray) })]
     internal static class Patch_SVD_saveBinary_Callbacks
     {
@@ -84,7 +84,7 @@ namespace CradleLoader.API.Patch
         }
     }
 
-    /// <summary>包了整套自动存档流程，只发粗粒度完成事件；写盘那一步由 <c>saveBinary</c> 的补丁负责。</summary>
+    /// <summary>Wraps the whole autosave flow and publishes only a coarse completion event; the disk write is handled by the <c>saveBinary</c> patch.</summary>
     [HarmonyPatch(typeof(COOK), nameof(COOK.autoSave), new[] { typeof(NelM2DBase), typeof(bool), typeof(bool) })]
     internal static class Patch_COOK_autoSave_Callbacks
     {

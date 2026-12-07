@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace CradleLoader.Map
 {
-    /// <summary>尚未写盘的完整 TMAP v4 地图，宽高以地图格计。</summary>
+    /// <summary>A complete TMAP v4 map not yet written to disk; width and height in map tiles.</summary>
     public sealed class MapDraft
     {
         readonly List<MapLayerDraft> layers = new();
@@ -10,7 +10,7 @@ namespace CradleLoader.Map
         readonly List<string> editorAdditional = new();
         readonly List<MapMeshRectDraft> meshRects = new();
 
-        /// <summary>创建一张没有图层的地图草稿。</summary>
+        /// <summary>Creates a map draft with no layers.</summary>
         public MapDraft(string key, int width, int height)
         {
             Key = key;
@@ -18,28 +18,28 @@ namespace CradleLoader.Map
             Height = height;
         }
 
-        /// <summary>地图 key，也是写出的 <c>key.tmap</c> 的文件名。</summary>
+        /// <summary>Map key, also the file name of the written <c>key.tmap</c>.</summary>
         public string Key { get; }
-        /// <summary>地图的宽度。</summary>
+        /// <summary>Map width.</summary>
         public int Width { get; }
-        /// <summary>地图的高度。</summary>
+        /// <summary>Map height.</summary>
         public int Height { get; }
-        /// <summary>背景色。</summary>
+        /// <summary>Background color.</summary>
         public MapColor Background { get; set; } = MapColor.DefaultBackground;
-        /// <summary>地图注释，游戏把它当作这张图的 Meta。</summary>
+        /// <summary>Map comment; the game uses it as this map's Meta.</summary>
         public string Comment { get; set; } = "";
-        /// <summary>TMAP 头部 CSP 标记的期望数量（0 到 255）。</summary>
+        /// <summary>Expected number of CSP markers in the TMAP header (0 to 255).</summary>
         public byte CspExpectedCount { get; set; }
-        /// <summary>TMAP 头部 CSP 标记里的 key 列表，最多 255 个，每个非空、最多 255 字节（UTF-8）。</summary>
+        /// <summary>Keys in the TMAP header's CSP markers; at most 255, each non-empty and at most 255 bytes (UTF-8).</summary>
         public IList<string> CspKeys => cspKeys;
-        /// <summary>TMAP 头部的编辑器附加字符串，最多 255 个，每个非空、最多 255 字节（UTF-8）。</summary>
+        /// <summary>Editor extra strings in the TMAP header; at most 255, each non-empty and at most 255 bytes (UTF-8).</summary>
         public IList<string> EditorAdditional => editorAdditional;
-        /// <summary>TMAP 头部的网格矩形列表，最多 255 个。</summary>
+        /// <summary>Mesh rectangles in the TMAP header; at most 255.</summary>
         public IList<MapMeshRectDraft> MeshRects => meshRects;
-        /// <summary>图层列表，从底层到顶层。</summary>
+        /// <summary>Layers, from bottom to top.</summary>
         public IReadOnlyList<MapLayerDraft> Layers => layers;
 
-        /// <summary>在最上面添加一个图层，并返回它。</summary>
+        /// <summary>Adds a layer on top and returns it.</summary>
         public MapLayerDraft AddLayer(string name, bool isKeyLayer = false)
         {
             var layer = new MapLayerDraft(name) { IsKeyLayer = isKeyLayer };
@@ -47,7 +47,7 @@ namespace CradleLoader.Map
             return layer;
         }
 
-        /// <summary>在 TMAP 头部添加一个网格矩形，返回本草稿，便于链式调用。</summary>
+        /// <summary>Adds a mesh rectangle to the TMAP header and returns this draft, for chaining.</summary>
         public MapDraft AddMeshRect(byte index, float x, float y, float width, float height)
         {
             meshRects.Add(new MapMeshRectDraft(index, x, y, width, height));
@@ -55,28 +55,28 @@ namespace CradleLoader.Map
         }
     }
 
-    /// <summary>TMAP 头部的网格矩形，见 <see cref="MapDraft.AddMeshRect"/>。</summary>
+    /// <summary>A mesh rectangle in the TMAP header; see <see cref="MapDraft.AddMeshRect"/>.</summary>
     public sealed class MapMeshRectDraft
     {
-        /// <summary>创建一个网格矩形，参数含义见 <see cref="MapDraft.AddMeshRect"/>。</summary>
+        /// <summary>Creates a mesh rectangle; see <see cref="MapDraft.AddMeshRect"/> for the parameters.</summary>
         public MapMeshRectDraft(byte index, float x, float y, float width, float height)
         {
             Index = index; X = x; Y = y; Width = width; Height = height;
         }
 
-        /// <summary>网格矩形的编号。</summary>
+        /// <summary>Mesh rectangle index.</summary>
         public byte Index { get; }
-        /// <summary>网格矩形的 X 坐标。</summary>
+        /// <summary>Mesh rectangle X.</summary>
         public float X { get; }
-        /// <summary>网格矩形的 Y 坐标。</summary>
+        /// <summary>Mesh rectangle Y.</summary>
         public float Y { get; }
-        /// <summary>网格矩形的宽。</summary>
+        /// <summary>Mesh rectangle width.</summary>
         public float Width { get; }
-        /// <summary>网格矩形的高。</summary>
+        /// <summary>Mesh rectangle height.</summary>
         public float Height { get; }
     }
 
-    /// <summary>新地图中的一个图层；列表顺序为底层到顶层。</summary>
+    /// <summary>A layer in a new map; the list goes from bottom to top.</summary>
     public sealed class MapLayerDraft
     {
         readonly List<MapElementDraft> elements = new();
@@ -87,26 +87,26 @@ namespace CradleLoader.Map
 
         internal MapLayerDraft(string name) => Name = name;
 
-        /// <summary>图层的名字。</summary>
+        /// <summary>Layer name.</summary>
         public string Name { get; }
-        /// <summary>图层的注释。</summary>
+        /// <summary>Layer comment.</summary>
         public string Comment { get; set; } = "";
-        /// <summary>是否为主层。</summary>
+        /// <summary>Whether this is the main layer.</summary>
         public bool IsKeyLayer { get; set; }
-        /// <summary>图层颜色（ARGB 写入 TMAP）。</summary>
+        /// <summary>Layer color (written to TMAP as ARGB).</summary>
         public MapColor Color { get; set; } = MapColor.DefaultLayer;
-        /// <summary>图块和装饰图列表，按添加顺序写入 TMAP。</summary>
+        /// <summary>Chips and pictures, written to TMAP in the order added.</summary>
         public IReadOnlyList<MapElementDraft> Elements => elements;
-        /// <summary>标记点列表。</summary>
+        /// <summary>Markers.</summary>
         public IReadOnlyList<MapLabelPointDraft> LabelPoints => labelPoints;
-        /// <summary>渐变列表。</summary>
+        /// <summary>Gradations.</summary>
         public IReadOnlyList<MapGradationDraft> Gradations => gradations;
-        /// <summary>子地图列表。</summary>
+        /// <summary>Sub-maps.</summary>
         public IReadOnlyList<MapSubMapDraft> SubMaps => subMaps;
-        /// <summary>关节列表。</summary>
+        /// <summary>Joints.</summary>
         public IReadOnlyList<MapJointDraft> Joints => joints;
 
-        /// <summary>添加一个图块，返回本层，便于链式调用。</summary>
+        /// <summary>Adds a chip and returns this layer, for chaining.</summary>
         public MapLayerDraft AddChip(string imageSource, float x, float y, int quarterTurns = 0,
             bool flip = false, int opacityPercent = 100, uint patternId = 0, string id = null)
         {
@@ -114,7 +114,7 @@ namespace CradleLoader.Map
             return this;
         }
 
-        /// <summary>添加一个图块并返回它。</summary>
+        /// <summary>Adds a chip and returns it.</summary>
         public MapElementDraft AddChipElement(string imageSource, float x, float y, int quarterTurns = 0,
             bool flip = false, int opacityPercent = 100, uint patternId = 0, string id = null)
         {
@@ -124,7 +124,7 @@ namespace CradleLoader.Map
             return value;
         }
 
-        /// <summary>添加一张装饰图，返回本层，便于链式调用。</summary>
+        /// <summary>Adds a picture and returns this layer, for chaining.</summary>
         public MapLayerDraft AddPicture(string imageSource, float x, float y, int rotationDegrees = 0,
             bool flip = false, int opacityPercent = 100, uint patternId = 0, string id = null)
         {
@@ -132,7 +132,7 @@ namespace CradleLoader.Map
             return this;
         }
 
-        /// <summary>添加一张装饰图并返回它。</summary>
+        /// <summary>Adds a picture and returns it.</summary>
         public MapElementDraft AddPictureElement(string imageSource, float x, float y, int rotationDegrees = 0,
             bool flip = false, int opacityPercent = 100, uint patternId = 0, string id = null)
         {
@@ -142,7 +142,7 @@ namespace CradleLoader.Map
             return value;
         }
 
-        /// <summary>添加一个标记点，返回本层，便于链式调用。</summary>
+        /// <summary>Adds a marker and returns this layer, for chaining.</summary>
         public MapLayerDraft AddLabelPoint(string key, float x, float y, float width, float height,
             float focusX = 0, float focusY = 0, string command = "", string comment = "")
         {
@@ -154,21 +154,21 @@ namespace CradleLoader.Map
             return this;
         }
 
-        /// <summary>添加一个渐变，返回本层，便于链式调用。</summary>
+        /// <summary>Adds a gradation and returns this layer, for chaining.</summary>
         public MapLayerDraft AddGradation(MapGradationDraft gradation)
         {
             gradations.Add(gradation);
             return this;
         }
 
-        /// <summary>添加一个子地图，返回本层，便于链式调用。</summary>
+        /// <summary>Adds a sub-map and returns this layer, for chaining.</summary>
         public MapLayerDraft AddSubMap(MapSubMapDraft subMap)
         {
             subMaps.Add(subMap);
             return this;
         }
 
-        /// <summary>添加一条关节，返回本层，便于链式调用。</summary>
+        /// <summary>Adds a joint and returns this layer, for chaining.</summary>
         public MapLayerDraft AddJoint(MapJointDraft joint)
         {
             joints.Add(joint);
@@ -176,16 +176,16 @@ namespace CradleLoader.Map
         }
     }
 
-    /// <summary>图层元素的种类，图块或装饰图。</summary>
+    /// <summary>Kind of layer element: chip or picture.</summary>
     public enum MapElementKind
     {
-        /// <summary>图块，写入 TMAP 的 <c>CP</c> 项。</summary>
+        /// <summary>Chip, written as a TMAP <c>CP</c> entry.</summary>
         Chip,
-        /// <summary>装饰图，写入 TMAP 的 <c>PIC</c> 项。</summary>
+        /// <summary>Picture, written as a TMAP <c>PIC</c> entry.</summary>
         Picture
     }
 
-    /// <summary>图层中的一个图块或装饰图，由 <see cref="MapLayerDraft.AddChip"/> 等方法添加。</summary>
+    /// <summary>A chip or picture in a layer, added with <see cref="MapLayerDraft.AddChip"/> and similar methods.</summary>
     public sealed class MapElementDraft
     {
         internal MapElementDraft(MapElementKind kind, string imageSource, float x, float y,
@@ -195,229 +195,229 @@ namespace CradleLoader.Map
             Flip = flip; OpacityPercent = opacityPercent; PatternId = patternId; Id = id ?? "";
         }
 
-        /// <summary>元素的种类，即图块或装饰图。</summary>
+        /// <summary>Element kind: chip or picture.</summary>
         public MapElementKind Kind { get; }
-        /// <summary>元素编号，同一张地图里唯一；空串表示没有编号。</summary>
+        /// <summary>Element id, unique within a map; an empty string means no id.</summary>
         public string Id { get; }
-        /// <summary>元素的图像来源。</summary>
+        /// <summary>Image source of the element.</summary>
         public string ImageSource { get; }
-        /// <summary>元素的 X 坐标。</summary>
+        /// <summary>Element X.</summary>
         public float X { get; }
-        /// <summary>元素的 Y 坐标。</summary>
+        /// <summary>Element Y.</summary>
         public float Y { get; }
-        /// <summary>元素的旋转量。</summary>
+        /// <summary>Element rotation.</summary>
         public int Rotation { get; }
-        /// <summary>是否翻转。</summary>
+        /// <summary>Whether it is flipped.</summary>
         public bool Flip { get; }
-        /// <summary>元素的不透明度，百分比。</summary>
+        /// <summary>Element opacity, as a percentage.</summary>
         public int OpacityPercent { get; }
-        /// <summary>元素的图案编号，缺省 0。</summary>
+        /// <summary>Element pattern number; defaults to 0.</summary>
         public uint PatternId { get; }
     }
 
-    /// <summary>标记点：一个矩形，用途由 key 决定。</summary>
+    /// <summary>Marker: a rectangle whose purpose is decided by its key.</summary>
     public sealed class MapLabelPointDraft
     {
-        /// <summary>创建一个标记点，矩形坐标单位为格。</summary>
+        /// <summary>Creates a marker; rectangle coordinates are in tiles.</summary>
         public MapLabelPointDraft(string key, float x, float y, float width, float height)
         {
             Key = key; X = x; Y = y; Width = width; Height = height;
         }
 
-        /// <summary>标记点的 key，非空，最多 255 字节（UTF-8）。</summary>
+        /// <summary>Marker key; non-empty, at most 255 bytes (UTF-8).</summary>
         public string Key { get; }
-        /// <summary>标记点矩形左上角的 X 坐标。</summary>
+        /// <summary>X of the marker rectangle's top-left corner.</summary>
         public float X { get; }
-        /// <summary>标记点矩形左上角的 Y 坐标。</summary>
+        /// <summary>Y of the marker rectangle's top-left corner.</summary>
         public float Y { get; }
-        /// <summary>标记点矩形的宽。</summary>
+        /// <summary>Width of the marker rectangle.</summary>
         public float Width { get; }
-        /// <summary>标记点矩形的高。</summary>
+        /// <summary>Height of the marker rectangle.</summary>
         public float Height { get; }
-        /// <summary>标记点焦点的 X 坐标。</summary>
+        /// <summary>X of the marker's focus.</summary>
         public float FocusX { get; set; }
-        /// <summary>标记点焦点的 Y 坐标。</summary>
+        /// <summary>Y of the marker's focus.</summary>
         public float FocusY { get; set; }
-        /// <summary>标记点的命令。</summary>
+        /// <summary>Marker command.</summary>
         public string Command { get; set; } = "";
-        /// <summary>标记点的注释。</summary>
+        /// <summary>Marker comment.</summary>
         public string Comment { get; set; } = "";
     }
 
-    /// <summary>渐变方向，对应原版 TMAP 的 Direction 字节。</summary>
+    /// <summary>Gradation direction, matching the Direction byte in vanilla TMAP.</summary>
     public enum MapGradationDirection : byte
     {
-        /// <summary>向左：右边是起始色，左边是结束色（原版 <c>L</c>）。</summary>
+        /// <summary>Left: start color on the right, end color on the left (vanilla <c>L</c>).</summary>
         Left = 0,
-        /// <summary>向上：下边是起始色，上边是结束色（原版 <c>T</c>）。</summary>
+        /// <summary>Up: start color at the bottom, end color at the top (vanilla <c>T</c>).</summary>
         Top = 1,
-        /// <summary>向右：左边是起始色，右边是结束色（原版 <c>R</c>）。</summary>
+        /// <summary>Right: start color on the left, end color on the right (vanilla <c>R</c>).</summary>
         Right = 2,
-        /// <summary>向下：上边是起始色，下边是结束色（原版 <c>B</c>）。</summary>
+        /// <summary>Down: start color at the top, end color at the bottom (vanilla <c>B</c>).</summary>
         Bottom = 3,
-        /// <summary>向左上：右下角是起始色，左上角是结束色，另两个角取两色各半（原版 <c>LT</c>）。</summary>
+        /// <summary>Up-left: start color in the bottom-right corner, end color in the top-left, the other two corners halfway between (vanilla <c>LT</c>).</summary>
         LeftTop = 4,
-        /// <summary>向右上：左下角是起始色，右上角是结束色，另两个角取两色各半（原版 <c>TR</c>）。</summary>
+        /// <summary>Up-right: start color in the bottom-left corner, end color in the top-right, the other two corners halfway between (vanilla <c>TR</c>).</summary>
         TopRight = 5,
-        /// <summary>向左下：右上角是起始色，左下角是结束色，另两个角取两色各半（原版 <c>BL</c>）。</summary>
+        /// <summary>Down-left: start color in the top-right corner, end color in the bottom-left, the other two corners halfway between (vanilla <c>BL</c>).</summary>
         BottomLeft = 6,
-        /// <summary>向右下：左上角是起始色，右下角是结束色，另两个角取两色各半（原版 <c>RB</c>）。</summary>
+        /// <summary>Down-right: start color in the top-left corner, end color in the bottom-right, the other two corners halfway between (vanilla <c>RB</c>).</summary>
         RightBottom = 7,
-        /// <summary>圆形：矩形内切的椭圆，中心是起始色，边缘是结束色（原版 <c>CIRCLE</c>）。</summary>
+        /// <summary>Circle: the ellipse inscribed in the rectangle, start color at the center and end color at the edge (vanilla <c>CIRCLE</c>).</summary>
         Circle = 8,
-        /// <summary>左上单角：只有左上角是起始色，到右上—左下对角线时已变成结束色，另一半全是结束色（原版 <c>SLT</c>）。</summary>
+        /// <summary>Top-left corner only: only the top-left corner has the start color; it reaches the end color at the top-right to bottom-left diagonal, and the other half is all end color (vanilla <c>SLT</c>).</summary>
         SliceLeftTop = 9,
-        /// <summary>右上单角：只有右上角是起始色，到左上—右下对角线时已变成结束色，另一半全是结束色（原版 <c>STR</c>）。</summary>
+        /// <summary>Top-right corner only: only the top-right corner has the start color; it reaches the end color at the top-left to bottom-right diagonal, and the other half is all end color (vanilla <c>STR</c>).</summary>
         SliceTopRight = 10,
-        /// <summary>左下单角：只有左下角是起始色，到左上—右下对角线时已变成结束色，另一半全是结束色（原版 <c>SBL</c>）。</summary>
+        /// <summary>Bottom-left corner only: only the bottom-left corner has the start color; it reaches the end color at the top-left to bottom-right diagonal, and the other half is all end color (vanilla <c>SBL</c>).</summary>
         SliceBottomLeft = 11,
-        /// <summary>右下单角：只有右下角是起始色，到右上—左下对角线时已变成结束色，另一半全是结束色（原版 <c>SRB</c>）。</summary>
+        /// <summary>Bottom-right corner only: only the bottom-right corner has the start color; it reaches the end color at the top-right to bottom-left diagonal, and the other half is all end color (vanilla <c>SRB</c>).</summary>
         SliceRightBottom = 12,
-        /// <summary>自定义网格渐变：<see cref="MapGradationDraft.SlicerColumns"/> × <see cref="MapGradationDraft.SlicerRows"/> 个网格点逐点在起始色和结束色之间取色（原版 <c>SLICER</c>）。</summary>
+        /// <summary>Custom grid gradation: each of the <see cref="MapGradationDraft.SlicerColumns"/> × <see cref="MapGradationDraft.SlicerRows"/> grid points takes a color between the start and end colors (vanilla <c>SLICER</c>).</summary>
         Slicer = 13,
     }
 
     /// <summary>
-    /// 渐变画在哪一层，对应原版 TMAP 的 Order 字节。
+    /// Which layer a gradation is drawn on, matching the Order byte in vanilla TMAP.
     /// </summary>
     public enum MapGradationOrder : byte
     {
-        /// <summary>和图块一起画，进图块的 B 层网格（原版 <c>CHIP_B</c>）。</summary>
+        /// <summary>Drawn with the chips, in the chips' B layer grid (vanilla <c>CHIP_B</c>).</summary>
         ChipBottom = 0,
-        /// <summary>和图块一起画，进图块的 G 层网格（原版 <c>CHIP_G</c>）。</summary>
+        /// <summary>Drawn with the chips, in the chips' G layer grid (vanilla <c>CHIP_G</c>).</summary>
         ChipGround = 1,
-        /// <summary>和图块一起画，进图块的 T 层网格（原版 <c>CHIP_T</c>）。</summary>
+        /// <summary>Drawn with the chips, in the chips' T layer grid (vanilla <c>CHIP_T</c>).</summary>
         ChipTop = 2,
-        /// <summary>天空层，最远：紧贴在地图底色前面、所有图块后面（原版 <c>SKY</c>，深度 518.5，底色 520）。</summary>
+        /// <summary>Sky layer, the farthest: right in front of the map background color and behind all chips (vanilla <c>SKY</c>, depth 518.5; background 520).</summary>
         Sky = 3,
-        /// <summary>背景层：紧贴在图块 B 层前面（原版 <c>BACK</c>，深度 498.5，B 层 500）。</summary>
+        /// <summary>Back layer: right in front of the chips' B layer (vanilla <c>BACK</c>, depth 498.5; B layer 500).</summary>
         Back = 4,
-        /// <summary>地面层：紧贴在图块 G 层前面（原版 <c>GROUND</c>，深度 383.5，G 层 385）。</summary>
+        /// <summary>Ground layer: right in front of the chips' G layer (vanilla <c>GROUND</c>, depth 383.5; G layer 385).</summary>
         Ground = 5,
         /// <summary>
-        /// 前景层：紧贴在图块 T 层前面（原版 <c>TOP</c>，深度 408.5，T 层 410）；
-        /// 在把 TT 层画到角色前面的地牢（<c>draw_TT_over_mv</c>，如树洞）里提到 116.5，在 TT 层（130）前面。
+        /// Front layer: right in front of the chips' T layer (vanilla <c>TOP</c>, depth 408.5; T layer 410);
+        /// in dungeons that draw the TT layer in front of characters (<c>draw_TT_over_mv</c>, e.g. the tree hollow) it moves to 116.5, in front of the TT layer (130).
         /// </summary>
         Top = 6,
     }
 
-    /// <summary>渐变：矩形内的颜色渐变，对应 .cmap 的 <c>gradation</c> 元素，写入 TMAP 的 <c>GRD</c> 项。</summary>
+    /// <summary>Gradation: a color gradient inside a rectangle, mapped to the <c>gradation</c> element in .cmap and written as a TMAP <c>GRD</c> entry.</summary>
     public sealed class MapGradationDraft
     {
         readonly List<float> internalX = new();
         readonly List<float> internalY = new();
         readonly List<float> levels = new();
 
-        /// <summary>创建一个渐变，矩形坐标单位为格。</summary>
+        /// <summary>Creates a gradation; rectangle coordinates are in tiles.</summary>
         public MapGradationDraft(string key, float x, float y, float width, float height)
         {
             Key = key; X = x; Y = y; Width = width; Height = height;
         }
 
-        /// <summary>渐变的 key，非空，最多 255 字节（UTF-8）。</summary>
+        /// <summary>Gradation key; non-empty, at most 255 bytes (UTF-8).</summary>
         public string Key { get; }
-        /// <summary>渐变矩形左上角的 X 坐标。</summary>
+        /// <summary>X of the gradation rectangle's top-left corner.</summary>
         public float X { get; }
-        /// <summary>渐变矩形左上角的 Y 坐标。</summary>
+        /// <summary>Y of the gradation rectangle's top-left corner.</summary>
         public float Y { get; }
-        /// <summary>渐变矩形的宽。</summary>
+        /// <summary>Width of the gradation rectangle.</summary>
         public float Width { get; }
-        /// <summary>渐变矩形的高。</summary>
+        /// <summary>Height of the gradation rectangle.</summary>
         public float Height { get; }
-        /// <summary>渐变的绘制顺序。</summary>
+        /// <summary>Gradation draw order.</summary>
         public MapGradationOrder Order { get; set; } = MapGradationOrder.Ground;
-        /// <summary>渐变的方向。</summary>
+        /// <summary>Gradation direction.</summary>
         public MapGradationDirection Direction { get; set; } = MapGradationDirection.Left;
-        /// <summary>渐变的起始颜色（RGBA）。</summary>
+        /// <summary>Gradation start color (RGBA).</summary>
         public MapColor StartColor { get; set; } = new(255, 255, 255, 255);
-        /// <summary>渐变的结束颜色（RGBA）。</summary>
+        /// <summary>Gradation end color (RGBA).</summary>
         public MapColor EndColor { get; set; } = new(255, 255, 255, 0);
-        /// <summary>切片列数。</summary>
+        /// <summary>Number of slice columns.</summary>
         public byte SlicerColumns { get; set; }
-        /// <summary>切片行数。</summary>
+        /// <summary>Number of slice rows.</summary>
         public byte SlicerRows { get; set; }
-        /// <summary>切片的内部 X 分界。</summary>
+        /// <summary>Inner X boundaries of the slices.</summary>
         public IList<float> InternalX => internalX;
-        /// <summary>切片的内部 Y 分界。</summary>
+        /// <summary>Inner Y boundaries of the slices.</summary>
         public IList<float> InternalY => internalY;
-        /// <summary>切片各格的取值。</summary>
+        /// <summary>Values of each slice cell.</summary>
         public IList<float> Levels => levels;
     }
 
-    /// <summary>子地图画在哪一层，对应原版 TMAP 的 Order 字节。</summary>
+    /// <summary>Which layer a sub-map is drawn on, matching the Order byte in vanilla TMAP.</summary>
     public enum MapSubMapOrder : byte
     {
-        /// <summary>天空层，最远（原版 <c>SKY</c>）。</summary>
+        /// <summary>Sky layer, the farthest (vanilla <c>SKY</c>).</summary>
         Sky = 0,
-        /// <summary>背景层，在天空层前面（原版 <c>BACK</c>）。</summary>
+        /// <summary>Back layer, in front of the sky layer (vanilla <c>BACK</c>).</summary>
         Back = 1,
-        /// <summary>地面层，在背景层前面（原版 <c>GROUND</c>）。</summary>
+        /// <summary>Ground layer, in front of the back layer (vanilla <c>GROUND</c>).</summary>
         Ground = 2,
-        /// <summary>前景层，最近（原版 <c>TOP</c>）。</summary>
+        /// <summary>Front layer, the nearest (vanilla <c>TOP</c>).</summary>
         Top = 3
     }
 
-    /// <summary>子地图：把另一张地图嵌在当前层里。</summary>
+    /// <summary>Sub-map: embeds another map in the current layer.</summary>
     public sealed class MapSubMapDraft
     {
-        /// <summary>创建一个子地图。</summary>
+        /// <summary>Creates a sub-map.</summary>
         public MapSubMapDraft(string targetMapKey) => TargetMapKey = targetMapKey;
 
-        /// <summary>子地图的目标地图 key。</summary>
+        /// <summary>Target map key of the sub-map.</summary>
         public string TargetMapKey { get; }
-        /// <summary>子地图的 X 位置。</summary>
+        /// <summary>Sub-map X position.</summary>
         public float X { get; set; }
-        /// <summary>子地图的 Y 位置。</summary>
+        /// <summary>Sub-map Y position.</summary>
         public float Y { get; set; }
-        /// <summary>子地图的 X 基准。</summary>
+        /// <summary>Sub-map X base.</summary>
         public float BaseX { get; set; }
-        /// <summary>子地图的 Y 基准。</summary>
+        /// <summary>Sub-map Y base.</summary>
         public float BaseY { get; set; }
-        /// <summary>子地图 X 方向的缩放。</summary>
+        /// <summary>Sub-map X scale.</summary>
         public float ScaleX { get; set; } = 1;
-        /// <summary>子地图 Y 方向的缩放。</summary>
+        /// <summary>Sub-map Y scale.</summary>
         public float ScaleY { get; set; } = 1;
-        /// <summary>子地图 X 方向的滚动量。</summary>
+        /// <summary>Sub-map X scroll.</summary>
         public float ScrollX { get; set; }
-        /// <summary>子地图 Y 方向的滚动量。</summary>
+        /// <summary>Sub-map Y scroll.</summary>
         public float ScrollY { get; set; }
-        /// <summary>子地图的绘制层。</summary>
+        /// <summary>Layer the sub-map is drawn on.</summary>
         public MapSubMapOrder Order { get; set; } = MapSubMapOrder.Ground;
-        /// <summary>子地图横向铺几份，对应 .cmap 的 <c>repeatX</c> 属性。</summary>
+        /// <summary>How many copies of the sub-map are tiled horizontally, mapped to the <c>repeatX</c> attribute in .cmap.</summary>
         public byte RepeatX { get; set; }
-        /// <summary>子地图纵向铺几份，对应 .cmap 的 <c>repeatY</c> 属性。</summary>
+        /// <summary>How many copies of the sub-map are tiled vertically, mapped to the <c>repeatY</c> attribute in .cmap.</summary>
         public byte RepeatY { get; set; }
-        /// <summary>横向相邻两份的间距，对应 .cmap 的 <c>intervalX</c> 属性。</summary>
+        /// <summary>Spacing between horizontally adjacent copies, mapped to the <c>intervalX</c> attribute in .cmap.</summary>
         public float IntervalX { get; set; }
-        /// <summary>纵向相邻两份的间距，对应 .cmap 的 <c>intervalY</c> 属性。</summary>
+        /// <summary>Spacing between vertically adjacent copies, mapped to the <c>intervalY</c> attribute in .cmap.</summary>
         public float IntervalY { get; set; }
-        /// <summary>子地图的相机长度。</summary>
+        /// <summary>Sub-map camera length.</summary>
         public float CameraLength { get; set; }
     }
 
-    /// <summary>关节：由若干点连成的一条线（粗细和颜色见属性），点可以绑定到图块或装饰图上。</summary>
+    /// <summary>Joint: a line through several points (see the properties for thickness and color); points can be bound to chips or pictures.</summary>
     public sealed class MapJointDraft
     {
         readonly List<MapJointPointDraft> points = new();
 
-        /// <summary>创建一条没有点的关节。</summary>
+        /// <summary>Creates a joint with no points.</summary>
         public MapJointDraft(float centerX, float centerY)
         {
             CenterX = centerX; CenterY = centerY;
         }
 
-        /// <summary>关节中心的 X 坐标。</summary>
+        /// <summary>X of the joint center.</summary>
         public float CenterX { get; set; }
-        /// <summary>关节中心的 Y 坐标。</summary>
+        /// <summary>Y of the joint center.</summary>
         public float CenterY { get; set; }
-        /// <summary>关节线的颜色（RGBA）。</summary>
+        /// <summary>Joint line color (RGBA).</summary>
         public MapColor Color { get; set; } = new(255, 255, 255, 255);
-        /// <summary>关节线的粗细。</summary>
+        /// <summary>Joint line thickness.</summary>
         public byte Thickness { get; set; } = 1;
-        /// <summary>关节上的点，每条关节最多 255 个。</summary>
+        /// <summary>Points on the joint; at most 255 per joint.</summary>
         public IList<MapJointPointDraft> Points => points;
 
-        /// <summary>在末尾添加一个点，返回本关节，便于链式调用。</summary>
+        /// <summary>Adds a point at the end and returns this joint, for chaining.</summary>
         public MapJointDraft AddPoint(float x, float y, string chipId = null)
         {
             points.Add(new MapJointPointDraft(x, y, chipId));
@@ -425,20 +425,20 @@ namespace CradleLoader.Map
         }
     }
 
-    /// <summary>关节上的一个点，见 <see cref="MapJointDraft"/>。</summary>
+    /// <summary>A point on a joint; see <see cref="MapJointDraft"/>.</summary>
     public sealed class MapJointPointDraft
     {
-        /// <summary>创建一个关节点。</summary>
+        /// <summary>Creates a joint point.</summary>
         public MapJointPointDraft(float x, float y, string chipId = null)
         {
             X = x; Y = y; ChipId = chipId ?? "";
         }
 
-        /// <summary>关节点的 X 坐标。</summary>
+        /// <summary>X of the joint point.</summary>
         public float X { get; }
-        /// <summary>关节点的 Y 坐标。</summary>
+        /// <summary>Y of the joint point.</summary>
         public float Y { get; }
-        /// <summary>绑定的图块或装饰图的 <see cref="MapElementDraft.Id"/>；空串表示不绑定。</summary>
+        /// <summary><see cref="MapElementDraft.Id"/> of the bound chip or picture; an empty string means not bound.</summary>
         public string ChipId { get; }
     }
 }

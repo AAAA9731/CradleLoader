@@ -6,27 +6,27 @@ using BepInEx.Configuration;
 namespace CradleLoader.Settings
 {
     /// <summary>
-    /// 设置项的持久化，后端用 BepInEx 的 <see cref="ConfigFile"/>，每个模组一个文件。值的真身是模组的静态字段，配置条目只是存档：
-    /// 启动绑定时文件里的值灌进字段（<see cref="Bind"/>），<c>submitData</c> 时字段写回条目并落盘（<see cref="Commit"/>），
-    /// <c>revertData</c> 时字段回到打开设置界面那一刻的快照（<see cref="Revert"/>）。写盘时机全由 <see cref="Commit"/> 决定，所以关闭 <see cref="ConfigFile.SaveOnConfigSet"/>。
+    /// Persistence of settings, backed by BepInEx's <see cref="ConfigFile"/>, one file per mod. The real value is the mod's static field; the config entry is only storage:
+    /// at startup binding the file's value is loaded into the field (<see cref="Bind"/>); on <c>submitData</c> the field is written to the entry and saved (<see cref="Commit"/>);
+    /// on <c>revertData</c> the field returns to the snapshot taken when the settings screen opened (<see cref="Revert"/>). <see cref="Commit"/> alone decides when to write, so <see cref="ConfigFile.SaveOnConfigSet"/> is turned off.
     /// </summary>
     internal static class SettingsStore
     {
-        /// <summary>配置文件里的节名。一个模组一个文件，不需要再按节细分。</summary>
+        /// <summary>Section name in the config file. One file per mod, so no further sections are needed.</summary>
         const string Section = "Settings";
 
         static readonly Dictionary<string, ConfigFile> files = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>打开设置界面那一刻的值，用于"取消"回滚。</summary>
+        /// <summary>Values at the moment the settings screen opened, for "Cancel" rollback.</summary>
         static readonly Dictionary<SettingDefinition, object> snapshot = [];
 
         /// <summary>
-        /// 快照之后是否通过公开的 <c>CLAPI.Settings.Save()</c> 落过盘。落过盘的话，盘上的值已经不是回滚基准，
-        /// 玩家取消时要把盘也改回去（见 <see cref="Revert"/>）。
+        /// Whether it was saved through the public <c>CLAPI.Settings.Save()</c> since the snapshot. If so, the values on disk are no longer the rollback baseline,
+        /// and cancelling must revert the disk too (see <see cref="Revert"/>).
         /// </summary>
         static bool savedSinceSnapshot;
 
-        /// <summary>把一组设置项绑到它的配置文件上，并把文件里存的值灌进模组的静态字段。</summary>
+        /// <summary>Binds a group of settings to its config file and loads the saved values into the mod's static fields.</summary>
         internal static void Bind(SettingGroup group)
         {
             ConfigFile file;
@@ -42,7 +42,7 @@ namespace CradleLoader.Settings
 
             foreach (SettingDefinition setting in group.Settings)
             {
-                // 已绑过的跳过：同一 modId 允许分多次注册。
+                // Skip already-bound ones: the same modId may register in several passes.
                 if (setting.Entry != null)
                 {
                     continue;
@@ -59,7 +59,7 @@ namespace CradleLoader.Settings
                 }
             }
 
-            // 绑完立刻写一次盘：SaveOnConfigSet 已关闭，否则玩家没进过设置界面前文件一直是空的。
+            // Save once right after binding: SaveOnConfigSet is off, otherwise the file would stay empty until the player opens the settings screen.
             try
             {
                 file.Save();
@@ -70,7 +70,7 @@ namespace CradleLoader.Settings
             }
         }
 
-        /// <summary>拍一张快照作为回滚基准。在设置界面构造与 resume 时各调一次。</summary>
+        /// <summary>Takes a snapshot as the rollback baseline. Called once when the settings screen is constructed and once on resume.</summary>
         internal static void Snapshot()
         {
             snapshot.Clear();
@@ -82,16 +82,16 @@ namespace CradleLoader.Settings
         }
 
         /// <summary>
-        /// 字段写回配置条目并落盘。对应原版 <c>UiCFG.submitData</c> 里的 <c>CFG.saveSdFile()</c>。
-        /// <paramref name="retakeSnapshot"/> 为真（界面"确定"）时，这次的值成为新的回滚基准；
-        /// 为假（公开的 <c>CLAPI.Settings.Save()</c>）时回滚基准不变，因为设置界面可能还开着，玩家随后点"取消"应当回到打开界面时的值。
+        /// Writes fields back to config entries and saves. Corresponds to <c>CFG.saveSdFile()</c> in the game's <c>UiCFG.submitData</c>.
+        /// When <paramref name="retakeSnapshot"/> is true (the screen's "OK"), these values become the new rollback baseline;
+        /// when false (the public <c>CLAPI.Settings.Save()</c>), the baseline stays, because the settings screen may still be open and a later "Cancel" should return to the values from when it opened.
         /// </summary>
         internal static void Commit(bool retakeSnapshot = true)
         {
             WriteAll();
             if (retakeSnapshot)
             {
-                // 提交之后，已落盘的值成为新的回滚基准。
+                // After submitting, the saved values become the new rollback baseline.
                 Snapshot();
             }
             else
@@ -100,7 +100,7 @@ namespace CradleLoader.Settings
             }
         }
 
-        /// <summary>字段写回配置条目，并把每个配置文件落盘。</summary>
+        /// <summary>Writes fields back to config entries and saves each config file.</summary>
         static void WriteAll()
         {
             foreach (SettingDefinition v in CLAPI.Settings.AllSettings)
@@ -129,21 +129,21 @@ namespace CradleLoader.Settings
         }
 
         /// <summary>
-        /// 字段回滚到快照。对应原版 <c>UiCFG.revertData</c>。
-        /// 通常不落盘，磁盘上还是上次提交的内容；但快照之后调过公开的 Save 的话，盘上是没确认的值，这里要把回滚后的值写回去。
+        /// Rolls fields back to the snapshot. Corresponds to the game's <c>UiCFG.revertData</c>.
+        /// Usually nothing is saved, since disk still holds the last submit; but if the public Save was called after the snapshot, disk holds unconfirmed values and the rolled-back values must be written back.
         /// </summary>
         internal static void Revert()
         {
             foreach (KeyValuePair<SettingDefinition, object> kv in snapshot)
             {
-                // 只回写真正变了的项，避免"进来就取消"触发所有 OnChanged。
+                // Only write back items that really changed, so "open then cancel" does not fire every OnChanged.
                 if (!Equals(kv.Key.BoxedValue, kv.Value))
                 {
                     kv.Key.Apply(kv.Value, notify: true);
                 }
             }
 
-            // 放在循环之后：OnChanged 里也可能调公开的 Save，那时字段还只回滚了一部分，要等全部回滚完再写。
+            // After the loop: OnChanged may also call the public Save while fields are only partly rolled back, so write once everything is rolled back.
             if (savedSinceSnapshot)
             {
                 WriteAll();
@@ -159,10 +159,10 @@ namespace CradleLoader.Settings
             }
 
             Directory.CreateDirectory(CLAPI.Paths.ConfigDir);
-            // 创建时不写盘：Bind 绑完会统一 Save 一次。
+            // Do not save on creation: Bind saves once after binding everything.
             var file = new ConfigFile(Path.Combine(CLAPI.Paths.ConfigDir, modId + ".cfg"), saveOnInit: false)
             {
-                // 见类注释：写盘时机由 Commit 决定，不能每次赋值都写。
+                // See the class comment: Commit decides when to save; it must not save on every assignment.
                 SaveOnConfigSet = false,
             };
             files[modId] = file;

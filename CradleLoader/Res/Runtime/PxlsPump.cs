@@ -4,7 +4,7 @@ using CradleLoader.Res.Loaders;
 
 namespace CradleLoader.Res.Runtime
 {
-    /// <summary>在途的 PXLS 加载，挂在 <see cref="ResPump.Tick"/> 上逐帧推进（只有 PXLS 要跨帧加载）。</summary>
+    /// <summary>In-flight PXLS loads, advanced frame by frame on <see cref="ResPump.Tick"/> (only PXLS loads span frames).</summary>
     internal static class PxlsPump
     {
         private static readonly List<PxlsLoadOperation> inFlight = new List<PxlsLoadOperation>();
@@ -17,8 +17,8 @@ namespace CradleLoader.Res.Runtime
         }
 
         /// <summary>
-        /// 同名 title 是否正被一个已请求释放、还没拆完的加载占着。解析完成前就释放时会出现这种情况，
-        /// 此时 <c>PxlsLoader</c> 的 title 还没回收，马上重新加载会失败，调用方应换一个 title 再试。
+        /// Whether a same-named title is held by a load that was asked to release but is not torn down yet. This happens when it is released before parsing finishes;
+        /// <c>PxlsLoader</c> has not reclaimed the title yet, so reloading right away fails and the caller should retry with another title.
         /// </summary>
         internal static bool IsTitlePendingTeardown(string title)
         {
@@ -46,7 +46,7 @@ namespace CradleLoader.Res.Runtime
 
         private static void Advance(FrameBudget budget)
         {
-            // 逐个 try/catch：一个加载出错不影响其它 PXLS 收尾。
+            // try/catch per load: one failing load does not affect the completion of other PXLS loads.
             for (int i = inFlight.Count - 1; i >= 0; i--)
             {
                 PxlsLoadOperation operation = inFlight[i];

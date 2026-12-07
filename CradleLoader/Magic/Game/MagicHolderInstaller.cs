@@ -6,17 +6,17 @@ using CradleLoader.Magic.Runtime;
 namespace CradleLoader.Magic.Game
 {
     /// <summary>
-    /// 往每个 <c>MGContainer</c> 的 <c>OHoldFD</c> 里装自定义 holder。<c>OHoldFD</c> 是 private 字典，
-    /// 原版没有写入方法，这里用 Krafs.Publicizer 直接写原字典（不另建旁路字典），
-    /// 所以 <c>MGContainer.destruct</c> 会逐个调用这些 holder 的 <c>destruct</c>。
+    /// Installs custom holders into each <c>MGContainer</c>'s <c>OHoldFD</c>. <c>OHoldFD</c> is a private dictionary
+    /// with no vanilla write method, so Krafs.Publicizer is used to write the original dictionary directly (no side dictionary),
+    /// and <c>MGContainer.destruct</c> therefore calls <c>destruct</c> on each of these holders.
     /// </summary>
     internal static class MagicHolderInstaller
     {
-        /// <summary>已装过 holder 的容器。用弱表，不让这张表延长容器的生命周期。</summary>
+        /// <summary>Containers that already have holders. A weak table, so it does not extend container lifetimes.</summary>
         private static readonly ConditionalWeakTable<MGContainer, object> Installed =
             new ConditionalWeakTable<MGContainer, object>();
 
-        /// <summary>幂等安装。容器构造 Postfix 与首次施法前的兜底都会调它。</summary>
+        /// <summary>Idempotent install. Called by the container constructor Postfix and by the fallback before the first cast.</summary>
         internal static void Install(MGContainer container)
         {
             if (container == null || !MagicRegistry.IsReady)
@@ -47,7 +47,7 @@ namespace CradleLoader.Magic.Game
             }
         }
 
-        /// <summary>取这个容器里某种自定义魔法的 holder，必要时先补装。</summary>
+        /// <summary>Gets this container's holder for a custom magic kind, installing it first if needed.</summary>
         internal static MagicTaskHolder Require(MGContainer container, MagicRegistration registration)
         {
             Install(container);

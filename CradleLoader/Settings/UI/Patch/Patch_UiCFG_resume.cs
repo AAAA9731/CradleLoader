@@ -5,17 +5,17 @@ using CradleLoader.Settings;
 namespace CradleLoader.Settings.UI.Patch
 {
     /// <summary>
-    /// 重新打开设置界面时把设置项当前值拨回控件，并重拍回滚快照。
-    /// ESC 菜单的设置分类（<c>UiGMCCfg</c>）只在第一次打开时 new <c>UiCFG</c>，之后靠 <c>resume()</c> 复用，界面可能还留着旧显示。
-    /// 标题画面每次进设置都新建，只有从按键设置页退回来才走 <c>resume()</c>：那是同一次编辑的中途，不重拍快照，否则点"取消"时回滚不到进入时的值。
+    /// On reopening the settings screen, pushes the settings' current values back to the controls and retakes the rollback snapshot.
+    /// The ESC menu's settings category (<c>UiGMCCfg</c>) creates a <c>UiCFG</c> only on first open and reuses it through <c>resume()</c> afterwards, so the screen may still show stale values.
+    /// The title screen creates a new one each time; only returning from the key config page goes through <c>resume()</c>. That is mid-edit, so the snapshot is not retaken, otherwise "Cancel" could not roll back to the values on entry.
     /// </summary>
     [HarmonyPatch(typeof(UiCFG), nameof(UiCFG.resume))]
     internal static class Patch_UiCFG_resume
     {
-        /// <summary>保险：收起时没能退出模组设置页的话，重新打开前退回第一页。</summary>
+        /// <summary>Safety net: if closing failed to leave the mod settings page, return to the first page before reopening.</summary>
         static void Prefix(UiCFG __instance, out bool __state)
         {
-            // 原版 resume() 会把状态改成 INITTED，得先在这里记下是不是从按键设置页回来。
+            // The game's resume() changes the state to INITTED, so record here first whether this is a return from the key config page.
             __state = __instance.ui_state == UiCFG.STATE.KEYCON;
             ModSettingsPage.Close(__instance);
         }
@@ -28,7 +28,7 @@ namespace CradleLoader.Settings.UI.Patch
                 SettingsStore.Snapshot();
             }
 
-            // 标题画面从按键设置页退回来时把搜索框亮回来；ESC 菜单的搜索框跟菜单一起收放，无需处理。
+            // Returning from the key config page on the title screen shows the search box again; the ESC menu's search box hides and shows with the menu, nothing to do.
             if (__instance.is_title)
             {
                 SettingsSearchWindow.Resume();

@@ -5,13 +5,13 @@ using XX;
 namespace CradleLoader.Title
 {
     /// <summary>
-    /// 标题画面底部的确定/取消按钮条与操作提示行，在自定义按钮打开窗口期间按 <see cref="MainMenuWindow"/> 的描述驱动原版场景。
-    /// DsBlack 是按钮条的黑底；<c>remakeSumitCancelButton(false, false)</c> 不会真的隐藏两侧，必须直接 <c>DsBlack.hide()</c>。
-    /// 提示行文本只在 <c>state &gt;= STATE.TOP</c> 时由原版刷新，自定义窗口用的负数哨兵状态要手动写。场景为 null 时整体跳过。
+    /// Bottom OK/Cancel button bar and control hint line of the title screen; drives the vanilla scene per <see cref="MainMenuWindow"/> while a custom button's window is open.
+    /// DsBlack is the bar's black background; <c>remakeSumitCancelButton(false, false)</c> does not really hide both sides, so call <c>DsBlack.hide()</c> directly.
+    /// Vanilla refreshes the hint text only when <c>state &gt;= STATE.TOP</c>; the negative sentinel states of custom windows need it written by hand. Everything is skipped when the scene is null.
     /// </summary>
     internal static class TitleCommandBar
     {
-        /// <summary>按钮条一侧的配置；<c>default</c> 表示该侧不显示。</summary>
+        /// <summary>Configuration of one side of the button bar; <c>default</c> means that side is hidden.</summary>
         internal readonly struct Side
         {
             internal Side(string label, Action callback, bool visible)
@@ -29,26 +29,26 @@ namespace CradleLoader.Title
         }
 
         /// <summary>
-        /// DsBlack 初始样式是透明的（给"first_ask"提示用），不透明黑底要 <c>initDsBlackAfter()</c> 设一次，
-        /// 原版用 stencil_ref = 70 标记已设过。玩家在原版首次进入 TOP 之前就点开自定义按钮时，要在这里补设一次。
+        /// DsBlack starts with a transparent style (for the "first_ask" hint); the opaque black background is set once by <c>initDsBlackAfter()</c>,
+        /// and vanilla marks it done with stencil_ref = 70. If the player opens a custom button before vanilla first enters TOP, it is set here.
         /// </summary>
         const int DsBlackStyledStencilRef = 70;
 
-        /// <summary>原版淡入只在真实 STATE 下触发，哨兵状态不满足，自己按时间线性淡入。</summary>
+        /// <summary>Vanilla fade-in only triggers in real STATE values, not sentinel states, so the fade is done here linearly over time.</summary>
         const float FadeSeconds = 0.3f;
 
         static float fadeTime = FadeSeconds;
         static bool warnedButtons;
         static bool warnedHint;
 
-        /// <summary>按配置显示按钮条两侧与提示行；<paramref name="hint"/> 为空时提示行保持原样。</summary>
+        /// <summary>Shows the bar's sides and hint line per the configuration; an empty <paramref name="hint"/> leaves the hint line as is.</summary>
         internal static void Apply(SceneTitleTemp scene, Side submit, Side cancel, string hint)
         {
             ApplyButtons(scene, submit, cancel);
             ApplyHint(scene, hint);
         }
 
-        /// <summary>每帧推进按钮条淡入；淡入已完成时不做事。</summary>
+        /// <summary>Advances the bar's fade-in each frame; does nothing once finished.</summary>
         internal static void AdvanceFade(SceneTitleTemp scene, float deltaSeconds)
         {
             if (fadeTime >= FadeSeconds || !TryGetDsBlack(scene, out Designer ds))
@@ -76,7 +76,7 @@ namespace CradleLoader.Title
 
             try
             {
-                // 顺序不能换：initDsBlackAfter 先定样式，remakeSumitCancelButton 才加按钮；反过来按钮会被清掉。
+                // Order matters: initDsBlackAfter sets the style before remakeSumitCancelButton adds buttons; the other way around clears the buttons.
                 EnsureDsBlackStyled(scene);
                 scene.remakeSumitCancelButton(submit.Visible, cancel.Visible);
                 Show(scene);
@@ -106,7 +106,7 @@ namespace CradleLoader.Title
             }
         }
 
-        /// <summary>显示按钮条；alpha 从 0 起，交给 <see cref="AdvanceFade"/> 逐帧淡入。</summary>
+        /// <summary>Shows the button bar; alpha starts at 0 and <see cref="AdvanceFade"/> fades it in frame by frame.</summary>
         static void Show(SceneTitleTemp scene)
         {
             if (TryGetDsBlack(scene, out Designer ds))
@@ -118,7 +118,7 @@ namespace CradleLoader.Title
             }
         }
 
-        /// <summary>等同原版 changeState 进入 TOP 时的 <c>DsBlack.hide()</c> + <c>SetActive(false)</c>。</summary>
+        /// <summary>Same as vanilla changeState's <c>DsBlack.hide()</c> + <c>SetActive(false)</c> on entering TOP.</summary>
         static void Hide(SceneTitleTemp scene)
         {
             if (TryGetDsBlack(scene, out Designer ds))
@@ -138,8 +138,8 @@ namespace CradleLoader.Title
         }
 
         /// <summary>
-        /// 取出场景的 DsBlack。判活必须用 <c>!= null</c>（走 Unity 的 == 重载，已销毁的对象判为 null），
-        /// 不能用 <c>?.</c> 或 is 模式：它们只看 C# 引用，会把已销毁的对象当成活的。
+        /// Gets the scene's DsBlack. Liveness must be checked with <c>!= null</c> (Unity's == overload treats destroyed objects as null),
+        /// not <c>?.</c> or an is pattern: those only look at the C# reference and treat destroyed objects as alive.
         /// </summary>
         static bool TryGetDsBlack(SceneTitleTemp scene, out Designer ds)
         {
@@ -175,7 +175,7 @@ namespace CradleLoader.Title
             Action callback = side.Callback;
             string label = side.Label;
 
-            // 点击是引擎直接调委托，异常隔离必须包在委托内部，否则会从按钮点击处理里抛出去。
+            // The engine invokes the click delegate directly; exception isolation must be inside the delegate, or it throws out of button click handling.
             button.addClickFn(_ =>
             {
                 CLAPI.Errors.Guard(callback, $"the callback of submit/cancel button \"{label}\"");
@@ -185,13 +185,13 @@ namespace CradleLoader.Title
 
         static void ApplyHint(SceneTitleTemp scene, string hint)
         {
-            // 为空时保持原样：MainMenuAPI.ReturnToTop 已通过 changeState(TOP) 恢复默认提示。
+            // Empty leaves it as is: MainMenuAPI.ReturnToTop has already restored the default hint through changeState(TOP).
             if (string.IsNullOrEmpty(hint))
             {
                 return;
             }
 
-            // 判活同 TryGetDsBlack。
+            // Liveness check as in TryGetDsBlack.
             TextRenderer tx = scene != null ? scene.TxOnePoint : null;
             if (tx == null)
             {
@@ -209,7 +209,7 @@ namespace CradleLoader.Title
             }
         }
 
-        /// <summary>场景没就绪时提醒作者，每种情况只说一次：这些方法可能每帧被调到。</summary>
+        /// <summary>Warns the author when the scene is not ready, once per case: these methods may be called every frame.</summary>
         static void WarnOnce(ref bool warned, string what)
         {
             if (warned)

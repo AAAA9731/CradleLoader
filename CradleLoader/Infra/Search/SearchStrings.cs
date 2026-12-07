@@ -3,29 +3,29 @@ using CradleLoader.Localization;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 搜索栏（<see cref="CLSearchRow"/>、CUI 的 <see cref="UI.CuiSearchBar"/>）的内置文案；共用一张表，仅提示语各用各的。写法见 <see cref="BuiltinTexts"/>。
+    /// Built-in strings of the search bars (<see cref="CLSearchRow"/>, CUI's <see cref="UI.CuiSearchBar"/>); one shared table, only the hints are separate. See <see cref="BuiltinTexts"/> for the pattern.
     /// </summary>
     internal static class SearchStrings
     {
-        /// <summary>搜索框左侧的标签。</summary>
+        /// <summary>Label left of the search box.</summary>
         internal const string Label = "&&cl_search_label";
 
-        /// <summary>搜索框为空时的提示语（设置界面用）。</summary>
+        /// <summary>Hint when the search box is empty (settings UI).</summary>
         internal const string HintSettings = "&&cl_search_hint_settings";
 
-        /// <summary>搜索框为空时的提示语（模组管理页用）。</summary>
+        /// <summary>Hint when the search box is empty (mod manager).</summary>
         internal const string HintMods = "&&cl_search_hint_mods";
 
-        /// <summary>搜索框为空时的提示语（CUI 搜索栏没指定提示时用）。</summary>
+        /// <summary>Hint when the search box is empty (CUI search bar without its own hint).</summary>
         internal const string HintGeneric = "&&cl_search_hint_generic";
 
-        /// <summary>有查询时的状态文字，<c>{0}</c> 是命中的条数。</summary>
+        /// <summary>Status text when there is a query; <c>{0}</c> is the match count.</summary>
         internal const string Result = "&&cl_search_result";
 
-        /// <summary>一条都没命中时的状态文字。</summary>
+        /// <summary>Status text when nothing matches.</summary>
         internal const string NoResult = "&&cl_search_no_result";
 
-        /// <summary>登记本表文案，由 <see cref="BuiltinTexts.RegisterAll"/> 调用。</summary>
+        /// <summary>Registers this table's strings; called by <see cref="BuiltinTexts.RegisterAll"/>.</summary>
         internal static void Register(LocalizationAPI loc)
         {
             loc.Register(Label, "Search",
@@ -33,7 +33,7 @@ namespace CradleLoader.Infra
                 zhTc: "搜尋",
                 ja: "検索");
 
-            // 提示语与状态文字须压在同一行内（宽度约 130px），译文别写长。
+            // Hints and status texts must fit on one line (about 130px wide), so keep translations short.
             loc.Register(HintSettings, "setting or mod name",
                 zh: "设置项或模组名",
                 zhTc: "設定或模組名稱",

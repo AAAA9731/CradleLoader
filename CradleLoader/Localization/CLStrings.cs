@@ -1,13 +1,13 @@
 namespace CradleLoader.Localization
 {
     /// <summary>
-    /// CradleLoader 自己的设置项、模组设置页、"恢复初始设置"弹窗与产品名的内置文案。写法见 <see cref="BuiltinTexts"/>。
+    /// Built-in strings for CradleLoader's own settings, the mod settings page, the "Reset to default settings" dialog and the product name. See <see cref="BuiltinTexts"/> for the pattern.
     /// </summary>
     internal static class CLStrings
     {
         /// <summary>
-        /// 产品名。中文显示"摇篮模组"/"搖籃模組"，其它语言保持 CradleLoader。
-        /// 进了文案表后原版查表（<c>TX.getTX</c>）也查得到，原版控件里直接写这个常量即可。
+        /// Product name. Simplified and Traditional Chinese show the Chinese name; other languages keep CradleLoader.
+        /// Once in the string table the game's lookup (<c>TX.getTX</c>) finds it too, so vanilla controls can use this constant directly.
         /// </summary>
         internal const string Name = "&&cl_name";
 
@@ -37,19 +37,19 @@ namespace CradleLoader.Localization
         internal const string DevConsoleLogAll = "&&cl_settings_dev_console_log_all";
         internal const string ResetMods = "&&cl_settings_reset_mods";
 
-        /// <summary>按当前游戏语言求值后的产品名。</summary>
+        /// <summary>Product name evaluated in the current game language.</summary>
         internal static string ProductName => CLAPI.Localization.Text(Name);
 
-        /// <summary>登记本表文案，由 <see cref="BuiltinTexts.RegisterAll"/> 调用。</summary>
+        /// <summary>Registers this table's strings; called by <see cref="BuiltinTexts.RegisterAll"/>.</summary>
         internal static void Register(LocalizationAPI loc)
         {
-            // 产品名：玩家在游戏里看到的 CradleLoader 一律走这条翻译。
+            // Product name: every CradleLoader the player sees in game goes through this translation.
             loc.Register(Name, "CradleLoader",
                 zh: "摇篮模组",
                 zhTc: "搖籃模組",
                 ja: "CradleLoader");
 
-            // 设置界面第一页底部进入模组设置页的按钮，也是该页的标题。
+            // Button at the bottom of the first settings page that opens the mod settings page; also that page's title.
             loc.Register(ModsPage, "Mod settings",
                 zh: "模组设置",
                 zhTc: "模組設定",
@@ -65,7 +65,7 @@ namespace CradleLoader.Localization
                 zhTc: "返回",
                 ja: "もどる");
 
-            // 设置界面"恢复初始设置"弹窗里追加的两个勾选项。
+            // The two checkboxes added to the settings "Reset to default settings" dialog.
             loc.Register(ResetLoader, "CradleLoader settings",
                 zh: "摇篮模组设置",
                 zhTc: "搖籃模組設定",

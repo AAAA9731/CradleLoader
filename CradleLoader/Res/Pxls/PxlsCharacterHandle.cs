@@ -4,8 +4,8 @@ using PixelLiner;
 namespace CradleLoader.Res.Pxls
 {
     /// <summary>
-    /// 模组加载的 PXLS 句柄。解析要跨帧完成，所以取用时立即返回句柄，结果看 <see cref="Ready"/>/<see cref="Faulted"/> 事件或 <see cref="IsReady"/>/<see cref="IsFaulted"/>。
-    /// <see cref="Character"/>/<see cref="Image"/> 在就绪前为 <c>null</c>，不会提前拿到还没填好的纹理。
+    /// Handle to a PXLS loaded by a mod. Parsing spans frames, so loading returns the handle immediately; see the <see cref="Ready"/>/<see cref="Faulted"/> events or <see cref="IsReady"/>/<see cref="IsFaulted"/> for the result.
+    /// <see cref="Character"/>/<see cref="Image"/> are <c>null</c> until ready, so half-filled textures are never exposed.
     /// </summary>
     public sealed class PxlsCharacterHandle
     {
@@ -14,28 +14,28 @@ namespace CradleLoader.Res.Pxls
         private Action<PxlsCharacterHandle> ready;
         private Action<PxlsCharacterHandle> faulted;
 
-        /// <summary>这个 PXLS 的资源身份。</summary>
+        /// <summary>Resource identity of this PXLS.</summary>
         public ResourceId Id { get; }
 
-        /// <summary><c>PxlsLoader</c> 全局 title 字典里的键，见 <see cref="PxlsNaming.BuildTitle"/>。</summary>
+        /// <summary>The key in <c>PxlsLoader</c>'s global title dictionary; see <see cref="PxlsNaming.BuildTitle"/>.</summary>
         public string Title { get; }
 
-        /// <summary>加载已完成，<see cref="Character"/>、<see cref="Image"/> 可用。</summary>
+        /// <summary>Loading is done; <see cref="Character"/> and <see cref="Image"/> are usable.</summary>
         public bool IsReady { get; private set; }
-        /// <summary>加载已失败，原因见 <see cref="Error"/>；与 <see cref="IsReady"/> 不会同时为 <c>true</c>。</summary>
+        /// <summary>Loading failed; see <see cref="Error"/> for why. Never <c>true</c> together with <see cref="IsReady"/>.</summary>
         public bool IsFaulted { get; private set; }
-        /// <summary>加载失败的原因；没失败时为 <c>null</c>。</summary>
+        /// <summary>Why loading failed; <c>null</c> if it did not fail.</summary>
         public ResourceLoadException Error { get; private set; }
-        /// <summary>这个 PXLS 引用的外部 PNG 贴图张数，就绪后才有值；0 表示贴图内嵌在 PXLS 里。</summary>
+        /// <summary>Number of external PNG textures this PXLS references, set once ready; 0 means the textures are embedded in the PXLS.</summary>
         public int ExternalTextureCount { get; private set; }
 
-        /// <summary>未就绪为 <c>null</c>。</summary>
+        /// <summary><c>null</c> until ready.</summary>
         public PxlCharacter Character { get; private set; }
 
-        /// <summary>未就绪为 <c>null</c>。</summary>
+        /// <summary><c>null</c> until ready.</summary>
         public XX.MImage Image { get; private set; }
 
-        /// <summary>加载完成时调用；订阅时已经完成的话当场调用一次（同一路径的句柄是共用的，别人可能先加载好了）。</summary>
+        /// <summary>Raised when loading completes; if already complete when subscribing, invoked once immediately (handles for the same path are shared, so another caller may have finished loading first).</summary>
         public event Action<PxlsCharacterHandle> Ready
         {
             add
@@ -46,7 +46,7 @@ namespace CradleLoader.Res.Pxls
             remove => ready -= value;
         }
 
-        /// <summary>加载失败时调用；订阅时已经失败的话当场调用一次。</summary>
+        /// <summary>Raised when loading fails; if already failed when subscribing, invoked once immediately.</summary>
         public event Action<PxlsCharacterHandle> Faulted
         {
             add
@@ -65,13 +65,13 @@ namespace CradleLoader.Res.Pxls
             this.framePrefix = framePrefix ?? "";
         }
 
-        /// <summary>按名字取角色里的姿势；未就绪或没有这个姿势时返回 <c>null</c>。不要跨帧缓存返回值。</summary>
+        /// <summary>Gets a pose of the character by name; <c>null</c> if not ready or no such pose. Do not cache the result across frames.</summary>
         public PxlPose GetPose(string name) => Character?.getPoseByName(name);
 
-        /// <summary>按 <see cref="QualifiedFrameName"/> 从全局 <c>XX.MTRX.getPF</c> 取当前注册的帧；<see cref="FrameNamePolicy.None"/> 下恒返回 <c>null</c>。</summary>
+        /// <summary>Gets the currently registered frame from the global <c>XX.MTRX.getPF</c> by <see cref="QualifiedFrameName"/>; always <c>null</c> under <see cref="FrameNamePolicy.None"/>.</summary>
         public PxlFrame GetFrame(string frameName) => XX.MTRX.getPF(QualifiedFrameName(frameName));
 
-        /// <summary>裸帧名 → 实际注册进 <c>OMeshImages</c> 的键。</summary>
+        /// <summary>Bare frame name → the key actually registered in <c>OMeshImages</c>.</summary>
         public string QualifiedFrameName(string frameName) =>
             framePolicy == FrameNamePolicy.Prefixed ? framePrefix + frameName : frameName;
 
@@ -97,7 +97,7 @@ namespace CradleLoader.Res.Pxls
             Raise(callbacks, nameof(Faulted));
         }
 
-        /// <summary>逐个调用；回调抛的异常只记日志，不影响其它回调和其它在途 PXLS 的收尾。</summary>
+        /// <summary>Invokes each callback in turn; an exception from a callback is only logged and does not affect other callbacks or the completion of other in-flight PXLS loads.</summary>
         private void Raise(Action<PxlsCharacterHandle> callbacks, string callbackName)
         {
             if (callbacks == null)

@@ -10,7 +10,7 @@ using XX;
 
 namespace CradleLoader.Map.Debugging
 {
-    /// <summary>Map 调试页的 IMGUI 绘制：导出页和 CMap 调试页，控件使用默认皮肤。</summary>
+    /// <summary>IMGUI drawing of the Map debug page: the export page and the CMap debug page, using default-skinned controls.</summary>
     internal static class MapDebugPage
     {
         static readonly string[] Tabs = { "Map Export", "CMap Debug" };
@@ -39,7 +39,7 @@ namespace CradleLoader.Map.Debugging
         static Vector2 connectionScroll;
         static Vector2 replacementScroll;
 
-        /// <summary>每次 OnGUI（由 <see cref="MapDebugOverlay"/> 调用）：Export 页勾了 "Remove main_rendered camera shadow" 时才改相机阴影，没勾直接返回；窗口关着时也生效。</summary>
+        /// <summary>On each OnGUI (called by <see cref="MapDebugOverlay"/>): changes the camera shadow only when "Remove main_rendered camera shadow" is checked on the Export page, otherwise returns; also applies while the window is closed.</summary>
         internal static void Tick()
         {
             if (!hideCameraBorderShadow)
@@ -64,7 +64,7 @@ namespace CradleLoader.Map.Debugging
             GUILayout.Label(notice ?? string.Empty);
         }
 
-        /// <summary>调试窗口的 Map 页。</summary>
+        /// <summary>Map page of the debug window.</summary>
         internal sealed class Tab : IDebugTab
         {
             public string Title => "Map";
@@ -193,7 +193,7 @@ namespace CradleLoader.Map.Debugging
         static Vector2 liveElementScroll;
         static Vector2 scriptScroll;
 
-        /// <summary>一个标题加一个固定高度的滚动列表，每条一行；空的时候显示 <paramref name="empty"/>。</summary>
+        /// <summary>A title plus a fixed-height scroll list, one entry per line; shows <paramref name="empty"/> when empty.</summary>
         static void DrawLines(string title, IReadOnlyList<string> lines, string empty, ref Vector2 scroll)
         {
             GUILayout.Label(title);
@@ -203,7 +203,7 @@ namespace CradleLoader.Map.Debugging
             GUILayout.EndScrollView();
         }
 
-        /// <summary>[MapAPI.Replace] 登记的替换规则，每条一行。</summary>
+        /// <summary>Replacement rules registered with [MapAPI.Replace], one per line.</summary>
         static void DrawReplacements(MapDebugSnapshot snapshot)
         {
             GUILayout.Label("Replacements (" + snapshot.Replacements.Count + "):");
@@ -225,7 +225,7 @@ namespace CradleLoader.Map.Debugging
             GUILayout.EndScrollView();
         }
 
-        /// <summary>[CLCmapConnections] 合并后的连接图：登记的图、本世界是否已安装、有向路线、被跳过的 link。</summary>
+        /// <summary>Merged connection graph of [CLCmapConnections]: registered maps, whether installed in this world, directed routes, skipped links.</summary>
         static void DrawConnections(MapDebugSnapshot snapshot)
         {
             GUILayout.Label("Connections (.cmapc)");
@@ -398,8 +398,8 @@ namespace CradleLoader.Map.Debugging
                 meshes.setMaterial(index, shadowFreeCameraCompositeMaterial);
             }
 
-            // DungeonBright 会随灯光和天气更新原版材质。
-            // 这里把这些属性同步到替换用的 shader 材质上。
+            // DungeonBright updates the vanilla materials with lighting and weather.
+            // These properties are synced to the replacement shader material here.
             if (cameraCompositeMap == null
                 || !ReferenceEquals(cameraCompositeMap, currentMap)
                 || shadowFreeCameraCompositeMaterial == null

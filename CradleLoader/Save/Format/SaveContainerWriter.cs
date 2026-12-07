@@ -5,7 +5,7 @@ using System.Text;
 
 namespace CradleLoader.Save.Format
 {
-    /// <summary>把分区列表编码成追加到原版存档末尾的尾部容器。超出上限时抛异常，不会写出坏容器。</summary>
+    /// <summary>Encodes the partition list into the trailing container appended to the end of the vanilla save. Throws when a limit is exceeded, so a bad container is never written.</summary>
     internal static class SaveContainerWriter
     {
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
@@ -20,7 +20,7 @@ namespace CradleLoader.Save.Format
             if (partitions.Count > SaveFormatLimits.MaxPartitions)
             {
                 throw new InvalidDataException(
-                    $"分区数量 {partitions.Count} 超过上限 {SaveFormatLimits.MaxPartitions}。");
+                    $"Partition count {partitions.Count} exceeds the limit {SaveFormatLimits.MaxPartitions}.");
             }
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -36,17 +36,17 @@ namespace CradleLoader.Save.Format
                 AppendPartition(buffer, partition, seen);
             }
 
-            // containerLength 覆盖 magic 到 endMagic 的全部字节，读取端靠它从 EOF 反推容器起点。
+            // containerLength covers all bytes from magic to endMagic; the reader uses it to find the container start backwards from EOF.
             long containerLength = buffer.Count + SaveFormatLimits.FooterSize;
             if (containerLength > SaveFormatLimits.MaxContainerLength)
             {
                 throw new InvalidDataException(
-                    $"容器长度 {containerLength} 字节超过上限 {SaveFormatLimits.MaxContainerLength} 字节。");
+                    $"Container length {containerLength} bytes exceeds the limit {SaveFormatLimits.MaxContainerLength} bytes.");
             }
 
             BigEndian.WriteUInt32(buffer, (uint)containerLength);
 
-            // CRC 覆盖 header + 全部分区 + containerLength 字段本身，footer 剩下的 12 字节不参与。
+            // The CRC covers the header + all partitions + the containerLength field itself; the remaining 12 bytes of the footer are not included.
             byte[] container = new byte[containerLength];
             buffer.CopyTo(container, 0);
             uint crc = Crc32.Compute(container, 0, buffer.Count);
@@ -64,26 +64,26 @@ namespace CradleLoader.Save.Format
         {
             if (partition == null)
             {
-                throw new InvalidDataException("分区记录为 null。");
+                throw new InvalidDataException("Partition record is null.");
             }
 
             if (!seen.Add(partition.Id))
             {
-                throw new InvalidDataException($"分区 ID 重复：{partition.Id}。");
+                throw new InvalidDataException($"Duplicate partition ID: {partition.Id}.");
             }
 
             byte[] id = Utf8.GetBytes(partition.Id ?? string.Empty);
             if (id.Length == 0 || id.Length > SaveFormatLimits.MaxIdBytes)
             {
                 throw new InvalidDataException(
-                    $"分区 ID 的 UTF-8 长度必须在 1 到 {SaveFormatLimits.MaxIdBytes} 字节之间：{partition.Id}。");
+                    $"UTF-8 length of the partition ID must be between 1 and {SaveFormatLimits.MaxIdBytes} bytes: {partition.Id}.");
             }
 
             byte[] payload = partition.Payload ?? Array.Empty<byte>();
             if (payload.Length > SaveFormatLimits.MaxPartitionPayload)
             {
                 throw new InvalidDataException(
-                    $"分区 {partition.Id} 的 payload {payload.Length} 字节超过上限 {SaveFormatLimits.MaxPartitionPayload} 字节。");
+                    $"Payload of partition {partition.Id} is {payload.Length} bytes, over the limit {SaveFormatLimits.MaxPartitionPayload} bytes.");
             }
 
             BigEndian.WriteUInt16(buffer, (ushort)id.Length);

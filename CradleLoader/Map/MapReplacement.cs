@@ -7,8 +7,8 @@ using m2d;
 namespace CradleLoader.Map
 {
     /// <summary>
-    /// 一条地图替换规则的句柄，由 <see cref="MapAPI.Replace"/> 的登记方法返回。
-    /// 规则的文档在登记时复制一份；<see cref="Dispose"/> 后规则失效。
+    /// Handle to a map replacement rule, returned by the registration methods of <see cref="MapAPI.Replace"/>.
+    /// The rule's document is copied at registration; the rule is inactive after <see cref="Dispose"/>.
     /// </summary>
     public sealed class MapReplacement : IDisposable
     {
@@ -21,38 +21,38 @@ namespace CradleLoader.Map
             Document = document;
         }
 
-        /// <summary>被替换的地图 key。</summary>
+        /// <summary>Key of the map being replaced.</summary>
         public string Key { get; }
 
-        /// <summary>登记方程序集的模组名（取不到时用程序集名）。</summary>
+        /// <summary>Mod name of the registering assembly (the assembly name if unavailable).</summary>
         public string Owner { get; }
 
-        /// <summary>优先级，同一 key 上数值大的胜出；同级时后登记的胜出。</summary>
+        /// <summary>Priority: on the same key the higher value wins; on a tie, the later registration wins.</summary>
         public int Priority { get; }
 
-        /// <summary>文档带脚本时为 <c>true</c>，此时地图脚本（<c>.cmd</c>）也由这份脚本替换。</summary>
+        /// <summary><c>true</c> when the document has a script; the map script (<c>.cmd</c>) is then replaced by it too.</summary>
         public bool ReplacesScript => !string.IsNullOrEmpty(Document.Script);
 
-        /// <summary>未释放且是该 key 上胜出的规则。</summary>
+        /// <summary>Not released, and the winning rule for its key.</summary>
         public bool IsActive => !IsDisposed && MapReplaceRegistry.WinnerOf(Key) == this;
 
-        /// <summary>已经 <see cref="Dispose"/>。</summary>
+        /// <summary>true after <see cref="Dispose"/>.</summary>
         public bool IsDisposed { get; private set; }
 
-        /// <summary>最近一次编译失败的信息；编译成功后清空。</summary>
+        /// <summary>Message of the most recent compile failure; cleared after a successful compile.</summary>
         public string LastError { get; internal set; }
 
-        /// <summary>释放规则，幂等。须在主线程调用。</summary>
+        /// <summary>Releases the rule; idempotent. Must be called on the main thread.</summary>
         public void Dispose() => MapReplaceRegistry.Dispose(this);
 
         internal CmapDocument Document { get; }
 
-        /// <summary>登记方程序集；文档里的模组图片（<c>res:</c>）从它的 Res 目录读。</summary>
+        /// <summary>Registering assembly; mod images in the document (<c>res:</c>) are read from its Res folder.</summary>
         internal Assembly OwnerAssembly { get; }
 
         internal void MarkDisposed() => IsDisposed = true;
 
-        // 编译结果缓存：同一个世界内只编译一次，换世界后按新的 m2d 重编。
+        // Compile result cache: compiled once per world, recompiled against the new m2d after a world change.
         internal byte[] CachedBody;
         internal M2DBase CachedFor;
     }

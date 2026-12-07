@@ -5,9 +5,9 @@ using UnityEngine;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 原版 <c>MagicItem</c> 的包装，即本次施法的魔法实体。作者拿不到 <c>MagicItem</c>、<c>phase</c>、<c>t</c> 或 holder，
-    /// 它们是池化的可变状态。每次访问先检查 <see cref="IsAlive"/>（同一对象、id 未变、未被 kill）；实体失效后，
-    /// <see cref="Position"/> 和 <see cref="Velocity"/> 只读写最后已知值，不写回原版实体。
+    /// Wrapper of the vanilla <c>MagicItem</c>, i.e. the magic entity of this cast. Authors cannot reach <c>MagicItem</c>, <c>phase</c>, <c>t</c> or the holder;
+    /// they are pooled mutable state. Every access first checks <see cref="IsAlive"/> (same object, same id, not killed); once the entity is gone,
+    /// <see cref="Position"/> and <see cref="Velocity"/> only read and write the last known values, not the vanilla entity.
     /// </summary>
     public sealed class MagicEntity : IMapDrawTarget
     {
@@ -25,10 +25,10 @@ namespace CradleLoader.Magic.Runtime
             lastVelocity = new Vector2(item.dx, item.dy);
         }
 
-        /// <summary>原版实体是否仍是本次施法的那一个。回池、被新一代施法复用或已 kill 后为 false。</summary>
+        /// <summary>Whether the vanilla entity is still the one from this cast. false once it has gone back to the pool, been reused by a newer cast, or been killed.</summary>
         public bool IsAlive => item != null && item.id == itemId && !item.killed;
 
-        /// <summary>地图坐标（格）。</summary>
+        /// <summary>Map coordinates (tiles).</summary>
         public Vector2 Position
         {
             get
@@ -51,7 +51,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>每帧位移（格/帧），<see cref="Integrate"/> 按它推进。</summary>
+        /// <summary>Movement per frame (tiles/frame); <see cref="Integrate"/> advances by it.</summary>
         public Vector2 Velocity
         {
             get
@@ -74,17 +74,17 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>施法朝向。实体失效时为 false。</summary>
+        /// <summary>Cast direction. false when the entity is gone.</summary>
         public bool IsFacingRight => IsAlive && item.is_right;
 
-        /// <summary>原版为这次施法算出的瞄准点（地图坐标）。</summary>
+        /// <summary>Aim point the game computed for this cast (map coordinates).</summary>
         public Vector2 AimPosition => IsAlive ? (Vector2)item.PosA : lastPosition;
 
-        // ── Drawing 跟随协议 ────────────────
+        // -- Drawing follow protocol ----------------
 
         /// <summary>
-        /// 供地图 Drawing 跟随原版实体。显式实现，不进入公共表面，作者读坐标用 <see cref="Position"/>。
-        /// 实体失效时返回 false，让跟随方知道目标没了；否则绘制会停在死亡位置。
+        /// Lets map Drawing follow the vanilla entity. Explicit implementation, not part of the public surface; authors read coordinates from <see cref="Position"/>.
+        /// Returns false once the entity is gone so the follower knows the target is gone; otherwise drawing would stay at the death position.
         /// </summary>
         bool IMapDrawTarget.TryGetMapPosition(out DrawPoint position)
         {
@@ -98,7 +98,7 @@ namespace CradleLoader.Magic.Runtime
             return true;
         }
 
-        /// <summary>按 <see cref="Velocity"/> 推进一个 Tick，等价于 <c>Position += Velocity * clock.DeltaFrames</c>。clock 为 null 时不动。</summary>
+        /// <summary>Advances one Tick by <see cref="Velocity"/>; equivalent to <c>Position += Velocity * clock.DeltaFrames</c>. Does not move when clock is null.</summary>
         public void Integrate(MagicClock clock)
         {
             if (clock == null)
@@ -110,11 +110,11 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 以 <paramref name="at"/>（地图坐标）为圆心、<paramref name="radius"/>（格）为半径做爆炸判定。
-        /// <paramref name="hpDamage"/>、<paramref name="mpDamage"/> 作为本次攻击的 HP、MP 伤害。
-        /// 只命中施法者敌对的一侧：玩家放的（以及玩家侧阵营放的）打敌人，敌人和敌对阵营放的打玩家侧，中立阵营放的谁也不打；
-        /// 每次调用每个目标最多命中一次，不碰墙，不伤施法者自己。命中至少一个目标时返回 true。
-        /// 实体失效、<paramref name="radius"/> 不大于 0，或射线、攻击信息、施法者为空时返回 false。
+        /// Runs an explosion check centered on <paramref name="at"/> (map coordinates) with radius <paramref name="radius"/> (tiles).
+        /// <paramref name="hpDamage"/> and <paramref name="mpDamage"/> are the HP and MP damage of this attack.
+        /// Hits only the side hostile to the caster: casts by the player (and player-side factions) hit enemies, casts by enemies and hostile factions hit the player side, casts by neutral factions hit nobody;
+        /// each target is hit at most once per call, walls are ignored, and the caster itself is not hurt. Returns true when at least one target is hit.
+        /// Returns false when the entity is gone, <paramref name="radius"/> is not greater than 0, or the ray, attack info or caster is missing.
         /// </summary>
         public bool Explode(Vector2 at, float radius, int hpDamage, int mpDamage = 0)
         {
@@ -130,20 +130,20 @@ namespace CradleLoader.Magic.Runtime
                 return false;
             }
 
-            // hittype 和 pr_myself_fire 在 finally 里还原；hpdmg0、mpdmg0 不还原，保留本次传入的值。
+            // hittype and pr_myself_fire are restored in finally; hpdmg0 and mpdmg0 are not, keeping the values passed in.
             m2d.HITTYPE savedHitType = ray.hittype;
             bool savedPrMyselfFire = atk.pr_myself_fire;
             try
             {
-                // RadiusM 的参数是地图单位。LenM(0) 把射线长度归零，只做圆形判定。
+                // RadiusM takes map units. LenM(0) zeroes the ray length, leaving only a circle check.
                 ray.PosMap(at.x, at.y).RadiusM(radius).LenM(0f);
                 ray.clearReflectBuffer();
 
-                // 清掉上一次爆炸留下的命中锁，本次每个目标只命中一次。
+                // Clear the hit locks left by the previous explosion so each target is hit only once this time.
                 ray.clearHittedTarget();
 
-                // check_mv_hit 会同时打开 PR 与 EN，再按施法时定下的阵营位（MagicItem.hittype）只留对面那一侧：
-                // 玩家侧的魔法（MGHIT.PR）打 EN 型目标（敌人），敌人侧的魔法（MGHIT.EN）打 PR 型目标（玩家），两位都没有（中立）就不打。
+                // check_mv_hit enables both PR and EN, then keeps only the opposite side by the faction bits set at cast time (MagicItem.hittype):
+                // player-side magic (MGHIT.PR) hits EN targets (enemies), enemy-side magic (MGHIT.EN) hits PR targets (the player), and with neither bit (neutral) nothing is hit.
                 bool hitsEnemies = (item.hittype & nel.MGHIT.PR) != 0;
                 bool hitsPlayers = (item.hittype & nel.MGHIT.EN) != 0;
                 if (!hitsEnemies && !hitsPlayers)
@@ -156,7 +156,7 @@ namespace CradleLoader.Magic.Runtime
                 if (!hitsEnemies) ray.hittype &= ~m2d.HITTYPE.EN;
                 if (!hitsPlayers) ray.hittype &= ~m2d.HITTYPE.PR;
 
-                // pr_myself_fire 为真时 CircleCast 会加回 PR | BERSERK_MYSELF，玩家会被命中，所以先关掉。
+                // With pr_myself_fire true, CircleCast adds back PR | BERSERK_MYSELF and the player gets hit, so turn it off first.
                 atk.pr_myself_fire = false;
                 atk.hpdmg0 = hpDamage;
                 atk.mpdmg0 = mpDamage;
@@ -171,7 +171,7 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 在实体位置播放原版音效 <paramref name="cue"/>。实体失效或 <paramref name="cue"/> 为空时不做任何事。
+        /// Plays the vanilla sound <paramref name="cue"/> at the entity's position. Does nothing when the entity is gone or <paramref name="cue"/> is empty.
         /// </summary>
         public void PlaySound(string cue)
         {
@@ -180,7 +180,7 @@ namespace CradleLoader.Magic.Runtime
                 return;
             }
 
-            // 沿用原版默认的 no_killable = true。
+            // Keeps the vanilla default no_killable = true.
             item.playSndPos(cue, item.sx, item.sy);
         }
     }

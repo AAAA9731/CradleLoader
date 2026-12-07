@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace CradleLoader.DevConsole
 {
-    /// <summary>Crafting 页：每个模组的自定义配方（只读），看它的 key、学会方式、安装结果和当前是否学会。</summary>
+    /// <summary>Crafting tab: each mod's custom recipes (read-only), showing key, how it is learned, install result and whether it is currently learned.</summary>
     internal sealed class CraftingDebugTab : IDebugTab
     {
         private const float IdWidth = 120f;

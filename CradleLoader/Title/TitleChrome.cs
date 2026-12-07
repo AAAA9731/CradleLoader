@@ -4,18 +4,18 @@ using XX;
 namespace CradleLoader.Title
 {
     /// <summary>
-    /// 标题告知页显示期间，用 <c>Designer.alpha = 0</c> 压住原版语言按钮 <c>DsLang</c>、外链按钮 <c>DsLink</c> 与提示文本，
-    /// 因为它同时挡住可见性与点击判定（<c>aBtn.clickable</c> 检查 Skin.alpha）且没有副作用要还原。
-    /// 键盘/手柄换语言绕过点击判定，单独由 <see cref="Patch.Patch_SceneTitleTemp_languageShift"/> 拦掉；须每帧重设，原版每帧都会重写这些 alpha。
+    /// While a title notice is shown, sets <c>Designer.alpha = 0</c> on the vanilla language button <c>DsLang</c>, link buttons <c>DsLink</c> and hint text,
+    /// because that hides them and disables their hit testing (<c>aBtn.clickable</c> checks Skin.alpha) with no side effects to undo.
+    /// Keyboard/gamepad language switching bypasses hit testing and is blocked separately by <see cref="Patch.Patch_SceneTitleTemp_languageShift"/>. Must be reapplied every frame: vanilla rewrites these alphas every frame.
     /// </summary>
     internal static class TitleChrome
     {
-        /// <summary>当前压制状态所属的标题场景；场景重建后旧场景的压制标记不能沿用到新场景。</summary>
+        /// <summary>Title scene the current suppression belongs to; after the scene is rebuilt, the old scene's flag must not carry over.</summary>
         static SceneTitleTemp trackedScene;
 
         static bool suppressed;
 
-        /// <summary>每帧调一次；<paramref name="suppress"/> 为 true 时压住装饰，转为 false 的那一帧恢复一次并交还原版。</summary>
+        /// <summary>Call once per frame; while <paramref name="suppress"/> is true the decorations are hidden, and on the frame it turns false they are restored once and handed back to vanilla.</summary>
         internal static void Apply(SceneTitleTemp scene, bool suppress)
         {
             if (!ReferenceEquals(scene, trackedScene))
@@ -38,27 +38,27 @@ namespace CradleLoader.Title
 
             suppressed = false;
 
-            // 恢复成 1 而非记下压制前的值：告知页出现时这些淡入早已跑完，压制前必然是 1。
+            // Restore to 1 rather than a saved value: by the time a notice appears these fade-ins have finished, so the value before suppression is always 1.
             SetAlpha(scene, 1f);
         }
 
         static void SetAlpha(SceneTitleTemp scene, float alpha)
         {
-            // 语言切换行（屏幕右下角那排语言旗标按钮）。
+            // Language row (the row of language flag buttons at the bottom right).
             Designer lang = scene.DsLang;
             if (lang != null)
             {
                 lang.alpha = alpha;
             }
 
-            // 左下角 Discord / Twitter / Bilibili 三个外链按钮，同样会被隔着告知页点到，一并压掉。
+            // The Discord / Twitter / Bilibili link buttons at the bottom left can also be clicked through the notice; suppress them too.
             Designer link = scene.DsLink;
             if (link != null)
             {
                 link.alpha = alpha;
             }
 
-            // 底部居中那行按键提示不是按钮，纯粹是看着碍事：与告知页自己的提示行叠在一起会混淆。
+            // The key hint line at the bottom center is not a button, just in the way: it overlaps the notice's own hint line and confuses.
             TextRenderer hint = scene.TxOnePoint;
             if (hint != null)
             {

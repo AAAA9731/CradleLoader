@@ -4,10 +4,10 @@ using nel;
 
 namespace CradleLoader.AI;
 
-/// <summary>行为树的攻击：构造 NelAttackInfo，走目标的原版受击流程。</summary>
+/// <summary>Behavior tree attack: builds an NelAttackInfo and goes through the target's vanilla hit flow.</summary>
 internal static class AiHit
 {
-    /// <summary>水平击退距离（地图单位），取 EnemyAttr 中 knockback_len 的 0.3。</summary>
+    /// <summary>Horizontal knockback distance (map units): 0.3 of knockback_len in EnemyAttr.</summary>
     const float KnockbackLen = 0.3f;
 
     internal static int Apply(M2Attackable? attacker, M2Attackable target, int damage, float burstVx, float burstVy)

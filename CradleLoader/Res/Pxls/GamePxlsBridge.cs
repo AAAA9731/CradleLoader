@@ -5,7 +5,7 @@ using PixelLiner;
 namespace CradleLoader.Res.Pxls
 {
     /// <summary>
-    /// 原版 PXLS 的只读借用：按 title 查原版 <c>PxlsLoader</c> 的全局字典，把结果投影成 <see cref="GamePxlsLease"/>；不重新加载，不复制图集。
+    /// Read-only borrowing of the game's PXLS: looks up the title in the game's global <c>PxlsLoader</c> dictionary and projects the result as a <see cref="GamePxlsLease"/>; no reloading, no atlas copy.
     /// </summary>
     public static class GamePxlsBridge
     {
@@ -13,7 +13,7 @@ namespace CradleLoader.Res.Pxls
             new Dictionary<GamePxlsId, List<GamePxlsLease>>();
 
         /// <summary>
-        /// 借用一个原版 PXLS。立刻返回句柄；原版资源可能还没加载，之后读 <see cref="GamePxlsLease.IsReady"/> 就知道加载好了没有。
+        /// Borrows a game PXLS. Returns a handle immediately; the game resource may not be loaded yet, and <see cref="GamePxlsLease.IsReady"/> tells later whether it is.
         /// </summary>
         public static GamePxlsLease Borrow(GamePxlsId id)
         {
@@ -33,11 +33,11 @@ namespace CradleLoader.Res.Pxls
             return lease;
         }
 
-        /// <summary>逻辑路径重载；路径非法时抛 <see cref="ArgumentException"/>。</summary>
+        /// <summary>Logical path overload; throws <see cref="ArgumentException"/> for an invalid path.</summary>
         public static GamePxlsLease Borrow(string logicalPath) => Borrow(GamePxlsId.Parse(logicalPath));
 
         /// <summary>
-        /// 重新查一次原版字典，查不到时清掉句柄上旧的引用。句柄的 <c>Character</c>、<c>Image</c>、<c>IsReady</c> 每次读取都会调用它，一般不用自己调。
+        /// Looks up the game's dictionary again and clears the handle's stale references when not found. The handle's <c>Character</c>, <c>Image</c> and <c>IsReady</c> call this on every read, so it rarely needs calling directly.
         /// </summary>
         public static bool Refresh(GamePxlsLease lease)
         {
@@ -55,7 +55,7 @@ namespace CradleLoader.Res.Pxls
                 }
                 catch (Exception)
                 {
-                    // 原版字典在加载中途可能处于不一致状态；查失败当作"还没好"，下一帧再来。
+                    // The game's dictionary may be inconsistent mid-load; treat a failed lookup as "not ready yet" and try again next frame.
                     continue;
                 }
 
@@ -65,12 +65,12 @@ namespace CradleLoader.Res.Pxls
                 XX.MImage image;
                 try
                 {
-                    // no_make_mi：只取原版建好的 MImage，不替它新建。
+                    // no_make_mi: take only the MImage the game built; do not create one for it.
                     image = XX.MTRX.getMI(character, no_make_mi: true);
                 }
                 catch (Exception)
                 {
-                    // 原版还没把 MImage 建好时 getMI 可能抛异常；当作"暂时还没有图"。
+                    // getMI may throw before the game has built the MImage; treat it as "no image yet".
                     image = null;
                 }
 
@@ -79,15 +79,15 @@ namespace CradleLoader.Res.Pxls
                 return true;
             }
 
-            // 原版卸载了这个角色：不留着已经失效的对象。
+            // The game unloaded this character: do not keep the stale objects.
             lease.Bind(null, null);
             return false;
         }
 
         /// <summary>
-        /// title 候选链。原版对不同资源族用的键不完全一致（有的是带目录的完整逻辑路径，
-        /// 有的只用 PXLS 名），所以按"最具体优先"依次试，命中即止；
-        /// <see cref="GamePxlsLease.Title"/> 记下实际命中的那个，便于排查。
+        /// Title candidate chain. The game uses inconsistent keys across resource families (some the full logical path with folder,
+        /// some only the PXLS name), so candidates are tried most specific first, stopping at the first hit;
+        /// <see cref="GamePxlsLease.Title"/> records the one that actually matched, for troubleshooting.
         /// </summary>
         public static IEnumerable<string> CandidateTitles(GamePxlsId id)
         {
@@ -101,7 +101,7 @@ namespace CradleLoader.Res.Pxls
                 yield return name;
         }
 
-        /// <summary>当前还没释放的借用数量，用于诊断"事件结束后有没有漏放"。</summary>
+        /// <summary>Number of borrows not yet released, for diagnosing "was anything leaked after the event ended".</summary>
         public static int OutstandingCount(GamePxlsId id)
         {
             lock (Outstanding)
@@ -123,7 +123,7 @@ namespace CradleLoader.Res.Pxls
             }
         }
 
-        /// <summary>撤销全部借用。只丢引用，不碰原版对象的生命周期。</summary>
+        /// <summary>Revokes all borrows. Only drops references; never touches the lifetime of the game's objects.</summary>
         internal static int ReleaseAll()
         {
             List<GamePxlsLease> all = new List<GamePxlsLease>();

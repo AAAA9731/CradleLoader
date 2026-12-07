@@ -30,20 +30,20 @@ internal sealed class CliOptions
                 case "--strict": options.Strict = true; break;
                 case "-f": case "--force": options.Force = true; break;
                 default:
-                    if (arg.StartsWith('-')) { error = "未知选项：" + arg; return false; }
-                    if (options.InputPath != null) { error = "只能指定一个输入文件或目录。"; return false; }
+                    if (arg.StartsWith('-')) { error = "Unknown option: " + arg; return false; }
+                    if (options.InputPath != null) { error = "Only one input file or folder can be given."; return false; }
                     options.InputPath = arg;
                     break;
             }
         }
-        if (!options.ShowHelp && options.InputPath == null) { error = "缺少输入 .tmap 文件或目录。"; return false; }
+        if (!options.ShowHelp && options.InputPath == null) { error = "Missing input .tmap file or folder."; return false; }
         return true;
     }
 
     private static bool Value(string[] args, ref int index, string option, out string? value, out string? error)
     {
         value = null; error = null;
-        if (++index >= args.Length) { error = $"选项 `{option}` 缺少参数。"; return false; }
+        if (++index >= args.Length) { error = $"Option `{option}` is missing its argument."; return false; }
         value = args[index]; return true;
     }
 }

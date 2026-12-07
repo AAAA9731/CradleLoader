@@ -8,38 +8,38 @@ using UnityEngine;
 namespace CradleLoader.UI
 {
     /// <summary>
-    /// 一个 <see cref="ICUI"/> 的运行时实例：持有自己的 GameObject，管构建、显示、隐藏、销毁。
-    /// 第一次 <see cref="Show"/> 时才构建；文案在构建时求值，切换语言后会重建（见 <see cref="RefreshAllForLocaleChange"/>）。
+    /// The runtime instance of an <see cref="ICUI"/>: owns its GameObject and handles build, show, hide and destroy.
+    /// Built on the first <see cref="Show"/>; text is evaluated at build time and rebuilt after a language change (see <see cref="RefreshAllForLocaleChange"/>).
     /// </summary>
     public class CUIRuntime
     {
         private static readonly ConditionalWeakTable<ICUI, CUIRuntime> handlerIndex = new ConditionalWeakTable<ICUI, CUIRuntime>();
 
-        // 显示中的 CUI 按显示（或拿焦点）的先后排，最后一个在最前。原版 GUI 按 z 排序、z 相同时先后不确定，
-        // 所以给每个宿主分一个 z 槽：步长大于窗口里画布、自定义控件往前占的 0.05，槽数乘步长小于确认框的 CuiDialogLift。
+        // Shown CUIs ordered by when they were shown (or focused); the last is frontmost. The game's GUI sorts by z, and ties have no defined order,
+        // so each host gets a z slot: the step is larger than the 0.05 that canvases and custom controls take forward inside a window, and slots × step is less than the dialog's CuiDialogLift.
         private static readonly List<CUIRuntime> stacking = new List<CUIRuntime>();
         private const float StackStep = 0.06f;
         private const int StackSlots = 4;
 
-        // 切换语言时要枚举全部实例；ConditionalWeakTable 不能枚举，另存一份弱引用列表，扫描时顺手清掉已回收的。
+        // A language change must enumerate all instances; ConditionalWeakTable cannot be enumerated, so a weak-reference list is kept too, pruning collected entries while scanning.
         private static readonly List<WeakReference<CUIRuntime>> liveInstances = new List<WeakReference<CUIRuntime>>();
 
-        /// <summary>这个运行时实例对应的 <see cref="ICUI"/>，一个 <see cref="ICUI"/> 至多一个运行时实例。</summary>
+        /// <summary>The <see cref="ICUI"/> of this runtime instance; an <see cref="ICUI"/> has at most one runtime instance.</summary>
         public ICUI Handler { get; }
 
-        /// <summary>当前生命周期状态，初始为 <see cref="CUIState.Unbuilt"/>。</summary>
+        /// <summary>Current lifecycle state; starts as <see cref="CUIState.Unbuilt"/>.</summary>
         public CUIState State { get; private set; } = CUIState.Unbuilt;
 
         private GameObject host;
         private UiBoxDesignerFamily family;
         private UiBoxDesigner window;
 
-        /// <summary>构建出来的窗口；没构建时为 null。</summary>
+        /// <summary>The built window; null when not built.</summary>
         internal UiBoxDesigner Window => window;
 
-        /// <summary>为 <paramref name="handler"/> 建一个运行时实例，状态为 <see cref="CUIState.Unbuilt"/>，第一次 <see cref="Show"/> 时才构建。</summary>
-        /// <exception cref="ArgumentNullException"><paramref name="handler"/> 为 <c>null</c>。</exception>
-        /// <exception cref="ArgumentException">这个 <paramref name="handler"/> 已经有运行时实例。</exception>
+        /// <summary>Creates a runtime instance for <paramref name="handler"/> in state <see cref="CUIState.Unbuilt"/>; it is built on the first <see cref="Show"/>.</summary>
+        /// <exception cref="ArgumentNullException"><paramref name="handler"/> is <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">This <paramref name="handler"/> already has a runtime instance.</exception>
         public CUIRuntime(ICUI handler)
         {
             Handler = handler ?? throw new ArgumentNullException(nameof(handler));
@@ -47,7 +47,7 @@ namespace CradleLoader.UI
             liveInstances.Add(new WeakReference<CUIRuntime>(this));
         }
 
-        /// <summary>查某个 <see cref="ICUI"/> 的运行时实例；没有时为 null。</summary>
+        /// <summary>Looks up the runtime instance of an <see cref="ICUI"/>; null if none.</summary>
         public static CUIRuntime Of(ICUI handler)
         {
             if (handler == null)
@@ -59,11 +59,11 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 显示；还没构建时先构建（GetUIWindow + BuildUI）。构建抛异常时拆掉已建的部分、保持未构建，异常照常抛出。
-        /// 构建要用游戏的材质和字体，第一次显示必须在游戏资源加载完之后（<see cref="CLAPI.Game.Assets.IsReady"/>）；
-        /// 模组的 OnDataLoaded 还太早，放进 <see cref="CLAPI.Game.Assets.WhenReady"/>。
+        /// Shows; builds first if not built yet (GetUIWindow + BuildUI). If building throws, the partly built parts are torn down, the state stays unbuilt and the exception propagates.
+        /// Building uses the game's materials and fonts, so the first show must come after game assets are loaded (<see cref="CLAPI.Game.Assets.IsReady"/>);
+        /// the mod's OnDataLoaded is still too early; use <see cref="CLAPI.Game.Assets.WhenReady"/>.
         /// </summary>
-        /// <exception cref="InvalidOperationException">已销毁；或者要构建时游戏资源还没加载完。</exception>
+        /// <exception cref="InvalidOperationException">Already destroyed, or game assets are not loaded yet when building.</exception>
         public void Show()
         {
             ThrowIfDestroyed(nameof(Show));
@@ -89,8 +89,8 @@ namespace CradleLoader.UI
             BringToFront();
         }
 
-        /// <summary>隐藏，不销毁，可以再 <see cref="Show"/>。没在显示时什么都不做。</summary>
-        /// <exception cref="InvalidOperationException">已销毁。</exception>
+        /// <summary>Hides without destroying; can be shown again with <see cref="Show"/>. Does nothing if not shown.</summary>
+        /// <exception cref="InvalidOperationException">Already destroyed.</exception>
         public void Hide()
         {
             ThrowIfDestroyed(nameof(Hide));
@@ -104,10 +104,10 @@ namespace CradleLoader.UI
         }
 
         /// <summary>
-        /// 重新跑一遍 BuildUI，按视图模型现在的状态刷新内容：显示中的原地刷新（窗口不重开、不重播出现动画），
-        /// 隐藏中的拆掉、下次 <see cref="Show"/> 时再建，没构建的什么都不做。原地刷新抛异常时拆掉窗口、回到未构建，异常照常抛出。
+        /// Runs BuildUI again to refresh content from the view model's current state: a shown window refreshes in place (not reopened, no appear animation replayed),
+        /// a hidden one is torn down and rebuilt on the next <see cref="Show"/>, an unbuilt one does nothing. If the in-place refresh throws, the window is torn down back to unbuilt and the exception propagates.
         /// </summary>
-        /// <exception cref="InvalidOperationException">已销毁。</exception>
+        /// <exception cref="InvalidOperationException">Already destroyed.</exception>
         public void Rebuild()
         {
             ThrowIfDestroyed(nameof(Rebuild));
@@ -134,8 +134,8 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>销毁，之后不能再显示。按名字注册过的同时注销名字，之后可以用这个名字（或同一个 <see cref="ICUI"/> 实例）再注册。</summary>
-        /// <exception cref="InvalidOperationException">已销毁。</exception>
+        /// <summary>Destroys; cannot be shown again. If registered by name the name is unregistered too, so the name (or the same <see cref="ICUI"/> instance) can be registered again.</summary>
+        /// <exception cref="InvalidOperationException">Already destroyed.</exception>
         public void Destroy()
         {
             ThrowIfDestroyed(nameof(Destroy));
@@ -147,12 +147,12 @@ namespace CradleLoader.UI
             State = CUIState.Destroyed;
             CUIManager.Unregister(this);
 
-            // 从索引里拿掉：同一个 ICUI 实例之后还能再注册（构造函数用的是不许重复的 Add），Of 也不会再交出这个已销毁的运行时。
+            // Remove from the index: the same ICUI instance can be registered again later (the constructor uses Add, which rejects duplicates), and Of no longer returns this destroyed runtime.
             handlerIndex.Remove(Handler);
             liveInstances.RemoveAll(entry => !entry.TryGetTarget(out CUIRuntime runtime) || runtime == this);
         }
 
-        /// <summary>让这个 CUI 拿到原版的输入焦点；没在显示时什么都不做。</summary>
+        /// <summary>Gives this CUI the game's input focus; does nothing if not shown.</summary>
         public void Focus()
         {
             if (State != CUIState.Shown)
@@ -165,7 +165,7 @@ namespace CradleLoader.UI
             BringToFront();
         }
 
-        /// <summary>排到显示中的 CUI 最前面，重新给各宿主分 z 槽：最早的在 0（和只开一个时一样），越新越往前，超出槽数的旧窗口都挤在 0。</summary>
+        /// <summary>Moves to the front of the shown CUIs and reassigns z slots to all hosts: the oldest at 0 (same as when only one is open), newer ones further forward; old windows beyond the slot count all share 0.</summary>
         private void BringToFront()
         {
             stacking.Remove(this);
@@ -182,7 +182,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>当前是否拿着输入焦点；没构建时为 false。</summary>
+        /// <summary>Whether it currently holds input focus; false when not built.</summary>
         public bool IsFocused => window != null && window.isFocused();
 
         private void ThrowIfDestroyed(string operation)
@@ -195,7 +195,7 @@ namespace CradleLoader.UI
 
         private void Build()
         {
-            // 宿主要保持启用：UiBoxDesignerFamily 在 OnEnable 里初始化，提前禁用会 NullReferenceException。
+            // The host must stay enabled: UiBoxDesignerFamily initializes in OnEnable, and disabling it early causes a NullReferenceException.
             host = new GameObject($"CUI.{Handler.Name}");
             if (CUIManager.Root != null)
             {
@@ -217,7 +217,7 @@ namespace CradleLoader.UI
 
         private void Teardown()
         {
-            // 先退订绑定：Destroy 要到帧末才生效，这之间视图模型的通知不能再落到要拆的控件上。
+            // Unsubscribe bindings first: Destroy takes effect only at the end of the frame, and view model notifications must not reach controls being torn down in between.
             CuiBinder.Release(window);
 
             if (family != null)
@@ -235,12 +235,12 @@ namespace CradleLoader.UI
             window = null;
         }
 
-        /// <summary>切换语言后重建所有已构建的实例，返回重建的个数。单个重建失败只记日志。</summary>
+        /// <summary>Rebuilds every built instance after a language change; returns how many were rebuilt. A single failed rebuild is only logged.</summary>
         internal static int RefreshAllForLocaleChange()
         {
             int affected = 0;
 
-            // 倒着走，顺手移除已被回收的条目。
+            // Walk backwards, removing collected entries along the way.
             for (int i = liveInstances.Count - 1; i >= 0; i--)
             {
                 if (!liveInstances[i].TryGetTarget(out CUIRuntime runtime))
@@ -265,7 +265,7 @@ namespace CradleLoader.UI
             return affected;
         }
 
-        /// <summary>显示中的原地重建（同 <see cref="Rebuild"/>）；隐藏的只拆掉，下次 Show 时再建。重建失败时回到未构建。</summary>
+        /// <summary>Rebuilds a shown instance in place (same as <see cref="Rebuild"/>); a hidden one is only torn down and rebuilt on the next Show. A failed rebuild goes back to unbuilt.</summary>
         private bool RefreshForLocaleChange()
         {
             if (State != CUIState.Shown && State != CUIState.Hidden)

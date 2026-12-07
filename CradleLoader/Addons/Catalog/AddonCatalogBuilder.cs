@@ -10,12 +10,12 @@ using CradleLoader.Content;
 namespace CradleLoader.Addons.Catalog
 {
     /// <summary>
-    /// 反射发现各程序集里的 Provider（静态工厂方法）→ 逐条校验 → 组装成一份不可变的
-    /// <see cref="AddonCatalog"/>。单条定义出错只报告并跳过，不影响其它定义。
+    /// Discovers Providers (static factory methods) in each assembly by reflection → validates each entry → assembles one immutable
+    /// <see cref="AddonCatalog"/>. A faulty definition is only reported and skipped, without affecting the others.
     /// </summary>
     internal static class AddonCatalogBuilder
     {
-        /// <summary>三种定义 Provider 共用同一个工厂方法名，各特性上的 FactoryMethodName 都是它。</summary>
+        /// <summary>The three definition Providers share one factory method name; FactoryMethodName on each attribute is this.</summary>
         private const string DefinitionFactoryMethodName = ItemDefinitionProviderAttribute.FactoryMethodName;
 
         private const BindingFlags FactoryLookup =
@@ -157,7 +157,7 @@ namespace CradleLoader.Addons.Catalog
             }
         }
 
-        /// <summary>第三方 Addon 约定的发现形状：Provider 类上的特性 + 无参静态工厂方法。</summary>
+        /// <summary>Discovery shape agreed for third-party Addons: an attribute on the Provider class + a parameterless static factory method.</summary>
         private static TResult InvokeFactory<TResult>(Type providerType, string methodName)
             where TResult : class
         {
@@ -175,7 +175,7 @@ namespace CradleLoader.Addons.Catalog
                     providerType.FullName + "." + methodName + "() returned null.");
         }
 
-        /// <summary>插件和技能共用一张获得/启用状态表，同 id 时技能让位给插件。</summary>
+        /// <summary>Plugins and skills share one obtained/enabled state table; with the same id the skill gives way to the plugin.</summary>
         private static void RemoveSkillsSharingPluginIds(
             ContentCatalog<string, SkillDefinition> skills,
             ContentCatalog<string, PluginDefinition> plugins)
@@ -196,7 +196,7 @@ namespace CradleLoader.Addons.Catalog
             }
         }
 
-        /// <summary>建目录时校验行为类型能否由服务容器构造；不能构造的定义单独报告并移除。</summary>
+        /// <summary>When building the catalog, checks that the service container can construct the behavior types; definitions that cannot be constructed are reported individually and removed.</summary>
         private static void ValidateBehaviors<TDefinition>(
             ContentCatalog<string, TDefinition> definitions,
             AddonServiceProvider services,
@@ -225,7 +225,7 @@ namespace CradleLoader.Addons.Catalog
             }
         }
 
-        /// <summary>特性本身都加载不了（依赖缺失、类型加载失败）时，只能整体跳过这个类型。</summary>
+        /// <summary>When even the attributes cannot load (missing dependency, type load failure), the whole type can only be skipped.</summary>
         private static bool IsProvider(Type type, Type attributeType)
         {
             try
@@ -266,7 +266,7 @@ namespace CradleLoader.Addons.Catalog
                 .OrderBy(x => x.Id, StringComparer.Ordinal)
                 .ToArray();
 
-        /// <summary>目标物品不存在的 Facet 不进入最终目录；每条单独报告，不影响其它定义。</summary>
+        /// <summary>Facets whose target item does not exist are left out of the final catalog; each is reported individually without affecting other definitions.</summary>
         private static void RemoveOrphans<TDefinition>(
             ContentCatalog<string, TDefinition> facets,
             string kind,

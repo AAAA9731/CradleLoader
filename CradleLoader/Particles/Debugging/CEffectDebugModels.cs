@@ -5,7 +5,7 @@ using CradleLoader.Particles.Effects;
 
 namespace CradleLoader.Particles.Debugging
 {
-    /// <summary>Particles 页里的一份 .ceffect：模组登记的原文加上它的语法轮廓。</summary>
+    /// <summary>One .ceffect on the Particles tab: the source registered by a mod plus its syntax outline.</summary>
     internal sealed class CEffectDebugDocument
     {
         private readonly CEffectOutline _outline;
@@ -21,10 +21,10 @@ namespace CradleLoader.Particles.Debugging
 
         internal string VirtualName { get; }
 
-        /// <summary>内嵌资源名，如 <c>MyMod.Effects.Sparks.ceffect</c>。</summary>
+        /// <summary>Embedded resource name, e.g. <c>MyMod.Effects.Sparks.ceffect</c>.</summary>
         internal string DisplayPath { get; }
 
-        /// <summary>登记这份文件的程序集名。</summary>
+        /// <summary>Name of the assembly that registered this file.</summary>
         internal string Owner { get; }
 
         internal string Text { get; }
@@ -32,8 +32,8 @@ namespace CradleLoader.Particles.Debugging
     }
 
     /// <summary>
-    /// Particles 页列出的文件：内嵌 .ceffect 的登记目录（<see cref="EffectFileRegistry"/>），每份附上语法轮廓。
-    /// 目录在启动时封存一次；这里按目录对象缓存，目录换了才重新解析。
+    /// Files listed on the Particles tab: the registered catalog of embedded .ceffect files (<see cref="EffectFileRegistry"/>), each with its syntax outline.
+    /// The catalog is sealed once at startup; this caches by catalog object and only reparses when the catalog changes.
     /// </summary>
     internal static class CEffectDebugCatalog
     {
@@ -47,7 +47,7 @@ namespace CradleLoader.Particles.Debugging
                 IReadOnlyList<EffectFileRecord> files = EffectFileRegistry.Instance.Files;
                 if (!object.ReferenceEquals(files, _source))
                 {
-                    // 封存时每份文本都解析过，这里不会抛。
+                    // Every text was parsed when sealing, so this does not throw.
                     _documents = files
                         .Select(record => new CEffectDebugDocument(
                             record.VirtualName,

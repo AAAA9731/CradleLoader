@@ -12,13 +12,13 @@ namespace CradleLoader.Map.Internal
         static readonly UTF8Encoding Utf8 = new(false, true);
         const string OwnershipHeader = "CradleLoader.Map owned TMAP v1";
 
-        // 所有权标记 <文件>.cl-map 共三行：头、key、写入内容的 SHA-256。
-        // 内容对不上（比如游戏更新带来了同名地图）则视为非自己写的，不覆盖也不删。
+        // Ownership marker <file>.cl-map has three lines: header, key, SHA-256 of the written content.
+        // If the content does not match (e.g. a game update brought a map with the same name), it is treated as not ours: neither overwritten nor deleted.
         static string Marker(string key, byte[] content) => OwnershipHeader + "\n" + key + "\n" + Hash(content) + "\n";
 
         /// <summary>
-        /// <paramref name="path"/> 是不是 CradleLoader 写的：标记的头和 key 对得上，且文件内容与标记里的哈希一致。
-        /// 旧版标记没有哈希时只看头和 key；文件不存在时只看标记。
+        /// Whether <paramref name="path"/> was written by CradleLoader: the marker's header and key match, and the file content matches the hash in the marker.
+        /// Old markers without a hash check only header and key; when the file does not exist only the marker is checked.
         /// </summary>
         static bool IsOwned(string path, string key)
         {
@@ -82,7 +82,7 @@ namespace CradleLoader.Map.Internal
             return mapPath;
         }
 
-        /// <summary>写入 .cmap 管理的 TMAP；替换时校验所有权 sidecar。</summary>
+        /// <summary>Writes a TMAP managed by .cmap; checks the ownership sidecar when replacing.</summary>
         internal static string PersistOwned(string key, byte[] body)
         {
             string directory = Path.Combine(Application.streamingAssetsPath, "m2d");
@@ -105,7 +105,7 @@ namespace CradleLoader.Map.Internal
             bool listed = existing.Any(line => string.Equals(line.Trim(), key, StringComparison.Ordinal));
             if (!mapExists && listed && !ownerMatches)
             {
-                // 列表里有这个 key，却既没有 .tmap 也没有 .csv：原版读不到本体，视为装过之后文件被删留下的空条目，直接复用。
+                // The key is in the list but there is neither .tmap nor .csv: vanilla cannot read the body; treated as an empty entry left after an installed file was deleted, and reused.
                 if (File.Exists(Path.Combine(directory, key + ".csv")))
                     throw new IOException($"Map key already belongs to the game's map list: {key}.");
                 Plugin.Logger.LogInfo($"[CradleLoader.Map] Reusing the map list entry '{key}', which has no map file.");
@@ -138,8 +138,8 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 写入或删除 .cmap 的地图脚本 m2d/&lt;key&gt;.cmd（UTF-8 无 BOM）。游戏进图时现读这个文件（M2DBase.readMapEventContent），不缓存。
-        /// 只动带所有权 sidecar（.cmd.cl-map）的脚本；脚本为空时删除自己写过的那份。
+        /// Writes or deletes the map script m2d/&lt;key&gt;.cmd of a .cmap (UTF-8 without BOM). The game reads this file fresh on entering the map (M2DBase.readMapEventContent), without caching.
+        /// Only touches scripts with an ownership sidecar (.cmd.cl-map); an empty script deletes the copy written earlier.
         /// </summary>
         internal static void PersistOwnedScript(string key, string script)
         {
@@ -167,8 +167,8 @@ namespace CradleLoader.Map.Internal
         }
 
         /// <summary>
-        /// 卸掉一张 .cmap 装过的图：先删带所有权 sidecar 的脚本；本体归 CradleLoader 所有时再删本体和 sidecar，并把 key 从原版地图列表里拿掉。
-        /// 本体不归 CradleLoader 所有时不动本体和列表。返回本体是否归 CradleLoader 所有（是则已删）。
+        /// Uninstalls a map installed from a .cmap: first deletes the script with an ownership sidecar; when CradleLoader owns the body, also deletes the body and sidecar and removes the key from the vanilla map list.
+        /// When CradleLoader does not own the body, the body and list are left alone. Returns whether CradleLoader owned the body (if so, it was deleted).
         /// </summary>
         internal static bool RemoveOwned(string key)
         {
@@ -215,7 +215,7 @@ namespace CradleLoader.Map.Internal
 
         static void AtomicReplace(string path, byte[] content)
         {
-            // 内容相同时不写：世界就绪时会重装登记图，多数时候文件没变。
+            // Do not write identical content: registered maps are reinstalled when the world is ready, and most of the time the file has not changed.
             if (File.Exists(path) && File.ReadAllBytes(path).AsSpan().SequenceEqual(content)) return;
 
             string temporary = path + ".cl-" + Guid.NewGuid().ToString("N") + ".tmp";
@@ -224,7 +224,7 @@ namespace CradleLoader.Map.Internal
             {
                 File.WriteAllBytes(temporary, content);
                 File.Replace(temporary, path, backup, true);
-                // File.Replace 的备份只在替换时兜底，成功后删除，免得 m2d/ 下留下 .bak。
+                // The File.Replace backup is only a safety net during replacement and is deleted on success, so no .bak is left under m2d/.
                 TryDeleteTemporary(backup);
             }
             finally
@@ -247,7 +247,7 @@ namespace CradleLoader.Map.Internal
             }
             catch (Exception)
             {
-                // 尽力清理，不掩盖写入或替换时的异常。
+                // Best-effort cleanup; does not mask exceptions from writing or replacing.
             }
         }
     }

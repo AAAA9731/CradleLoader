@@ -9,8 +9,8 @@ using System.Text;
 namespace CradleLoader.Loader.Packages
 {
     /// <summary>
-    /// 一个模组包的内容：<c>.cmod</c>（zip）或同结构的文件夹。按包内相对路径（<c>/</c> 分隔）逐个列出文件，
-    /// 不在乎是哪种形式；包内路径在列出时就检查过，不会指到包外。用完要 Dispose（zip 要关文件）。
+    /// Contents of a mod package: a <c>.cmod</c> (zip) or a folder with the same layout. Lists files by in-package relative path (<c>/</c>-separated)
+    /// regardless of the form; in-package paths are checked when listed and cannot point outside the package. Dispose after use (a zip must close its file).
     /// </summary>
     internal sealed class ModSource : IDisposable
     {
@@ -27,7 +27,7 @@ namespace CradleLoader.Loader.Packages
             this.isFolder = isFolder;
         }
 
-        /// <summary>打开包；不是合法 zip 时抛 <see cref="ModPackageException"/>。</summary>
+        /// <summary>Opens a package; throws <see cref="ModPackageException"/> when it is not a valid zip.</summary>
         internal static ModSource Open(string path, bool isFolder)
         {
             var source = new ModSource(path, isFolder);
@@ -53,7 +53,7 @@ namespace CradleLoader.Loader.Packages
             return source;
         }
 
-        /// <summary>打开 <c>About/About.xml</c>（不区分大小写）；没有时返回 null。</summary>
+        /// <summary>Opens <c>About/About.xml</c> (case-insensitive); returns null when missing.</summary>
         internal Stream OpenManifest()
         {
             if (isFolder)
@@ -66,7 +66,7 @@ namespace CradleLoader.Loader.Packages
             return entry?.Open();
         }
 
-        /// <summary>包里的全部文件，按相对路径排序（序数比较）。路径不安全或文件名不是 UTF-8 时抛 <see cref="ModPackageException"/>。</summary>
+        /// <summary>All files in the package, sorted by relative path (ordinal). Throws <see cref="ModPackageException"/> when a path is unsafe or a file name is not UTF-8.</summary>
         internal List<ModSourceFile> Files()
         {
             var files = new List<ModSourceFile>();
@@ -101,8 +101,8 @@ namespace CradleLoader.Loader.Packages
         }
 
         /// <summary>
-        /// 包的 MD5（十六进制小写）：<c>.cmod</c> 是文件本身；文件夹包按排好序的"相对路径 + 内容"整体计算，
-        /// 改名、增删、改内容都会改变它，只改修改时间不会。
+        /// MD5 of the package (lowercase hex): for <c>.cmod</c>, the file itself; for folder packages, computed over the sorted "relative path + content" as a whole,
+        /// so renames, additions, deletions and content changes all change it, while modification times do not.
         /// </summary>
         internal static string Hash(string path, bool isFolder)
         {
@@ -157,7 +157,7 @@ namespace CradleLoader.Loader.Packages
             return text.ToString();
         }
 
-        /// <summary>包内路径必须是普通的相对路径，文件名还必须是 UTF-8 解出来的；不是时抛 <see cref="ModPackageException"/>。游戏内从 zip 安装时也用它查 zip 里的路径。</summary>
+        /// <summary>In-package paths must be plain relative paths, and file names must be decoded from UTF-8; throws <see cref="ModPackageException"/> otherwise. In-game zip install also uses it to check paths in the zip.</summary>
         internal static void CheckEntryName(string name)
         {
             if (name.IndexOf('\uFFFD') >= 0)
@@ -172,7 +172,7 @@ namespace CradleLoader.Loader.Packages
         }
     }
 
-    /// <summary>包里的一个文件：包内相对路径（<c>/</c> 分隔）和打开它的方法。</summary>
+    /// <summary>A file in the package: in-package relative path (<c>/</c>-separated) and a way to open it.</summary>
     internal sealed class ModSourceFile
     {
         readonly Func<Stream> open;

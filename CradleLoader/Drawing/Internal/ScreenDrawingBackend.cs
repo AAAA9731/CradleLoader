@@ -7,15 +7,15 @@ using XX;
 namespace CradleLoader.Drawing.Internal
 {
     /// <summary>
-    /// Screen 后端：GUI Layer 上的 <c>MultiMeshRenderer</c>（开 Valotile）宿主，按原版界面代码的方式直接往游戏的渲染管线提交。
-    /// 每个节点的路径几何和每张图片各有一个管线侧的 <c>MeshDrawer</c>（自己的子 GameObject；同一张贴图的图片共用一个材质，
-    /// 见 <see cref="SharedImageMaterials"/>），文本是独立的 <c>TextRenderer</c> 子物体。
-    /// Surface 位置、节点平移、文本位置都是像素，写进 localPosition 前按原版 <c>IN.PosP</c> 的换算（64 像素 = 1 Unity 单位）。
+    /// Screen backend: a <c>MultiMeshRenderer</c> host (Valotile on) on the GUI Layer, submitting directly to the game's render pipeline the way vanilla UI code does.
+    /// Each node's path geometry and each image get their own pipeline-side <c>MeshDrawer</c> (own child GameObject; images of the same texture share one material,
+    /// see <see cref="SharedImageMaterials"/>); text is a separate <c>TextRenderer</c> child.
+    /// Surface position, node translation and text position are pixels, converted as in the game's <c>IN.PosP</c> (64 pixels = 1 Unity unit) before going into localPosition.
     /// </summary>
     /// <remarks>
-    /// 深度：原版 GUI 按 z 从大到小画（z 越小越靠前），z 相同的先后不确定。每个 Surface 占一段 z 带
-    /// （由 <see cref="DrawingSurfaceRegistry"/> 在平面的 z 带里按 ScreenOrder 均分，或被 <see cref="PinDepth"/> 钉住），
-    /// 宿主放在带的后沿；带内按绘制顺序给每个可见节点分一小段，节点内再按"路径、图片、文本"分开，任何两个对象都不共用 z。
+    /// Depth: the vanilla GUI draws from large z to small z (smaller z is in front); order among equal z is undefined. Each Surface takes a z band
+    /// (split evenly within the plane's z band by ScreenOrder in <see cref="DrawingSurfaceRegistry"/>, or pinned by <see cref="PinDepth"/>),
+    /// with the host at the band's back edge; within the band each visible node gets a slice in draw order, split again into "paths, images, text", so no two objects share a z.
     /// </remarks>
     internal sealed class ScreenDrawingBackend : DrawingBackend
     {
@@ -24,7 +24,7 @@ namespace CradleLoader.Drawing.Internal
         GameObject host;
         MultiMeshRenderer meshes;
 
-        /// <summary>z 带的后沿（宿主的 z），带往前（z 更小）延伸 <see cref="bandDepth"/>。</summary>
+        /// <summary>Back edge of the z band (the host's z); the band extends <see cref="bandDepth"/> forward (smaller z).</summary>
         float backZ;
         float bandDepth = UiDepth.PinnedSurfaceDepth;
 
@@ -47,7 +47,7 @@ namespace CradleLoader.Drawing.Internal
 
         internal override RenderNode CreateNode(DrawNode owner) => new ScreenNode(owner, this);
 
-        /// <summary>由 <see cref="DrawingSurfaceRegistry"/> 分配所在平面里的一段 z 带；已被钉住时忽略。</summary>
+        /// <summary>Assigned a z band within its plane by <see cref="DrawingSurfaceRegistry"/>; ignored when pinned.</summary>
         internal void AssignDepthBand(float back, float depth)
         {
             if (!DepthPinned)
@@ -63,8 +63,8 @@ namespace CradleLoader.Drawing.Internal
         }
 
         /// <summary>
-        /// 宿主本身永远保持 active：连它一起关掉的话，之后再往下挂的 MeshDrawer/TextRenderer 子物体因祖先 inactive 不跑 Awake，
-        /// 内部状态没初始化。真正的隐藏落在每个节点自己的 GameObject 上（见 <see cref="ScreenNode.ApplyActive"/>）。
+        /// The host itself always stays active: if it were turned off too, MeshDrawer/TextRenderer children attached later would not run Awake because an ancestor is inactive,
+        /// leaving internal state uninitialized. Actual hiding happens on each node's own GameObject (see <see cref="ScreenNode.ApplyActive"/>).
         /// </summary>
         internal override void OnSurfaceVisibleChanged()
         {
@@ -90,7 +90,7 @@ namespace CradleLoader.Drawing.Internal
                 return;
             }
 
-            // 节点显隐可能每帧翻转：按下标遍历，不经接口枚举器分配。
+            // Node visibility may flip every frame: iterate by index to avoid allocating an interface enumerator.
             visibleInDrawOrder.Clear();
             IReadOnlyList<DrawNode> drawOrder = Surface.DrawOrder;
             for (int i = 0; i < drawOrder.Count; i++)
@@ -101,7 +101,7 @@ namespace CradleLoader.Drawing.Internal
                 }
             }
 
-            // 带内均分：第 i 个节点占 [slot*(i+1), slot*(i+2))，最后一个也停在带的前沿之内，不碰下一个 Surface。
+            // Split the band evenly: node i takes [slot*(i+1), slot*(i+2)), and the last one still stops inside the band's front edge without touching the next Surface.
             int count = visibleInDrawOrder.Count;
             float slot = -bandDepth / (count + 1);
             for (int i = 0; i < count; i++)
@@ -123,7 +123,7 @@ namespace CradleLoader.Drawing.Internal
         }
 
         /// <summary>
-        /// 懒建 GUI Layer 上的宿主。调用方（节点重建）已经通过 <c>GameSessionRuntime.WhenReady</c> 保证此时 MTRX/字体已就绪。
+        /// Lazily creates the host on the GUI Layer. The caller (node rebuild) has already ensured through <c>GameSessionRuntime.WhenReady</c> that MTRX/fonts are ready.
         /// </summary>
         internal void EnsureReady()
         {
@@ -144,7 +144,7 @@ namespace CradleLoader.Drawing.Internal
             };
             UnityEngine.Object.DontDestroyOnLoad(host);
 
-            // 宿主在第一次构建时才创建，之前设的 Position/深度只记在字段里，这里补上。
+            // The host is created only on the first build; Position/depth set before that were only stored in fields, so apply them here.
             ApplyHostPosition();
             meshes = host.AddComponent<MultiMeshRenderer>();
             meshes.BaseZ(0f);
@@ -153,8 +153,8 @@ namespace CradleLoader.Drawing.Internal
         }
 
         /// <summary>
-        /// 形状/图片的 Drawer 与 GameObject 是宿主上 <c>MultiMeshRenderer.Make</c> 建的，必须经 <c>DestroyOne</c> 归还：
-        /// 它会销毁 GameObject、destruct 网格并移出 MMR 的数组；只 Destroy GameObject 会在数组里留下残留条目。
+        /// Shape/image Drawers and GameObjects are created by <c>MultiMeshRenderer.Make</c> on the host and must be returned through <c>DestroyOne</c>:
+        /// it destroys the GameObject, destructs the mesh and removes it from the MMR arrays; destroying only the GameObject leaves a stale entry in the arrays.
         /// </summary>
         internal void DestroyDrawer(MeshDrawer drawer, GameObject gob)
         {
@@ -184,7 +184,7 @@ namespace CradleLoader.Drawing.Internal
             }
         }
 
-        /// <summary>宿主没有父物体，localPosition 就是世界坐标：X/Y 取 Surface 锚点，Z 取 z 带的后沿。</summary>
+        /// <summary>The host has no parent, so localPosition is world position: X/Y from the Surface anchor, Z from the z band's back edge.</summary>
         void ApplyHostPosition()
         {
             Vector3 units = DrawNodeGeometry.ToUnits(Surface.CurrentPosition);
@@ -192,7 +192,7 @@ namespace CradleLoader.Drawing.Internal
         }
     }
 
-    /// <summary>Screen 后端的节点：路径几何、每张图片各一个管线侧 MeshDrawer，文本各一个可见的 TextRenderer。</summary>
+    /// <summary>Screen backend node: one pipeline-side MeshDrawer for path geometry and one per image, and one visible TextRenderer per text run.</summary>
     internal sealed class ScreenNode : RenderNode
     {
         readonly ScreenDrawingBackend backend;
@@ -200,10 +200,10 @@ namespace CradleLoader.Drawing.Internal
         MeshDrawer shapeDrawer;
         GameObject shapeGob;
 
-        /// <summary>源几何里有没有东西；没有时形状对象保持隐藏。</summary>
+        /// <summary>Whether the source geometry has anything; if not, the shape object stays hidden.</summary>
         bool hasShapeContent;
 
-        /// <summary>Relayout 分到的相对宿主的 z（节点那一段的后沿）与那一段的长度（负数，往前）。</summary>
+        /// <summary>z relative to the host assigned by Relayout (back edge of the node's slice) and the slice's length (negative, forward).</summary>
         float depth;
         float depthSlot;
 
@@ -290,7 +290,7 @@ namespace CradleLoader.Drawing.Internal
             hasShapeContent = SourceShape.exist_content;
             SubmitAll();
 
-            // 文字 alpha 只在重建之后和不透明度变化时设置，避免牵动文字网格。
+            // Text alpha is set only after a rebuild and when opacity changes, to avoid touching the text mesh.
             ApplyTextOpacity();
             ApplyVisualState();
         }
@@ -310,7 +310,7 @@ namespace CradleLoader.Drawing.Internal
             image.Gob.name = $"{ObjectName}.Image{index}";
         }
 
-        /// <summary>材质归共享表所有，不传 cloned：drawer 不会去销毁它。</summary>
+        /// <summary>The material belongs to the shared table, so cloned is not passed: the drawer will not destroy it.</summary>
         protected override void OnImageMaterialChanged(ImageSlot slot) => ((ScreenImageSlot)slot).Drawer.setMaterial(slot.Material);
 
         protected override void OnImageRebaked(ImageSlot slot) => Submit(((ScreenImageSlot)slot).Drawer, slot.SourceQuad, Owner.CurrentOpacity);
@@ -331,11 +331,11 @@ namespace CradleLoader.Drawing.Internal
         }
 
         /// <summary>
-        /// 节点那一段里第 <paramref name="part"/> 个对象的 z：0 是路径几何，随后是各图片，最后是各文本，越往后越靠前。
+        /// z of object <paramref name="part"/> within the node's slice: 0 is path geometry, then each image, then each text run; later ones are further in front.
         /// </summary>
         float PartZ(int part) => depth + depthSlot * part / (1 + Images.Count + Texts.Count);
 
-        /// <summary>只更新各 GameObject 的 Z（Relayout 改了顺序时用）；X/Y 与变换保持不动。</summary>
+        /// <summary>Updates only each GameObject's Z (used when Relayout changed order); X/Y and transforms stay unchanged.</summary>
         void ApplyDepth()
         {
             int part = 0;
@@ -375,7 +375,7 @@ namespace CradleLoader.Drawing.Internal
                 Place(image.Gob.transform, new Vector3(translation.x, translation.y, PartZ(++part)), rotation, scale);
             }
 
-            // 文本的位置是节点本地坐标：经节点变换后作为 TextRenderer 自己的位置，旋转/缩放与节点相同。
+            // Text position is in node-local coordinates: after the node transform it becomes the TextRenderer's own position, with the same rotation/scale as the node.
             Matrix4x4 nodeMatrix = DrawNodeGeometry.ToMatrix(transform);
             foreach (TextSlot text in Texts)
             {
@@ -385,9 +385,9 @@ namespace CradleLoader.Drawing.Internal
         }
 
         /// <summary>
-        /// 往游戏的渲染管线提交一次，做法与原版界面代码相同：clear → 画 → <c>updateForMeshRenderer()</c>。
-        /// 提交会把绘制数量记到 <c>ValotileRenderer</c> 上，由它每帧直接从 MeshDrawer 的数组画出来，同时把写入计数清零——
-        /// 所以提交之后不能再从管线侧的 MeshDrawer 读顶点数或颜色，要读就读源几何。节点不透明度经 <c>Col</c> 与顶点颜色相乘。
+        /// Submits once to the game's render pipeline, the same way vanilla UI code does: clear → draw → <c>updateForMeshRenderer()</c>.
+        /// Submission records the draw count on <c>ValotileRenderer</c>, which then draws straight from the MeshDrawer arrays every frame, and clears the write counts,
+        /// so vertex counts or colors cannot be read from pipeline-side MeshDrawers after submission; read the source geometry instead. Node opacity is multiplied with vertex colors through <c>Col</c>.
         /// </summary>
         static void Submit(MeshDrawer target, MeshDrawer source, float opacity)
         {
@@ -434,7 +434,7 @@ namespace CradleLoader.Drawing.Internal
         }
     }
 
-    /// <summary>Screen 图片槽位：图片在管线侧的 MeshDrawer 与其 GameObject。</summary>
+    /// <summary>Screen image slot: the image's pipeline-side MeshDrawer and its GameObject.</summary>
     internal sealed class ScreenImageSlot : ImageSlot
     {
         internal MeshDrawer Drawer;

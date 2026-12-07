@@ -1,68 +1,68 @@
-# 模组控制台
+# Mod console
 
-游戏内的命令控制台，给模组作者测试内容用：给物品、装插件、学技能、读写任意静态成员、执行命令文件。
+An in-game command console for mod authors to test content: give items, equip plugins, learn skills, read and write any static member, run command files.
 
-## 打开
+## Opening
 
-设置 → 模组设置 → 摇篮模组：
+Settings → Mod settings → CradleLoader:
 
-- **模组控制台**：打开后才能呼出，默认关。
-- **控制台键**：呼出和关闭的键，默认 `` ` ``，可选 F1–F12、Insert。键是 `` ` `` 时，输入行有字就打出这个字，输入行为空时才关闭；Esc 总是能关闭。
-- **控制台显示日志**：`BepInEx/LogOutput.log` 里哪些消息也显示在控制台里（不显示 / 错误 / 警告和错误 / 全部），默认警告和错误。
+- **Mod console**: must be on before the console can be opened; off by default.
+- **Console key**: the key that opens and closes it, default `` ` ``, or F1–F12, Insert. When the key is `` ` ``, it types the character if the input line has text and only closes when the input line is empty; Esc always closes it.
+- **Log in console**: which messages from `BepInEx/LogOutput.log` also show in the console (None / Errors / Warnings and errors / Everything), default Warnings and errors.
 
-控制台盖在屏幕上半部分，标题画面和游戏里都能用。开着时游戏不接收按键，和原版输入框获得焦点时一样；游戏本身照常运行。鼠标指针开着时一直显示，关掉后恢复打开前的显示和锁定状态。
+The console covers the top half of the screen and works both on the title screen and in game. While it is open the game receives no key input, as when a vanilla input field has focus; the game itself keeps running. The mouse pointer is always shown while it is open, and the previous visibility and lock state are restored when it closes.
 
-| 键 | 作用 |
+| Key | Action |
 | --- | --- |
-| Enter | 执行 |
-| Tab / Shift+Tab | 补全命令名、参数（物品 key、Addons id、枚举值）、get/set/call 的类型和成员；连按轮换 |
-| ↑ ↓ | 历史命令，存在 `BepInEx/config/CradleLoader/console_history.txt` |
-| PgUp / PgDn、滚轮 | 翻输出 |
-| Ctrl+L | 清屏 |
+| Enter | Run |
+| Tab / Shift+Tab | Complete command names, arguments (item keys, Addons ids, enum values), and types and members for get/set/call; press repeatedly to cycle |
+| ↑ ↓ | Command history, stored in `BepInEx/config/CradleLoader/console_history.txt` |
+| PgUp / PgDn, mouse wheel | Scroll the output |
+| Ctrl+L | Clear the screen |
 
-参数之间用空格分隔，带空格的参数用双引号括起来（里面的引号写 `\"`）；一行写几条命令用 `;` 分隔。
+Arguments are separated by spaces; wrap arguments containing spaces in double quotes (write quotes inside as `\"`); separate several commands on one line with `;`.
 
-## 调试窗口
+## Debug window
 
-控制台开着时，它下面同时出现 **Debug** 窗口，关掉控制台时一起关掉。窗口默认宽约屏幕的 60%，紧贴控制台下方；标题栏拖动，右下角拖动改大小，大小不超过屏幕。左栏列出可用的页，右边是当前页。
+While the console is open, a **Debug** window appears below it and closes together with the console. By default the window is about 60% of the screen wide, right below the console; drag the title bar to move it and the bottom-right corner to resize, within the screen. The left column lists the available pages, and the current page is on the right.
 
-| 页 | 内容 |
+| Page | Content |
 | --- | --- |
-| Game | 地图、玩家位置（格）、HP / MP / EP、状态、法杖、选中的魔法（自定义魔法标 `(custom)`）、帧数、FPS、时间倍率，以及本图还活着的敌人（最多 40 行，带 HP 和距离）。**Heal** 执行 `heal`，**Copy position** 把地图 key 和坐标复制到剪贴板 |
-| Addons | 本模组登记的物品、插件、技能，按 id 过滤（最多 150 行）。物品有 **Give**，法杖另有 **Equip**（品质 0）；插件有 **Get**、**Equip**（`plugin <id> On`）、**Unequip**（`plugin <id> Off`）；技能有 **Learn**、**On**、**Off**。**Give**、插件和技能的按钮执行对应的命令，结果打印在控制台里，列表下面一行显示 `Ran: …` 或 `Failed: …`；法杖的 **Equip** 不走命令，直接装上，这一行显示 `Equipped …` 或 `Could not equip …`。没有玩家时按钮不可用 |
-| Magic | 已登记的自定义魔法：Id、名字、MGKIND（只读） |
-| Particles | 已加载模组登记的 `.ceffect`：按文件列出分节，在隔离的离屏画面里预览，查看源码，见 [自定义粒子特效](../Particles/README.md) |
-| Map | 当前地图导出 PNG（可含角色和敌人），以及 CMap 调试：列出已加载的地图，重新载入并进入，复制 XML |
+| Game | Map, player position (tiles), HP / MP / EP, state, staff, selected magic (custom magic marked `(custom)`), frame count, FPS, time scale, and the enemies still alive on this map (up to 40 rows, with HP and distance). **Heal** runs `heal`; **Copy position** copies the map key and coordinates to the clipboard |
+| Addons | Items, plugins and skills registered by mods, filtered by id (up to 150 rows). Items have **Give**, and staffs also **Equip** (grade 0); plugins have **Get**, **Equip** (`plugin <id> On`), **Unequip** (`plugin <id> Off`); skills have **Learn**, **On**, **Off**. **Give** and the plugin and skill buttons run the corresponding commands, with results printed in the console and a line under the list showing `Ran: …` or `Failed: …`; the staff **Equip** does not go through a command but equips directly, and that line shows `Equipped …` or `Could not equip …`. The buttons are unavailable without a player |
+| Magic | Registered custom magic: Id, name, MGKIND (read-only) |
+| Particles | `.ceffect` files registered by loaded mods: sections listed per file, previewed in an isolated offscreen view, with source; see [Custom particle effects](../Particles/README.md) |
+| Map | Export the current map as PNG (optionally with characters and enemies), and CMap debugging: list loaded maps, reload and enter, copy XML |
 
-## 命令
+## Commands
 
-`help` 列出全部命令（包括模组加的），`help <命令>` 看某一条的写法。
+`help` lists all commands (including those added by mods); `help <command>` shows how to use one.
 
-| 命令 | 作用 |
+| Command | Action |
 | --- | --- |
-| `give <item> [count=1] [grade=0]` | 给玩家物品，和捡到一样（算作获得，触发 Addons 的"获得物品"），但不弹出拾取提示 |
-| `take <item> [count=1]` | 从玩家的物品栏拿走 |
-| `use <item> [grade=0]` | 像玩家那样使用物品，效果照常生效（不必在物品栏里，也不消耗） |
-| `items [filter]` | 列出 key 或名字含 filter 的物品，Addons 物品显示 id |
-| `addons` | 列出 Addons 的物品、插件、技能和状态 |
-| `plugin <id> [Show\|Get\|Drop\|On\|Off]` | 查看、获得、丢掉、装上、卸下 Addons 插件 |
-| `skill <id> [Show\|Learn\|Forget\|On\|Off\|Trigger]` | 查看、学会、忘掉、开、关 Addons 技能，或像按下触发键那样触发它 |
-| `heal` | 回满 HP 和 MP，EP 清零 |
-| `money [amount]` | 显示金币，或加上 amount（负数为花掉）；改动要先进游戏 |
-| `flag <key> [true\|false]` | 查看或设置剧情旗标，只能设游戏版本定义的旗标 |
-| `map [key]` | 显示当前地图，或直接切过去（不走转场，玩家放到地图的 start 点） |
-| `get <path>` / `set <path> <value>` / `call <path> [args...]` | 读字段或属性、写字段或属性、调方法 |
-| `members <path> [filter]`、`find <text>` | 列出成员、按名字找类型 |
-| `run <file>` | 执行文本文件里的命令 |
-| `mods`、`errors`、`log [level]`、`echo`、`clear` | 模组列表、本次运行的错误、日志档位（显示当前生效的，带参数则改成它）、打印、清屏 |
+| `give <item> [count=1] [grade=0]` | Gives the player items, as if picked up (counts as obtained and triggers Addons "item obtained"), but without the pickup popup |
+| `take <item> [count=1]` | Takes items from the player's inventory |
+| `use <item> [grade=0]` | Uses an item as the player would, with effects applied as usual (it need not be in the inventory and is not consumed) |
+| `items [filter]` | Lists items whose key or name contains filter; Addons items show their id |
+| `addons` | Lists Addons items, plugins, skills and their states |
+| `plugin <id> [Show\|Get\|Drop\|On\|Off]` | Shows, obtains, drops, equips or unequips an Addons plugin |
+| `skill <id> [Show\|Learn\|Forget\|On\|Off\|Trigger]` | Shows, learns, forgets, turns on or off an Addons skill, or triggers it as if its trigger keys were pressed |
+| `heal` | Fully restores HP and MP, and resets EP to zero |
+| `money [amount]` | Shows gold, or adds amount (negative spends); changing it requires being in game |
+| `flag <key> [true\|false]` | Shows or sets a story flag; only flags defined by the game version can be set |
+| `map [key]` | Shows the current map, or switches to it directly (no transition; the player is placed at the map's start point) |
+| `get <path>` / `set <path> <value>` / `call <path> [args...]` | Read a field or property, write a field or property, call a method |
+| `members <path> [filter]`, `find <text>` | List members, find types by name |
+| `run <file>` | Run the commands in a text file |
+| `mods`, `errors`, `log [level]`, `echo`, `clear` | Mod list, errors of this run, log level (shows the current one, or changes it with an argument), print, clear the screen |
 
-物品参数可以写原版 key、Addons 的物品 / 插件 / 技能 id（插件给插件物品，技能给技能书），或物品名字；名字只写一部分时要能唯一对上。
+Item arguments can be a vanilla key, an Addons item / plugin / skill id (a plugin gives the plugin item, a skill gives the skill book), or an item name; a partial name must match exactly one item.
 
-`give`、`take`、`use`、`heal`、`flag` 要先进游戏（读档或新游戏）；`money`、`map` 带参数时也要。
+`give`, `take`, `use`, `heal` and `flag` require being in game (loaded save or new game); so do `money` and `map` with arguments.
 
-### get / set / call 的路径
+### Paths for get / set / call
 
-类型名（全名或短名）后面接 `.成员` 和 `[下标]`，公开和非公开成员都能访问；`_` 是上一条 `get` / `call` 的结果。
+A type name (full or short) followed by `.member` and `[index]`; both public and non-public members are accessible; `_` is the result of the previous `get` / `call`.
 
 ```
 get MTR.AItemIcon.Length
@@ -73,23 +73,23 @@ get CLAPI.Game.World.CurrentPlayer
 members _ hp
 ```
 
-短名对上几个类型时优先游戏和 CradleLoader 的，仍分不出来会列出候选让你写全名。数组和列表的下标可以为负（从末尾数）。参数能写的类型：字符串、数字（整数可写 `0x`）、`bool`（true/false、on/off、yes/no、1/0）、枚举名、颜色（`#RRGGBB`）、物品，以及 `null`。
+When a short name matches several types, the game's and CradleLoader's are preferred; if still ambiguous, the candidates are listed so you can write the full name. Indexes into arrays and lists can be negative (counting from the end). Argument types that can be written: strings, numbers (integers can use `0x`), `bool` (true/false, on/off, yes/no, 1/0), enum names, colors (`#RRGGBB`), items, and `null`.
 
-### 命令文件
+### Command files
 
-`run tests.txt` 执行 `BepInEx/config/CradleLoader/tests.txt`（也可以写绝对路径），一行一条命令，`#` 开头是注释。`wait 30` 等 30 帧，`wait 1.5s` 等 1.5 秒。命令返回协程时（比如文件里又 `run` 了一个文件），等它跑完再执行下一行。
+`run tests.txt` runs `BepInEx/config/CradleLoader/tests.txt` (an absolute path also works), one command per line, with lines starting with `#` as comments. `wait 30` waits 30 frames, `wait 1.5s` waits 1.5 seconds. When a command returns a coroutine (e.g. the file `run`s another file), the next line runs after it finishes.
 
 ```
-# 拿浆果、吃掉、看技能学会没有
+# get a berry, eat it, check whether the skill was learned
 give mymod.glowberry
 use mymod.glowberry
 wait 5
 skill mymod.nightsight
 ```
 
-## 模组加命令
+## Adding commands from mods
 
-在静态方法上标 `[CLCommand]`（`CradleLoader.DevConsole`）。用到命令时扫描还没扫过的模组程序集，之后才加载的模组下次用到时再扫。
+Mark a static method with `[CLCommand]` (`CradleLoader.DevConsole`). Mod assemblies not yet scanned are scanned when a command is used; mods loaded later are scanned the next time a command is used.
 
 ```csharp
 using CradleLoader.DevConsole;
@@ -105,16 +105,16 @@ static class MyCommands
 }
 ```
 
-- 参数按方法签名从命令行转换，类型同上；带默认值的可以不写；最后一个参数是 `params string[]` 时收下剩余的全部。
-- 返回值不为 null 时打印；返回 `IEnumerator` 时当协程跑（可以 `yield return null` 等帧）。
-- 抛出的异常显示成红字和调用栈。
-- 命令名不分大小写，建议带模组名前缀；同名时后扫描到的覆盖前面的，日志里有警告。用 `Register` 登记的同名命令不会被覆盖，标 `[CLCommand]` 的那个被忽略（同样有警告）。
+- Arguments are converted from the command line according to the method signature, with the same types as above; those with default values can be omitted; when the last parameter is `params string[]`, it takes all the rest.
+- Non-null return values are printed; an `IEnumerator` return value runs as a coroutine (`yield return null` waits a frame, etc.).
+- Thrown exceptions are shown in red with the call stack.
+- Command names are case-insensitive; prefixing them with the mod name is recommended. On a name clash, the one scanned later overrides the earlier, with a warning in the log. A command registered with `Register` is never overridden; the `[CLCommand]` one with the same name is ignored (also with a warning).
 
-也可以用代码登记和调用：
+Commands can also be registered and run from code:
 
-| 成员 | 作用 |
+| Member | Action |
 | --- | --- |
-| `CLAPI.DevConsole.Register(name, description, handler, usage)` | 登记命令，handler 拿到拆好的参数数组；`help` 里显示登记它的模组名 |
-| `CLAPI.DevConsole.Execute(line)` | 执行一行命令，全部成功返回 true；控制台没打开也能用 |
-| `CLAPI.DevConsole.Print` / `Warn` / `Error` | 往控制台输出一行 |
-| `CLAPI.DevConsole.IsEnabled` / `IsOpen` | 设置里开了没有、窗口开着没有 |
+| `CLAPI.DevConsole.Register(name, description, handler, usage)` | Registers a command; handler receives the split argument array; `help` shows the name of the mod that registered it |
+| `CLAPI.DevConsole.Execute(line)` | Runs a command line, returning true if everything succeeded; works even when the console is not open |
+| `CLAPI.DevConsole.Print` / `Warn` / `Error` | Writes a line to the console |
+| `CLAPI.DevConsole.IsEnabled` / `IsOpen` | Whether it is enabled in settings, whether the window is open |

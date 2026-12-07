@@ -4,16 +4,16 @@ using UnityEngine.InputSystem;
 namespace CradleLoader.Infra
 {
     /// <summary>
-    /// 键盘按键"按下那一刻"的回调。挂在 Input System 的按钮动作上：原版在 <c>IN.run</c> 里调
-    /// <c>InputSystem.Update()</c> 处理输入事件时当场触发，不用每帧查 <c>wasPressedThisFrame</c>/<c>GetKeyDown</c>。
-    /// 处理函数排进回调队列，在统一的派发点执行。只在 Unity 主线程使用。
-    /// 原版输入框有焦点时（<see cref="InputFocus.IsTyping"/>）按键不算，与原版 <c>IN.getKD</c> 挡热键的规则相同。
+    /// Callback at the moment a keyboard key is pressed. Attached to an Input System button action: it fires on the spot when the game calls
+    /// <c>InputSystem.Update()</c> in <c>IN.run</c> to process input events, without polling <c>wasPressedThisFrame</c>/<c>GetKeyDown</c> every frame.
+    /// Handlers are queued in the callback queue and run at the common dispatch point. Unity main thread only.
+    /// Key presses do not count while a vanilla input field has focus (<see cref="InputFocus.IsTyping"/>), the same rule the game's <c>IN.getKD</c> uses to block hotkeys.
     /// </summary>
     internal static class KeyPressHook
     {
-        /// <param name="key">要听的键。</param>
-        /// <param name="onPressed">按下时排进回调队列的处理函数。</param>
-        /// <returns>释放即停止监听。</returns>
+        /// <param name="key">Key to listen for.</param>
+        /// <param name="onPressed">Handler queued in the callback queue on press.</param>
+        /// <returns>Dispose to stop listening.</returns>
         internal static IDisposable Subscribe(Key key, Action onPressed)
         {
             if (onPressed == null)
@@ -35,7 +35,7 @@ namespace CradleLoader.Infra
             return new Subscription(action);
         }
 
-        /// <summary><see cref="Key"/> 的名字转成键盘控件名：首字母小写（<c>F11</c> → <c>f11</c>，<c>LeftCtrl</c> → <c>leftCtrl</c>），数字键去掉 <c>Digit</c> 前缀。</summary>
+        /// <summary>Converts a <see cref="Key"/> name to a keyboard control name: first letter lowercase (<c>F11</c> → <c>f11</c>, <c>LeftCtrl</c> → <c>leftCtrl</c>), and digit keys drop the <c>Digit</c> prefix.</summary>
         static string ControlName(Key key)
         {
             string name = key.ToString();

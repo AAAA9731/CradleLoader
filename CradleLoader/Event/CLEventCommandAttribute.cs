@@ -3,8 +3,8 @@ using System;
 namespace CradleLoader.Events
 {
     /// <summary>
-    /// 标在模组的方法上，把它登记为事件命令。方法必须是 <c>public static EventCommandResult Name(string[] args)</c>，
-    /// 签名不对的方法记错误日志后跳过。模组程序集在 CradleLoader 启动时扫描。
+    /// Put on a mod method to register it as an event command. The method must be <c>public static EventCommandResult Name(string[] args)</c>;
+    /// methods with the wrong signature are logged as errors and skipped. Mod assemblies are scanned when CradleLoader starts.
     /// </summary>
     /// <example>
     /// <code>
@@ -18,10 +18,10 @@ namespace CradleLoader.Events
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
     public sealed class CLEventCommandAttribute : Attribute
     {
-        /// <summary>把方法登记为名为 <paramref name="name"/> 的事件命令；命名规则见 <see cref="Name"/>。</summary>
+        /// <summary>Registers the method as an event command named <paramref name="name"/>; see <see cref="Name"/> for naming rules.</summary>
         public CLEventCommandAttribute(string name) => Name = name;
 
-        /// <summary>命令名。不分大小写，内部按大写保存；只含字母、数字、下划线，且不能以数字开头，也不能与原版或内置命令同名。</summary>
+        /// <summary>Command name. Case-insensitive, stored in upper case; only letters, digits and underscores, must not start with a digit, and must not match a vanilla or built-in command.</summary>
         public string Name { get; }
     }
 }

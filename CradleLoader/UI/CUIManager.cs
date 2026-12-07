@@ -6,17 +6,17 @@ using UnityEngine;
 
 namespace CradleLoader.UI
 {
-    /// <summary>CUI 的根节点和按名字共享的实例表；启动时登记标了 <see cref="CUIAutoRegistrationAttribute"/> 的实现。</summary>
+    /// <summary>Root node of all CUIs and the table of instances shared by name; registers implementations marked with <see cref="CUIAutoRegistrationAttribute"/> at startup.</summary>
     internal static class CUIManager
     {
         private static readonly Dictionary<string, CUIRuntime> namedInstances = new Dictionary<string, CUIRuntime>();
 
-        // 登记了名字、还没创建的（生成代码的自动注册）：第一次按名字取时创建。
+        // Names recorded but not created yet (auto-registration of generated code): created on the first lookup by name.
         private static readonly Dictionary<string, Type> pending = new Dictionary<string, Type>();
 
         private static bool initialized;
 
-        /// <summary>所有 CUI 的 GameObject 都挂在它下面。</summary>
+        /// <summary>Every CUI GameObject lives under it.</summary>
         internal static GameObject Root { get; private set; }
 
         internal static void Init()
@@ -30,13 +30,13 @@ namespace CradleLoader.UI
 
             Root = new GameObject("CradleLoader.UI.Root");
 
-            // 根节点的 z 避开标题画面 z=0 的版本号文本，取值见 UiDepth。
+            // The root's z stays clear of the version text at z=0 on the title screen; values in UiDepth.
             XX.IN.setZ(Root.transform, UiDepth.Window);
 
             UnityEngine.Object.DontDestroyOnLoad(Root);
 
-            // 先行订阅：同一次派发里先于模组的 LocaleChanged 回调执行，模组回调看到的已经是新文案。
-            // 放在扫描之前：扫描中途出错时，已经注册的 CUI 照样跟着换语言。
+            // Subscribed early: runs before mods' LocaleChanged callbacks in the same dispatch, so mod callbacks already see the new text.
+            // Placed before the scan: if the scan fails partway, CUIs already registered still follow language changes.
             API.GameCallbackChannels.LocaleChanged.AddEarly(OnLocaleChanged);
 
             int registered = 0;
@@ -84,7 +84,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <exception cref="ArgumentException">同名 CUI 已注册。</exception>
+        /// <exception cref="ArgumentException">A CUI with the same name is already registered.</exception>
         internal static CUIRuntime Register(ICUI cui)
         {
             if (cui == null)
@@ -102,7 +102,7 @@ namespace CradleLoader.UI
             return runtime;
         }
 
-        /// <exception cref="ArgumentException"><paramref name="name"/> 没有注册。</exception>
+        /// <exception cref="ArgumentException"><paramref name="name"/> is not registered.</exception>
         internal static CUIRuntime Get(string name)
         {
             if (!TryGet(name, out CUIRuntime runtime))
@@ -113,8 +113,8 @@ namespace CradleLoader.UI
             return runtime;
         }
 
-        /// <summary>已经创建的实例；登记了还没创建时为 null（不创建）。</summary>
-        /// <exception cref="ArgumentException"><paramref name="name"/> 没有注册。</exception>
+        /// <summary>The instance if already created; null if recorded but not created yet (does not create it).</summary>
+        /// <exception cref="ArgumentException"><paramref name="name"/> is not registered.</exception>
         internal static CUIRuntime Created(string name)
         {
             if (name != null && namedInstances.TryGetValue(name, out CUIRuntime runtime))
@@ -130,14 +130,14 @@ namespace CradleLoader.UI
             throw new ArgumentException(NotRegistered(name), nameof(name));
         }
 
-        /// <summary>注销登记了还没创建的名字，返回有没有这样的名字。</summary>
+        /// <summary>Removes a name that was recorded but not created; returns whether there was such a name.</summary>
         internal static bool ForgetPending(string name) => name != null && pending.Remove(name);
 
-        /// <summary>名字注册过没有（登记了还没创建的也算），不创建实例。</summary>
+        /// <summary>Whether the name is registered (recorded but not created counts too); does not create the instance.</summary>
         internal static bool IsRegistered(string name)
             => name != null && (namedInstances.ContainsKey(name) || pending.ContainsKey(name));
 
-        /// <summary>按名字取；登记了还没创建的这时创建（构造函数抛的异常照常抛出）。</summary>
+        /// <summary>Looks up by name; a name recorded but not created is created now (exceptions from the constructor propagate).</summary>
         internal static bool TryGet(string name, out CUIRuntime runtime)
         {
             runtime = null;
@@ -156,7 +156,7 @@ namespace CradleLoader.UI
                 return false;
             }
 
-            // 创建成功后才删登记：构造函数抛异常时名字留着，下次取时重试并照常抛出真正的原因，而不是报"没有注册"。
+            // Remove the record only after creation succeeds: if the constructor throws, the name stays, so the next lookup retries and throws the real cause instead of "not registered".
             ICUI cui = Create(type);
             runtime = new CUIRuntime(cui);
             pending.Remove(name);
@@ -176,7 +176,7 @@ namespace CradleLoader.UI
             }
         }
 
-        /// <summary>"没有注册"的报错；只给了文件名时列出同文件名的完整名字。</summary>
+        /// <summary>The "not registered" error; when only a file name was given, lists the full names with that file name.</summary>
         internal static string NotRegistered(string name)
         {
             var candidates = new List<string>();
@@ -204,7 +204,7 @@ namespace CradleLoader.UI
                 : $"\"{name}\" is not a registered CUI name (CUI names are \"<mod id>/<file name>\").";
         }
 
-        /// <summary>见 <see cref="CuiRegistry.NameFor"/>。</summary>
+        /// <summary>See <see cref="CuiRegistry.NameFor"/>.</summary>
         internal static string QualifiedName(Assembly assembly, string fileName)
         {
             string modId = Loader.Packages.ModPackageRegistry.Of(assembly)?.Id;
@@ -216,7 +216,7 @@ namespace CradleLoader.UI
             return string.IsNullOrEmpty(modId) ? fileName : modId + "/" + fileName;
         }
 
-        /// <summary><paramref name="runtime"/> 按名字注册过时注销；名字归了别的实例时不动。</summary>
+        /// <summary>Unregisters <paramref name="runtime"/> if it was registered by name; leaves the name alone if it belongs to another instance.</summary>
         internal static void Unregister(CUIRuntime runtime)
         {
             string key = null;

@@ -4,10 +4,10 @@ using nel.title;
 namespace CradleLoader.Title.Patch
 {
     /// <summary>
-    /// <c>fineTexts</c> 换语言时会重排顶部按钮并重写 <c>TxVer</c> 文本，冲掉
-    /// <see cref="Patch_SceneTitleTemp_initButtons"/> 的居中修正和 <see cref="Patch_SceneTitleTemp_initTitleLogo"/>
-    /// 追加的版本行，因此在其跑完后重新应用两者；SENSITIVE_ANNOUNCE 状态下 <c>TxVer</c> 被挪用显示敏感内容告知，
-    /// 不追加版本行。
+    /// On a language change <c>fineTexts</c> re-lays out the top buttons and rewrites the <c>TxVer</c> text, wiping
+    /// the centering fix of <see cref="Patch_SceneTitleTemp_initButtons"/> and the version line appended by <see cref="Patch_SceneTitleTemp_initTitleLogo"/>,
+    /// so both are reapplied after it runs. In the SENSITIVE_ANNOUNCE state <c>TxVer</c> is reused for the sensitive-content notice,
+    /// and no version line is appended.
     /// </summary>
     [HarmonyPatch(typeof(SceneTitleTemp), nameof(SceneTitleTemp.fineTexts))]
     internal static class Patch_SceneTitleTemp_fineTexts

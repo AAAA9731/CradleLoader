@@ -3,10 +3,10 @@ using System.IO;
 
 namespace CradleLoader.Loader.Packages
 {
-    /// <summary>启用、禁用模组包：给 <c>Mods/</c> 里的包改名（加上或去掉 <c>.disabled</c>）。下次启动时预加载器按新名字装或撤。</summary>
+    /// <summary>Enables or disables mod packages by renaming them in <c>Mods/</c> (adding or removing <c>.disabled</c>). At next launch the preloader installs or removes them by the new name.</summary>
     internal static class ModPackageToggle
     {
-        /// <summary>改名切换启停，下次启动生效。失败时返回 false 并给出原因，不抛异常。</summary>
+        /// <summary>Toggles by renaming; takes effect at next launch. On failure returns false with a reason; does not throw.</summary>
         internal static bool SetEnabled(ModPackage package, bool enabled, out string error)
         {
             if (package.Enabled == enabled)

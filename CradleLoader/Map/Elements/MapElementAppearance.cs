@@ -9,8 +9,8 @@ using XX;
 namespace CradleLoader.Map.Elements
 {
     /// <summary>
-    /// 原件的 PXL 外观：按姿势的序列推进帧，绘制当前帧。
-    /// 帧推进照 <c>BasicAnimator.updateAnimator</c>：时间单位 1/60 秒，帧时长取 <see cref="PxlFrame.crf60"/>（至少 1）。
+    /// PXL appearance of a map element: advances frames through the pose's sequence and draws the current frame.
+    /// Frame advance follows <c>BasicAnimator.updateAnimator</c>: time unit 1/60 second, frame duration from <see cref="PxlFrame.crf60"/> (at least 1).
     /// </summary>
     internal sealed class MapElementAppearance
     {
@@ -70,7 +70,7 @@ namespace CradleLoader.Map.Elements
             finished = false;
         }
 
-        /// <summary><paramref name="ts"/> 为 <c>Map2d.TS</c>，1 为 1/60 秒。</summary>
+        /// <summary><paramref name="ts"/> is <c>Map2d.TS</c>; 1 is 1/60 second.</summary>
         internal void Advance(float ts)
         {
             if (sequence == null || finished || ts <= 0f || endAt.Length == 0) return;
@@ -97,7 +97,7 @@ namespace CradleLoader.Map.Elements
             }
         }
 
-        /// <summary>当前帧不存在或资源未就绪时不画。</summary>
+        /// <summary>Draws nothing when the current frame does not exist or the resource is not ready.</summary>
         internal void Draw(EffectItem Ef, Map2d Mp)
         {
             if (sequence == null || handle?.Image == null) return;

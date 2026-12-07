@@ -5,15 +5,15 @@ using XX;
 namespace CradleLoader.API
 {
     /// <summary>
-    /// <see cref="CLAPI.Game.Audio.Play"/> 建出来的原版播放器的所有权中心：创建、发布 <see cref="CLAPI.Game.Callbacks.SoundPlayed"/>，
-    /// 播完后回收（<c>Dispose</c>）。CRI 播放器播完没有托管层回调，只能逐帧问它还响不响。
+    /// Ownership center for the vanilla players created by <see cref="CLAPI.Game.Audio.Play"/>: creates them, publishes <see cref="CLAPI.Game.Callbacks.SoundPlayed"/>,
+    /// and reclaims (<c>Dispose</c>) them when done. CRI players have no managed callback when they finish, so they are polled every frame for whether they still sound.
     /// </summary>
     internal static class GameAudioRuntime
     {
-        /// <summary>同时在播的音效上限；到顶后新请求被拒绝而不是挤掉正在响的。</summary>
+        /// <summary>Limit on sounds playing at once; once reached, new requests are rejected rather than cutting off ones already playing.</summary>
         const int MaxConcurrentSounds = 32;
 
-        /// <summary>刚开播的这几帧不做回收：CRI 播放器不是 <c>play()</c> 一返回就立刻报 "playing"，缺这个宽限期会被误判为已播完。</summary>
+        /// <summary>No reclaiming during the first frames after playback starts: a CRI player does not report "playing" right when <c>play()</c> returns, so without this grace period it would be judged finished.</summary>
         const int CollectGraceFrames = 10;
 
         readonly struct LivePlayer
@@ -52,7 +52,7 @@ namespace CradleLoader.API
 
             var player = new SndPlayer($"cl_snd_{nextPlayerId++}");
 
-            // 游戏默认同帧内对同一 cue 去重；循环播放需绕过，否则会被吃掉一次。
+            // The game dedupes the same cue within a frame by default; looping playback has to bypass that or one play gets swallowed.
             if (!player.play(cue, loop))
             {
                 player.Dispose();
@@ -64,10 +64,10 @@ namespace CradleLoader.API
             return player;
         }
 
-        /// <summary>由每帧的泵调用：回收已经播完的播放器，并重播不响了的循环音效。</summary>
+        /// <summary>Called by the per-frame pump: reclaims finished players and replays looping sounds that went silent.</summary>
         internal static void Pump() => Collect();
 
-        /// <summary>停掉并回收 <see cref="Play"/> 建出来的播放器；不在手上（已回收、不是这里建的）时返回 <c>false</c>。</summary>
+        /// <summary>Stops and reclaims a player created by <see cref="Play"/>; returns <c>false</c> when it is not held here (already reclaimed, or not created here).</summary>
         internal static bool Stop(SndPlayer player)
         {
             int index = live.FindIndex(entry => ReferenceEquals(entry.Player, player));
@@ -89,7 +89,7 @@ namespace CradleLoader.API
             return true;
         }
 
-        /// <summary>世界卸载时把还在手上的播放器全部停掉并回收（循环音效不会自己停）。</summary>
+        /// <summary>On world unload, stops and reclaims all players still held (looping sounds do not stop on their own).</summary>
         internal static void ReleaseAll()
         {
             for (int i = live.Count - 1; i >= 0; i--)
@@ -120,7 +120,7 @@ namespace CradleLoader.API
             {
                 LivePlayer entry = live[i];
 
-                // 开播宽限期内不判死活：play() 返回后 CRI 播放器不会立刻报 "playing"。
+                // No alive check during the start grace period: a CRI player does not report "playing" right after play() returns.
                 if (frame - entry.BornFrame < CollectGraceFrames)
                 {
                     continue;
@@ -133,7 +133,7 @@ namespace CradleLoader.API
                 }
                 catch (System.Exception)
                 {
-                    // 问不出状态一律当作已结束。
+                    // If the state cannot be queried, treat it as finished.
                     sounding = false;
                 }
 
@@ -142,7 +142,7 @@ namespace CradleLoader.API
                     continue;
                 }
 
-                // 循环音效本来该一直响，不响了通常是 CRI 抢走了声部，或外部停了它，所以重播一次；重播不起来才回收。
+                // A looping sound should keep sounding; if it stopped, CRI usually took its voice or something external stopped it, so replay once; reclaim only if replay fails.
                 if (entry.Loop && Replay(entry))
                 {
                     live[i] = new LivePlayer(entry.Player, entry.Cue, true, frame);
@@ -162,8 +162,8 @@ namespace CradleLoader.API
         }
 
         /// <summary>
-        /// 问 CRI 播放器本身是否还在播。不用 <c>SndPlayer.isPlaying()</c>：循环 cue 的 is_loop 为 2 时，
-        /// 它在 CRI 已经停下后仍返回 <c>true</c>，循环音效就永远判不出"不响"。
+        /// Asks the CRI player itself whether it is still playing. Not <c>SndPlayer.isPlaying()</c>: for a looping cue with is_loop 2,
+        /// it keeps returning <c>true</c> after CRI has stopped, so a looping sound would never be seen as silent.
         /// </summary>
         static bool IsSounding(SndPlayer player)
         {
@@ -177,7 +177,7 @@ namespace CradleLoader.API
             return status == CriAtomExPlayer.Status.Prep || status == CriAtomExPlayer.Status.Playing;
         }
 
-        /// <summary>原样再播一遍同一个 cue。失败（比如 cue 已经不在）或抛异常返回 <c>false</c>。</summary>
+        /// <summary>Plays the same cue again as is. Returns <c>false</c> on failure (e.g. the cue is gone) or exception.</summary>
         static bool Replay(LivePlayer entry)
         {
             try

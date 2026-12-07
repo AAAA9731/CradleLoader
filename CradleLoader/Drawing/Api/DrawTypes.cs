@@ -3,76 +3,76 @@ using System;
 namespace CradleLoader.Drawing
 {
     /// <summary>
-    /// Drawing 使用的坐标空间，决定 Surface 挂在哪里：Screen 挂在 GUI 上，Map 挂在当前地图上。
-    /// 两种空间里绘制命令、节点变换、文本量取的长度都是像素（Y 向上，与原版一样 64 像素 = 1 Unity 单位）；
-    /// 唯一的例外是 Map Surface 的锚点（<c>DrawingSurface.Position</c>、跟随目标与跟随参数），它是原版地图坐标。
+    /// Coordinate space used by Drawing; decides where a Surface is attached: Screen attaches to the GUI, Map to the current map.
+    /// In both spaces draw commands, node transforms and measured text lengths are in pixels (Y up; as in the game, 64 pixels = 1 Unity unit);
+    /// the one exception is a Map Surface's anchor (<c>DrawingSurface.Position</c>, follow targets and follow parameters), which uses the game's map coordinates.
     /// </summary>
     public enum DrawSpace
     {
-        /// <summary>挂在 GUI 上，不随镜头移动；只能用 <see cref="DrawPlane.Background"/>、<see cref="DrawPlane.Hud"/>、<see cref="DrawPlane.Overlay"/>。</summary>
+        /// <summary>Attached to the GUI, does not move with the camera; only <see cref="DrawPlane.Background"/>, <see cref="DrawPlane.Hud"/> and <see cref="DrawPlane.Overlay"/> are allowed.</summary>
         Screen,
-        /// <summary>挂在当前地图上，随镜头移动；只能用 World 开头的平面。</summary>
+        /// <summary>Attached to the current map, moves with the camera; only planes starting with World are allowed.</summary>
         Map,
     }
 
     /// <summary>
-    /// 绘制所在的平面，合法组合由 <see cref="DrawSpace"/> 决定：Screen 只能用 <see cref="Background"/>/<see cref="Hud"/>/<see cref="Overlay"/>，
-    /// Map 只能用 <see cref="WorldBehindActors"/>/<see cref="WorldActors"/>/<see cref="WorldForeground"/>。
-    /// 非法组合在 <c>DrawingAPI.CreateSurface</c> 时立即抛 <see cref="NotSupportedException"/>。
+    /// The plane to draw on; valid combinations depend on <see cref="DrawSpace"/>: Screen allows only <see cref="Background"/>/<see cref="Hud"/>/<see cref="Overlay"/>,
+    /// Map allows only <see cref="WorldBehindActors"/>/<see cref="WorldActors"/>/<see cref="WorldForeground"/>.
+    /// Invalid combinations throw <see cref="NotSupportedException"/> immediately in <c>DrawingAPI.CreateSurface</c>.
     /// </summary>
     /// <remarks>
-    /// Screen 三个平面从后往前依次是 <see cref="Background"/>、<see cref="Hud"/>、<see cref="Overlay"/>；
-    /// CradleLoader 自己的窗口（模组管理页、CUI 窗口）在 <see cref="Hud"/> 之前、<see cref="Overlay"/> 之后。
-    /// 同一平面上的多个 Surface 各占一段深度、互不穿插，先后见 <c>DrawingSurfaceOptions.ScreenOrder</c>。
+    /// The three Screen planes from back to front are <see cref="Background"/>, <see cref="Hud"/>, <see cref="Overlay"/>;
+    /// CradleLoader's own windows (mod manager, CUI windows) are in front of <see cref="Hud"/> and behind <see cref="Overlay"/>.
+    /// Multiple Surfaces on the same plane each take their own depth range without interleaving; their order is set by <c>DrawingSurfaceOptions.ScreenOrder</c>.
     /// </remarks>
     public enum DrawPlane
     {
-        /// <summary>Screen：最靠后。</summary>
+        /// <summary>Screen: furthest back.</summary>
         Background,
 
-        /// <summary>Map：挂在原版 <c>Map2d.setEDC</c> 上。</summary>
+        /// <summary>Map: attached to the game's <c>Map2d.setEDC</c>.</summary>
         WorldBehindActors,
 
-        /// <summary>Map：挂在原版 <c>Map2d.setED</c> 上。</summary>
+        /// <summary>Map: attached to the game's <c>Map2d.setED</c>.</summary>
         WorldActors,
 
-        /// <summary>Map：挂在原版 <c>Map2d.setEDT</c> 上。</summary>
+        /// <summary>Map: attached to the game's <c>Map2d.setEDT</c>.</summary>
         WorldForeground,
 
-        /// <summary>Screen：在 <see cref="Background"/> 之前、CradleLoader 窗口之后。</summary>
+        /// <summary>Screen: in front of <see cref="Background"/>, behind CradleLoader windows.</summary>
         Hud,
 
-        /// <summary>Screen：最靠前，盖住 CradleLoader 窗口。</summary>
+        /// <summary>Screen: frontmost, covering CradleLoader windows.</summary>
         Overlay,
     }
 
-    /// <summary>Surface 的自动释放策略。</summary>
+    /// <summary>Automatic release policy of a Surface.</summary>
     public enum DrawLifetime
     {
-        /// <summary>只由调用方 <c>Dispose()</c> 释放。</summary>
+        /// <summary>Released only by the caller's <c>Dispose()</c>.</summary>
         Manual,
 
-        /// <summary>Unity 场景切换时自动释放（标题、地图之间的场景边界）。</summary>
+        /// <summary>Released automatically on Unity scene changes (scene boundaries between title and maps).</summary>
         Scene,
 
-        /// <summary>当前地图实例/地图代数变化时自动释放；仅对 <see cref="DrawSpace.Map"/> 有意义。</summary>
+        /// <summary>Released automatically when the current map instance/map generation changes; meaningful only for <see cref="DrawSpace.Map"/>.</summary>
         Map,
     }
 
-    /// <summary>Drawing 公共坐标值，单位是像素（Y 向上）；只有 Map Surface 的锚点用它装原版地图坐标，见 <see cref="DrawSpace"/>。</summary>
+    /// <summary>Drawing's public coordinate value, in pixels (Y up); only a Map Surface's anchor uses it to hold the game's map coordinates, see <see cref="DrawSpace"/>.</summary>
     public readonly struct DrawPoint : IEquatable<DrawPoint>
     {
-        /// <summary>按横、纵坐标构造一个点，单位通常是像素。</summary>
+        /// <summary>Creates a point from x and y, usually in pixels.</summary>
         public DrawPoint(float x, float y)
         {
             X = x;
             Y = y;
         }
 
-        /// <summary>横坐标，向右为正。</summary>
+        /// <summary>X coordinate, positive to the right.</summary>
         public float X { get; }
 
-        /// <summary>纵坐标，向上为正。</summary>
+        /// <summary>Y coordinate, positive upward.</summary>
         public float Y { get; }
 
         public bool Equals(DrawPoint other) => X.Equals(other.X) && Y.Equals(other.Y);
@@ -88,10 +88,10 @@ namespace CradleLoader.Drawing
         public static bool operator !=(DrawPoint left, DrawPoint right) => !left.Equals(right);
     }
 
-    /// <summary>轴对齐矩形，用中心点（<see cref="X"/>、<see cref="Y"/>）加宽高表示。Y 向上，与原版一致；单位随用处而定，绘制目标是像素，图片取样矩形是贴图像素。</summary>
+    /// <summary>Axis-aligned rectangle given by its center (<see cref="X"/>, <see cref="Y"/>) plus width and height. Y is up, as in the game; units depend on use: pixels for draw targets, texture pixels for image source rectangles.</summary>
     public readonly struct DrawRect : IEquatable<DrawRect>
     {
-        /// <summary>按中心点和宽高构造；想按左下角构造用 <see cref="FromCorner"/>。</summary>
+        /// <summary>Creates from center and size; use <see cref="FromCorner"/> to build from the bottom-left corner.</summary>
         public DrawRect(float x, float y, float width, float height)
         {
             X = x;
@@ -100,34 +100,34 @@ namespace CradleLoader.Drawing
             Height = height;
         }
 
-        /// <summary>矩形中心的横坐标。</summary>
+        /// <summary>X of the rectangle's center.</summary>
         public float X { get; }
 
-        /// <summary>矩形中心的纵坐标。</summary>
+        /// <summary>Y of the rectangle's center.</summary>
         public float Y { get; }
 
-        /// <summary>宽，单位同坐标。</summary>
+        /// <summary>Width, in the same unit as the coordinates.</summary>
         public float Width { get; }
 
-        /// <summary>高，单位同坐标。</summary>
+        /// <summary>Height, in the same unit as the coordinates.</summary>
         public float Height { get; }
 
-        /// <summary>左边横坐标，<c>X - Width / 2</c>。</summary>
+        /// <summary>X of the left edge, <c>X - Width / 2</c>.</summary>
         public float Left => X - Width * 0.5f;
 
-        /// <summary>右边横坐标，<c>X + Width / 2</c>。</summary>
+        /// <summary>X of the right edge, <c>X + Width / 2</c>.</summary>
         public float Right => X + Width * 0.5f;
 
-        /// <summary>下边纵坐标，<c>Y - Height / 2</c>。</summary>
+        /// <summary>Y of the bottom edge, <c>Y - Height / 2</c>.</summary>
         public float Bottom => Y - Height * 0.5f;
 
-        /// <summary>上边纵坐标，<c>Y + Height / 2</c>（Y 向上，所以是较大的那个）。</summary>
+        /// <summary>Y of the top edge, <c>Y + Height / 2</c> (the larger one, since Y is up).</summary>
         public float Top => Y + Height * 0.5f;
 
-        /// <summary>中心点，即 (<see cref="X"/>, <see cref="Y"/>)。</summary>
+        /// <summary>Center point, i.e. (<see cref="X"/>, <see cref="Y"/>).</summary>
         public DrawPoint Center => new DrawPoint(X, Y);
 
-        /// <summary>按左下角+宽高构造，避免调用方手动换算中心点。</summary>
+        /// <summary>Creates from the bottom-left corner plus size, so callers need not compute the center.</summary>
         public static DrawRect FromCorner(float left, float bottom, float width, float height)
             => new DrawRect(left + width * 0.5f, bottom + height * 0.5f, width, height);
 
@@ -156,15 +156,15 @@ namespace CradleLoader.Drawing
     }
 
     /// <summary>
-    /// 节点的本地 2D 仿射变换：先缩放、再旋转、再平移，<see cref="Translation"/> 单位是像素，<see cref="Rotation"/> 单位是弧度。
-    /// 不暴露 Unity Matrix/Transform，调用方只能通过这三个分量组合。
+    /// A node's local 2D affine transform: scale, then rotate, then translate; <see cref="Translation"/> is in pixels and <see cref="Rotation"/> in radians.
+    /// Unity Matrix/Transform is not exposed; callers combine only these three components.
     /// </summary>
     public readonly struct DrawTransform : IEquatable<DrawTransform>
     {
-        /// <summary>恒等变换：不平移、不旋转、缩放为 1。</summary>
+        /// <summary>Identity transform: no translation, no rotation, scale 1.</summary>
         public static readonly DrawTransform Identity = new DrawTransform(default, 0f, 1f, 1f);
 
-        /// <summary>按平移、旋转、缩放构造变换，未给的分量取不旋转、不缩放。</summary>
+        /// <summary>Creates a transform from translation, rotation and scale; omitted components mean no rotation and no scaling.</summary>
         public DrawTransform(DrawPoint translation, float rotation = 0f, float scaleX = 1f, float scaleY = 1f)
         {
             Translation = translation;
@@ -173,19 +173,19 @@ namespace CradleLoader.Drawing
             ScaleY = scaleY;
         }
 
-        /// <summary>平移量，单位像素，Y 向上。</summary>
+        /// <summary>Translation in pixels, Y up.</summary>
         public DrawPoint Translation { get; }
 
-        /// <summary>旋转角度，弧度制，逆时针为正。</summary>
+        /// <summary>Rotation angle in radians, counterclockwise positive.</summary>
         public float Rotation { get; }
 
-        /// <summary>横向缩放倍数，1 为原大小。</summary>
+        /// <summary>Horizontal scale factor; 1 is original size.</summary>
         public float ScaleX { get; }
 
-        /// <summary>纵向缩放倍数，1 为原大小。</summary>
+        /// <summary>Vertical scale factor; 1 is original size.</summary>
         public float ScaleY { get; }
 
-        /// <summary>只平移、不旋转不缩放的变换，<paramref name="translation"/> 单位是像素。</summary>
+        /// <summary>A translation-only transform with no rotation or scaling; <paramref name="translation"/> is in pixels.</summary>
         public static DrawTransform FromTranslation(DrawPoint translation) => new DrawTransform(translation);
 
         public bool Equals(DrawTransform other)

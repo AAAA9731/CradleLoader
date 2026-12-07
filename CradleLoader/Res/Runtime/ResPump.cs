@@ -4,18 +4,18 @@ using UnityEngine;
 namespace CradleLoader.Res.Runtime
 {
     /// <summary>
-    /// 素材系统的每帧泵，挂在 <see cref="ResHost"/> 上。订阅 <see cref="Tick"/> 的各方共用同一份 <see cref="FrameBudget"/>。
+    /// The resource system's per-frame pump, on <see cref="ResHost"/>. All <see cref="Tick"/> subscribers share one <see cref="FrameBudget"/>.
     /// </summary>
     internal sealed class ResPump : MonoBehaviour
     {
         private readonly FrameBudget budget = new FrameBudget();
 
-        /// <summary>每帧触发一次，携带本帧时间预算；订阅方应在 <see cref="FrameBudget.HasTimeLeft"/> 为 false 时提前返回。</summary>
+        /// <summary>Raised once per frame with this frame's time budget; subscribers should return early when <see cref="FrameBudget.HasTimeLeft"/> is false.</summary>
         internal static event Action<FrameBudget> Tick;
 
         private void Update()
         {
-            // 先执行终结器排过来的动作。
+            // Run actions queued by finalizers first.
             MainThreadDispatcher.Drain();
 
             budget.Begin(Settings.CLSettings.ResFrameBudgetMilliseconds);

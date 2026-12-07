@@ -8,8 +8,8 @@ using CradleLoader.Particles.Effects;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// <c>context.Magic</c>：创建本次施法的对象（<see cref="MagicObject"/>），并播放特效。
-    /// 对象归本次施法所有。<c>Close</c>（实例释放）之后不能再创建；取消之后、释放之前创建的对象由 <c>Close</c> 释放。
+    /// <c>context.Magic</c>: creates objects for this cast (<see cref="MagicObject"/>) and plays effects.
+    /// Objects are owned by this cast. Nothing can be created after <c>Close</c> (instance release); objects created after cancellation but before release are released by <c>Close</c>.
     /// </summary>
     public sealed class MagicApi
     {
@@ -26,7 +26,7 @@ namespace CradleLoader.Magic.Runtime
             this.instanceLabel = instanceLabel;
         }
 
-        /// <summary>创建一个 <see cref="MagicObject"/>，归本次施法所有。<c>Close</c> 之后调用抛 <see cref="InvalidOperationException"/>。</summary>
+        /// <summary>Creates a <see cref="MagicObject"/> owned by this cast. Calling it after <c>Close</c> throws <see cref="InvalidOperationException"/>.</summary>
         public MagicObject CreateObject()
         {
             if (closed)
@@ -44,27 +44,27 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 在地图坐标 <paramref name="at"/> 播放一次粒子或时间线。<paramref name="key"/> 可以是原版的粒子名、时间线名，
-        /// 也可以是 .ceffect 里登记的 key。时间线还会收到 tx、ty 两个变量，值就是 <paramref name="at"/>（原版手雷等时间线用它们定位）。
-        /// key 为空或未登记、没有地图，或粒子的特效容器已满时返回 false。必须在游戏主线程调用。
+        /// Plays a particle or timeline once at map coordinates <paramref name="at"/>. <paramref name="key"/> can be a vanilla particle or timeline name,
+        /// or a key registered in a .ceffect. Timelines also get two variables, tx and ty, set to <paramref name="at"/> (vanilla timelines such as the grenade use them for positioning).
+        /// Returns false when the key is empty or unregistered, there is no map, or the particle effect container is full. Must be called on the game main thread.
         /// </summary>
         public bool PlayEffect(string key, UnityEngine.Vector2 at) =>
             PlayEffect(key, EffectPlayRequest.At(at.x, at.y).Set("tx", at.x).Set("ty", at.y));
 
         /// <summary>
-        /// 按 <paramref name="request"/> 播放一次粒子或时间线。时间线用 request 的位置或跟随目标、层和变量；
-        /// 单粒子没有变量、也不跟随，只用 request 的坐标和层。
-        /// key 为空或未登记、<paramref name="request"/> 为 null、没有地图，或粒子的特效容器已满时返回 false。必须在游戏主线程调用。
+        /// Plays a particle or timeline once per <paramref name="request"/>. Timelines use the request's position or follow target, layer and variables;
+        /// a single particle has no variables and does not follow; it uses only the request's coordinates and layer.
+        /// Returns false when the key is empty or unregistered, <paramref name="request"/> is null, there is no map, or the particle effect container is full. Must be called on the game main thread.
         /// </summary>
         public bool PlayEffect(string key, EffectPlayRequest request)
         {
-            // 空 key、null request 会让 EffectAPI 抛异常，所以先返回 false。
+            // An empty key or null request makes EffectAPI throw, so return false first.
             if (string.IsNullOrWhiteSpace(key) || request == null)
             {
                 return false;
             }
 
-            // Particles 的坐标与原版 PtcN 一致，都是地图单位（不是像素）。
+            // Particles coordinates match vanilla PtcN: map units (not pixels).
             EffectAPI effects = ParticlesAPI.Effects;
             if (effects.ContainsParticle(key))
             {
@@ -80,8 +80,8 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 在 <paramref name="at"/> 播放原版手雷的爆炸效果（时间线 itembomb_explode），<paramref name="radius"/>（格，与 <c>Self.Explode</c> 相同）决定爆炸大小。
-        /// 只播效果，不造成伤害，伤害用 <c>Self.Explode</c>。<paramref name="radius"/> 不大于 0 或没有地图时返回 false。必须在游戏主线程调用。
+        /// Plays the vanilla grenade explosion effect (timeline itembomb_explode) at <paramref name="at"/>; <paramref name="radius"/> (tiles, same as <c>Self.Explode</c>) sets the explosion size.
+        /// Only plays the effect and deals no damage; for damage use <c>Self.Explode</c>. Returns false when <paramref name="radius"/> is not greater than 0 or there is no map. Must be called on the game main thread.
         /// </summary>
         public bool PlayBombExplosion(UnityEngine.Vector2 at, float radius)
         {
@@ -91,7 +91,7 @@ namespace CradleLoader.Magic.Runtime
                 return false;
             }
 
-            // 同原版 MgItemBomb.PtcPreVar：radius 是格数乘 CLENB，zr 是相对手雷最小爆炸半径（MgItemBombNormal，2.9 格）的倍率。
+            // Same as vanilla MgItemBomb.PtcPreVar: radius is tiles times CLENB, zr is the ratio to the grenade's minimum explosion radius (MgItemBombNormal, 2.9 tiles).
             return PlayEffect("itembomb_explode", EffectPlayRequest.At(at.x, at.y)
                 .Set("tx", at.x)
                 .Set("ty", at.y)
@@ -115,7 +115,7 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 关闭创建入口，释放所有未释放的对象。实例释放时调用一次；已被作者 <c>Dispose</c> 的对象在这里跳过。
+        /// Closes the creation entry and releases all unreleased objects. Called once when the instance is released; objects already <c>Dispose</c>d by the author are skipped.
         /// </summary>
         internal void Close()
         {

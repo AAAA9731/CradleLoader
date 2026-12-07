@@ -3,13 +3,13 @@ using System;
 namespace CradleLoader.Res
 {
     /// <summary>
-    /// 标在 static 字段上，声明"资源加载完成后自动填入这个字段"；字段类型决定资源种类（<c>byte[]</c>/<c>Texture2D</c>/<c>XX.MImage</c>/<c>PxlsCharacterHandle</c>/<c>AudioClip</c>/<c>VideoHandle</c>），类本身必须先打 <see cref="CLResourceFolderAttribute"/>，否则不会被 <see cref="Runtime.AutoBindScanner"/> 自动绑定（只记警告）。
-    /// 填入方式等价于 <see cref="ModResources.Own"/>：取一次、不释放，生命周期与模组绑定。
+    /// Put on a static field to have it filled once the resource is loaded. The field type decides the resource kind (<c>byte[]</c>/<c>Texture2D</c>/<c>XX.MImage</c>/<c>PxlsCharacterHandle</c>/<c>AudioClip</c>/<c>VideoHandle</c>). The class must carry <see cref="CLResourceFolderAttribute"/>, otherwise <see cref="Runtime.AutoBindScanner"/> does not bind it (it only logs a warning).
+    /// Filling works like <see cref="ModResources.Own"/>: loaded once, never released, lifetime tied to the mod.
     /// </summary>
     /// <example>
     /// <code>
-    /// // 假设这个模组的 dll 是 plugins/WNMN/WeNeedMoreNoels.dll，
-    /// // 那么这个类的资源就放在 plugins/WNMN/pics/ 下（比如 pics/preview_noel00.png）。
+    /// // Suppose this mod's dll is plugins/WNMN/WeNeedMoreNoels.dll;
+    /// // then this class's resources go under plugins/WNMN/pics/ (for example pics/preview_noel00.png).
     /// [CLResourceFolder("pics")]
     /// static class MyImages
     /// {
@@ -20,7 +20,7 @@ namespace CradleLoader.Res
     ///     public static XX.MImage MultiplayerImage;
     /// }
     ///
-    /// // 另一组资源放在 plugins/WNMN/audio/ 下（比如 audio/hit.wav）。
+    /// // Another set of resources under plugins/WNMN/audio/ (for example audio/hit.wav).
     /// [CLResourceFolder("audio")]
     /// static class MySounds
     /// {
@@ -28,19 +28,19 @@ namespace CradleLoader.Res
     ///     public static AudioClip HitSfx;
     /// }
     ///
-    /// // 启动时自动填好，不用在 Awake 里写代码，之后直接用 MyImages.PreviewNoel / MySounds.HitSfx。
+    /// // Filled automatically at startup with no code in Awake; then use MyImages.PreviewNoel / MySounds.HitSfx directly.
     /// </code>
     /// </example>
     [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = false)]
     public sealed class CLResourceAttribute : Attribute
     {
-        /// <summary>声明这个字段要填入的资源，<paramref name="path"/> 相对类上 <see cref="CLResourceFolderAttribute"/> 指定的文件夹。</summary>
+        /// <summary>Declares the resource for this field; <paramref name="path"/> is relative to the folder given by <see cref="CLResourceFolderAttribute"/> on the class.</summary>
         public CLResourceAttribute(string path)
         {
             Path = path;
         }
 
-        /// <summary>挂载相对路径，扩展名可省略（按字段类型对应的 Kind 探测）。</summary>
+        /// <summary>Mount-relative path; the extension is optional (probed by the Kind matching the field type).</summary>
         public string Path { get; }
     }
 }

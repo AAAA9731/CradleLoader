@@ -9,8 +9,8 @@ using XX;
 namespace CradleLoader.Events
 {
     /// <summary>
-    /// 内置命令 <c>TX_LOAD</c>：<c>TX_LOAD &lt;&lt;&lt;EOF [语言key]</c> 之后到 <c>EOF;</c> 为止的正文是 tx*.txt 格式，交给原版 <c>TX.readTexts</c>。
-    /// 语言 key 省略或为 <c>*</c> 时写入全部语言。覆盖在游戏会话内有效，新游戏和读档时恢复原文。
+    /// Built-in command <c>TX_LOAD</c>: the body after <c>TX_LOAD &lt;&lt;&lt;EOF [language key]</c> up to <c>EOF;</c> is in tx*.txt format and is passed to the game's <c>TX.readTexts</c>.
+    /// When the language key is omitted or <c>*</c>, it is written to all languages. Overrides last for the game session; the original text is restored on new game and load.
     /// </summary>
     internal static class TxLoadCommand
     {
@@ -18,10 +18,10 @@ namespace CradleLoader.Events
 
         private static readonly Regex SectionPattern = new Regex(@"^/\*\s*_{3}\s*(\S+)", RegexOptions.Compiled);
 
-        /// <summary>消费 heredoc 正文并应用。预读和运行各调用一次，正文都要读走。</summary>
+        /// <summary>Consumes and applies the heredoc body. Preread and run each call it once, and both must consume the body.</summary>
         internal static void Handle(CsvReader r)
         {
-            // 在读正文之前取位置，报的是 TX_LOAD 那一行。
+            // Get the location before reading the body, so it points to the TX_LOAD line.
             string at = EventLine.At(EventLine.Where(r));
             string head = (r != null) ? r._1 : null;
             if (head == null || !head.StartsWith("<<<", StringComparison.Ordinal))
@@ -69,8 +69,8 @@ namespace CradleLoader.Events
             }
 
             string body = string.Join("\n", lines.ToArray());
-            // 回放（ReapplyAll）按登记顺序进行，要和最后一次执行的顺序一致：同一正文再次执行时挪到末尾，
-            // 不留在首次登记的位置，否则 A、B、A 之后重载会显示 B。
+            // Replay (ReapplyAll) runs in registration order, which must match the order of the last runs: a body run again moves to the end
+            // instead of staying where it was first registered, or after A, B, A a reload would show B.
             int index = -1;
             for (int i = 0; i < Registry.Count; i++)
             {
@@ -91,7 +91,7 @@ namespace CradleLoader.Events
             Apply(fam, body);
         }
 
-        /// <summary>进入游戏（新游戏或读档）时清掉所有覆盖，并让原版重读原文。</summary>
+        /// <summary>Clears all overrides on entering the game (new game or load) and has the game reread the original text.</summary>
         internal static void ResetForNewGame()
         {
             if (Registry.Count == 0)
@@ -103,7 +103,7 @@ namespace CradleLoader.Events
             Registry.Clear();
             try
             {
-                // reloadTx(false) 按系统语言重选语言族，会丢掉玩家当前选的语言，重载后换回。
+                // reloadTx(false) reselects the language family from the system language, dropping the player's current language, so switch back after reloading.
                 string family = TX.getCurrentFamilyName();
                 TX.reloadTx(false);
                 if (TX.getCurrentFamilyName() != family) TX.changeFamily(family);
@@ -116,7 +116,7 @@ namespace CradleLoader.Events
             EventLog.Info("TX_LOAD: cleared " + n + " override(s) on entering game.");
         }
 
-        /// <summary>原版 <c>TX.reloadTx</c> 之后重新套用全部覆盖。</summary>
+        /// <summary>Reapplies all overrides after the game's <c>TX.reloadTx</c>.</summary>
         internal static void ReapplyAll()
         {
             for (int i = 0; i < Registry.Count; i++)
@@ -149,7 +149,7 @@ namespace CradleLoader.Events
                     continue;
                 }
 
-                // readTexts 是追加写入，先清空对应条目，重复执行才不会叠加。
+                // readTexts appends, so clear the matching entries first or repeated runs stack up.
                 for (int i = 0; i < keys.Length; i++)
                 {
                     TX.getTX(keys[i], false, false, kv.Value).setContent("");
@@ -162,7 +162,7 @@ namespace CradleLoader.Events
             EventLog.Info("TX_LOAD: " + keys.Length + " key(s) -> " + n + " family(ies)" + ((fam != null) ? " [" + fam + "]" : ""));
         }
 
-        // 正文里的 "&&key" 行和 "/* ___ key ___ */" 段头列出的键。
+        // Keys listed by "&&key" lines and "/* ___ key ___ */" section headers in the body.
         private static string[] ExtractKeys(string body)
         {
             var keys = new List<string>();
@@ -172,7 +172,7 @@ namespace CradleLoader.Events
                 string t = lines[i].Trim();
                 if (t.StartsWith("&&", StringComparison.Ordinal))
                 {
-                    // 和原版 TX.readTexts 一样：&& 之后先跳过空白，再取到下一个空白为止的词，key 里可以有点号等字符。
+                    // Same as the game's TX.readTexts: after && skip whitespace, then take the word up to the next whitespace; keys may contain dots and other characters.
                     int s = 2;
                     while (s < t.Length && char.IsWhiteSpace(t[s]))
                     {

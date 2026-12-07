@@ -7,8 +7,8 @@ using CradleLoader.Addons.Definitions;
 namespace CradleLoader.Addons.Catalog
 {
     /// <summary>
-    /// 原版内容的只读镜像。Adapter 按类别整批替换，读取方拿到的是已发布、之后不变的快照，
-    /// 因此只有替换和取快照时持锁，过滤与排序在锁外进行。
+    /// Read-only mirror of vanilla content. Adapters replace it in whole batches per category, and readers get a published snapshot that does not change afterwards,
+    /// so the lock is held only while replacing and taking snapshots; filtering and sorting happen outside the lock.
     /// </summary>
     internal sealed class NativeContentMirror
     {

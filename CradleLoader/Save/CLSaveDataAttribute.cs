@@ -3,14 +3,14 @@ using System;
 namespace CradleLoader.Save
 {
     /// <summary>
-    /// 标记一个随游戏存档保存的模组数据类。CradleLoader 在所有插件加载完后扫描并登记，用 <see cref="SaveAPI.Get{T}"/> 取这一局的实例。
+    /// Marks a mod data class saved with the game save. CradleLoader scans and registers it after all plugins load; get this run's instance with <see cref="SaveAPI.Get{T}"/>.
     /// </summary>
     /// <remarks>
-    /// 要求：非抽象、非泛型的 class，有 public 无参构造函数；构造出来的对象就是新游戏的初始值。
-    /// 用游戏自带的 Newtonsoft.Json（引用游戏 Managed 下的 Newtonsoft.Json.dll）存 public 字段和可读写的 public 属性；只读字段、只读属性不存。
-    /// <c>[JsonIgnore]</c> 排除成员，<c>[JsonProperty]</c> 加入非 public 成员。
-    /// 读档时存档里没有的成员保持构造出来的值，存档里多出来的成员忽略；集合成员整个换成存档里的，不和构造出来的合并。
-    /// Unity 的 <c>Vector2</c>、<c>Vector3</c>、<c>Vector2Int</c>、<c>Vector3Int</c>、<c>Color</c> 可以直接存，其它 Unity 结构体要自己写转换器，用 <c>[JsonConverter]</c> 标在成员上。
+    /// Requirements: a non-abstract, non-generic class with a public parameterless constructor; the constructed object is the new game's initial value.
+    /// Stored with the game's own Newtonsoft.Json (reference Newtonsoft.Json.dll in the game's Managed): public fields and public read/write properties; read-only fields and properties are not stored.
+    /// <c>[JsonIgnore]</c> excludes a member, <c>[JsonProperty]</c> includes a non-public member.
+    /// On load, members missing from the save keep their constructed values and extra members in the save are ignored; collection members are replaced whole by the saved ones, not merged with the constructed ones.
+    /// Unity's <c>Vector2</c>, <c>Vector3</c>, <c>Vector2Int</c>, <c>Vector3Int</c> and <c>Color</c> can be stored directly; other Unity structs need a custom converter marked on the member with <c>[JsonConverter]</c>.
     /// </remarks>
     /// <example>
     /// <code>
@@ -27,14 +27,14 @@ namespace CradleLoader.Save
     [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
     public sealed class CLSaveDataAttribute : Attribute
     {
-        /// <summary>把类标记为存档数据，分区 ID 是 <paramref name="id"/>。</summary>
-        /// <param name="id">分区 ID，在所有模组里唯一，发布后不要改。ASCII 字母、数字和 <c>. - _ /</c>，最长 128 字节，不能以 <c>/</c> 开头或结尾、不能含 <c>//</c>；建议写成 <c>模组Id/名字</c>。</param>
+        /// <summary>Marks the class as save data with partition ID <paramref name="id"/>.</summary>
+        /// <param name="id">Partition ID, unique across all mods; do not change it after release. ASCII letters, digits and <c>. - _ /</c>, at most 128 bytes, must not start or end with <c>/</c> or contain <c>//</c>; <c>modId/name</c> is recommended.</param>
         public CLSaveDataAttribute(string id) => Id = id;
 
-        /// <summary>分区 ID，存档里按它找回这份数据；规则见构造函数。</summary>
+        /// <summary>Partition ID used to find this data in the save; see the constructor for the rules.</summary>
         public string Id { get; }
 
-        /// <summary>数据格式版本，1 到 65535。改了成员含义就加一，读档时用 <see cref="ICLSaveDataLoaded.OnLoaded"/> 迁移；存档里的版本比它大时，这份数据恢复成初始值。</summary>
+        /// <summary>Data format version, 1 to 65535. Increment it when a member's meaning changes and migrate on load with <see cref="ICLSaveDataLoaded.OnLoaded"/>; when the saved version is higher, this data is reset to its initial value.</summary>
         public int Version { get; set; } = 1;
     }
 }

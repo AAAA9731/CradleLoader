@@ -7,7 +7,7 @@ using System.Text;
 
 namespace CradleLoader.DevConsole
 {
-    /// <summary>一条命令：名字、说明、参数写法，以及拿到参数后怎么执行。</summary>
+    /// <summary>One command: name, description, argument syntax, and how to run it with the arguments.</summary>
     internal sealed class ConsoleCommand
     {
         internal ConsoleCommand(string name, string description, string usage, string source, Func<string[], object> invoke)
@@ -25,27 +25,27 @@ namespace CradleLoader.DevConsole
 
         internal string Usage { get; }
 
-        /// <summary>谁登记的：CradleLoader 或模组名。</summary>
+        /// <summary>Who registered it: CradleLoader or the mod name.</summary>
         internal string Source { get; }
 
         internal Func<string[], object> Invoke { get; }
 
-        /// <summary>第几个参数（从 0 数）要补全什么，没有时为 null。</summary>
+        /// <summary>What to complete for which argument (counted from 0); null when none.</summary>
         internal Func<int, IEnumerable<string>> Completions { get; set; }
 
-        /// <summary>用代码登记的（<c>DevConsoleAPI.Register</c>）：扫描到的同名 [CLCommand] 不覆盖它。</summary>
+        /// <summary>Registered from code (<c>DevConsoleAPI.Register</c>): a scanned [CLCommand] with the same name does not override it.</summary>
         internal bool FromCode { get; set; }
     }
 
-    /// <summary>参数不对之类、只需要一句话告诉玩家的错误：不打印调用栈。</summary>
+    /// <summary>Errors such as bad arguments that only need one sentence to the player: no stack trace is printed.</summary>
     internal sealed class ConsoleUsageException : Exception
     {
         internal ConsoleUsageException(string message) : base(message) { }
     }
 
     /// <summary>
-    /// 命令表和执行：用到时扫描还没扫过的模组程序集里的 <see cref="CLCommandAttribute"/>（CradleLoader 自己的内置命令也是这样登记的），
-    /// 之后 <see cref="Add"/> 的覆盖同名命令。
+    /// Command table and execution: on use, scans not-yet-scanned mod assemblies for <see cref="CLCommandAttribute"/> (CradleLoader's built-in commands are registered the same way);
+    /// commands added later with <see cref="Add"/> override ones with the same name.
     /// </summary>
     internal static class CommandRegistry
     {
@@ -73,14 +73,14 @@ namespace CradleLoader.DevConsole
             return name != null && commands.TryGetValue(name, out ConsoleCommand command) ? command : null;
         }
 
-        /// <summary>执行一行（<c>;</c> 分隔的多条依次执行，前一条失败后面照样跑）。全部成功返回 true。</summary>
+        /// <summary>Runs one line (several <c>;</c>-separated commands run in order; later ones still run when an earlier one fails). Returns true when all succeed.</summary>
         internal static bool Execute(string line, bool echo)
         {
             return Execute(line, echo, deferred: null);
         }
 
         /// <summary>
-        /// 同上。命令返回的协程：<paramref name="deferred"/> 不为 null 时加进去，由调用方跑（脚本靠它等待）；否则交给 <see cref="ConsoleRuntime"/> 在宿主上启动。
+        /// Same as above. Coroutines returned by commands: added to <paramref name="deferred"/> when it is not null, for the caller to run (scripts wait on it); otherwise started on the host by <see cref="ConsoleRuntime"/>.
         /// </summary>
         internal static bool Execute(string line, bool echo, List<IEnumerator> deferred)
         {
@@ -165,7 +165,7 @@ namespace CradleLoader.DevConsole
             }
         }
 
-        /// <summary>扫描还没扫过的插件程序集（之后加载的模组下次用到时再扫）。</summary>
+        /// <summary>Scans plugin assemblies not yet scanned (mods loaded later are scanned on next use).</summary>
         private static void EnsureScanned()
         {
             foreach (Assembly assembly in CLAPI.Modules.PluginAssemblies)
@@ -234,7 +234,7 @@ namespace CradleLoader.DevConsole
             }
         }
 
-        /// <summary>按方法参数逐个转换命令行参数；末尾的 params 收剩下的全部，缺省的可选参数用默认值。</summary>
+        /// <summary>Converts command-line arguments one by one by method parameter; a trailing params takes all the rest, and omitted optional parameters use their defaults.</summary>
         private static object Bind(MethodInfo method, string[] args)
         {
             ParameterInfo[] parameters = method.GetParameters();
@@ -281,7 +281,7 @@ namespace CradleLoader.DevConsole
             return method.Invoke(null, values);
         }
 
-        /// <summary>Mono 可能把枚举的默认值报成底层整数，这里转回枚举。</summary>
+        /// <summary>Mono may report an enum default value as its underlying integer; converts it back to the enum.</summary>
         private static object EnumDefault(Type type, object value)
         {
             Type enumType = Nullable.GetUnderlyingType(type) ?? type;
@@ -327,7 +327,7 @@ namespace CradleLoader.DevConsole
             return text.ToString();
         }
 
-        /// <summary>按参数类型给补全：物品给 key 和 Addons id，枚举和 bool 给可选值；其它类型看 <see cref="CLCommandCompletionAttribute"/>（枚举、bool、物品参数不看它）。</summary>
+        /// <summary>Completion by parameter type: items give keys and Addons ids, enums and bool give their values; other types use <see cref="CLCommandCompletionAttribute"/> (ignored for enum, bool and item parameters).</summary>
         private static Func<int, IEnumerable<string>> CompletionsFor(MethodInfo method)
         {
             ParameterInfo[] parameters = method.GetParameters();
@@ -363,7 +363,7 @@ namespace CradleLoader.DevConsole
         }
     }
 
-    /// <summary>内置命令用：第 <c>Index</c> 个参数（从 0 数）补全 <c>Kind</c>，见 <see cref="GameTargets.Completions"/>。</summary>
+    /// <summary>For built-in commands: argument <c>Index</c> (counted from 0) completes <c>Kind</c>; see <see cref="GameTargets.Completions"/>.</summary>
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
     internal sealed class CLCommandCompletionAttribute : Attribute
     {
@@ -378,7 +378,7 @@ namespace CradleLoader.DevConsole
         internal string Kind { get; }
     }
 
-    /// <summary>命令行拆分。<see cref="SplitStatements"/> 按 <c>;</c> 切（引号里的不切）；<see cref="Tokenize"/> 按空白切，双引号括起来的算一个，引号里的 <c>\"</c> 和 <c>\\</c> 是转义。</summary>
+    /// <summary>Command-line splitting. <see cref="SplitStatements"/> splits on <c>;</c> (not inside quotes); <see cref="Tokenize"/> splits on whitespace, a double-quoted part counts as one token, and <c>\"</c> and <c>\\</c> inside quotes are escapes.</summary>
     internal static class CommandLine
     {
         internal static IEnumerable<string> SplitStatements(string line)

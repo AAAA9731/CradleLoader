@@ -11,9 +11,9 @@ using XX;
 namespace CradleLoader.Events
 {
     /// <summary>
-    /// 内置命令 <c>PIC_LOAD &lt;id&gt; &lt;ModId/path&gt; [origin_x origin_y]</c>：把模组素材（<c>ModId/path</c>，经 <c>CLAPI.Res</c> 取图）
-    /// 登记为原版图片表里的 <c>&lt;id&gt;</c>，之后用 <c>PIC</c> 系列命令显示。模组需先调用 <c>CLAPI.Res.For("ModId")</c> 挂载素材。
-    /// 同一 id 换成另一张图时替换；id 与原版已有的图片重名时拒绝。
+    /// Built-in command <c>PIC_LOAD &lt;id&gt; &lt;ModId/path&gt; [origin_x origin_y]</c>: registers a mod resource (<c>ModId/path</c>, image loaded through <c>CLAPI.Res</c>)
+    /// as <c>&lt;id&gt;</c> in the game's picture table, to be shown with the <c>PIC</c> commands. The mod must first call <c>CLAPI.Res.For("ModId")</c> to mount its resources.
+    /// Replaces the image when the same id is given a different one; refuses an id that matches an existing vanilla picture.
     /// </summary>
     internal static class PicLoadCommand
     {
@@ -21,21 +21,21 @@ namespace CradleLoader.Events
         {
             internal string ImageId;
             internal EvImg Img;
-            // 纹理的引用计数挂在租约上，租约被 GC 终结时会释放；登记项必须握住它，
-            // 否则纹理归零会被卸掉，图片变成空的。换图时才放。
+            // The texture's reference count lives on the lease, which is released when the lease is finalized by GC; the registration must hold it,
+            // or the texture drops to zero, gets unloaded and the picture goes blank. Released only when the image is replaced.
             internal IResourceLease<Texture2D> Lease;
-            // 原点记在登记项里，同一张图只改原点时才能认出来并重新生成。
+            // The origin is stored in the registration so a change of origin alone on the same image can be detected and rebuilt.
             internal float OriginX;
             internal float OriginY;
         }
 
         private static readonly Dictionary<string, Entry> Loaded = new Dictionary<string, Entry>(StringComparer.Ordinal);
 
-        // PixelLiner 不在 publicize 范围内，这两个私有字段用反射取。
+        // PixelLiner is not publicized; these two private fields are read through reflection.
         private static FieldInfo fiPxlImageTexture;
         private static FieldInfo fiPxlSequenceFrames;
 
-        /// <summary>消费一行 PIC_LOAD。预读和运行各调用一次，重复调用同一图片不会重复注册。</summary>
+        /// <summary>Consumes one PIC_LOAD line. Preread and run each call it once; calling it again for the same image does not register it twice.</summary>
         internal static void Handle(StringHolder r)
         {
             string at = EventLine.At(EventLine.Where(r));
@@ -49,7 +49,7 @@ namespace CradleLoader.Events
             }
         }
 
-        // at 是报错时接在消息后面的位置（EventLine.At），由 Handle 算好。
+        // at is the location appended to error messages (EventLine.At), computed by Handle.
         private static void Load(StringHolder r, string at)
         {
             string id = r._1;
@@ -97,7 +97,7 @@ namespace CradleLoader.Events
                 return;
             }
 
-            // 租约由登记项持有，到这个 id 换成别的图为止才释放。
+            // The lease is held by the registration and released only when this id is given another image.
             IResourceLease<Texture2D> lease = resources.Texture(path);
             EvImg img;
             try
@@ -119,12 +119,12 @@ namespace CradleLoader.Events
             dic[id] = img;
             list.Add(img);
             Loaded[id] = new Entry { ImageId = image, OriginX = ox, OriginY = oy, Img = img, Lease = lease };
-            // 先登记新图再放旧租约：同一张图重登记时引用计数不会中途归零。
+            // Register the new image before releasing the old lease: re-registering the same image never drops its reference count to zero midway.
             old?.Lease?.Dispose();
             EventLog.Info("PIC_LOAD: '" + id + "' <- " + image + " (" + lease.Value.width + "x" + lease.Value.height + ")");
         }
 
-        // PxlCharacter -> PxlPose -> PxlSequence -> PxlFrame -> PxlLayer -> PxlImage(纹理)，包成 EvImg。
+        // PxlCharacter -> PxlPose -> PxlSequence -> PxlFrame -> PxlLayer -> PxlImage (texture), wrapped as EvImg.
         private static EvImg BuildImg(string id, Texture2D tex, float ox, float oy)
         {
             PxlCharacter pc = new PxlCharacter("cradleloader_pic_" + id, false);

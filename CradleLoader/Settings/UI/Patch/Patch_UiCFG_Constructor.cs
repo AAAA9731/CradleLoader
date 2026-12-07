@@ -7,9 +7,9 @@ using XX;
 namespace CradleLoader.Settings.UI.Patch
 {
     /// <summary>
-    /// 把模组设置页挂进原版设置界面：改写构造函数的 <c>ref</c> 参数 <c>_FnDesignerCreateAfter</c>（原版扩展口），
-    /// 第一页（0.29 的 <c>MAIN</c>，0.30 的 <c>general</c>）建好时在页尾加"模组设置"按钮；链式调用而非替换，且排在原委托之前，
-    /// 所以游戏内菜单追加的"退出游戏"仍在最后。页本身在构造完成后建，见 <see cref="ModSettingsPage"/>。
+    /// Hooks the mod settings page into the game's settings screen: rewrites the constructor's <c>ref</c> parameter <c>_FnDesignerCreateAfter</c> (the game's extension point)
+    /// to add the "Mod Settings" button at the end of the first page (<c>MAIN</c> in 0.29, <c>general</c> in 0.30) once it is built; it chains rather than replaces, and runs before the original delegate,
+    /// so the "Quit Game" button added by the in-game menu stays last. The page itself is built after construction; see <see cref="ModSettingsPage"/>.
     /// </summary>
 #if AIC_030_OR_GREATER
     [HarmonyPatch(typeof(UiCFG), MethodType.Constructor,
@@ -51,10 +51,10 @@ namespace CradleLoader.Settings.UI.Patch
             };
 #endif
 
-            // 此刻的值即"取消"要回滚到的基准。
+            // The values now are the baseline "Cancel" rolls back to.
             SettingsStore.Snapshot();
 
-            // 必须在构造函数用 BxOut.use_h 定高之前缩面板，否则滚动区不会跟着缩。
+            // The panel must shrink before the constructor fixes its height from BxOut.use_h, otherwise the scroll area does not shrink with it.
             if (SettingsSearchWindow.Wanted(_is_title))
             {
                 SettingsSearchWindow.ShrinkPanel(_Bx);
@@ -73,7 +73,7 @@ namespace CradleLoader.Settings.UI.Patch
             }
         }
 
-        /// <summary>所有页都已建好：建出模组设置页；登记表是新鲜的，可以摆出搜索框了。</summary>
+        /// <summary>All pages are built: builds the mod settings page; the records are fresh, so the search box can be placed.</summary>
         static void Postfix(UiCFG __instance, UiBoxDesigner _Bx, bool _is_title)
         {
 #if AIC_030_OR_GREATER
@@ -86,12 +86,12 @@ namespace CradleLoader.Settings.UI.Patch
             }
             catch (Exception e)
             {
-                // 页建崩了不能连累整个设置界面，最坏结果是"模组设置"按钮点了没反应。
+                // A failed page build must not break the whole settings screen; at worst the "Mod Settings" button does nothing.
                 ModSettingsPage.Forget(null);
                 CLAPI.Errors.Report(e, "building the mod settings page");
             }
 
-            // 条件须与 Prefix 一致，否则缩了面板却不摆搜索框会留白。
+            // The condition must match the Prefix, otherwise the panel shrinks without a search box and leaves a gap.
             if (SettingsSearchWindow.Wanted(_is_title))
             {
                 SettingsSearchWindow.ShowUnder(_Bx);

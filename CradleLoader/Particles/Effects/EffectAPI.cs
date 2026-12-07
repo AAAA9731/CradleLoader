@@ -2,37 +2,37 @@ using System;
 
 namespace CradleLoader.Particles.Effects
 {
-    /// <summary>CradleLoader.Particles 的特效能力入口：.ceffect 文件登记与运行时播放。</summary>
+    /// <summary>Effect entry point of CradleLoader.Particles: .ceffect file registration and runtime playback.</summary>
     public sealed class EffectAPI
     {
         internal EffectAPI() { }
 
-        /// <summary>.ceffect 文件登记与已登记目录。</summary>
+        /// <summary>.ceffect file registration and the registered catalog.</summary>
         public EffectFileAPI Files { get; } = new EffectFileAPI();
 
-        /// <summary>key 是否已注册为单粒子模板。</summary>
+        /// <summary>Whether key is registered as a single particle template.</summary>
         public bool ContainsParticle(ParticleKey key) => ContainsParticle(key.Value);
 
-        /// <summary>key 是否已注册为单粒子模板。</summary>
+        /// <summary>Whether key is registered as a single particle template.</summary>
         public bool ContainsParticle(string key) => EffectPlaybackBackend.ContainsParticle(key);
 
-        /// <summary>key 是否已注册为 SETTER 时间线。</summary>
+        /// <summary>Whether key is registered as a SETTER timeline.</summary>
         public bool ContainsTimeline(TimelineKey key) => ContainsTimeline(key.Value);
 
-        /// <summary>key 是否已注册为 SETTER 时间线。</summary>
+        /// <summary>Whether key is registered as a SETTER timeline.</summary>
         public bool ContainsTimeline(string key) => EffectPlaybackBackend.ContainsTimeline(key);
 
-        /// <summary>key 是否已注册为攻击残影（AGD）。</summary>
+        /// <summary>Whether key is registered as an attack afterimage (AGD).</summary>
         public bool ContainsAttackGhost(AttackGhostKey key) => ContainsAttackGhost(key.Value);
 
-        /// <summary>key 是否已注册为攻击残影（AGD）。</summary>
+        /// <summary>Whether key is registered as an attack afterimage (AGD).</summary>
         public bool ContainsAttackGhost(string key) => EffectPlaybackBackend.ContainsAttackGhost(key);
 
-        /// <summary>播放一个 SETTER 时间线；失败时抛出 <see cref="InvalidOperationException"/>。</summary>
+        /// <summary>Plays a SETTER timeline; throws <see cref="InvalidOperationException"/> on failure.</summary>
         public EffectRuntime PlayTimeline(TimelineKey key, EffectPlayRequest request) =>
             PlayTimeline(key.Value, request);
 
-        /// <summary>播放一个 SETTER 时间线；失败时抛出 <see cref="InvalidOperationException"/>。</summary>
+        /// <summary>Plays a SETTER timeline; throws <see cref="InvalidOperationException"/> on failure.</summary>
         public EffectRuntime PlayTimeline(string key, EffectPlayRequest request)
         {
             if (!TryPlayTimeline(key, request, out EffectRuntime runtime, out EffectPlayFailure failure))
@@ -41,15 +41,15 @@ namespace CradleLoader.Particles.Effects
         }
 
         /// <summary>
-        /// 播放一个 SETTER 时间线。地图未加载、key 未注册等可恢复失败返回 false，原因在 failure 中。
-        /// key 为空或 request 为 null 时抛异常；PtcST 没返回线程时句柄为 Completed，仍返回 true。
+        /// Plays a SETTER timeline. Recoverable failures such as no loaded map or an unregistered key return false, with the reason in failure.
+        /// Throws when key is empty or request is null; when PtcST returns no thread the handle is Completed and true is still returned.
         /// </summary>
         public bool TryPlayTimeline(TimelineKey key, EffectPlayRequest request, out EffectRuntime runtime, out EffectPlayFailure failure) =>
             TryPlayTimeline(key.Value, request, out runtime, out failure);
 
         /// <summary>
-        /// 播放一个 SETTER 时间线。地图未加载、key 未注册等可恢复失败返回 false，原因在 failure 中。
-        /// key 为空或 request 为 null 时抛异常；PtcST 没返回线程时句柄为 Completed，仍返回 true。
+        /// Plays a SETTER timeline. Recoverable failures such as no loaded map or an unregistered key return false, with the reason in failure.
+        /// Throws when key is empty or request is null; when PtcST returns no thread the handle is Completed and true is still returned.
         /// </summary>
         public bool TryPlayTimeline(string key, EffectPlayRequest request, out EffectRuntime runtime, out EffectPlayFailure failure)
         {
@@ -59,11 +59,11 @@ namespace CradleLoader.Particles.Effects
             return EffectPlaybackBackend.TryPlayTimeline(key, request, out runtime, out failure);
         }
 
-        /// <summary>生成一个单粒子；失败时抛出 <see cref="InvalidOperationException"/>。</summary>
+        /// <summary>Spawns a single particle; throws <see cref="InvalidOperationException"/> on failure.</summary>
         public EffectRuntime SpawnParticle(ParticleKey key, ParticleSpawnRequest request) =>
             SpawnParticle(key.Value, request);
 
-        /// <summary>生成一个单粒子；失败时抛出 <see cref="InvalidOperationException"/>。</summary>
+        /// <summary>Spawns a single particle; throws <see cref="InvalidOperationException"/> on failure.</summary>
         public EffectRuntime SpawnParticle(string key, ParticleSpawnRequest request)
         {
             if (!TrySpawnParticle(key, request, out EffectRuntime runtime, out EffectPlayFailure failure))
@@ -72,15 +72,15 @@ namespace CradleLoader.Particles.Effects
         }
 
         /// <summary>
-        /// 生成一个单粒子。地图未加载、key 未注册或特效容器已满等可恢复失败返回 false，原因在 failure 中。
-        /// key 为空或 request 为 null 时抛异常。
+        /// Spawns a single particle. Recoverable failures such as no loaded map, an unregistered key or a full effect container return false, with the reason in failure.
+        /// Throws when key is empty or request is null.
         /// </summary>
         public bool TrySpawnParticle(ParticleKey key, ParticleSpawnRequest request, out EffectRuntime runtime, out EffectPlayFailure failure) =>
             TrySpawnParticle(key.Value, request, out runtime, out failure);
 
         /// <summary>
-        /// 生成一个单粒子。地图未加载、key 未注册或特效容器已满等可恢复失败返回 false，原因在 failure 中。
-        /// key 为空或 request 为 null 时抛异常。
+        /// Spawns a single particle. Recoverable failures such as no loaded map, an unregistered key or a full effect container return false, with the reason in failure.
+        /// Throws when key is empty or request is null.
         /// </summary>
         public bool TrySpawnParticle(string key, ParticleSpawnRequest request, out EffectRuntime runtime, out EffectPlayFailure failure)
         {
@@ -90,7 +90,7 @@ namespace CradleLoader.Particles.Effects
             return EffectPlaybackBackend.TrySpawnParticle(key, request, out runtime, out failure);
         }
 
-        /// <summary>开启一个播放 scope；scope.Dispose() 会统一停止它播放过的全部实例。</summary>
+        /// <summary>Opens a playback scope; scope.Dispose() stops every instance it played.</summary>
         public EffectScope BeginScope() => new EffectScope(this);
 
         private static void RequireKey(string key)

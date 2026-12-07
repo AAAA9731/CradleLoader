@@ -9,8 +9,8 @@ using XX;
 namespace CradleLoader.Magic.Runtime
 {
     /// <summary>
-    /// 地图坐标下的对象，带位置、旋转、缩放，以及挂载的图片和精灵表动画，归当前施法所有。施法结束（Task 完成、取消或抛异常）时
-    /// 自动释放，作者可以提前 <see cref="Dispose"/>。绘制的 Surface 生命周期为 Map，切图时即使漏了释放也不残留。
+    /// An object in map coordinates with position, rotation, scale, and attached images and sprite sheet animations, owned by the current cast. Released automatically
+    /// when the cast ends (Task completes, is canceled or throws); authors can <see cref="Dispose"/> it early. The drawing Surface has Map lifetime, so a missed release does not outlive a map change.
     /// </summary>
     public sealed class MagicObject : IDisposable, IMapDrawTarget
     {
@@ -31,10 +31,10 @@ namespace CradleLoader.Magic.Runtime
             this.debugName = debugName;
         }
 
-        /// <summary>调用过 <see cref="Dispose"/> 后为 true。</summary>
+        /// <summary>true once <see cref="Dispose"/> has been called.</summary>
         public bool IsDisposed => disposed;
 
-        /// <summary>地图坐标。</summary>
+        /// <summary>Map coordinates.</summary>
         public Vector2 Position
         {
             get => position;
@@ -50,11 +50,11 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 每帧位移（格/帧）。中间层不会自动应用它，需要匀速运动时调 <see cref="Advance"/>。
+        /// Movement per frame (tiles/frame). The middle layer does not apply it automatically; call <see cref="Advance"/> for steady movement.
         /// </summary>
         public Vector2 Velocity { get; set; }
 
-        /// <summary>弧度。</summary>
+        /// <summary>Radians.</summary>
         public float Rotation
         {
             get => rotation;
@@ -65,7 +65,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>等比缩放。</summary>
+        /// <summary>Uniform scale.</summary>
         public float Scale
         {
             get => scale;
@@ -76,7 +76,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>关掉后整个对象停止绘制，挂载项与资源租约保留。</summary>
+        /// <summary>When off, the whole object stops drawing; attachments and resource leases are kept.</summary>
         public bool Active
         {
             get => active;
@@ -91,7 +91,7 @@ namespace CradleLoader.Magic.Runtime
             }
         }
 
-        /// <summary>按 <see cref="Velocity"/> 推进一个 Tick 的位移。clock 为 null 时不动。</summary>
+        /// <summary>Moves by one Tick of <see cref="Velocity"/>. Does not move when clock is null.</summary>
         public void Advance(MagicClock clock)
         {
             if (clock != null)
@@ -101,8 +101,8 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 挂一张静态图片。<paramref name="resourceId"/> 的写法见 <see cref="MagicResourceId"/>。
-        /// 对象已释放时抛 <see cref="ObjectDisposedException"/>；图片加载失败时抛 <see cref="MagicResourceException"/>。
+        /// Attaches a static image. For the <paramref name="resourceId"/> format see <see cref="MagicResourceId"/>.
+        /// Throws <see cref="ObjectDisposedException"/> when the object is released, and <see cref="MagicResourceException"/> when the image fails to load.
         /// </summary>
         public MagicImageHandle AttachImage(string resourceId)
         {
@@ -125,7 +125,7 @@ namespace CradleLoader.Magic.Runtime
             return handle;
         }
 
-        /// <summary>挂一张 <see cref="MImage"/>（如 <c>[CLResource]</c> 标注的字段）。图片的生命周期归那个字段所有，句柄释放时不释放它。</summary>
+        /// <summary>Attaches an <see cref="MImage"/> (such as a field marked <c>[CLResource]</c>). The image's lifetime belongs to that field; releasing the handle does not release it.</summary>
         public MagicImageHandle AttachImage(MImage image)
         {
             ThrowIfDisposed();
@@ -136,7 +136,7 @@ namespace CradleLoader.Magic.Runtime
             return handle;
         }
 
-        /// <summary>挂一个已登记的精灵表动画，见 <see cref="MagicAPI.RegisterAnimation"/>。未登记时抛 <see cref="MagicResourceException"/>。</summary>
+        /// <summary>Attaches a registered sprite sheet animation; see <see cref="MagicAPI.RegisterAnimation"/>. Throws <see cref="MagicResourceException"/> when it is not registered.</summary>
         public MagicAnimationHandle AttachAnimation(string animationId)
         {
             ThrowIfDisposed();
@@ -159,11 +159,11 @@ namespace CradleLoader.Magic.Runtime
             return handle;
         }
 
-        // ── Drawing 跟随协议 ────────────────
+        // -- Drawing follow protocol ----------------
 
         /// <summary>
-        /// 供地图 Drawing 跟随这个对象。显式实现，作者读坐标用 <see cref="Position"/>。
-        /// 已 <see cref="Dispose"/> 时返回 false，让跟随方得知目标失效。<see cref="Active"/> 关闭只影响绘制，不影响这里的返回值。
+        /// Lets map Drawing follow this object. Explicit implementation; authors read coordinates from <see cref="Position"/>.
+        /// Returns false after <see cref="Dispose"/> so the follower knows the target is gone. Turning off <see cref="Active"/> only affects drawing, not this return value.
         /// </summary>
         bool IMapDrawTarget.TryGetMapPosition(out DrawPoint position)
         {
@@ -179,7 +179,7 @@ namespace CradleLoader.Magic.Runtime
 
         internal void Tick(MagicClock clock)
         {
-            // 倒序遍历：挂载件在 Tick 中被 Dispose 并从列表移除时，不会跳过后面的项。
+            // Iterate backwards: when an attachment is disposed and removed from the list during Tick, later items are not skipped.
             for (int i = attachments.Count - 1; i >= 0; i--)
             {
                 attachments[i].Tick(clock);
@@ -188,7 +188,7 @@ namespace CradleLoader.Magic.Runtime
 
         internal void Detach(MagicVisualHandle handle) => attachments.Remove(handle);
 
-        /// <summary>释放对象和全部挂载件。可重复调用，魔法结束时会自动调用。</summary>
+        /// <summary>Releases the object and all its attachments. Safe to call more than once; called automatically when the magic ends.</summary>
         public void Dispose()
         {
             if (disposed)
@@ -198,7 +198,7 @@ namespace CradleLoader.Magic.Runtime
 
             disposed = true;
 
-            // 句柄的 Dispose 会调用 Detach 改动列表，所以先拷一份再逐个释放。
+            // A handle's Dispose calls Detach and changes the list, so copy it before releasing each one.
             MagicVisualHandle[] snapshot = attachments.ToArray();
             attachments.Clear();
             foreach (MagicVisualHandle handle in snapshot)
@@ -211,12 +211,12 @@ namespace CradleLoader.Magic.Runtime
         }
 
         /// <summary>
-        /// 还能用的 Surface。Surface 的生命周期是 <see cref="DrawLifetime.Map"/>，换图时 Drawing 会先把它释放掉
-        /// （此时魔法可能还在取消泵里收尾），释放后的 Surface 按 Drawing 的约定一碰就抛异常，所以这里当作没有。
+        /// The Surface if still usable. The Surface has <see cref="DrawLifetime.Map"/> lifetime; on a map change Drawing releases it first
+        /// (the magic may still be finishing in the cancellation pump), and a released Surface throws on any use by Drawing's contract, so it is treated as absent here.
         /// </summary>
         private DrawingSurface LiveSurface => surface != null && !surface.IsDisposed ? surface : null;
 
-        /// <summary>给挂载件建节点。Surface 已被换图释放时不建，句柄保持未绑定，之后对它的操作都静默跳过。</summary>
+        /// <summary>Creates the node for an attachment. Not created when the Surface was released by a map change; the handle stays unbound and later operations on it are silently skipped.</summary>
         private void BindToSurface(MagicVisualHandle handle, Action<DrawContext> draw)
         {
             DrawingSurface target = EnsureSurface();

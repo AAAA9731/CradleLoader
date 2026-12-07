@@ -1,12 +1,12 @@
 namespace CradleLoader
 {
-    /// <summary>CradleLoader 自身的常量，集中在一处。</summary>
+    /// <summary>CradleLoader's own constants, in one place.</summary>
     internal static class CLMeta
     {
-        /// <summary>CradleLoader 自身错误报告的提交去处；见 <see cref="Title.CLModWarning"/>。</summary>
+        /// <summary>Where CradleLoader's own error reports go; see <see cref="Title.CLModWarning"/>.</summary>
         internal const string ReportTarget = "https://github.com/AAAA9731/CradleLoader/issues";
 
-        /// <summary>官方《Game Program Modifying &amp; Mod Creation Limitation》规则页；改动前请核对线上最新版本，规则若变声明文案需同步更新。</summary>
+        /// <summary>The official "Game Program Modifying &amp; Mod Creation Limitation" rules page; check the latest online version before changing it, and update the notice text if the rules change.</summary>
         internal const string ModGuidelinesUrl =
             "https://docs.nanamehacha.dev/en/alice_in_cradle/license/game_program_modifying_limitation";
     }

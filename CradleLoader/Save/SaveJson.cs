@@ -10,20 +10,20 @@ using UnityEngine;
 namespace CradleLoader.Save
 {
     /// <summary>
-    /// 存档数据的 JSON 读写，用游戏自带的 Newtonsoft.Json。
-    /// 带 Unity 常用结构体的转换器：默认序列化会顺着 <c>normalized</c> 这类属性展开，报自引用循环。
+    /// JSON reading and writing of save data, using the game's own Newtonsoft.Json.
+    /// Includes converters for common Unity structs: default serialization follows properties like <c>normalized</c> and reports a self-referencing loop.
     /// </summary>
     internal static class SaveJson
     {
         static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
-        // JsonSerializer.Create 不套用 JsonConvert.DefaultSettings，别的代码改了全局设置也影响不到存档。
+        // JsonSerializer.Create does not apply JsonConvert.DefaultSettings, so other code changing the global settings cannot affect saves.
         static readonly JsonSerializer Serializer = JsonSerializer.Create(new JsonSerializerSettings
         {
             ContractResolver = new SaveContractResolver(),
-            // 存档内容不能决定创建什么类型。
+            // Save content must not decide which types get created.
             TypeNameHandling = TypeNameHandling.None,
-            // 集合整个换成存档里的；默认的 Auto 会往构造函数建好的集合里追加，带初始元素的列表会重复。
+            // Collections are replaced whole by the saved ones; the default Auto appends to collections built by the constructor, duplicating lists with initial elements.
             ObjectCreationHandling = ObjectCreationHandling.Replace,
             DateParseHandling = DateParseHandling.None,
             CheckAdditionalContent = true,
@@ -48,7 +48,7 @@ namespace CradleLoader.Save
             return StrictUtf8.GetBytes(text.ToString());
         }
 
-        /// <summary>存档里是 <c>null</c> 时返回 <c>null</c>；不是合法 UTF-8 或 JSON、类型对不上时抛异常。</summary>
+        /// <summary>Returns <c>null</c> when the save holds <c>null</c>; throws when it is not valid UTF-8 or JSON, or the type does not match.</summary>
         internal static object Deserialize(byte[] utf8, Type type)
         {
             using (var reader = new JsonTextReader(new StringReader(StrictUtf8.GetString(utf8))))
@@ -57,7 +57,7 @@ namespace CradleLoader.Save
             }
         }
 
-        /// <summary>只读字段和没有 public setter 的属性不存，标了 <c>[JsonProperty]</c> 的除外。</summary>
+        /// <summary>Read-only fields and properties without a public setter are not stored, unless marked <c>[JsonProperty]</c>.</summary>
         sealed class SaveContractResolver : DefaultContractResolver
         {
             protected override JsonProperty CreateProperty(MemberInfo member, MemberSerialization memberSerialization)
@@ -76,12 +76,12 @@ namespace CradleLoader.Save
         static readonly string[] XYZ = { "x", "y", "z" };
         static readonly string[] RGBA = { "r", "g", "b", "a" };
 
-        /// <summary>同时处理 <typeparamref name="T"/> 和 <c>T?</c>。</summary>
+        /// <summary>Handles both <typeparamref name="T"/> and <c>T?</c>.</summary>
         abstract class StructConverter<T> : JsonConverter where T : struct
         {
             public override bool CanConvert(Type objectType) => objectType == typeof(T) || objectType == typeof(T?);
 
-            // 值为 null 时 Json.NET 直接写 null，不会调到这里。
+            // For null values Json.NET writes null directly without calling this.
             public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer) => Write(writer, (T)value);
 
             public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
@@ -147,7 +147,7 @@ namespace CradleLoader.Save
             }
         }
 
-        /// <summary>读 <c>{"x":1,"y":2}</c> 这样的对象；名字不分大小写，缺的分量为 0，多的忽略。NaN、Infinity 存成字符串。</summary>
+        /// <summary>Reads an object like <c>{"x":1,"y":2}</c>; names are case-insensitive, missing components are 0, extras are ignored. NaN and Infinity are stored as strings.</summary>
         static double[] ReadNumbers(JsonReader reader, string[] names)
         {
             if (reader.TokenType != JsonToken.StartObject)
@@ -184,7 +184,7 @@ namespace CradleLoader.Save
             return values;
         }
 
-        // 写出的 NaN、Infinity 是字符串（FloatFormatHandling 默认值 String）。
+        // NaN and Infinity are written as strings (FloatFormatHandling defaults to String).
         static void WriteFloats(JsonWriter writer, string[] names, params float[] values)
         {
             writer.WriteStartObject();

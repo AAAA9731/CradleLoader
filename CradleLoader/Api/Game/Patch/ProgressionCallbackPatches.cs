@@ -8,7 +8,7 @@ using CradleLoader.API;
 
 namespace CradleLoader.API.Patch
 {
-    /// <summary><c>NelM2DBase.setSF</c> 只是转发到这里，打这一处就够，不会双发。</summary>
+    /// <summary><c>NelM2DBase.setSF</c> only forwards here, so patching this one is enough and nothing is published twice.</summary>
     [HarmonyPatch(typeof(COOK), nameof(COOK.setSF))]
     internal static class Patch_COOK_setSF_Callbacks
     {
@@ -28,9 +28,9 @@ namespace CradleLoader.API.Patch
     }
 
     /// <summary>
-    /// 任务开始。原版只在 <c>updateQuest</c> 里、任务既不在进行中列表也不在已完成列表时才新建进度加入追踪，
-    /// 且 <c>updateQuest</c> 从不移除进度，所以"调用前两张表里都没有、调用后有了"就是原版的开始条件。
-    /// 阶段变化与完成由 <see cref="Patch_QuestTracker_PhaseWrites_Callbacks"/> 负责。
+    /// Quest start. Vanilla creates progress and adds it to tracking only in <c>updateQuest</c>, when the quest is in neither the active list nor the finished list,
+    /// and <c>updateQuest</c> never removes progress, so "in neither table before the call, present after" is exactly the vanilla start condition.
+    /// Phase changes and completion are handled by <see cref="Patch_QuestTracker_PhaseWrites_Callbacks"/>.
     /// </summary>
     [HarmonyPatch(typeof(QuestTracker), nameof(QuestTracker.updateQuest))]
     internal static class Patch_QuestTracker_updateQuest_Callbacks
@@ -78,10 +78,10 @@ namespace CradleLoader.API.Patch
     }
 
     /// <summary>
-    /// 任务阶段变化与完成。把 <see cref="QuestTracker"/> 里每一处 <c>QuestProgress.phase</c> 写入都换成 <see cref="SetPhase"/>：
-    /// updateQuest、ProgressAnounce、收集物品检查（含物品不够时的阶段回退）、讨伐召唤、法杖伤害累计，以及以后版本新增的写入点，
-    /// 都在原版真正改阶段的那一刻发事件。阶段值变了发 <c>Updated</c>；按原版 <c>QuestProgress.finished</c> 的判定
-    /// 从未完成变成完成时再发 <c>Completed</c>。写入值不变时什么都不发。
+    /// Quest phase changes and completion. Every <c>QuestProgress.phase</c> write in <see cref="QuestTracker"/> is replaced with <see cref="SetPhase"/>:
+    /// updateQuest, ProgressAnounce, item collection checks (including phase rollback when items are short), subjugation summons, staff damage totals, and write points added in later versions
+    /// all publish at the moment vanilla actually changes the phase. A changed phase value publishes <c>Updated</c>; going from unfinished to finished by vanilla's <c>QuestProgress.finished</c> check
+    /// also publishes <c>Completed</c>. Nothing is published when the written value is unchanged.
     /// </summary>
     [HarmonyPatch]
     internal static class Patch_QuestTracker_PhaseWrites_Callbacks
@@ -89,7 +89,7 @@ namespace CradleLoader.API.Patch
         static readonly FieldInfo PhaseField =
             AccessTools.Field(typeof(QuestTracker.QuestProgress), nameof(QuestTracker.QuestProgress.phase));
 
-        /// <summary>扫描 QuestTracker 自己声明的全部方法，挑出写了 <c>phase</c> 的；不写死方法名，各游戏版本自动对齐。</summary>
+        /// <summary>Scans all methods QuestTracker itself declares and picks those that write <c>phase</c>; no hard-coded method names, so each game version lines up automatically.</summary>
         static IEnumerable<MethodBase> TargetMethods()
         {
             foreach (MethodInfo method in AccessTools.GetDeclaredMethods(typeof(QuestTracker)))
@@ -121,7 +121,7 @@ namespace CradleLoader.API.Patch
 
             foreach (CodeInstruction instruction in instructions)
             {
-                // stfld 与 SetPhase(progress, value) 消耗同样的栈，原地换掉即可，标签和异常块都保留在原指令上。
+                // stfld and SetPhase(progress, value) consume the same stack, so swap in place; labels and exception blocks stay on the original instruction.
                 if (instruction.StoresField(PhaseField))
                 {
                     instruction.opcode = OpCodes.Call;
@@ -132,7 +132,7 @@ namespace CradleLoader.API.Patch
             }
         }
 
-        /// <summary>替代原版的 <c>progress.phase = value</c>：先原样写入，再按前后差异发事件；发事件出错不影响原版流程。</summary>
+        /// <summary>Replaces vanilla <c>progress.phase = value</c>: writes as is, then publishes events based on the difference; errors while publishing do not affect the vanilla flow.</summary>
         static void SetPhase(QuestTracker.QuestProgress progress, int value)
         {
             int previous = progress.phase;
@@ -147,7 +147,7 @@ namespace CradleLoader.API.Patch
                 string key = progress.Q.key;
                 GameCallbackChannels.QuestUpdated.Publish(() => new QuestChangedEventArgs(key, progress, previous, value));
 
-                // 与原版 QuestProgress.finished 同一判定：phase >= Q.end_phase。
+                // Same check as vanilla QuestProgress.finished: phase >= Q.end_phase.
                 int end = progress.Q.end_phase;
                 if (previous < end && value >= end)
                 {
@@ -162,8 +162,8 @@ namespace CradleLoader.API.Patch
     }
 
     /// <summary>
-    /// 任务被移除。原版 <c>remove(k, consider_finished)</c> 总是从进行中列表删，第二个参数为真时连已完成列表也删；
-    /// 什么都没删到时不发。前缀记下删之前查得到的那一行进度，后缀确认它确实不在了再发。
+    /// Quest removed. Vanilla <c>remove(k, consider_finished)</c> always removes from the active list, and also from the finished list when the second argument is true;
+    /// nothing is published if nothing was removed. The prefix records the progress row found before removal, and the postfix publishes after confirming it is really gone.
     /// </summary>
     [HarmonyPatch(typeof(QuestTracker), nameof(QuestTracker.remove), new[] { typeof(string), typeof(bool) })]
     internal static class Patch_QuestTracker_remove_Callbacks

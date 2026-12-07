@@ -8,15 +8,15 @@ using CradleLoader.Loader.Packages;
 namespace CradleLoader.Title
 {
     /// <summary>
-    /// 标题画面的"以下模组加载失败"告知页：列出本次没加载成功的模组包，每行"模组名：一句原因"
-    /// （清单有误、无法加载（循环依赖）、缺少依赖、解包或生成出错……）。
-    /// 有失败就每次启动弹一次，确认后本次不再弹。失败的包在模组管理页同样标"未加载"，悬停可看英文原文。
+    /// Title-screen notice "These mods failed to load": lists the mod packages that did not load this run, one row each as "mod name: short reason"
+    /// (invalid manifest, cannot load (circular dependency), missing dependency, unpack or generation error, ...).
+    /// Shows once per launch while there are failures; after confirming it does not show again this run. Failed packages are also marked "Not loaded" in the mod manager, with the English text on hover.
     /// </summary>
     internal sealed class CLModLoadNotice : TitleNotice
     {
         internal static readonly CLModLoadNotice Instance = new();
 
-        /// <summary>最多列几条；再多归到"另有 N 个"。</summary>
+        /// <summary>Maximum number of rows; the rest are summarized as "N more".</summary>
         const int MaxLines = 8;
 
         const int LineClip = 90;
@@ -56,7 +56,7 @@ namespace CradleLoader.Title
 
             Paragraph(Text(NoticeStrings.ModLoadDetails), 12f, DetailsColor, height: 40f);
 
-            // 行间没有间距，按钮实际高度又比标称值大，空一行防止按钮顶到上一行文字。
+            // Rows have no spacing and the button is taller than its nominal height; an empty row keeps the button off the text above.
             Spacer(24f);
             aBtn confirm = Button("cl_mod_load_notice_confirm", Text(NoticeStrings.ErrorConfirm), 260f, 38f, () =>
             {
@@ -67,7 +67,7 @@ namespace CradleLoader.Title
             return confirm;
         }
 
-        /// <summary>按原因分类给出本地化的一句话；涉及别的包时显示它的名字。</summary>
+        /// <summary>Localized one-line reason by failure kind; shows the other package's name when one is involved.</summary>
         static string Reason(ModPackage package)
         {
             string subject = package.ProblemSubject == null ? null : ModPackageRegistry.Find(package.ProblemSubject)?.Name ?? package.ProblemSubject;
