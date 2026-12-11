@@ -100,6 +100,15 @@ namespace CradleLoader
             /// <summary>World state: current map and player, map changes, day/night, weather, danger level, dark areas.</summary>
             public static class World
             {
+                /// <summary>Whether a temporary new game was accepted and is loading or running.</summary>
+                public static bool IsTemporary => TemporaryWorldRuntime.IsActive;
+
+                /// <summary>Starts a new game from the title screen with save writes through the game menus and autosave disabled. Null uses the default first map. An unknown map is reported when the world loads and triggers a return to the title.</summary>
+                public static bool TryStartTemporary(string firstMapKey = null) => TemporaryWorldRuntime.TryStart(firstMapKey);
+
+                /// <summary>Requests a return to the title from a temporary game. If loading, the request waits until the player is safely in the map. Returns false when there is no temporary game.</summary>
+                public static bool ReturnFromTemporary() => TemporaryWorldRuntime.RequestReturn();
+
                 /// <summary>The current map; <c>null</c> when no map is loaded (title screen, while loading a save, in the gap of a map change).</summary>
                 public static Map2d CurrentMap => GameBinding.CurrentMap;
 
@@ -150,9 +159,17 @@ namespace CradleLoader
                 public static bool HasWeather(GameWeather weather)
                     => GameBinding.Night?.hasWeather((WeatherItem.WEATHER)(uint)weather) ?? false;
 
+                /// <summary>Whether the two weather kinds conflict according to either of the game's weather definitions.</summary>
+                public static bool WeatherConflicts(GameWeather first, GameWeather second) =>
+                    WeatherOverrideRuntime.Conflicts(first, second);
+
+                /// <summary>Overrides weather until disposed or the world ends. Empty is clear weather. Later conflicting entries win. The most recent live override wins. Returns null outside a world.</summary>
+                public static IDisposable OverrideWeather(params GameWeather[] weather) =>
+                    WeatherOverrideRuntime.Begin(weather);
+
                 /// <summary>
                 /// Forces the given weather and returns whether it took effect; uses the game's "temporary weather" channel, because writing the base weather directly is wiped at the next day/night advance.
-                /// <see cref="GameWeather.Normal"/> is treated as "clear weather". Returns <c>false</c> before the day/night controller is built.
+                /// <see cref="GameWeather.Normal"/> is treated as "clear weather". Returns <c>false</c> before the day/night controller is built or during a scoped <see cref="OverrideWeather"/>.
                 /// </summary>
                 /// <exception cref="ArgumentException"><paramref name="weather"/> is not a value defined by the enum.</exception>
                 public static bool SetWeather(GameWeather weather)
@@ -163,7 +180,7 @@ namespace CradleLoader
                     }
 
                     NightController night = GameBinding.Night;
-                    if (night == null)
+                    if (night == null || WeatherOverrideRuntime.IsActive(night))
                     {
                         return false;
                     }
@@ -180,7 +197,7 @@ namespace CradleLoader
                     return HasWeather(weather);
                 }
 
-                /// <summary>Clears current weather effects, including weather forced by <see cref="SetWeather"/> (same as <c>SetWeather(GameWeather.Normal)</c>); <c>false</c> before the day/night controller is built.</summary>
+                /// <summary>Clears current weather effects, including weather forced by <see cref="SetWeather"/> (same as <c>SetWeather(GameWeather.Normal)</c>); <c>false</c> before the controller is built or during a scoped override.</summary>
                 public static bool ClearWeather() => SetWeather(GameWeather.Normal);
 
                 /// <summary>Gets the current danger level: the 0–10 float scale used for enemy strength, not the danger count shown on the player status page; 0 before the controller is built.</summary>
@@ -663,6 +680,13 @@ namespace CradleLoader
                     remove => GameCallbackChannels.MapChanged.Remove(value);
                 }
 
+                /// <summary>Fires from the loader's late frame pump once per current map entry, after the transfer finishes, the map is prepared and the player is placed.</summary>
+                public static event EventHandler<MapEventArgs> PlayerMapReady
+                {
+                    add => GameCallbackChannels.PlayerMapReady.Add(value);
+                    remove => GameCallbackChannels.PlayerMapReady.Remove(value);
+                }
+
                 /// <summary>Fires after any map finishes closing (including non-current maps such as submaps; filter by <c>Map</c>).</summary>
                 public static event EventHandler<MapEventArgs> MapClosed
                 {
@@ -970,6 +994,16 @@ namespace CradleLoader
                 {
                     add => GameCallbackChannels.EnemyDied.Add(value);
                     remove => GameCallbackChannels.EnemyDied.Remove(value);
+                }
+
+                /// <summary>
+                /// Fires when the running fight at a battle point is won, before the fight closes: the game's victory follows, or for a point marked with
+                /// <see cref="Battles.SetQuietVictory"/> an end without victory. Not fired for a fight ended by <see cref="Battles.Close"/> or lost.
+                /// </summary>
+                public static event EventHandler<BattleWonEventArgs> BattleWon
+                {
+                    add => GameCallbackChannels.BattleWon.Add(value);
+                    remove => GameCallbackChannels.BattleWon.Remove(value);
                 }
 
                 // -- Plugins and skills -----------------------------------------------------

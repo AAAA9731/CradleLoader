@@ -54,34 +54,20 @@ namespace CradleLoader
             Localization.BuiltinTexts.RegisterAll();
 
             harmony = new Harmony(MyPluginInfo.PLUGIN_GUID);
-            PatchAllIndividually();
+            ApplyPatches();
 
             Logger.LogMessage(Logo);
         }
 
-        /// <summary>Applies Harmony patches class by class instead of one <c>PatchAll()</c>: the latter is all or nothing, so one broken patch would keep every other subsystem from coming up; class by class, a broken one reports an error and is skipped while the rest work.</summary>
-        private void PatchAllIndividually()
+        private void ApplyPatches()
         {
-            int applied = 0;
-
-            foreach (Type type in CLAPI.Types.Of(typeof(Plugin).Assembly))
+            var result = Infra.HarmonyPatches.Apply(harmony, typeof(Plugin).Assembly);
+            foreach (var failure in result.Failures)
             {
-                try
-                {
-                    // For types without [HarmonyPatch], Patch() is a no-op.
-                    if (harmony.CreateClassProcessor(type).Patch() != null)
-                    {
-                        applied++;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    CLAPI.Errors.Report(ex, $"applying patch {type.Name}");
-                    Logger.LogError($"[CradleLoader] The feature owned by patch {type.Name} is unavailable this session.");
-                }
+                CLAPI.Errors.Report(failure.Exception, $"applying patch {failure.PatchClass.Name}");
+                Logger.LogError($"[CradleLoader] The feature owned by patch {failure.PatchClass.Name} is unavailable this session.");
             }
-
-            Logger.LogMessage($"[CradleLoader] Applied {applied} Harmony patches.");
+            Logger.LogMessage($"[CradleLoader] Applied {result.AppliedClassCount} Harmony patch classes, {result.Failures.Count} failed.");
         }
 
         /// <summary>
@@ -108,6 +94,9 @@ namespace CradleLoader
 
             // All content is registered; finally notify each mod package's entry class.
             CLAPI.Errors.Guard(Loader.Packages.ModPackageLoader.NotifyDataLoaded, "notifying mod packages that data is loaded");
+
+            // Runs in the background: it only reads a small version file and logs the result, so being offline is fine.
+            CLAPI.Errors.Guard(() => StartCoroutine(Infra.UpdateCheck.Run()), "starting the update check");
         }
 
         /// <summary>CradleLoader's own per-frame dispatch point: first dispatches callbacks that patches queued on the spot in game, then advances each module.</summary>

@@ -1,3 +1,4 @@
+using CradleLoader.Addons.Adapters;
 using CradleLoader.Addons.Catalog;
 using CradleLoader.Addons.Runtime;
 
@@ -14,6 +15,10 @@ namespace CradleLoader.Addons
 
         /// <summary>Catalog of all definitions.</summary>
         public static AddonCatalog Catalog => AddonRuntime.Catalog;
+
+        /// <summary>Gets the game item key for a registered Addons item, plugin item or skill book. Returns null for an unknown ID. The key can be resolved before the game installs the item.</summary>
+        public static string GetNativeItemKey(string addonId) =>
+            string.IsNullOrEmpty(addonId) ? null : AliceItemCatalogAdapter.NativeKeyOfAddonId(Catalog, addonId);
 
         /// <summary>Registry of stat modifiers, shared by all mods.</summary>
         public static IModifierSink Modifiers => AddonRuntime.Modifiers;

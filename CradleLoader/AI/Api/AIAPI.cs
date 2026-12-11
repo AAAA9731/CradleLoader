@@ -1,8 +1,11 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CradleLoader.AI.Registration;
+using CradleLoader.Res.Pxls;
 using m2d;
 using nel;
 using UnityEngine;
@@ -31,6 +34,16 @@ public static class AIAPI
         public static AINpc? Find(string instanceKey, Map2d? map = null) => AIActorRegistry.FindNpc(instanceKey, map);
         /// <summary>Lists the still-valid spawned NPCs on a map; <paramref name="map"/> defaults to the current map. Returns an empty list if there is no current map.</summary>
         public static IReadOnlyList<AINpc> GetAll(Map2d? map = null) => AIActorRegistry.GetNpcs(map);
+
+        /// <summary>Lists registered .cnpc definitions by ID. Built-in NPCs and spawned instances are separate from these definitions.</summary>
+        public static IReadOnlyList<CnpcDefinition> GetDefinitions() => CnpcRegistry.Snapshot.Values
+            .Select(submission => submission.Definition)
+            .OrderBy(definition => definition.Id, StringComparer.Ordinal)
+            .ToArray();
+
+        /// <summary>Resolves the registered character resource for a .cnpc definition, for example to render a preview. Returns null for an unknown ID.</summary>
+        public static PxlsCharacterHandle? GetCharacterResource(string definitionId) =>
+            CnpcRegistry.TryGet(definitionId, out CnpcSubmission submission) ? submission.Resource() : null;
 
         static AINpc? SpawnWithOptionalKey(NpcSpawnRequest request, string? instanceKey)
         {

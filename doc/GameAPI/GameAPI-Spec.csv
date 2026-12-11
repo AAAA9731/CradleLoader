@@ -23,15 +23,30 @@ Static API | world,,
 API member,Signature,Description
 [Static | CLAPI.Game.World] CurrentMap,static Map2d? CurrentMap { get; },"Current map; null when no map is loaded (title screen, loading a save, the gap during a map change)."
 [Static | CLAPI.Game.World] CurrentPlayer,static PR? CurrentPlayer { get; },Player character on the current map; null when not present. The player object is the same across maps.
+[Static | CLAPI.Game.World] IsTemporary,static bool IsTemporary { get; },True after a temporary start is accepted and until the temporary world ends.
+[Static | CLAPI.Game.World] TryStartTemporary,static bool TryStartTemporary(string firstMapKey = null),"Requests a temporary new game from the title screen. Null uses the default first map. Unknown map keys are reported at startup and cause a return to the title. The game refuses manual saves and autosaves until the world ends."
+[Static | CLAPI.Game.World] ReturnFromTemporary,static bool ReturnFromTemporary(),"Queues a return to the title from a temporary world. Allowed during loading. Returns false without an active temporary world."
 [Static | CLAPI.Game.World] ChangeMap,static Map2d? ChangeMap(string mapKey),"Changes to the given map, puts the player at the new map's default position (vanilla's fallback when a transition finds no warp point) and returns the new map; returns null before entering the game world. An empty mapKey or a map that does not exist in this version throws ArgumentException. High-privilege operation: timing of events, fades and saves is not controlled."
 [Static | CLAPI.Game.World] HasMap,static bool HasMap(string mapKey),"Whether the map exists in this version; does not change maps, no side effects. Returns false before entering the game world."
 [Static | CLAPI.Game.World] IsNight,static bool IsNight { get; },Whether it is currently night; false while the day/night controller is not built yet.
 [Static | CLAPI.Game.World] HasWeather,static bool HasWeather(GameWeather weather),Whether the given weather is currently active (several can be active at once); false while the controller is not built yet.
-[Static | CLAPI.Game.World] SetWeather,static bool SetWeather(GameWeather weather),"Forces the weather through vanilla's ""temporary weather"" channel and reads it back to confirm; Normal is treated as clearing the weather. Returns false while the controller is not built yet; an undefined enum value throws ArgumentException."
-[Static | CLAPI.Game.World] ClearWeather,static bool ClearWeather(),Clears the current weather effects; returns false while the controller is not built yet.
+[Static | CLAPI.Game.World] SetWeather,static bool SetWeather(GameWeather weather),"Forces weather through the vanilla temporary weather channel and reads it back to confirm. Normal clears the weather. Returns false before the controller is built or during a scoped override. An undefined enum value throws ArgumentException."
+[Static | CLAPI.Game.World] ClearWeather,static bool ClearWeather(),Clears current weather effects. Returns false before the controller is built or during a scoped override.
+[Static | CLAPI.Game.World] OverrideWeather,static IDisposable OverrideWeather(params GameWeather[] weather),"Applies a weather set until disposal or world end. An empty set gives clear weather. Later conflicts win. The newest active scope takes precedence."
+[Static | CLAPI.Game.World] WeatherConflicts,"static bool WeatherConflicts(GameWeather first, GameWeather second)",Checks whether either game's weather definition excludes the other.
 [Static | CLAPI.Game.World] DangerLevel,static float DangerLevel { get; },Current danger level (a 0–10 floating-point scale used for enemy strength); 0 while the controller is not built yet.
 [Static | CLAPI.Game.World] SetDangerBonus,static bool SetDangerBonus(int value),"Sets the manually added danger (0–45, vanilla clamps it); returns false while the controller is not built yet, a negative value throws ArgumentOutOfRangeException."
 [Static | CLAPI.Game.World] SetDark,static bool SetDark(bool enabled),Turns the current map's dark areas on or off (same effect as the vanilla DARK_ACTIVATE/DARK_DEACTIVATE commands; from 0.30 writes intensity 1/0); returns false before entering the game world.
+"Static API | battle points",,
+API member,Signature,Description
+[Static | CLAPI.Game.Battles] Current,static M2LpSummon? Current { get; },The battle point whose fight is running; null when none is running.
+[Static | CLAPI.Game.Battles] IsStaged,static bool IsStaged(M2LpSummon point),Whether the point is staged; false for null.
+[Static | CLAPI.Game.Battles] IsStaged,static bool IsStaged(EnemySummoner summoner),Whether the summoner runs the fight of a staged point; false for null. For patches that must leave a staged fight alone.
+[Static | CLAPI.Game.Battles] SetStaged,"static void SetStaged(M2LpSummon point, bool staged = true)","Stages the point or takes the mark off. A fight opened at a staged point spawns nothing and never ends by itself, whoever opens it; end it with Close. Set before the fight opens; the mark lasts until the point's map closes. A null point throws ArgumentNullException."
+[Static | CLAPI.Game.Battles] IsQuietVictory,static bool IsQuietVictory(M2LpSummon point),Whether a won fight at the point ends without the game's victory; false for null.
+[Static | CLAPI.Game.Battles] SetQuietVictory,"static void SetQuietVictory(M2LpSummon point, bool quiet = true)","Marks the point so a fight won there ends like Close: no victory flash, no victory event, no rewards, not marked cleared. Callbacks.BattleWon still fires. Can change while the fight runs; lasts until the point's map closes. A null point throws ArgumentNullException."
+[Static | CLAPI.Game.Battles] Open,"static bool Open(M2LpSummon point, bool spawnEnemies = true)","Opens the point's fight as the game does when the player starts it (opening flash, border, battle music), also for a point the map marks as silent, without the player standing inside. spawnEnemies false stages the point first. Returns false when a fight is already running, outside the game world, or when the game does not open it. Harmony prefixes on M2LpSummon.openSummoner apply. A null point throws ArgumentNullException."
+[Static | CLAPI.Game.Battles] Close,static bool Close(),"Ends the running fight without a victory: border down, map music back, the fight's enemies removed; no rewards, the point is not marked cleared. Returns false when no fight is running."
 "Static API | items, storage, currency, stores",,
 API member,Signature,Description
 [Static | CLAPI.Game.Items] Find,static NelItem? Find(string itemKey),"Gets a vanilla item definition by key; returns null if it does not exist in this version or the item table is not built yet (nothing is written to the game log). To add or remove items, call ItemStorage.Add / Reduce directly."
@@ -117,6 +132,7 @@ Event name,Event type / payload,When it fires
 [Static event] ActionPressed,EventHandler<ActionPressedEventArgs>,Fires after any input action is pressed.
 [Static event] ActionReleased,EventHandler<ActionReleasedEventArgs>,Fires after any input action is released.
 [Static event] MapChanged,EventHandler<MapChangedEventArgs>,"Fires after the current map changes. The game changes maps in two steps: it closes the old map first (Current is null) and then opens the new map (Previous is null), so one map change is received twice; returning to the title has only the closing one. The opening one happens in the middle of the vanilla map change, and the player may not be in position yet."
+[Static event] PlayerMapReady,EventHandler<MapEventArgs>,"Fires in the loader's late frame pump once per current map entry after the transfer, map preparation and player placement."
 [Static event] MapClosed,EventHandler<MapEventArgs>,Fires after any map finishes closing (including non-current maps such as submaps; filter by Map yourself).
 [Static event] MapActionInitialized,EventHandler<MapEventArgs>,"Fires after the current map's action logic finishes initializing (once after opening, and again after the chip atlas is rebuilt)."
 [Static event] MapActionClosed,EventHandler<MapEventArgs>,"Fires after the current map's action logic closes (when the map closes, when the chip atlas is rebuilt)."
@@ -159,6 +175,7 @@ Event name,Event type / payload,When it fires
 [Static event] PlayerRevived,EventHandler<PlayerEventArgs>,Fires after the player recovers from the dead state.
 [Static event] EnemyStateChanged,EventHandler<EnemyStateChangedEventArgs>,Fires after an enemy state machine's state actually changes.
 [Static event] EnemyDied,EventHandler<EnemyDiedEventArgs>,Fires after an enemy enters the dead state.
+[Static event] BattleWon,EventHandler<BattleWonEventArgs>,"Fires when the running fight at a battle point is won, before it closes; the game's victory follows, or an end without victory for a point marked with Battles.SetQuietVictory. Not fired for Battles.Close or a lost fight."
 [Static event] EnhancerChanged,EventHandler<EnhancerChangedEventArgs>,Fires after a plugin's obtained or active state actually changes; vanilla recalculation has already completed at dispatch.
 [Static event] SkillChanged,EventHandler<SkillChangedEventArgs>,"Fires after a skill's obtained state, enabled state or control types actually change; vanilla skill connection recalculation has already completed at dispatch."
 "Event payloads | fields (all derive from GameEventArgs, with the common field int Frame: the Unity frame number when the event happened)",,
@@ -204,6 +221,7 @@ PlayerStateChangedEventArgs,PR Player; PR.STATE Previous; PR.STATE Current,Playe
 PlayerEventArgs,PR Player,Shared by PlayerDied / PlayerRevived.
 EnemyStateChangedEventArgs,NelEnemy Enemy; NelEnemy.STATE Previous; NelEnemy.STATE Current,Enemy state machine state before and after.
 EnemyDiedEventArgs,NelEnemy Enemy,The enemy that entered the dead state.
+BattleWonEventArgs,M2LpSummon Point; bool Quiet,The battle point whose fight was won; whether it ends without the game's victory.
 EnhancerChangedEventArgs,ENHA.Enhancer Enhancer; bool WasObtained; bool IsObtained; bool WasActive; bool IsActive,Plugin obtained/active state before and after.
 SkillChangedEventArgs,PrSkill Skill; bool WasObtained; bool IsObtained; bool WasEnabled; bool IsEnabled; byte PreviousManipBits; byte CurrentManipBits,"Skill obtained/enabled/control type values before and after; bit 0 of manip_bits is the enabled bit, bit (n+1) is the n-th control type."
 Enums and value types,,

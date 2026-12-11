@@ -134,6 +134,7 @@ namespace CradleLoader.Loader.Packages
             {
                 string dir = ModLayout.PluginDirectoryOf(record.Id);
                 package.PluginDirectory = dir;
+                package.InstallFingerprint = record.Install?.Hash;
                 package.AssemblyFiles = record.Install?.Assemblies.Select(a => Path.Combine(dir, a)).ToList() ?? [];
             }
 

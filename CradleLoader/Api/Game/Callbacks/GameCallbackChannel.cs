@@ -94,6 +94,7 @@ namespace CradleLoader.API
 
         // Maps
         internal static readonly GameCallbackChannel<MapChangedEventArgs> MapChanged = new(nameof(MapChanged));
+        internal static readonly GameCallbackChannel<MapEventArgs> PlayerMapReady = new(nameof(PlayerMapReady));
         internal static readonly GameCallbackChannel<MapEventArgs> MapClosed = new(nameof(MapClosed));
         internal static readonly GameCallbackChannel<MapEventArgs> MapActionInitialized = new(nameof(MapActionInitialized));
         internal static readonly GameCallbackChannel<MapEventArgs> MapActionClosed = new(nameof(MapActionClosed));
@@ -148,6 +149,7 @@ namespace CradleLoader.API
         internal static readonly GameCallbackChannel<PlayerEventArgs> PlayerRevived = new(nameof(PlayerRevived));
         internal static readonly GameCallbackChannel<EnemyStateChangedEventArgs> EnemyStateChanged = new(nameof(EnemyStateChanged));
         internal static readonly GameCallbackChannel<EnemyDiedEventArgs> EnemyDied = new(nameof(EnemyDied));
+        internal static readonly GameCallbackChannel<BattleWonEventArgs> BattleWon = new(nameof(BattleWon));
 
         // Plugins and skills
         internal static readonly GameCallbackChannel<EnhancerChangedEventArgs> EnhancerChanged = new(nameof(EnhancerChanged));

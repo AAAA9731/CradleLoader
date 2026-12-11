@@ -34,6 +34,7 @@ namespace CradleLoader.API
         internal static void Closed(Map2d map, bool wasCurrent)
         {
             GameCallbackChannels.MapClosed.Publish(() => new MapEventArgs(map));
+            StagedBattleRuntime.MapClosed(map);
 
             if (wasCurrent && !IsCurrent(map))
             {
@@ -58,6 +59,7 @@ namespace CradleLoader.API
             }
 
             current = next;
+            GameSessionRuntime.ResetPlayerMapReady();
             NotifyCurrentMapChanged(previous, next);
             GameCallbackChannels.MapChanged.Publish(() => new MapChangedEventArgs(previous, next));
         }

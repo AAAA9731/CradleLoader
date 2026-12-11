@@ -48,6 +48,9 @@ namespace CradleLoader.Loader
         /// <summary>Whether it is a folder package.</summary>
         public bool IsFolder { get; internal set; }
 
+        /// <summary>Opaque source fingerprint recorded by the preloader for this installation. Available for archives and folder packages. Null when no fingerprint was recorded.</summary>
+        public string InstallFingerprint { get; internal set; }
+
         /// <summary>Whether the package is enabled, i.e. its name has no <c>.disabled</c> suffix. Changes take effect after restarting the game.</summary>
         public bool Enabled { get; internal set; }
 

@@ -15,6 +15,8 @@ namespace CradleLoader.Localization
         internal const string TitleVersionLineDesc = "&&cl_settings_title_version_desc";
         internal const string ErrorNotice = "&&cl_settings_error_notice";
         internal const string ErrorNoticeDesc = "&&cl_settings_error_notice_desc";
+        internal const string UpdateCheck = "&&cl_settings_update_check";
+        internal const string UpdateCheckDesc = "&&cl_settings_update_check_desc";
         internal const string BlockVanillaErrorPopup = "&&cl_settings_block_vanilla_error_popup";
         internal const string BlockVanillaErrorPopupDesc = "&&cl_settings_block_vanilla_error_popup_desc";
         internal const string ResStrictMode = "&&cl_settings_res_strict";
@@ -105,6 +107,21 @@ namespace CradleLoader.Localization
                     + "無論開啟與否，詳細內容都會寫入 BepInEx/LogOutput.log。",
                 ja: "今回の実行中にMODでエラーが発生した場合、タイトル画面に一覧を表示します。\n"
                     + "詳細はどちらでも BepInEx/LogOutput.log に出力されます。");
+
+            loc.Register(UpdateCheck, "Check for updates",
+                zh: "检查更新",
+                zhTc: "檢查更新",
+                ja: "アップデートを確認");
+
+            loc.Register(UpdateCheckDesc,
+                "At startup, look up the latest CradleLoader version online and show a notice on the title screen when a newer one is out.\n"
+                + "Only the version file is downloaded; nothing is installed automatically. Takes effect next launch.",
+                zh: "启动时联网查询摇篮模组的最新版本，有新版本时在标题画面提示。\n"
+                    + "只读取版本信息，不会自动下载或安装。下次启动生效。",
+                zhTc: "啟動時連網查詢搖籃模組的最新版本，有新版本時在標題畫面提示。\n"
+                    + "只讀取版本資訊，不會自動下載或安裝。下次啟動生效。",
+                ja: "起動時にオンラインで CradleLoader の最新バージョンを確認し、新しいバージョンがあればタイトル画面で通知します。\n"
+                    + "バージョン情報を読み込むだけで、自動でダウンロードやインストールは行いません。次回起動時から有効です。");
 
             loc.Register(BlockVanillaErrorPopup, "Block vanilla error popup",
                 zh: "拦截原版错误弹窗",

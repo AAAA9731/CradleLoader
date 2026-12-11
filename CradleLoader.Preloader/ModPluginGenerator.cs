@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using BepInEx;
 using BepInEx.Bootstrap;
@@ -90,7 +91,8 @@ namespace CradleLoader.Preloader
             plugin.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, package.Version));
             type.CustomAttributes.Add(plugin);
 
-            type.CustomAttributes.Add(DependencyAttribute(module, ModLayout.LoaderGuid, null));
+            if (!package.Dependencies.Any(dependency => string.Equals(dependency.Id, ModLayout.LoaderGuid, StringComparison.OrdinalIgnoreCase)))
+                type.CustomAttributes.Add(DependencyAttribute(module, ModLayout.LoaderGuid, null));
             foreach (ModDependencyRecord dependency in package.Dependencies)
             {
                 type.CustomAttributes.Add(DependencyAttribute(module, dependency.Id, dependency.VersionRange));

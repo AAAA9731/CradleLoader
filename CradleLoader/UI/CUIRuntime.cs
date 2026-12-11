@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using CradleLoader.Infra;
 using nel;
 using UnityEngine;
+using XX;
 
 namespace CradleLoader.UI
 {
@@ -36,6 +37,44 @@ namespace CradleLoader.UI
 
         /// <summary>The built window; null when not built.</summary>
         internal UiBoxDesigner Window => window;
+
+        private bool holdsUiInput;
+        private string uiInputKey;
+
+        /// <summary>
+        /// While true and the window is shown, the game treats a UI as being in use (<c>IN.FlgUiUse</c>): the mouse can hover and click the window and the pad's sticks
+        /// move the selection even when no game menu is open, for example over the running game or over a world the mod has stopped. Off by default, because the game
+        /// and other mods read the same flag as "a menu is open"; leave it off for HUD-like windows.
+        /// </summary>
+        public bool HoldsUiInput
+        {
+            get => holdsUiInput;
+            set
+            {
+                holdsUiInput = value;
+                FineUiInput();
+            }
+        }
+
+        private void FineUiInput()
+        {
+            bool want = holdsUiInput && State == CUIState.Shown;
+            if (want == (uiInputKey != null) || IN.FlgUiUse == null)
+            {
+                return;
+            }
+
+            if (want)
+            {
+                uiInputKey = $"CradleLoader.CUI.{Handler.Name}.{RuntimeHelpers.GetHashCode(this)}";
+                IN.FlgUiUse.Add(uiInputKey);
+            }
+            else
+            {
+                IN.FlgUiUse.Rem(uiInputKey);
+                uiInputKey = null;
+            }
+        }
 
         /// <summary>Creates a runtime instance for <paramref name="handler"/> in state <see cref="CUIState.Unbuilt"/>; it is built on the first <see cref="Show"/>.</summary>
         /// <exception cref="ArgumentNullException"><paramref name="handler"/> is <c>null</c>.</exception>
@@ -86,6 +125,7 @@ namespace CradleLoader.UI
 
             family.activate();
             State = CUIState.Shown;
+            FineUiInput();
             BringToFront();
         }
 
@@ -101,6 +141,7 @@ namespace CradleLoader.UI
 
             family.deactivate();
             State = CUIState.Hidden;
+            FineUiInput();
         }
 
         /// <summary>
@@ -122,6 +163,7 @@ namespace CradleLoader.UI
                     {
                         Teardown();
                         State = CUIState.Unbuilt;
+                        FineUiInput();
                         throw;
                     }
 
@@ -139,12 +181,15 @@ namespace CradleLoader.UI
         public void Destroy()
         {
             ThrowIfDestroyed(nameof(Destroy));
+            // Released first: the teardown can throw when the game has already destroyed parts of the window.
+            HoldsUiInput = false;
             if (State != CUIState.Unbuilt)
             {
                 Teardown();
             }
 
             State = CUIState.Destroyed;
+            FineUiInput();
             CUIManager.Unregister(this);
 
             // Remove from the index: the same ICUI instance can be registered again later (the constructor uses Add, which rejects duplicates), and Of no longer returns this destroyed runtime.

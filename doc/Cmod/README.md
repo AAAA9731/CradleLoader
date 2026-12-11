@@ -72,7 +72,7 @@ With CradleToolkit's project template, this manifest is called `Main.cminfo` in 
 | `Description` | No | Summary. Shown in the mod manager page. |
 | `Url` | No | Home page or release page. Shown in the mod manager page. |
 | `GameVersion` | No | Which game version this package is made for, a full version number (e.g. `0.30i`; the letter cannot be omitted). Not set means any. Packages not for the current game version are treated as absent: not loaded, no error, not shown in the mod manager page. |
-| `Mod` in `Dependencies` | No | One dependency per entry. `Id` can be another package or the GUID of an ordinary BepInEx plugin. `MinVersion` is optional and gives the minimum version. The dependency on CradleLoader is added automatically and need not be written. Packages cannot depend on each other in a cycle (A depends on B and B depends on A, or a longer loop); packages in the cycle are not loaded. |
+| `Mod` in `Dependencies` | No | One dependency per entry. `Id` can be another package or the GUID of a BepInEx plugin. Add `<Mod Id="CradleLoader" MinVersion="1.1.0" />` when the mod requires APIs from that loader version. The default loader dependency is added automatically when omitted. Packages cannot depend on each other in a cycle (A depends on B and B depends on A, or a longer loop); packages in the cycle are not loaded. |
 
 Unknown elements and attributes are ignored.
 

@@ -760,6 +760,22 @@ namespace CradleLoader.API
         public NelEnemy Enemy { get; }
     }
 
+    /// <summary>The running fight at a battle point was won: its summoner ran out of enemies to spawn and all of them were defeated.</summary>
+    public sealed class BattleWonEventArgs : GameEventArgs
+    {
+        internal BattleWonEventArgs(M2LpSummon point, bool quiet)
+        {
+            Point = point;
+            Quiet = quiet;
+        }
+
+        /// <summary>The battle point whose fight was won.</summary>
+        public M2LpSummon Point { get; }
+
+        /// <summary>Whether the point is marked with <c>CLAPI.Game.Battles.SetQuietVictory</c>: the fight ends without the game's victory.</summary>
+        public bool Quiet { get; }
+    }
+
     // -- Plugins and skills -------------------------------------------------------------
 
     /// <summary>A plugin's obtained or enabled state actually changed; the vanilla stat/skill connection recalculation has finished by dispatch time.</summary>

@@ -38,6 +38,11 @@ namespace CradleLoader.Title
         internal const string WarningSelfLabel = "&&cl_notice_warning_self_label";
         internal const string WarningHint = "&&cl_notice_warning_hint";
 
+        internal const string UpdateHeading = "&&cl_notice_update_heading";
+        internal const string UpdateBody = "&&cl_notice_update_body";
+        internal const string UpdateOpen = "&&cl_notice_update_open";
+        internal const string UpdateLater = "&&cl_notice_update_later";
+
         /// <summary>Registers this table's strings; called by <see cref="BuiltinTexts.RegisterAll"/>.</summary>
         internal static void Register(LocalizationAPI loc)
         {
@@ -153,6 +158,24 @@ namespace CradleLoader.Title
                 zh: "我已了解",
                 zhTc: "我已了解",
                 ja: "了解しました");
+
+            // ---------- Update available ({0} latest, {1} running) ----------
+            loc.Register(UpdateHeading, "CradleLoader Update Available",
+                zh: "摇篮模组有新版本",
+                zhTc: "搖籃模組有新版本",
+                ja: "CradleLoader の新しいバージョンがあります");
+            loc.Register(UpdateBody, "CradleLoader {0} is out (you have {1}).",
+                zh: "摇篮模组 {0} 已发布（当前 {1}）。",
+                zhTc: "搖籃模組 {0} 已發布（目前 {1}）。",
+                ja: "CradleLoader {0} が公開されました（現在 {1}）。");
+            loc.Register(UpdateOpen, "OPEN DOWNLOAD PAGE",
+                zh: "打开下载页",
+                zhTc: "開啟下載頁面",
+                ja: "ダウンロードページを開く");
+            loc.Register(UpdateLater, "LATER",
+                zh: "稍后",
+                zhTc: "稍後",
+                ja: "あとで");
 
             // Language names on the language buttons, written in their own language by convention.
             loc.Register(WarningSelfLabel, "English",

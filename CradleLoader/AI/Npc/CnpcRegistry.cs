@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using CradleLoader.AI.Registration;
 using CradleLoader.Content;
 
@@ -25,6 +26,8 @@ internal static class CnpcRegistry
 
     internal static bool TryGet(string id, out CnpcSubmission definition)
         => Definitions.TryGet(id ?? string.Empty, out definition!);
+
+    internal static IReadOnlyDictionary<string, CnpcSubmission> Snapshot => Definitions.Snapshot;
 
     static void Add(CnpcSubmission submission)
     {

@@ -17,7 +17,7 @@ internal static class BuiltInNpcIds
 
     static readonly HashSet<string> Reserved = new HashSet<string>(StringComparer.Ordinal)
     {
-        CustomBasic, CityCasterDefault, CityCasterTd, ShadowNoel,
+        CustomBasic, CityCasterDefault, CityCasterTd, ShadowNoel, ScriptedNoel.DefinitionId,
     };
 
     internal static bool IsReserved(string id) => Reserved.Contains(id);

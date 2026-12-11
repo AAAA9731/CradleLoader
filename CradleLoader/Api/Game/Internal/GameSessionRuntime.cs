@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using m2d;
 
 namespace CradleLoader.API
 {
@@ -14,6 +15,7 @@ namespace CradleLoader.API
 
         /// <summary>Whether a world has started and not yet ended; keeps <c>WorldStarted</c>/<c>WorldEnded</c> paired.</summary>
         static bool worldActive;
+        static Map2d readyMap;
 
         /// <summary>
         /// Whether game assets are fully ready; touching <c>MTRX.OMI</c>/<c>OMeshImages</c> before that throws NullReferenceException.
@@ -79,12 +81,31 @@ namespace CradleLoader.API
         }
 
         /// <summary>Called every frame by <see cref="Plugin.LateUpdate"/>: catches anything queued after Update and before LateUpdate.</summary>
-        internal static void PumpLate() => Infra.CallbackRuntime.Drain();
+        internal static void PumpLate()
+        {
+            Infra.CallbackRuntime.Drain();
+            if (!worldActive) return;
+            WeatherOverrideRuntime.Pump();
+            var game = GameBinding.NelM2D;
+            Map2d map = game?.curMap;
+            bool ready = map != null && !game.transferring_game_stopping
+                && map.point_prepared && !map.need_init_action && !map.need_reentry_flag
+                && GameBinding.Player is { destructed: false } player && ReferenceEquals(player.Mp, map);
+            if (ready && !ReferenceEquals(readyMap, map))
+            {
+                readyMap = map;
+                GameCallbackChannels.PlayerMapReady.Publish(() => new MapEventArgs(map));
+            }
+            TemporaryWorldRuntime.Pump(game, ready && ReferenceEquals(game.curMap, map) && !game.transferring_game_stopping);
+        }
+
+        internal static void ResetPlayerMapReady() => readyMap = null;
 
         /// <summary>The world (new game or load) has been built.</summary>
         internal static void WorldStarted(bool fromSave)
         {
             worldActive = true;
+            TemporaryWorldRuntime.WorldStarted(fromSave);
             Plugin.Logger.LogMessage($"[CradleLoader] World started ({(fromSave ? "from save" : "new game")}).");
             GameCallbackChannels.WorldStarted.Publish(() => new WorldStartedEventArgs(fromSave));
         }
@@ -99,6 +120,10 @@ namespace CradleLoader.API
 
             worldActive = false;
             GameCallbackChannels.WorldEnded.Publish(() => new WorldEndedEventArgs());
+            ResetPlayerMapReady();
+            TemporaryWorldRuntime.End();
+            StagedBattleRuntime.End();
+            CLAPI.Errors.Guard(WeatherOverrideRuntime.EndWorld, "releasing weather overrides at world end");
             GameAudioRuntime.ReleaseAll();
         }
 

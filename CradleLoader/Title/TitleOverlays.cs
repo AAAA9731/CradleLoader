@@ -2,7 +2,7 @@ using nel.title;
 
 namespace CradleLoader.Title
 {
-    /// <summary>Registry of one-time title-screen notices, asked in fixed priority order: modded-environment notice > mod load failures > errors in this run.</summary>
+    /// <summary>Registry of one-time title-screen notices, asked in fixed priority order: modded-environment notice > mod load failures > errors in this run > update available.</summary>
     internal static class TitleOverlays
     {
         static readonly TitleNotice[] all =
@@ -10,6 +10,7 @@ namespace CradleLoader.Title
             CLModWarning.Instance,
             CLModLoadNotice.Instance,
             CLErrorNotice.Instance,
+            CLUpdateNotice.Instance,
         ];
 
         /// <summary>Whether a notice currently occupies the title screen; updated each time <see cref="Gate"/> is asked, so no stale true is left behind.</summary>

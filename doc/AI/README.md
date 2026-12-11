@@ -149,7 +149,7 @@ AINpc? same = AIAPI.Npcs.Find("guard_1");
 | `Faction` | Default faction |
 | `DefaultBehavior` | Behavior id attached automatically after spawning |
 
-A `.cnpc` `Id` cannot be `custom.basic`, `citycaster.default`, `citycaster.td` or `shadow.noel`.
+A `.cnpc` `Id` cannot be `custom.basic`, `citycaster.default`, `citycaster.td`, `noel.scripted` or `shadow.noel`.
 
 ### Attaching to vanilla enemies and NPCs: `AIAPI.Actors`
 

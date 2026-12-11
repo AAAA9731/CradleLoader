@@ -225,6 +225,16 @@ namespace CradleLoader.Title
             }
         }
 
+        internal bool StartGame()
+        {
+            bool switched = TrySetState(SceneTitleTemp.STATE.START_GAME);
+            if (!switched && Current?.state != SceneTitleTemp.STATE.START_GAME) return false;
+            CurrentOpenButton = null;
+            commandBarSuppressed = false;
+            suppressedHint = null;
+            return switched;
+        }
+
         /// <summary>Switches the title state machine back to TOP and clears <see cref="CurrentOpenButton"/>.</summary>
         internal void ReturnToTop()
         {

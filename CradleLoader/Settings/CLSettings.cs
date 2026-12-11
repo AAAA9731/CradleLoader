@@ -15,6 +15,10 @@ namespace CradleLoader.Settings
             Comment = "When errors occur during this run, list them on returning to the title screen.")]
         public static bool ShowErrorNotice = true;
 
+        [CLSetting(CLStrings.UpdateCheck, Description = CLStrings.UpdateCheckDesc,
+            Comment = "At startup, ask cradleofstella.com for the latest CradleLoader version and show a notice on the title screen when a newer one is out.")]
+        public static bool CheckForUpdates = true;
+
         [CLSetting(CLStrings.BlockVanillaErrorPopup, Description = CLStrings.BlockVanillaErrorPopupDesc,
             Comment = "Do not show the game's \"errors occurred last run\" notice on entering the title screen.")]
         public static bool BlockVanillaErrorPopup = true;

@@ -48,7 +48,8 @@ CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
 | `Input` | Query keys by game action (follows rebinding), direction |
 | `Assets` | Whether assets are ready (`IsReady`), run once ready (`WhenReady`) |
 | `Localization` | Current language |
-| `World` | Current player and map, map change, weather, day/night, danger level, dark area toggle |
+| `World` | Current player and map, map change, temporary worlds, weather, day/night, danger level, dark area toggle |
+| `Battles` | Open a battle point with the game's opening effect, stage a point so its fight spawns nothing and never ends by itself, let a won fight end without the game's victory, end the running fight by code |
 | `Items` | Get item definitions by key |
 | `Inventory` | Main inventory (for other containers use vanilla `IMNG` directly) |
 | `Menu` | Whether the game menu is open, current menu, request opening, add custom categories |
@@ -61,7 +62,7 @@ CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
 | `Progress` | Story progress, named flags, named counters, story flags |
 | `Save` | Request a vanilla autosave (mods' own save data goes through `CLAPI.Save`) |
 | `Stores` | Get stores by key |
-| `Callbacks` | 53 static events |
+| `Callbacks` | Static game events |
 
 ## Rules
 
@@ -77,7 +78,7 @@ CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
 ## Callbacks
 
 - All are C# static events (`EventHandler<T>`) with `sender` set to `null`; they are never unsubscribed automatically, so `-=` yourself when the mod unloads.
-- **Synchronous dispatch**: subscribers are called right when vanilla writes the value, inside the vanilla call stack, so vanilla objects in the payload are guaranteed to be alive at that moment.
+- **Synchronous dispatch**: most callbacks run when vanilla writes the value, inside the vanilla call stack, so vanilla objects in the payload are alive at that moment. `PlayerMapReady` runs from the loader's late frame pump.
   The cost is that subscribers run in the middle of vanilla logic: do not do heavy work in a callback, and do not trigger the same kind of event again from it; queue work that must wait for vanilla to finish to the next frame yourself.
 - Each subscriber gets its own `try/catch`; exceptions go to the error log and affect neither other subscribers nor vanilla logic.
 - "Value changed" events (balance, language, volume, weather, BGM, plugins, skills, character state, ...) compare the old and new values when the vanilla write method exits, and fire only if the value changed;
@@ -88,6 +89,7 @@ CLAPI.Game.Callbacks.HpDamageApplied += (_, e) =>
   `WorldEnded` fires before the current world is discarded on returning to the title or loading a save from the menu, paired with `WorldStarted`.
 - **Maps**: `MapChanged` fires twice per map change: first (old map, `null`), then (`null`, new map); the opening one happens in the middle of the vanilla map change, and the player may not be in position yet.
   `MapClosed` fires when any map (including submaps) closes.
+  `PlayerMapReady` runs from the loader's late frame pump once per current map entry, after the transfer and player placement.
 - **Story events**: `EventOpened` / `EventClosed` come in pairs, with the vanilla `EvReader` as payload. Vanilla uses the same exit for finishing normally, being stopped and being switched away, so the event payload does not distinguish them.
 - **Quests**: `QuestRemoved` fires only when a progress row is actually removed; `Quests.Remove(key, alsoFinished)` means the same as vanilla `QuestTracker.remove`:
   it always removes from the active list, and also from the finished list when `alsoFinished` is true.

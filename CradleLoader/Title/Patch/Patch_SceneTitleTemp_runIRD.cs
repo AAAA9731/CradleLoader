@@ -14,6 +14,7 @@ namespace CradleLoader.Title.Patch
         [HarmonyPostfix]
         static void Postfix(SceneTitleTemp __instance)
         {
+            API.TemporaryWorldRuntime.TitleFrame(__instance);
             TitleMenuLayout.CenterTopRow(__instance);
 
             // Fade-in of title notices (see TitleOverlays); must come before the return below to take effect.

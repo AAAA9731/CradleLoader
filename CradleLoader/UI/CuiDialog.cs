@@ -82,7 +82,7 @@ namespace CradleLoader.UI
         /// <param name="message">Message text; same rules as <see cref="Confirm"/>.</param>
         /// <param name="onClose">Called after the button or the cancel key; may be null.</param>
         /// <param name="buttonText">Button text; null uses the game's "OK" (<c>&amp;&amp;Submit</c>).</param>
-        internal static CuiDialogHandle Notice(string message, Action onClose = null, string buttonText = null)
+        public static CuiDialogHandle Notice(string message, Action onClose = null, string buttonText = null)
         {
             return Show(message, onClose, null, buttonText, null, withCancel: false, nameof(Notice));
         }

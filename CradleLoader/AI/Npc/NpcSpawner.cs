@@ -37,7 +37,7 @@ internal static class NpcSpawner
     {
         new CnpcNpcProvider(),
         new CustomNpcProvider(),
-        new ShadowNoelNpcProvider(),
+        new ScriptedNoelNpcProvider(),
         new CityCasterNpcProvider(),
     };
     static long nextKey;
